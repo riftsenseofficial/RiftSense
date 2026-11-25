@@ -54,6 +54,7 @@ export interface BuildPreview {
   role: Role;
   name: string;
   keystone: number;
+  secondary: number[];
   core: string[];
   priority: BasicAbility[];
 }

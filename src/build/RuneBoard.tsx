@@ -29,14 +29,14 @@ export function RuneBoard({ kit, change, synthetic }: {
   return <section className="build-card rune-card" aria-label="Rune setup">
     <div className="build-card-heading"><Sparkles size={16} /><h2>Rune Setup</h2><span className="build-card-meta">Ranked Solo</span></div>
     <div className="build-rune-columns">
-      <div className="build-rune-tree">
+      <div className="build-rune-tree" data-tree="primary">
         <TreeSelect kind="Primary" tree={primary} trees={catalog.trees} change={(tree) => changeTree("primary", tree)} rate={synthetic ? "61.2%" : undefined} />
         {primary.rows.map((row, index) => <div className={`build-rune-row ${index === 0 ? "build-keystone-row" : ""}`} role="group" aria-label={index === 0 ? "Keystones" : `Primary rune row ${index}`} key={index}>
           {row.map((rune) => <RuneButton key={rune.id} rune={rune} selected={kit.primary[index] === rune.id}
             onClick={() => change({ ...kit, primary: kit.primary.map((id, slot) => slot === index ? rune.id : id) })} />)}
         </div>)}
       </div>
-      <div className="build-rune-tree">
+      <div className="build-rune-tree" data-tree="secondary">
         <TreeSelect kind="Secondary" tree={secondary} trees={catalog.trees.filter((tree) => tree.id !== primary.id)}
           change={(tree) => changeTree("secondary", tree)} rate={synthetic ? "43.7%" : undefined} />
         {secondary.rows.slice(1).map((row, index) => <div className="build-rune-row" role="group" aria-label={`Secondary rune row ${index + 1}`} key={index}>
@@ -82,7 +82,7 @@ function RuneButton({ rune, selected, onClick }: { rune: Rune; selected: boolean
 export function AbilityPlan({ champion, kit, change, editing }: {
   champion: CatalogChampion; kit: BuildKit; change: (kit: BuildKit) => void; editing: boolean;
 }) {
-  const icon = (ability: string): Icon | undefined => champion.abilities[abilities.indexOf(ability as typeof abilities[number])];
+  const icon = (ability: typeof abilities[number]): Icon | undefined => champion.abilities[abilities.indexOf(ability)];
   const irregular = ["Elise", "Jayce", "Karma", "Nidalee", "Udyr", "Aphelios", "Hwei"].includes(champion.id);
   function setPriority(index: number, ability: BasicAbility) {
     const updated = [...kit.priority];
@@ -92,22 +92,39 @@ export function AbilityPlan({ champion, kit, change, editing }: {
   }
   return <section className="build-card ability-card" aria-label="Ability Max Order">
     <div className="build-card-heading"><h2>Ability Max Order</h2><span className="build-card-meta">Levels 1–18</span></div>
-    <div className="build-ability-order">
-      {kit.priority.map((code, index) => <div key={index}>
-        {!!index && <ChevronRight size={14} aria-hidden="true" />}
-        <span><Asset image={icon(code)?.image} label={icon(code)?.name ?? code} fallback={code} /><b>{code}</b></span>
-        {editing && <select aria-label={`Ability priority ${index + 1}`} value={code} onChange={(event) => setPriority(index, event.target.value as BasicAbility)}>
-          {basicAbilities.map((ability) => <option key={ability}>{ability}</option>)}</select>}
-      </div>)}
+    <div className="build-ability-layout">
+      <div className="build-ability-priority" aria-label="Ability priority">
+        <AbilitySequence champion={champion} priority={kit.priority} />
+        {editing && <div className="build-priority-editor">
+          {kit.priority.map((code, index) => <select key={index} aria-label={`Ability priority ${index + 1}`} value={code}
+            onChange={(event) => setPriority(index, event.target.value as BasicAbility)}>
+            {basicAbilities.map((ability) => <option key={ability}>{ability}</option>)}
+          </select>)}
+        </div>}
+      </div>
+      <div className="build-level-wrap">
+        <table className="build-level-matrix" aria-label="Ability level matrix">
+          <thead><tr><th scope="col">Lv</th>{kit.levels.map((_, index) => <th scope="col" key={index}>{index + 1}</th>)}</tr></thead>
+          <tbody>{abilities.map((ability) => <tr key={ability}><th scope="row" title={icon(ability)?.name}>
+            <span className="build-matrix-label"><Asset image={icon(ability)?.image} label={icon(ability)?.name ?? ability} className="build-matrix-icon" fallback={ability} />{ability}</span></th>
+            {kit.levels.map((assigned, index) => <td key={index} data-assigned={assigned === ability || undefined}
+              aria-label={assigned === ability ? `${ability} at level ${index + 1}` : undefined}>{assigned === ability ? <span aria-hidden="true" /> : null}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
     </div>
     {irregular && <p className="build-rune-hint">Standard reference matrix. This champion has different rank rules.</p>}
-    <div className="build-level-wrap">
-      <table className="build-level-matrix" aria-label="Ability level matrix">
-        <thead><tr><th scope="col">Lv</th>{kit.levels.map((_, index) => <th scope="col" key={index}>{index + 1}</th>)}</tr></thead>
-        <tbody>{abilities.map((ability) => <tr key={ability}><th scope="row" title={icon(ability)?.name}><Asset image={icon(ability)?.image} label={icon(ability)?.name ?? ability} className="build-matrix-icon" fallback={ability} /><span className="sr-only">{ability}</span></th>
-          {kit.levels.map((assigned, index) => <td key={index} data-assigned={assigned === ability || undefined}
-            aria-label={assigned === ability ? `${ability} at level ${index + 1}` : undefined}>{assigned === ability ? ability : ""}</td>)}</tr>)}</tbody>
-      </table>
-    </div>
   </section>;
+}
+
+
+export function AbilitySequence({ champion, priority }: { champion?: CatalogChampion; priority: BasicAbility[] }) {
+  return <span className="build-ability-sequence">
+    {priority.map((ability, index) => {
+      const icon = champion?.abilities[abilities.indexOf(ability)];
+      return <span className="build-ability-step" key={ability}>
+        {index > 0 && <ChevronRight size={11} aria-hidden="true" />}
+        <span className="build-ability-tile"><Asset image={icon?.image} label={icon?.name ?? ability} fallback={ability} /><b>{ability}</b></span>
+      </span>;
+    })}
+  </span>;
 }

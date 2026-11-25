@@ -7,7 +7,7 @@ import { backend, desktop, errorMessage } from "./backend";
 import { clientTitle, draftFromClient, idleActivity, modeLabels } from "./clientView";
 import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
-import { BuildWorkspace } from "./build/BuildWorkspace";
+import { BuildWorkspace, DataDragonPatch } from "./build/BuildWorkspace";
 import { useCatalog } from "./build/catalog";
 import { buildPreview, championByName, championFor, referenceTemplates, roleHint } from "./build/templates";
 import type { BuildContext, BuildPreview } from "./build/types";
@@ -46,7 +46,8 @@ const initialClient: ClientStatus = {
 
 export default function App() {
   const [page, setPage] = useState(pageFromHash);
-  const { catalog, source } = useCatalog();
+  const hasBuildToolbar = page.route === "draft" || page.route === "build";
+  const { catalog } = useCatalog();
   const [selectedBuild, setSelectedBuild] = useState<BuildPreview | null>(null);
   const [data, setData] = useState<AppData | null>(null);
   const [loading, setLoading] = useState(desktop);
@@ -321,17 +322,17 @@ export default function App() {
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{page.label}</strong></div>
         <div className="topbar-status">
-          {simulation ? <a className="status-pill status-pill-blue simulation-pill" href="#lab"><FlaskConical size={15} aria-hidden="true" /> {modeLabels[mode]}</a>
+          {!hasBuildToolbar && (simulation ? <a className="status-pill status-pill-blue simulation-pill" href="#lab"><FlaskConical size={15} aria-hidden="true" /> {modeLabels[mode]}</a>
             : <span className={`status-pill ${mode === "liveClient" ? "status-pill-blue" : ""}`}
               title={activity.kind !== "idle" ? clientTitle(activity) : client.feedError ? "Riot feed unavailable" : client.lcuConnected ? "League client connected" : "Waiting for League client"}>
-              <span className={`status-dot ${mode === "liveClient" ? "status-dot-blue" : ""}`} />{modeLabels[mode]}</span>}
+              <span className={`status-dot ${mode === "liveClient" ? "status-dot-blue" : ""}`} />{modeLabels[mode]}</span>)}
           <TelemetryPulse enabled={monitorEnabled} reading={telemetry} failure={telemetryError} />
           <nav className="quick-nav" aria-label="Quick shortcuts">
             <a href="#draft" aria-label="Open Draft Desk" title="Draft Desk"><Swords size={16} aria-hidden="true" /></a>
             <a href="#live" aria-label="Open Live View" title="Live View"><Radio size={16} aria-hidden="true" /></a>
             <a href="#lab" aria-label="Open Test Lab" title="Test Lab"><FlaskConical size={16} aria-hidden="true" /></a>
           </nav>
-          <span className="patch-pill" title={`Riot Data Dragon · ${source}`}><Package size={12} aria-hidden="true" /> Patch {catalog.patch}</span>
+          {!hasBuildToolbar && <DataDragonPatch />}
         </div>
       </header>
       <main className="workspace" id="main-content">

@@ -53,6 +53,7 @@ pub struct BuildPreview {
     pub role: String,
     pub name: String,
     pub keystone: u32,
+    pub secondary: Vec<u32>,
     pub core: Vec<String>,
     pub priority: [Ability; 3],
 }
@@ -78,6 +79,12 @@ impl BuildPreview {
         valid_context(&self.champion_id, &self.role)
             && (1..=56).contains(&self.name.trim().chars().count())
             && self.keystone > 0
+            && self.secondary.len() == 2
+            && self.secondary[0] != self.secondary[1]
+            && self
+                .secondary
+                .iter()
+                .all(|&id| id > 0 && id != self.keystone)
             && self.core.len() <= 3
             && self.core.iter().all(|id| numeric_id(id))
             && valid_priority(&self.priority)
@@ -179,4 +186,25 @@ pub fn remove_build_preset(
     database(&db)?
         .delete_build_preset(id)
         .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlay_requires_two_distinct_secondary_runes() {
+        let mut preview: BuildPreview = serde_json::from_value(serde_json::json!({
+            "championId":"Ahri", "role":"Mid", "name":"AP Burst", "keystone":8112,
+            "secondary":[8226,8210], "core":["6655","4645","3089"], "priority":["Q","W","E"]
+        }))
+        .unwrap();
+        assert!(preview.is_valid());
+        preview.secondary = vec![8226, 8226];
+        assert!(!preview.is_valid());
+        preview.secondary = vec![8112, 8210];
+        assert!(!preview.is_valid());
+        preview.secondary = vec![8210];
+        assert!(!preview.is_valid());
+    }
 }

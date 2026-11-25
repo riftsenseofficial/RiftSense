@@ -20,7 +20,7 @@ export function Equipment({ kit, role, change, synthetic, editing }: {
   const defaults = defaultSpells(role);
   const pairs = defaults.some((pair) => pairsEqual(kit.spells, pair)) ? defaults : [kit.spells, ...defaults];
   return <div className="build-stack">
-    <section className="build-card spell-card">
+    <section className="build-card spell-card" aria-label="Summoner Spells">
       <div className="build-card-heading"><Shield size={16} /><h2>Summoner Spells</h2></div>
       <div className="build-spell-pairs">
         {pairs.map((pair, index) => {
@@ -40,7 +40,7 @@ export function Equipment({ kit, role, change, synthetic, editing }: {
         </select>)}
       </div>}
     </section>
-    <section className="build-card item-card">
+    <section className="build-card item-card" aria-label="Items">
       <div className="build-card-heading"><Swords size={16} /><h2>Items</h2></div>
       {groups.map(({ key, label }) => <div className="build-item-group" key={key}>
         <h3>{label}</h3>

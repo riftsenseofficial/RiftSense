@@ -1,10 +1,10 @@
-import { ArrowDownNarrowWide, BookOpen, ChevronRight, Crosshair, Layers3, Plus, Save, Swords, Trash2 } from "lucide-react";
+import { ArrowDownNarrowWide, BookOpen, Clock3, Crosshair, Globe2, Package, Plus, Save, Swords, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { backend, desktop, errorMessage } from "../backend";
 import { modeLabels } from "../clientView";
 import { roles, type Role, type WorkspaceMode } from "../types";
 import { Asset, useAsset, useCatalog } from "./catalog";
-import { AbilityPlan, RuneBoard } from "./RuneBoard";
+import { AbilityPlan, AbilitySequence, RuneBoard } from "./RuneBoard";
 import { Equipment, Item } from "./Equipment";
 import { buildPreview, championFor, referenceTemplates, roleHint, runeIcon } from "./templates";
 import type { BuildContext, BuildKit, BuildPreview, CatalogChampion, Preset, PresetInput, Template } from "./types";
@@ -20,7 +20,7 @@ export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
   initial: Panel; context: BuildContext | null; mode: WorkspaceMode; board?: ReactNode;
   onPreview: (preview: BuildPreview) => void;
 }) {
-  const { catalog, source } = useCatalog();
+  const { catalog } = useCatalog();
   const [panel, setPanel] = useState(initial);
   const [championId, setChampion] = useState(context?.championId ?? "Ahri");
   const [role, setRole] = useState<Role>(context?.role ?? "Mid");
@@ -28,6 +28,8 @@ export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
   const champion = championFor(catalog, championId) ?? catalog.champions[0];
   const matchup = championFor(catalog, matchupId);
   const splash = useAsset(`splash/${champion.id}_0.jpg`);
+  const portrait = useAsset(champion.portrait);
+  const artwork = splash ?? portrait;
   const contextChampion = context?.championId;
   const contextRole = context?.role;
   const contextMatchup = context?.matchupId;
@@ -46,38 +48,43 @@ export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
     if (matchupId === id) setMatchup("");
   }
 
-  return <div className="build-workspace">
-    <header className="build-control" style={splash ? { "--champion-splash": `url("${splash}")` } as React.CSSProperties : undefined}>
-      <div className="build-title-row">
-        <div className="build-title"><span className="build-title-icon"><Layers3 size={22} /></span><div><h1>Suggestions &amp; Builds</h1>
-          <p>{champion.name} <span> / </span> {role} {matchup ? <><span> / </span> vs {matchup.name}</> : null}</p></div></div>
-        <div className="build-sync"><span className="build-mode"><i data-live={mode !== "standby"} />{modeLabels[mode]}</span>
-          <span className="build-source" title={`Data Dragon ${catalog.patch}`}>{source === "online" ? "DATA DRAGON" : source === "cached" ? "CACHED DATA" : "OFFLINE DATA"}</span></div>
+  return <div className="build-workspace" data-artwork={splash ? "splash" : "portrait"}
+    style={artwork ? { "--champion-splash": `url("${artwork}")` } as React.CSSProperties : undefined}>
+    <h1 className="sr-only">Suggestions &amp; Builds</h1>
+    <header className="build-toolbar">
+      <div className="build-tabs" aria-label="Build views">
+        {(["Suggestions", "Builds"] as const).map((tab) => <button key={tab} aria-pressed={panel === tab} onClick={() => setPanel(tab)}>
+          {tab === "Suggestions" ? <Swords size={15} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}{tab}</button>)}
+        {board && <button className="build-board-tab" aria-label="Draft board" title="Draft board" aria-pressed={panel === "Draft board"}
+          onClick={() => setPanel("Draft board")}><Crosshair size={16} aria-hidden="true" /></button>}
       </div>
-      <div className="build-toolbar">
-        <div className="build-tabs" aria-label="Build views">
-          {(["Suggestions", "Builds"] as const).map((tab) => <button key={tab} aria-pressed={panel === tab} onClick={() => setPanel(tab)}>
-            {tab === "Suggestions" ? <Swords size={15} /> : <BookOpen size={15} />} {tab}</button>)}
-          {board && <button aria-pressed={panel === "Draft board"} onClick={() => setPanel("Draft board")}><Crosshair size={15} /> Draft board</button>}
-        </div>
-        {panel !== "Draft board" && <div className="build-selectors">
-          <label><span>Queue</span><select aria-label="Queue" defaultValue="Ranked Solo"><option>Ranked Solo</option></select></label>
-          <label><span>Champion</span><span className="build-icon-select"><Asset image={champion.portrait} label={champion.name} />
+      <div className="build-controls" aria-label="Build context">
+        <span className="build-mode"><i data-live={mode !== "standby"} aria-hidden="true" />{modeLabels[mode]}</span>
+        {panel !== "Draft board" && <>
+          <select aria-label="Queue" defaultValue="Ranked Solo"><option>Ranked Solo</option></select>
+          <label className="build-icon-select"><Asset image={champion.portrait} label={champion.name} />
             <select aria-label="Champion" value={champion.id} onChange={(event) => switchChampion(event.target.value)}>
               {catalog.champions.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
-            </select></span></label>
-          <label><span>Role</span><select aria-label="Build role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            {roles.map((position) => <option key={position}>{position}</option>)}</select></label>
-          <label><span>vs Matchup</span><span className="build-icon-select">{matchup && <Asset image={matchup.portrait} label={matchup.name} />}
+            </select></label>
+          <select aria-label="Build role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
+            {roles.map((position) => <option key={position}>{position}</option>)}</select>
+          <label className="build-icon-select build-matchup-select"><span className="build-vs" aria-hidden="true">vs</span>
+            {matchup && <Asset image={matchup.portrait} label={matchup.name} />}
             <select aria-label="vs Matchup" value={matchupId} onChange={(event) => setMatchup(event.target.value)}>
-              <option value="">Any matchup</option>{catalog.champions.filter((member) => member.id !== champion.id).map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
-            </select></span></label>
-        </div>}
+              <option value="">No matchup</option>{catalog.champions.filter((member) => member.id !== champion.id).map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
+            </select></label>
+        </>}
+        <DataDragonPatch />
       </div>
     </header>
     {panel === "Draft board" ? board : <BuildPlan key={`${champion.id}/${role}`} champion={champion} matchup={matchup} role={role}
       synthetic={mode === "testLab"} editing={panel === "Builds"} onPreview={onPreview} />}
   </div>;
+}
+
+export function DataDragonPatch() {
+  const { catalog, source } = useCatalog();
+  return <span className="patch-pill" title={`Riot Data Dragon · ${source}`}><Package size={12} aria-hidden="true" />Patch {catalog.patch}</span>;
 }
 
 function BuildPlan({ champion, matchup, role, synthetic, editing, onPreview }: {
@@ -154,6 +161,13 @@ function BuildPlan({ champion, matchup, role, synthetic, editing, onPreview }: {
       setPending(false);
     }
   }
+  const saveLabel = selection.preset ? "Update preset" : "Save preset";
+  function openPresetForm() {
+    setName(selection.preset?.name ?? "");
+    setCategory(selection.preset?.category ?? "Custom");
+    setForming(!forming);
+  }
+
   const ordered = templates.map((template, index) => ({ template, index })).sort((a, b) => {
     if (!synthetic || filter === "Best") return a.index - b.index;
     const metric = filter === "Win Rate" ? sampleWin : samplePick;
@@ -166,31 +180,30 @@ function BuildPlan({ champion, matchup, role, synthetic, editing, onPreview }: {
       <div className="build-stack">
         <section className="build-card">
           <div className="build-card-heading"><ArrowDownNarrowWide size={16} /><h2>Build Presets</h2><span className="build-card-meta">{templates.length} styles</span></div>
-          <div className="build-filters" aria-label="Sort build presets">
-            {filters.map((name) => <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>{name}</button>)}
+          <div className="build-preset-controls">
+            <div className="build-filters" aria-label="Sort build presets">
+              {filters.map((name) => <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>{name}</button>)}
+            </div>
+            <button className="build-filter-action" aria-label={saveLabel} title={saveLabel} aria-expanded={forming} disabled={!desktop || pending}
+              onClick={openPresetForm}><Save size={15} aria-hidden="true" /></button>
           </div>
           <p className="build-stat-note">{synthetic ? "Test Lab sample percentages" : "Ranked percentages unavailable"}</p>
           <div className="build-presets">{ordered.map(({ template, index }) => <TemplateCard key={template.id} template={template}
             active={selection.key === template.id} onClick={() => chosen(template)}
             rate={synthetic ? `${(filter === "Common" ? samplePick : sampleWin)[index]}%` : undefined}
-            metric={filter === "Common" ? "Pick" : "Win"} />)}</div>
+            metric={filter === "Common" ? "Pick rate" : "Win rate"} />)}</div>
         </section>
         <section className="build-card">
-          <div className="build-card-heading"><BookOpen size={16} /><h2>OTP / Custom</h2><span className="build-card-meta">{saved.length}</span></div>
-          {saved.length > 0 ? <ul className="build-refs">{saved.map((preset) => <li key={preset.id}><button onClick={() => load(preset)} aria-pressed={selection.preset?.id === preset.id}>
-            <div><strong>{preset.name}</strong><small>{preset.category} · {championFor(catalog, preset.matchupId)?.name ?? "Any matchup"}</small></div>
-            <ChevronRight size={15} /></button></li>)}</ul> : <p className="build-empty">No local builds for {champion.name} {role}.</p>}
-          <div className="build-save">
-            <button className="button button-secondary" disabled={!desktop || pending} onClick={() => {
-              setName(selection.preset?.name ?? "");
-              setCategory(selection.preset?.category ?? "Custom");
-              setForming(!forming);
-            }}><Save size={15} />{selection.preset ? "Update preset" : "Save preset"}</button>
-            {editing && selection.preset && <button className="button button-secondary" aria-label="Remove preset" disabled={pending}
-              onClick={() => void remove()}><Trash2 size={15} /></button>}
+          <div className="build-card-heading"><BookOpen size={16} /><h2>OTP / Custom</h2><span className="build-card-meta">{saved.length}</span>
+            {editing && selection.preset && <button className="build-filter-action" aria-label="Remove preset" title="Remove preset" disabled={pending}
+              onClick={() => void remove()}><Trash2 size={13} aria-hidden="true" /></button>}
           </div>
+          {saved.length > 0 ? <ul className="build-list" aria-label="Saved builds">{saved.map((preset) => <BuildListRow key={preset.id} champion={champion}
+            name={preset.name} detail={preset.category} matchup={championFor(catalog, preset.matchupId)} kit={preset.kit}
+            active={selection.preset?.id === preset.id} onClick={() => load(preset)} />)}</ul>
+            : <p className="build-empty">No local builds for {champion.name} {role}.</p>}
           {forming && <form className="build-save-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <label>Preset name<input required maxLength={56} value={name} onChange={(event) => setName(event.target.value)} placeholder={selectedName} /></label>
+            <label>Preset name<input autoFocus required maxLength={56} value={name} onChange={(event) => setName(event.target.value)} placeholder={selectedName} /></label>
             <label>Preset type<select value={category} onChange={(event) => setCategory(event.target.value as PresetInput["category"])}>
               <option>Custom</option><option>OTP</option>
             </select></label>
@@ -199,11 +212,10 @@ function BuildPlan({ champion, matchup, role, synthetic, editing, onPreview }: {
         </section>
         <section className="build-card">
           <div className="build-card-heading"><h2>Reference templates</h2></div>
-          <ul className="build-refs">
-            {["High-Elo style", "Pro style"].map((title, index) => <li key={title}><button aria-pressed={selection.key === `reference-${index}`}
-              onClick={() => chosen(templates[index + 1], `reference-${index}`, title)}>
-              <div><strong>{title}</strong><small>{templates[index + 1].name} · {matchup ? `vs ${matchup.name}` : "Any matchup"}</small></div><ChevronRight size={15} />
-            </button></li>)}
+          <ul className="build-list" aria-label="Reference builds">
+            {["High-Elo style", "Pro style"].map((title, index) => <BuildListRow key={title} champion={champion} name={title}
+              detail={templates[index + 1].name} matchup={matchup} kit={templates[index + 1].kit} reference
+              active={selection.key === `reference-${index}`} onClick={() => chosen(templates[index + 1], `reference-${index}`, title)} />)}
           </ul>
         </section>
       </div>
@@ -222,23 +234,59 @@ function TemplateCard({ template, active, onClick, rate, metric }: {
   const { catalog } = useCatalog();
   const rune = runeIcon(catalog, template.kit.primary[0]);
   return <button className="build-preset" aria-pressed={active} onClick={onClick} title={template.detail}>
-    <span className="build-preset-heading"><Asset image={rune?.image} label={rune?.name ?? "Keystone"} />
-      <span><strong>{template.name}</strong><small>{template.style}</small></span>
-      <span className="build-preset-stat"><strong>{rate ?? "—"}</strong><small>{metric} rate</small></span>
-    </span>
-    <span className="build-inline-assets">{template.kit.completed.slice(0, 3).map((id) => <Item key={id} id={id} />)}</span>
+    <Asset image={rune?.image} label={rune?.name ?? "Keystone"} className="build-keystone-icon" />
+    <span className="build-preset-name"><strong>{template.name}</strong><small>{template.style}</small></span>
+    <CoreItems items={template.kit.completed} />
+    {rate && <span className="build-preset-stat" title={metric}>{rate}</span>}
   </button>;
+}
+
+function CoreItems({ items }: { items: string[] }) {
+  return <span className="build-inline-assets">{items.slice(0, 3).map((id, index) => <Item key={`${id}-${index}`} id={id} />)}</span>;
+}
+
+function BuildListRow({ champion, name, detail, matchup, kit, active, onClick, reference = false }: {
+  champion: CatalogChampion; name: string; detail: string; matchup?: CatalogChampion; kit: BuildKit;
+  active: boolean; onClick: () => void; reference?: boolean;
+}) {
+  const { catalog } = useCatalog();
+  const rune = runeIcon(catalog, kit.primary[0]);
+  return <li><button type="button" className="build-list-row" aria-pressed={active} onClick={onClick} aria-label={`${name} · ${detail}`}>
+    <Asset image={champion.portrait} label={champion.name} className="build-list-portrait" />
+    <span className="build-list-name"><strong title={name}>{name}</strong>
+      {reference
+        ? <span className="build-reference-meta">
+            <span title="Region unavailable" aria-label="Region unavailable"><Globe2 size={10} aria-hidden="true" />—</span>
+            <span title="Timestamp unavailable" aria-label="Timestamp unavailable"><Clock3 size={10} aria-hidden="true" />—</span>
+          </span>
+        : <small>{detail}</small>}
+    </span>
+    <Asset image={rune?.image} label={rune?.name ?? "Keystone"} className="build-keystone-icon" />
+    <span className="build-list-matchup"><span className="build-vs">VS</span>
+      <Asset image={matchup?.portrait} label={matchup?.name ?? "No matchup"} fallback="—" /></span>
+    <CoreItems items={kit.completed} />
+  </button></li>;
 }
 
 export function BuildCompact({ plan, mode }: { plan: BuildPreview; mode: WorkspaceMode }) {
   const { catalog } = useCatalog();
   const champion = championFor(catalog, plan.championId);
-  const keystone = runeIcon(catalog, plan.keystone);
   return <span className="build-compact" aria-label="Compact build suggestions">
-    <span className="overlay-card-title">Build Suggestions<small>{modeLabels[mode]}</small></span>
     <span className="build-compact-head"><Asset image={champion?.portrait} label={champion?.name ?? plan.championId} />
-      <span><strong>{champion?.name ?? plan.championId} · {plan.role}</strong><small>{plan.name} · {plan.priority.join(" > ")}</small></span>
+      <span className="build-compact-name"><strong>{champion?.name ?? plan.championId} · {plan.role}</strong><small>{plan.name}</small></span>
+      <span className="build-compact-mode">{modeLabels[mode]}</span>
     </span>
-    <span className="build-inline-assets"><Asset image={keystone?.image} label={keystone?.name ?? "Keystone"} />{plan.core.map((id, index) => <Item id={id} key={`${id}-${index}`} />)}</span>
+    <span className="build-compact-groups">
+      <span className="build-compact-group" role="group" aria-label="Runes"><span className="build-compact-label">Runes</span>
+        <span className="build-inline-assets">{[plan.keystone, ...plan.secondary].map((id) => {
+          const rune = runeIcon(catalog, id);
+          return <Asset image={rune?.image} label={rune?.name ?? "Rune"} className="build-keystone-icon" key={id} />;
+        })}</span>
+      </span>
+      <span className="build-compact-group" role="group" aria-label="Ability order"><span className="build-compact-label">Ability order</span>
+        <AbilitySequence champion={champion} priority={plan.priority} />
+      </span>
+      <span className="build-compact-group" role="group" aria-label="Core items"><span className="build-compact-label">Core items</span><CoreItems items={plan.core} /></span>
+    </span>
   </span>;
 }

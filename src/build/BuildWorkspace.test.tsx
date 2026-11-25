@@ -24,7 +24,12 @@ describe("build workspace", () => {
   it("renders official champion, rune and item art with all 18 ability levels and no invented ranked rates", () => {
     const { container } = render(<BuildWorkspace initial="Suggestions" mode="standby" context={null} onPreview={vi.fn()} />);
     expect(container.querySelector(".build-grid")?.children).toHaveLength(3);
-    expect(screen.getByRole("img", { name: "Ahri" }).getAttribute("src")).toContain("/ddragon/champion/Ahri.png");
+    expect(within(screen.getByRole("banner")).getByRole("img", { name: "Ahri" }).getAttribute("src")).toContain("/ddragon/champion/Ahri.png");
+    const toolbar = within(screen.getByRole("banner"));
+    expect(toolbar.getByRole("button", { name: "Suggestions" }).getAttribute("aria-pressed")).toBe("true");
+    expect(toolbar.getByRole("combobox", { name: "Queue" }).textContent).toBe("Ranked Solo");
+    expect(toolbar.getByRole("combobox", { name: "vs Matchup" }).firstElementChild?.textContent).toBe("No matchup");
+    expect(toolbar.getByText(`Patch ${bundledCatalog.patch}`)).toBeTruthy();
     const runeBoard = screen.getByRole("region", { name: "Rune setup" });
     expect(within(runeBoard).getAllByRole("group", { name: /rune row/ })).toHaveLength(6);
     expect(within(runeBoard).getAllByRole("group", { name: /stat shards/ })).toHaveLength(3);
@@ -35,6 +40,7 @@ describe("build workspace", () => {
     expect(within(matrix).getByRole("img", { name: "Spirit Rush" }).getAttribute("src")).toContain("/ddragon/spell/AhriR.png");
     expect(within(matrix).getAllByRole("columnheader")).toHaveLength(19);
     expect(matrix.querySelectorAll("[data-assigned]")).toHaveLength(18);
+    expect(matrix.closest(".build-ability-layout")?.firstElementChild?.getAttribute("aria-label")).toBe("Ability priority");
     expect(within(matrix).getByRole("cell", { name: "R at level 16" })).toBeTruthy();
     expect(screen.getByText("Ranked percentages unavailable")).toBeTruthy();
     expect(screen.queryByText("52.4%")).toBeNull();
@@ -70,12 +76,28 @@ describe("build workspace", () => {
     expect(screen.getByRole("button", { name: "Dark Harvest" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("renders the compact overlay plan with portrait, keystone and three core items", () => {
+  it("renders reference rows with a known matchup and marks unavailable provenance", () => {
+    render(<BuildWorkspace initial="Builds" mode="liveClient"
+      context={{ championId: "Ahri", role: "Mid", matchupId: "Syndra" }} onPreview={vi.fn()} />);
+    const references = within(screen.getByRole("list", { name: "Reference builds" }));
+    const row = within(references.getByRole("button", { name: /Pro style/ }));
+    expect(row.getByRole("img", { name: "Syndra" })).toBeTruthy();
+    expect(row.getByText("VS")).toBeTruthy();
+    expect(row.getByTitle("Region unavailable")).toBeTruthy();
+    expect(row.getByTitle("Timestamp unavailable")).toBeTruthy();
+    expect(row.getAllByRole("img")).toHaveLength(6);
+  });
+
+  it("renders separate rune, ability and item groups in the compact overlay", () => {
     const champion = championFor(bundledCatalog, "Ahri")!;
     const template = referenceTemplates(bundledCatalog, champion, "Mid")[0];
     render(<BuildCompact plan={buildPreview(champion.id, "Mid", template.name, template.kit)} mode="liveClient" />);
     expect(screen.getByText("LIVE CLIENT")).toBeTruthy();
     expect(screen.getByText("Ahri · Mid")).toBeTruthy();
-    expect(screen.getAllByRole("img")).toHaveLength(5);
+    expect(within(screen.getByRole("group", { name: "Runes" })).getAllByRole("img")).toHaveLength(3);
+    const abilityOrder = within(screen.getByRole("group", { name: "Ability order" }));
+    expect(abilityOrder.getByRole("img", { name: "Orb of Deception" })).toBeTruthy();
+    expect(abilityOrder.getAllByRole("img")).toHaveLength(3);
+    expect(within(screen.getByRole("group", { name: "Core items" })).getAllByRole("img")).toHaveLength(3);
   });
 });

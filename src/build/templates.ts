@@ -162,5 +162,5 @@ export function referenceTemplates(catalog: Catalog, champion: CatalogChampion, 
 }
 
 export function buildPreview(championId: string, role: Role, name: string, kit: BuildKit): BuildPreview {
-  return { championId, role, name, keystone: kit.primary[0], core: kit.completed.slice(0, 3), priority: kit.priority };
+  return { championId, role, name, keystone: kit.primary[0], secondary: kit.secondary.filter((id): id is number => id !== null), core: kit.completed.slice(0, 3), priority: kit.priority };
 }
