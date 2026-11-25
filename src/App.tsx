@@ -5,7 +5,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { backend, desktop, errorMessage } from "./backend";
 import { clientTitle, draftFromClient, idleActivity, modeLabels } from "./clientView";
-import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
 import { BuildWorkspace, DataDragonPatch } from "./build/BuildWorkspace";
 import { useCatalog } from "./build/catalog";
@@ -20,7 +19,7 @@ import { Studio } from "./Studio";
 import { alliedPicks, controlsFor, toOverlaySession } from "./simulation";
 import { roles } from "./types";
 import type { AppData, ChampionEntry, ClientStatus, DraftBoard, Mutate, ScenarioEntry, Simulation, Telemetry, WorkspaceMode } from "./types";
-import { elapsedSince, TelemetryPulse } from "./ui";
+import { elapsedSince, RiftSenseBrand, TelemetryPulse } from "./ui";
 
 const navigation = [
   { heading: "Workspace", items: [
@@ -281,10 +280,11 @@ export default function App() {
 
   const renderPage = () => {
     switch (page.route) {
-      case "draft": return <BuildWorkspace key="draft" initial="Suggestions" context={buildContext} mode={mode} onPreview={setSelectedBuild}
+      case "draft":
+      case "build": return <BuildWorkspace view={page.route === "build" ? "Builds" : "Suggestions"} context={buildContext} mode={mode}
+        onPreview={setSelectedBuild} onViewChange={(view) => { window.location.hash = view === "Builds" ? "build" : "draft"; }}
         board={<Draft simulation={simulation} activity={activity} mode={mode} champions={data?.champions ?? noChampions}
           ready={!!data} board={draftBoard} update={updateDraftBoard} />} />;
-      case "build": return <BuildWorkspace key="build" initial="Builds" context={buildContext} mode={mode} onPreview={setSelectedBuild} />;
       case "live": return <Live simulation={simulation} activity={activity} mode={mode} feedError={client.feedError} />;
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
       case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} activity={activity} mode={mode} build={overlayBuild} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
@@ -297,10 +297,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#dashboard" aria-label="RiftSense overview">
-          <span className="brand-mark"><img src={logo} alt="" width={34} height={34} /></span>
-          <span>Rift<span>Sense</span></span>
-        </a>
+        {!hasBuildToolbar && <RiftSenseBrand />}
         <nav aria-label="Main navigation">
           {navigation.map(({ heading, items }) => (
             <div className="nav-group" key={heading}>

@@ -1,6 +1,14 @@
 import { Activity, ArrowRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import logo from "./assets/logo-app.png";
 import type { Telemetry } from "./types";
+
+export function RiftSenseBrand({ className = "" }: { className?: string }) {
+  return <a className={`brand ${className}`} href="#dashboard" aria-label="RiftSense overview">
+    <span className="brand-mark"><img src={logo} alt="" width={34} height={34} /></span>
+    <span>Rift<span>Sense</span></span>
+  </a>;
+}
 
 export function PageTitle({
   title,

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { backend, desktop, errorMessage } from "../backend";
 import { modeLabels } from "../clientView";
 import { roles, type Role, type WorkspaceMode } from "../types";
+import { RiftSenseBrand } from "../ui";
 import { Asset, useAsset, useCatalog } from "./catalog";
 import { AbilityPlan, AbilitySequence, RuneBoard } from "./RuneBoard";
 import { Equipment, Item } from "./Equipment";
@@ -10,18 +11,21 @@ import { buildPreview, championFor, referenceTemplates, roleHint, runeIcon } fro
 import type { BuildContext, BuildKit, BuildPreview, CatalogChampion, Preset, PresetInput, Template } from "./types";
 import "./build.css";
 
-type Panel = "Suggestions" | "Builds" | "Draft board";
+type BuildView = "Suggestions" | "Builds";
+const views: BuildView[] = ["Suggestions", "Builds"];
 const filters = ["Best", "Win Rate", "Common"] as const;
 type Filter = typeof filters[number];
 const sampleWin = [52.4, 53.1, 50.6];
 const samplePick = [42.8, 18.2, 29.7];
 
-export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
-  initial: Panel; context: BuildContext | null; mode: WorkspaceMode; board?: ReactNode;
+export function BuildWorkspace({ view, context, mode, board, onPreview, onViewChange }: {
+  view: BuildView; context: BuildContext | null; mode: WorkspaceMode; board?: ReactNode;
   onPreview: (preview: BuildPreview) => void;
+  onViewChange: (view: BuildView) => void;
 }) {
   const { catalog } = useCatalog();
-  const [panel, setPanel] = useState(initial);
+  const [draftBoardView, setDraftBoardView] = useState<BuildView | null>(null);
+  const showingDraftBoard = Boolean(board) && draftBoardView === view;
   const [championId, setChampion] = useState(context?.championId ?? "Ahri");
   const [role, setRole] = useState<Role>(context?.role ?? "Mid");
   const [matchupId, setMatchup] = useState(context?.matchupId ?? "");
@@ -51,16 +55,22 @@ export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
   return <div className="build-workspace" data-artwork={splash ? "splash" : "portrait"}
     style={artwork ? { "--champion-splash": `url("${artwork}")` } as React.CSSProperties : undefined}>
     <h1 className="sr-only">Suggestions &amp; Builds</h1>
-    <header className="build-toolbar">
-      <div className="build-tabs" aria-label="Build views">
-        {(["Suggestions", "Builds"] as const).map((tab) => <button key={tab} aria-pressed={panel === tab} onClick={() => setPanel(tab)}>
-          {tab === "Suggestions" ? <Swords size={15} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}{tab}</button>)}
-        {board && <button className="build-board-tab" aria-label="Draft board" title="Draft board" aria-pressed={panel === "Draft board"}
-          onClick={() => setPanel("Draft board")}><Crosshair size={16} aria-hidden="true" /></button>}
+    <header className="build-toolbar" aria-label="RiftSense build workspace">
+      <div className="build-toolbar-leading">
+        <RiftSenseBrand className="build-brand" />
+        <nav className="build-tabs" aria-label="Build views">
+          {views.map((tab) => <button type="button" key={tab} aria-pressed={!showingDraftBoard && view === tab} onClick={() => {
+            setDraftBoardView(null);
+            onViewChange(tab);
+          }}>
+            {tab === "Suggestions" ? <Swords size={15} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}{tab}</button>)}
+          {board && <button type="button" className="build-board-tab" aria-label="Draft board" title="Draft board" aria-pressed={showingDraftBoard}
+            onClick={() => setDraftBoardView(view)}><Crosshair size={16} aria-hidden="true" /></button>}
+        </nav>
       </div>
       <div className="build-controls" aria-label="Build context">
         <span className="build-mode"><i data-live={mode !== "standby"} aria-hidden="true" />{modeLabels[mode]}</span>
-        {panel !== "Draft board" && <>
+        {!showingDraftBoard && <>
           <select aria-label="Queue" defaultValue="Ranked Solo"><option>Ranked Solo</option></select>
           <label className="build-icon-select"><Asset image={champion.portrait} label={champion.name} />
             <select aria-label="Champion" value={champion.id} onChange={(event) => switchChampion(event.target.value)}>
@@ -77,8 +87,11 @@ export function BuildWorkspace({ initial, context, mode, board, onPreview }: {
         <DataDragonPatch />
       </div>
     </header>
-    {panel === "Draft board" ? board : <BuildPlan key={`${champion.id}/${role}`} champion={champion} matchup={matchup} role={role}
-      synthetic={mode === "testLab"} editing={panel === "Builds"} onPreview={onPreview} />}
+    {showingDraftBoard && board}
+    <div className="build-plan" hidden={showingDraftBoard}>
+      <BuildPlan key={`${champion.id}/${role}`} champion={champion} matchup={matchup} role={role}
+        synthetic={mode === "testLab"} editing={view === "Builds"} onPreview={onPreview} />
+    </div>
   </div>;
 }
 

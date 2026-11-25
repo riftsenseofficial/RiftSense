@@ -22,10 +22,15 @@ afterEach(() => {
 
 describe("build workspace", () => {
   it("renders official champion, rune and item art with all 18 ability levels and no invented ranked rates", () => {
-    const { container } = render(<BuildWorkspace initial="Suggestions" mode="standby" context={null} onPreview={vi.fn()} />);
+    const { container } = render(<BuildWorkspace onViewChange={vi.fn()} view="Suggestions" mode="standby" context={null} onPreview={vi.fn()} />);
     expect(container.querySelector(".build-grid")?.children).toHaveLength(3);
     expect(within(screen.getByRole("banner")).getByRole("img", { name: "Ahri" }).getAttribute("src")).toContain("/ddragon/champion/Ahri.png");
     const toolbar = within(screen.getByRole("banner"));
+    const brand = toolbar.getByRole("link", { name: "RiftSense overview" });
+    const logo = brand.querySelector("img");
+    expect(logo?.getAttribute("src")).toContain("logo-app.png");
+    expect(logo?.getAttribute("width")).toBe(logo?.getAttribute("height"));
+    expect(brand.compareDocumentPosition(toolbar.getByRole("navigation", { name: "Build views" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.getByRole("button", { name: "Suggestions" }).getAttribute("aria-pressed")).toBe("true");
     expect(toolbar.getByRole("combobox", { name: "Queue" }).textContent).toBe("Ranked Solo");
     expect(toolbar.getByRole("combobox", { name: "vs Matchup" }).firstElementChild?.textContent).toBe("No matchup");
@@ -48,8 +53,8 @@ describe("build workspace", () => {
 
   it("synchronizes champion, role and known matchup and scopes sample metrics to Test Lab", async () => {
     const onPreview = vi.fn();
-    const task = render(<BuildWorkspace initial="Suggestions" mode="standby" context={null} onPreview={onPreview} />);
-    task.rerender(<BuildWorkspace initial="Suggestions" mode="testLab" context={{ championId: "Jinx", role: "ADC", matchupId: "Caitlyn" }} onPreview={onPreview} />);
+    const task = render(<BuildWorkspace onViewChange={vi.fn()} view="Suggestions" mode="standby" context={null} onPreview={onPreview} />);
+    task.rerender(<BuildWorkspace onViewChange={vi.fn()} view="Suggestions" mode="testLab" context={{ championId: "Jinx", role: "ADC", matchupId: "Caitlyn" }} onPreview={onPreview} />);
     await waitFor(() => expect((screen.getByRole("combobox", { name: "Champion" }) as HTMLSelectElement).value).toBe("Jinx"));
     expect((screen.getByRole("combobox", { name: "Build role" }) as HTMLSelectElement).value).toBe("ADC");
     expect((screen.getByRole("combobox", { name: "vs Matchup" }) as HTMLSelectElement).value).toBe("Caitlyn");
@@ -58,12 +63,28 @@ describe("build workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Win Rate" }));
     const buttons = task.container.querySelectorAll(".build-preset");
     expect(buttons[0].textContent).toContain("53.1%");
-    task.rerender(<BuildWorkspace initial="Suggestions" mode="liveClient" context={{ championId: "Jinx", role: "ADC", matchupId: "Caitlyn" }} onPreview={onPreview} />);
+    task.rerender(<BuildWorkspace onViewChange={vi.fn()} view="Suggestions" mode="liveClient" context={{ championId: "Jinx", role: "ADC", matchupId: "Caitlyn" }} onPreview={onPreview} />);
     expect(screen.queryByText("53.1%")).toBeNull();
   });
 
+  it("keeps the matchup and edited rune while switching between Suggestions and Builds", () => {
+    const props = { mode: "standby" as const, context: null, onPreview: vi.fn(), onViewChange: vi.fn() };
+    const task = render(<BuildWorkspace {...props} view="Suggestions" />);
+    fireEvent.change(screen.getByRole("combobox", { name: "vs Matchup" }), { target: { value: "Syndra" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dark Harvest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+    expect(props.onViewChange).toHaveBeenCalledWith("Builds");
+
+    task.rerender(<BuildWorkspace {...props} view="Builds" />);
+    expect(screen.getByRole("button", { name: "Builds" }).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("combobox", { name: "vs Matchup" }) as HTMLSelectElement).value).toBe("Syndra");
+    expect(screen.getByRole("button", { name: "Dark Harvest" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Add item to Build Order" })).toBeTruthy();
+    expect(task.container.querySelector(".build-grid")?.children).toHaveLength(3);
+  });
+
   it("saves a locally edited preset and reopens the saved rune", async () => {
-    render(<BuildWorkspace initial="Builds" mode="standby" context={null} onPreview={vi.fn()} />);
+    render(<BuildWorkspace onViewChange={vi.fn()} view="Builds" mode="standby" context={null} onPreview={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Dark Harvest" }));
     fireEvent.click(screen.getByRole("button", { name: "Save preset" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Preset name" }), { target: { value: "My Ahri setup" } });
@@ -77,7 +98,7 @@ describe("build workspace", () => {
   });
 
   it("renders reference rows with a known matchup and marks unavailable provenance", () => {
-    render(<BuildWorkspace initial="Builds" mode="liveClient"
+    render(<BuildWorkspace onViewChange={vi.fn()} view="Builds" mode="liveClient"
       context={{ championId: "Ahri", role: "Mid", matchupId: "Syndra" }} onPreview={vi.fn()} />);
     const references = within(screen.getByRole("list", { name: "Reference builds" }));
     const row = within(references.getByRole("button", { name: /Pro style/ }));

@@ -1,5 +1,5 @@
 .build-workspace {
-  --build-line: #1e3256;
+  --build-line: var(--color-edge);
   --build-muted: #a2b5d4;
   position: relative;
   isolation: isolate;
@@ -26,6 +26,7 @@
 }
 .build-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -33,11 +34,28 @@
   min-height: 57px;
   border: 1px solid #28436a;
   border-radius: 9px;
-  background: linear-gradient(100deg, #0d1526 24%, #131e36ba);
+  background: linear-gradient(100deg, var(--color-card) 24%, #131e36ba);
 }
+.build-toolbar-leading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px 12px;
+}
+.build-toolbar .build-brand {
+  flex: none;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  font-size: 17px;
+  letter-spacing: -.5px;
+}
+.build-brand .brand-mark { width:34px; height:34px; border-radius:8px }
+.build-brand .brand-mark img { width:30px; height:30px }
 .build-tabs,.build-controls { display:flex; align-items:center; gap:6px; min-width:0 }
-.build-tabs { flex:none }
-.build-controls { justify-content:flex-end }
+.build-tabs { flex-wrap:wrap }
+.build-controls { flex-wrap:wrap; justify-content:flex-end; margin-inline-start:auto }
 .build-tabs button,.build-filters button {
   display:inline-flex;
   align-items:center;
@@ -54,10 +72,10 @@
 }
 .build-tabs button:hover,.build-filters button:hover,.build-filter-action:hover { background:#172c51; color:#e6f0ff }
 .build-tabs button[aria-pressed="true"],.build-filters button[aria-pressed="true"] {
-  border-color:#3866aa;
+  border-color:var(--color-electric);
   background:#173663;
   color:#ecf5ff;
-  box-shadow:inset 0 -2px #38bdf8;
+  box-shadow:inset 0 -2px var(--color-signal);
 }
 .build-tabs button svg,.build-card-heading svg { color:#7dccff; flex:none }
 .build-tabs .build-board-tab { margin-left:3px; border-color:#243c60 }
@@ -130,10 +148,11 @@
 }
 .build-asset-missing { border:1px solid #284372; color:#a2badf; font-size:10px; font-weight:700 }
 .build-grid { display:grid; grid-template-columns:minmax(235px,.97fr) minmax(375px,1.65fr) minmax(187px,.86fr); gap:10px; align-items:start }
+.build-plan:not([hidden]) { display:grid; gap:9px; min-width:0 }
 .build-grid,.build-stack,.build-card { min-width:0 }
 .build-stack { display:grid; gap:9px; align-content:start }
 .build-card { overflow:hidden; border:1px solid var(--build-line); border-radius:8px; background:#0d1526f5 }
-.build-card-heading { display:flex; align-items:center; gap:7px; padding:8px 10px; min-height:39px; border-bottom:1px solid #203352 }
+.build-card-heading { display:flex; align-items:center; gap:7px; padding:8px 10px; min-height:39px; border-bottom:1px solid var(--build-line); background:#0b1428 }
 .build-card-heading h2 { color:#edf4ff; font-size:13px; font-weight:730 }
 .build-card-meta { color:var(--build-muted); font-size:10px; white-space:nowrap }
 .build-card-heading .build-card-meta { margin-left:auto }
@@ -157,7 +176,12 @@
   text-align:left;
 }
 .build-preset:hover,.build-preset[aria-pressed="true"] { border-color:#3d6eb1; background:#172c51 }
-.build-preset[aria-pressed="true"] { box-shadow:inset 2px 0 #38bdf8 }
+.build-preset[aria-pressed="true"] {
+  border-color:var(--color-electric);
+  background:linear-gradient(95deg, #1b386a, #132642);
+  box-shadow:inset 3px 0 var(--color-signal);
+}
+.build-preset[aria-pressed="true"] .build-keystone-icon { border-color:var(--color-signal) }
 .build-keystone-icon { border:1px solid #41739c; border-radius:50%; padding:2px }
 .build-preset-name,.build-list-name { display:grid; flex:1; min-width:0; gap:1px }
 .build-preset-name strong,.build-list-name strong,.build-compact-name strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:720 }
@@ -279,15 +303,14 @@
 }
 
 @media(max-width:1120px) {
-  .build-toolbar { flex-wrap:wrap; row-gap:7px }
+  .build-toolbar { row-gap:7px }
   .build-grid { grid-template-columns:minmax(220px,.97fr) minmax(335px,1.55fr) minmax(180px,.9fr) }
 }
 @media(max-width:1010px) {
   .build-grid { grid-template-columns:minmax(205px,.85fr) minmax(305px,1.25fr) }
   .build-grid > .build-stack:last-child { grid-column:1/-1; grid-template-columns:1fr 1fr; align-items:start }
-  .build-controls { flex-wrap:wrap; margin-left:auto }
 }
 @media(max-width:710px) {
   .build-grid,.build-grid > .build-stack:last-child { grid-template-columns:1fr }
-  .build-controls { flex-wrap:wrap; justify-content:flex-start; margin-left:0 }
+  .build-controls { justify-content:flex-start; margin-inline-start:0 }
 }
