@@ -1,0 +1,349 @@
+use chrono::{DateTime, SecondsFormat, Utc};
+use rusqlite::{params, Connection, Row, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use std::{path::Path, sync::Mutex, time::Duration};
+
+const MIGRATIONS: [&str; 2] = [
+    include_str!("../migrations/001_schema.sql"),
+    include_str!("../migrations/002_seed.sql"),
+];
+
+pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    pub telemetry_enabled: bool,
+    pub overlay_preview_enabled: bool,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct OverlayWidget {
+    pub id: String,
+    pub label: String,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub visible: bool,
+    pub opacity: f64,
+    pub locked: bool,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Champion {
+    pub role: String,
+    pub champion: String,
+    pub tier: String,
+    pub preference: String,
+    pub notes: String,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ChampionEntry {
+    pub id: i64,
+    #[serde(flatten)]
+    pub champion: Champion,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScenarioData {
+    pub focus: String,
+    pub elapsed_seconds: u32,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Scenario {
+    pub name: String,
+    pub kind: String,
+    pub description: String,
+    pub data: ScenarioData,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ScenarioEntry {
+    pub id: i64,
+    #[serde(flatten)]
+    pub scenario: Scenario,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+    pub started_at: DateTime<Utc>,
+    pub duration_seconds: u32,
+    pub summary: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppData {
+    pub settings: AppSettings,
+    pub widgets: Vec<OverlayWidget>,
+    pub champions: Vec<ChampionEntry>,
+    pub scenarios: Vec<ScenarioEntry>,
+    pub sessions: Vec<Session>,
+}
+
+pub struct Database {
+    connection: Connection,
+}
+
+pub struct DbState(pub Mutex<Database>);
+
+impl Database {
+    pub fn open(path: impl AsRef<Path>) -> DataResult<Self> {
+        Self::initialize(Connection::open(path)?)
+    }
+
+    fn initialize(mut connection: Connection) -> DataResult<Self> {
+        connection.busy_timeout(Duration::from_secs(3))?;
+        migrate(&mut connection)?;
+        Ok(Self { connection })
+    }
+
+    pub fn read(&self) -> DataResult<AppData> {
+        let tx = self.connection.unchecked_transaction()?;
+        let data = AppData {
+            settings: tx.query_row(
+                "SELECT telemetry_enabled, overlay_preview_enabled FROM app_settings WHERE id = 1",
+                [],
+                |row| {
+                    Ok(AppSettings {
+                        telemetry_enabled: row.get(0)?,
+                        overlay_preview_enabled: row.get(1)?,
+                    })
+                },
+            )?,
+            widgets: list(
+                &tx,
+                "SELECT id, label, x, y, width, height, visible, opacity, locked
+                 FROM overlay_widgets ORDER BY rowid",
+                |row| {
+                    Ok(OverlayWidget {
+                        id: row.get(0)?,
+                        label: row.get(1)?,
+                        x: row.get(2)?,
+                        y: row.get(3)?,
+                        width: row.get(4)?,
+                        height: row.get(5)?,
+                        visible: row.get(6)?,
+                        opacity: row.get(7)?,
+                        locked: row.get(8)?,
+                    })
+                },
+            )?,
+            champions: list(
+                &tx,
+                "SELECT id, role, champion, tier, preference, notes FROM champion_pool
+                 ORDER BY CASE role WHEN 'Top' THEN 1 WHEN 'Jungle' THEN 2 WHEN 'Mid' THEN 3
+                                    WHEN 'Bot' THEN 4 ELSE 5 END, champion COLLATE NOCASE",
+                |row| {
+                    Ok(ChampionEntry {
+                        id: row.get(0)?,
+                        champion: Champion {
+                            role: row.get(1)?,
+                            champion: row.get(2)?,
+                            tier: row.get(3)?,
+                            preference: row.get(4)?,
+                            notes: row.get(5)?,
+                        },
+                    })
+                },
+            )?,
+            scenarios: list(
+                &tx,
+                "SELECT id, name, kind, description, data FROM test_scenarios ORDER BY id",
+                |row| {
+                    let json: String = row.get(4)?;
+                    let data = serde_json::from_str(&json).map_err(|error| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            4,
+                            rusqlite::types::Type::Text,
+                            Box::new(error),
+                        )
+                    })?;
+                    Ok(ScenarioEntry {
+                        id: row.get(0)?,
+                        scenario: Scenario {
+                            name: row.get(1)?,
+                            kind: row.get(2)?,
+                            description: row.get(3)?,
+                            data,
+                        },
+                    })
+                },
+            )?,
+            sessions: list(
+                &tx,
+                "SELECT id, kind, label, started_at, duration_seconds, summary FROM session_history
+                 ORDER BY started_at DESC, id DESC",
+                |row| {
+                    let timestamp: String = row.get(3)?;
+                    let started_at = DateTime::parse_from_rfc3339(&timestamp).map_err(|error| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            3,
+                            rusqlite::types::Type::Text,
+                            Box::new(error),
+                        )
+                    })?;
+                    Ok(Session {
+                        id: row.get(0)?,
+                        kind: row.get(1)?,
+                        label: row.get(2)?,
+                        started_at: started_at.with_timezone(&Utc),
+                        duration_seconds: row.get(4)?,
+                        summary: row.get(5)?,
+                    })
+                },
+            )?,
+        };
+        tx.commit()?;
+        Ok(data)
+    }
+
+    pub fn save_settings(&self, settings: AppSettings) -> DataResult<()> {
+        let changed = self.connection.execute(
+            "UPDATE app_settings SET telemetry_enabled = ?1, overlay_preview_enabled = ?2 WHERE id = 1",
+            params![settings.telemetry_enabled, settings.overlay_preview_enabled],
+        )?;
+        require_row(changed, "Application settings")
+    }
+
+    pub fn save_widget(&self, widget: OverlayWidget) -> DataResult<()> {
+        let changed = self.connection.execute(
+            "UPDATE overlay_widgets SET x = ?1, y = ?2, width = ?3, height = ?4,
+             visible = ?5, opacity = ?6, locked = ?7 WHERE id = ?8
+             AND (locked = 0 OR (x = ?1 AND y = ?2 AND width = ?3 AND height = ?4))",
+            params![
+                widget.x,
+                widget.y,
+                widget.width,
+                widget.height,
+                widget.visible,
+                widget.opacity,
+                widget.locked,
+                widget.id
+            ],
+        )?;
+        require_row(changed, "Editable overlay widget")
+    }
+
+    pub fn save_champion(&self, id: Option<i64>, entry: Champion) -> DataResult<i64> {
+        let sql = match id {
+            Some(_) => "UPDATE champion_pool SET role = ?1, champion = ?2, tier = ?3, preference = ?4, notes = ?5 WHERE id = ?6",
+            None => "INSERT INTO champion_pool (role, champion, tier, preference, notes, id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        };
+        let changed = self.connection.execute(
+            sql,
+            params![
+                entry.role,
+                entry.champion.trim(),
+                entry.tier,
+                entry.preference,
+                entry.notes.trim(),
+                id
+            ],
+        )?;
+        require_row(changed, "Champion")?;
+        Ok(id.unwrap_or_else(|| self.connection.last_insert_rowid()))
+    }
+
+    pub fn delete_champion(&self, id: i64) -> DataResult<()> {
+        let changed = self
+            .connection
+            .execute("DELETE FROM champion_pool WHERE id = ?1", [id])?;
+        require_row(changed, "Champion")
+    }
+
+    pub fn save_scenario(&self, id: Option<i64>, scenario: Scenario) -> DataResult<i64> {
+        let focus_length = scenario.data.focus.trim().chars().count();
+        if !(1..=100).contains(&focus_length) || scenario.data.elapsed_seconds > 7200 {
+            return Err(
+                "Enter a focus of 1–100 characters and a start time of at most 7,200 seconds."
+                    .into(),
+            );
+        }
+        let data = serde_json::to_string(&scenario.data)?;
+        let sql = match id {
+            Some(_) => "UPDATE test_scenarios SET name = ?1, kind = ?2, description = ?3, data = ?4 WHERE id = ?5",
+            None => "INSERT INTO test_scenarios (name, kind, description, data, id) VALUES (?1, ?2, ?3, ?4, ?5)",
+        };
+        let changed = self.connection.execute(
+            sql,
+            params![
+                scenario.name.trim(),
+                scenario.kind,
+                scenario.description.trim(),
+                data,
+                id
+            ],
+        )?;
+        require_row(changed, "Test scenario")?;
+        Ok(id.unwrap_or_else(|| self.connection.last_insert_rowid()))
+    }
+
+    pub fn delete_scenario(&self, id: i64) -> DataResult<()> {
+        let changed = self
+            .connection
+            .execute("DELETE FROM test_scenarios WHERE id = ?1", [id])?;
+        require_row(changed, "Test scenario")
+    }
+
+    pub fn record_simulation(
+        &self,
+        started_at: DateTime<Utc>,
+        label: String,
+        duration_seconds: u32,
+    ) -> DataResult<()> {
+        let timestamp = started_at.to_rfc3339_opts(SecondsFormat::Millis, true);
+        let id = format!("simulation-{timestamp}");
+        self.connection.execute(
+            "INSERT INTO session_history (id, kind, label, started_at, duration_seconds, summary)
+             VALUES (?1, 'Simulation', ?2, ?3, ?4, 'Completed in Test Lab.')
+             ON CONFLICT (id) DO NOTHING",
+            params![id, label.trim(), timestamp, duration_seconds],
+        )?;
+        Ok(())
+    }
+}
+
+fn list<T>(
+    connection: &Connection,
+    sql: &str,
+    mapper: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
+) -> DataResult<Vec<T>> {
+    let mut statement = connection.prepare(sql)?;
+    let rows = statement.query_map([], mapper)?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+fn require_row(changed: usize, entity: &str) -> DataResult<()> {
+    if changed == 0 {
+        return Err(format!("{entity} was not found or could not be updated.").into());
+    }
+    Ok(())
+}
+
+fn migrate(connection: &mut Connection) -> DataResult<()> {
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version: usize = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if version > MIGRATIONS.len() {
+        return Err(
+            format!("Database version {version} requires a newer release of RiftSense.").into(),
+        );
+    }
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(version) {
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", index + 1)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

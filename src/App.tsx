@@ -1,0 +1,184 @@
+import {
+  AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid,
+  Radio, Settings2, Swords, UsersRound, X, Zap,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { backend, desktop, errorMessage } from "./backend";
+import { Dashboard } from "./Dashboard";
+import { Lab } from "./Lab";
+import { Pool } from "./Pool";
+import { Draft, Live } from "./SessionPages";
+import { Settings } from "./Settings";
+import { Studio } from "./Studio";
+import type { AppData, ChampionEntry, Mutate, ScenarioEntry, Simulation, Telemetry } from "./types";
+import { elapsedSince, TelemetryPanel } from "./ui";
+
+const navigation = [
+  { heading: "Workspace", items: [
+    { route: "dashboard", label: "Overview", icon: LayoutGrid },
+    { route: "draft", label: "Draft Desk", icon: Swords },
+    { route: "live", label: "Live View", icon: Radio },
+    { route: "pool", label: "Champion Pool", icon: UsersRound },
+  ] },
+  { heading: "Tools", items: [
+    { route: "studio", label: "Overlay Studio", icon: Layers3 },
+    { route: "lab", label: "Test Lab", icon: FlaskConical },
+    { route: "settings", label: "Settings", icon: Settings2 },
+  ] },
+] as const;
+
+const pages = navigation.flatMap((section) => [...section.items]);
+const pageFromHash = () => pages.find((page) => `#${page.route}` === window.location.hash) ?? pages[0];
+const noChampions: ChampionEntry[] = [];
+
+export default function App() {
+  const [page, setPage] = useState(pageFromHash);
+  const [data, setData] = useState<AppData | null>(null);
+  const [loading, setLoading] = useState(desktop);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const [simulation, setSimulation] = useState<Simulation | null>(null);
+  const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
+  const [telemetryError, setTelemetryError] = useState(false);
+  const monitorEnabled = data?.settings.telemetryEnabled === true;
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      setData(await backend.read());
+    } catch (error) {
+      setLoadError(errorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const navigate = () => {
+      const next = pageFromHash();
+      if (window.location.hash !== `#${next.route}`) window.history.replaceState(null, "", `#${next.route}`);
+      setPage(next);
+      setWriteError(null);
+      document.querySelector("main")?.scrollTo(0, 0);
+    };
+    navigate();
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+
+  useEffect(() => {
+    if (desktop) void reload();
+  }, [reload]);
+
+  useEffect(() => {
+    if (!monitorEnabled) {
+      setTelemetry(null);
+      setTelemetryError(false);
+      return;
+    }
+    let active = true;
+    let timer: number | undefined;
+    const sample = async () => {
+      try {
+        const reading = await backend.telemetry();
+        if (active) {
+          setTelemetry(reading);
+          setTelemetryError(false);
+        }
+      } catch {
+        if (active) setTelemetryError(true);
+      } finally {
+        if (active) timer = window.setTimeout(sample, 2000);
+      }
+    };
+    void sample();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [monitorEnabled]);
+
+  const mutate: Mutate = async (action) => {
+    if (writing.current) return false;
+    writing.current = true;
+    setBusy(true);
+    setWriteError(null);
+    try {
+      await action();
+      await reload();
+      return true;
+    } catch (error) {
+      setWriteError(errorMessage(error));
+      return false;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  };
+
+  const start = (scenario: ScenarioEntry) => {
+    setSimulation((active) => active ?? { scenario, startedAt: new Date().toISOString() });
+  };
+
+  const stop = async () => {
+    if (simulation && await mutate(() => backend.recordSimulation(simulation, elapsedSince(simulation.startedAt)))) {
+      setSimulation(null);
+    }
+  };
+
+  const renderPage = () => {
+    switch (page.route) {
+      case "draft": return <Draft simulation={simulation} champions={data?.champions ?? noChampions} />;
+      case "live": return <Live simulation={simulation} />;
+      case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
+      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} />;
+      case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} />;
+      case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
+      case "dashboard": return <Dashboard data={data} simulation={simulation} />;
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#dashboard" aria-label="RiftSense overview">
+          <span className="brand-mark"><Zap size={22} fill="currentColor" aria-hidden="true" /></span>
+          <span>Rift<span>Sense</span><small>Desktop workspace</small></span>
+        </a>
+        <nav aria-label="Main navigation">
+          {navigation.map(({ heading, items }) => (
+            <div className="nav-group" key={heading}>
+              <p>{heading}</p>
+              {items.map(({ route, label, icon: Icon }) => (
+                <a key={route} href={`#${route}`} aria-current={page.route === route ? "page" : undefined}>
+                  <Icon size={17} aria-hidden="true" /><span>{label}</span>
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <TelemetryPanel enabled={monitorEnabled} reading={telemetry} failure={telemetryError} />
+      </aside>
+      <header className="topbar">
+        <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{page.label}</strong></div>
+        <div className="topbar-status">
+          {simulation && <a className="status-pill status-pill-blue" href="#lab"><FlaskConical size={15} aria-hidden="true" /> Simulation active</a>}
+          <span className="status-pill"><span className="status-dot" /> Client offline</span>
+          <span className="topbar-db" title={data ? "Local SQLite database ready" : "Local SQLite database unavailable"}><Database size={15} aria-hidden="true" /> {data ? "Local data" : "Offline data"}</span>
+        </div>
+      </header>
+      <main className="workspace" id="main-content">
+        <div className="workspace-inner">
+          {!desktop && <div className="notice" role="status"><AlertCircle size={17} aria-hidden="true" /> Open the RiftSense desktop app to access local data.</div>}
+          {loading && !data && <div className="notice" role="status"><Database size={17} aria-hidden="true" /> Loading local workspace…</div>}
+          {loadError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not read local data. {loadError}</span><button className="button button-secondary" onClick={() => void reload()}>Retry</button></div>}
+          {writeError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not save changes. {writeError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setWriteError(null)}><X size={16} aria-hidden="true" /></button></div>}
+          {renderPage()}
+        </div>
+      </main>
+    </div>
+  );
+}

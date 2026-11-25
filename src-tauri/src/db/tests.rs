@@ -1,0 +1,234 @@
+use super::*;
+use std::{fs, time::SystemTime};
+
+fn database() -> Database {
+    Database::initialize(Connection::open_in_memory().unwrap()).unwrap()
+}
+
+#[test]
+fn seeds_all_five_tables() {
+    let db = database();
+    let data = db.read().unwrap();
+    assert!(data.settings.telemetry_enabled);
+    assert!(data.settings.overlay_preview_enabled);
+    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.champions.len(), 7);
+    assert_eq!(data.scenarios.len(), 3);
+    assert_eq!(data.scenarios[1].scenario.data.elapsed_seconds, 900);
+    assert_eq!(data.sessions.len(), 1);
+    assert_eq!(data.sessions[0].kind, "Demo");
+}
+
+#[test]
+fn rerunning_migrations_keeps_changes_and_does_not_restore_deleted_seeds() {
+    let mut db = database();
+    let data = db.read().unwrap();
+    db.save_settings(AppSettings {
+        telemetry_enabled: false,
+        overlay_preview_enabled: true,
+    })
+    .unwrap();
+    db.delete_champion(data.champions[0].id).unwrap();
+    db.delete_scenario(data.scenarios[0].id).unwrap();
+    migrate(&mut db.connection).unwrap();
+    migrate(&mut db.connection).unwrap();
+
+    let data = db.read().unwrap();
+    let version: usize = db
+        .connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, MIGRATIONS.len());
+    assert!(!data.settings.telemetry_enabled);
+    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.champions.len(), 6);
+    assert_eq!(data.scenarios.len(), 2);
+    assert_eq!(data.sessions.len(), 1);
+}
+
+#[test]
+fn upgrades_a_schema_only_database_without_overwriting_existing_settings() {
+    let connection = Connection::open_in_memory().unwrap();
+    connection.execute_batch(MIGRATIONS[0]).unwrap();
+    connection
+        .execute_batch("PRAGMA user_version = 1; INSERT INTO app_settings VALUES (1, 0, 0);")
+        .unwrap();
+    let db = Database::initialize(connection).unwrap();
+    let data = db.read().unwrap();
+    assert!(!data.settings.telemetry_enabled);
+    assert!(!data.settings.overlay_preview_enabled);
+    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.scenarios.len(), 3);
+}
+
+#[test]
+fn rejects_future_database_versions() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    connection.pragma_update(None, "user_version", 999).unwrap();
+    assert!(migrate(&mut connection)
+        .unwrap_err()
+        .to_string()
+        .contains("newer release"));
+}
+
+#[test]
+fn migrations_roll_back_a_partially_applied_schema() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    connection
+        .execute_batch("CREATE TABLE test_scenarios (id INTEGER);")
+        .unwrap();
+    assert!(migrate(&mut connection).is_err());
+
+    let version: i64 = connection
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    let tables: i64 = connection.query_row(
+        "SELECT count(*) FROM sqlite_schema WHERE name IN ('app_settings', 'overlay_widgets', 'champion_pool')",
+        [],
+        |row| row.get(0),
+    ).unwrap();
+    assert_eq!(version, 0);
+    assert_eq!(tables, 0);
+}
+
+#[test]
+fn persists_settings_and_widget_updates_and_enforces_layout_constraints() {
+    let timestamp = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "riftsense-{}-{timestamp}.sqlite3",
+        std::process::id()
+    ));
+    let db = Database::open(&path).unwrap();
+    let settings = AppSettings {
+        telemetry_enabled: false,
+        overlay_preview_enabled: false,
+    };
+    db.save_settings(AppSettings { ..settings }).unwrap();
+
+    let mut widget = db.read().unwrap().widgets.remove(0);
+    widget.x = 88;
+    widget.y = 144;
+    widget.width = 400;
+    widget.height = 120;
+    widget.visible = false;
+    widget.opacity = 0.4;
+    widget.locked = true;
+    db.save_widget(OverlayWidget {
+        id: widget.id.clone(),
+        label: widget.label.clone(),
+        ..widget
+    })
+    .unwrap();
+    drop(db);
+
+    let db = Database::open(&path).unwrap();
+    let snapshot = db.read().unwrap();
+    assert_eq!(snapshot.settings, settings);
+    assert_eq!(snapshot.widgets[0], widget);
+    let mut saved = snapshot.widgets.into_iter().next().unwrap();
+    saved.x = 100;
+    assert!(db.save_widget(saved).is_err());
+    let mut saved = db.read().unwrap().widgets.remove(1);
+    saved.width = 1280;
+    assert!(db.save_widget(saved).is_err());
+    drop(db);
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn champion_create_read_update_delete() {
+    let db = database();
+    let champion = || Champion {
+        role: "Mid".into(),
+        champion: "  Viktor  ".into(),
+        tier: "A".into(),
+        preference: "Pick".into(),
+        notes: "Control mage".into(),
+    };
+    let id = db.save_champion(None, champion()).unwrap();
+    assert!(db.save_champion(None, champion()).is_err());
+    let entry = db
+        .read()
+        .unwrap()
+        .champions
+        .into_iter()
+        .find(|entry| entry.id == id)
+        .unwrap();
+    assert_eq!(entry.champion.champion, "Viktor");
+
+    db.save_champion(
+        Some(id),
+        Champion {
+            preference: "Ban".into(),
+            ..champion()
+        },
+    )
+    .unwrap();
+    let entry = db
+        .read()
+        .unwrap()
+        .champions
+        .into_iter()
+        .find(|entry| entry.id == id)
+        .unwrap();
+    assert_eq!(entry.champion.preference, "Ban");
+    db.delete_champion(id).unwrap();
+    assert!(!db
+        .read()
+        .unwrap()
+        .champions
+        .iter()
+        .any(|entry| entry.id == id));
+}
+
+#[test]
+fn scenario_create_read_update_delete_and_session_recording() {
+    let db = database();
+    let scenario = || Scenario {
+        name: "First objective".into(),
+        kind: "Live".into(),
+        description: "Synthetic session".into(),
+        data: ScenarioData {
+            focus: "Review the phase".into(),
+            elapsed_seconds: 360,
+        },
+    };
+    let id = db.save_scenario(None, scenario()).unwrap();
+    let saved = db
+        .read()
+        .unwrap()
+        .scenarios
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap();
+    assert_eq!(saved.scenario, scenario());
+    db.save_scenario(
+        Some(id),
+        Scenario {
+            kind: "Draft".into(),
+            ..scenario()
+        },
+    )
+    .unwrap();
+    let saved = db
+        .read()
+        .unwrap()
+        .scenarios
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap();
+    assert_eq!(saved.scenario.kind, "Draft");
+
+    let started_at = "2026-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    db.record_simulation(started_at, saved.scenario.name.clone(), 42)
+        .unwrap();
+    db.record_simulation(started_at, saved.scenario.name, 99)
+        .unwrap();
+    db.delete_scenario(id).unwrap();
+    let data = db.read().unwrap();
+    assert!(!data.scenarios.iter().any(|item| item.id == id));
+    assert_eq!(data.sessions.len(), 2);
+    assert_eq!(data.sessions[0].kind, "Simulation");
+    assert_eq!(data.sessions[0].started_at, started_at);
+    assert_eq!(data.sessions[0].duration_seconds, 42);
+}
