@@ -4,7 +4,7 @@ import type {
   Champion,
   DraftBoard,
   DraftReview,
-  LiveMatch,
+  ClientStatus,
   OverlayFrame,
   OverlaySession,
   Scenario,
@@ -19,7 +19,7 @@ export const desktop = isTauri();
 export const backend = {
   read: () => invoke<AppData>("read_app_data"),
   reviewDraft: (board: DraftBoard) => invoke<DraftReview>("review_draft", { board }),
-  liveMatch: () => invoke<LiveMatch | null>("read_live_match"),
+  pollClient: () => invoke<ClientStatus>("poll_client"),
   readOverlay: () => invoke<OverlayFrame>("read_overlay"),
   publishOverlay: (revision: number, session: OverlaySession | null) => invoke<void>("publish_overlay", { revision, session }),
   toggleOverlay: () => invoke<boolean>("toggle_overlay"),

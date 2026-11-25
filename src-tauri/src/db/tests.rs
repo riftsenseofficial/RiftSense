@@ -351,3 +351,16 @@ fn scenario_controls_round_trip_and_old_presets_still_load() {
     invalid.data.controls.as_mut().unwrap().gold_diff = Some(100_001);
     assert!(db.save_scenario(Some(id), invalid).is_err());
 }
+
+#[test]
+fn completed_riot_game_is_logged_once_without_affecting_other_history() {
+    let db = database();
+    let started_at = "2026-04-01T01:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    assert!(db.record_match("riot-match-42", started_at, 1440).unwrap());
+    assert!(!db.record_match("riot-match-42", started_at, 1450).unwrap());
+    let history = db.read().unwrap().sessions;
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].kind, "Match");
+    assert_eq!(history[0].duration_seconds, 1440);
+    assert_eq!(history[1].kind, "Demo");
+}

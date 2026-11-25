@@ -9,7 +9,8 @@ import {
   Swords,
   UsersRound,
 } from "lucide-react";
-import type { AppData, Simulation } from "./types";
+import { clientTitle } from "./clientView";
+import type { AppData, ClientActivity, Simulation } from "./types";
 import { Empty, PageTitle, duration } from "./ui";
 
 const shortcuts = [
@@ -18,7 +19,8 @@ const shortcuts = [
   { to: "studio", title: "Overlay Studio", detail: "Configure your widget layout", icon: Layers3 },
 ];
 
-export function Dashboard({ data, simulation, live }: { data: AppData | null; simulation: Simulation | null; live: boolean }) {
+export function Dashboard({ data, simulation, activity }: { data: AppData | null; simulation: Simulation | null; activity: ClientActivity }) {
+  const live = activity.kind !== "idle";
   const metrics = [
     { label: "Champion pool", value: data?.champions.length, detail: "Saved role entries", icon: UsersRound, route: "pool" },
     { label: "Overlay widgets", value: data?.widgets.filter((widget) => widget.visible).length, detail: "Visible in Studio", icon: Layers3, route: "studio" },
@@ -39,10 +41,10 @@ export function Dashboard({ data, simulation, live }: { data: AppData | null; si
         </div>
         <div className="hero-content">
           <span className="hero-status"><span className={`status-dot ${simulation || live ? "status-dot-blue" : ""}`} />{simulation ? "Simulation running" : live ? "Riot feed active" : "Standing by"}</span>
-          <h2 id="session-hero-title">{simulation ? simulation.scenario.name : live ? "Match in progress" : "No active match"}</h2>
-          <p>{simulation ? simulation.scenario.data.focus : live ? "Review the team comparison and objectives reported by the client." : "Review your champion pool or run a simulated session while you wait."}</p>
+          <h2 id="session-hero-title">{simulation ? simulation.scenario.name : live ? clientTitle(activity) : "No active match"}</h2>
+          <p>{simulation ? simulation.scenario.data.focus : live ? activity.kind === "draft" ? "Review locked allied picks and plan your draft." : "Review the team comparison and objectives reported by the client." : "Review your champion pool or run a simulated session while you wait."}</p>
           <div className="flex flex-wrap gap-2.5">
-            {live && !simulation ? <a href="#live" className="button button-primary"><Radio size={16} aria-hidden="true" /> Open Live View <ArrowRight size={15} aria-hidden="true" /></a>
+            {live && !simulation ? <a href={activity.kind === "draft" ? "#draft" : "#live"} className="button button-primary"><Radio size={16} aria-hidden="true" />{activity.kind === "draft" ? "Open Draft Desk" : "Open Live View"}<ArrowRight size={15} aria-hidden="true" /></a>
               : <a href="#lab" className="button button-primary"><FlaskConical size={16} aria-hidden="true" />{simulation ? "Manage simulation" : "Open Test Lab"}<ArrowRight size={15} aria-hidden="true" /></a>}
             <a href="#draft" className="button button-secondary">Draft Desk</a>
           </div>
@@ -69,14 +71,14 @@ export function Dashboard({ data, simulation, live }: { data: AppData | null; si
                   <span className="icon-tile small"><Radio size={16} aria-hidden="true" /></span>
                   <div className="row-main">
                     <strong>{session.label}</strong>
-                    <span>{new Date(session.startedAt).toLocaleDateString(undefined, { dateStyle: "medium" })} · {duration(session.durationSeconds)}</span>
+                    <span>{new Date(session.startedAt).toLocaleDateString(undefined, { dateStyle: "medium" })} · {session.kind === "Match" && session.durationSeconds === 0 ? "Duration unavailable" : duration(session.durationSeconds)}</span>
                   </div>
                   <span className="tag">{session.kind}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty icon={CalendarDays} title="No saved sessions">Completed simulations appear here.</Empty>
+            <Empty icon={CalendarDays} title="No saved sessions">Completed matches and simulations appear here.</Empty>
           )}
         </section>
         <section className="panel">

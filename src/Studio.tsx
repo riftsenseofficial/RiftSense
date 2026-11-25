@@ -1,18 +1,21 @@
 import { Eye, EyeOff, Layers3, LockKeyhole, Monitor, UnlockKeyhole } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { backend } from "./backend";
+import { clientTitle, modeLabels } from "./clientView";
 import { canvasHeight, canvasWidth, useSimulationClock, WidgetContent, widgetStyle } from "./Overlay";
 import { toOverlaySession } from "./simulation";
-import type { Mutate, OverlaySession, Simulation, Widget } from "./types";
+import type { ClientActivity, Mutate, OverlaySession, Simulation, Widget, WorkspaceMode } from "./types";
 import { Empty, PageTitle, RouteButton } from "./ui";
 
 
-export function Studio({ widgets, preview, busy, mutate, simulation, overlayAction, clickThrough }: {
+export function Studio({ widgets, preview, busy, mutate, simulation, activity, mode, overlayAction, clickThrough }: {
   widgets: Widget[];
   preview: boolean;
   busy: boolean;
   mutate: Mutate;
   simulation: Simulation | null;
+  activity: ClientActivity;
+  mode: WorkspaceMode;
   clickThrough: boolean;
   overlayAction: ReactNode;
 }) {
@@ -23,7 +26,8 @@ export function Studio({ widgets, preview, busy, mutate, simulation, overlayActi
     <>
       <PageTitle title="Overlay Studio" description="Configure saved widgets and the separate desktop overlay." action={overlayAction} />
       <section className="panel overlay-studio-status">
-        <div className="panel-heading"><h2>{overlay ? overlay.name : "Overlay on standby"}</h2><span className="tag">{overlay ? "Test Lab" : "Standby"}</span></div>
+        <div className="panel-heading"><h2>{overlay ? overlay.name : activity.kind !== "idle" ? clientTitle(activity) : "Overlay on standby"}</h2>
+          <span className={`tag ${mode !== "standby" ? "tag-blue" : ""}`}>{modeLabels[mode]}</span></div>
         <label className="setting-item">
           <span><strong>Click-through mode</strong><span>Mouse events pass through the entire overlay window.</span></span>
           <input type="checkbox" disabled={busy || !selected} checked={clickThrough}
@@ -31,7 +35,7 @@ export function Studio({ widgets, preview, busy, mutate, simulation, overlayActi
         </label>
       </section>
       {selected ? (
-        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} session={overlay} />
+        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} session={overlay} activity={activity} />
       ) : (
         <section className="panel"><Empty icon={Layers3} title="No widgets available">Saved widgets appear here once local data is available.</Empty></section>
       )}
@@ -39,7 +43,7 @@ export function Studio({ widgets, preview, busy, mutate, simulation, overlayActi
   );
 }
 
-function WidgetEditor({ selected, widgets, preview, busy, mutate, select, session }: {
+function WidgetEditor({ selected, widgets, preview, busy, mutate, select, session, activity }: {
   selected: Widget;
   widgets: Widget[];
   preview: boolean;
@@ -47,6 +51,7 @@ function WidgetEditor({ selected, widgets, preview, busy, mutate, select, sessio
   mutate: Mutate;
   select: (id: string) => void;
   session: OverlaySession | null;
+  activity: ClientActivity;
 }) {
   const [draft, setDraft] = useState(selected);
   const seconds = useSimulationClock(session);
@@ -67,7 +72,7 @@ function WidgetEditor({ selected, widgets, preview, busy, mutate, select, sessio
               const widget = saved.id === selected.id ? draft : saved;
               if (!widget.visible) return null;
               return <button type="button" key={widget.id} className="canvas-widget" aria-pressed={widget.id === selected.id} onClick={() => select(widget.id)}
-                style={widgetStyle(widget)}><WidgetContent widget={widget} session={session} seconds={seconds} /></button>;
+                style={widgetStyle(widget)}><WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} /></button>;
             })}
           </div>
         ) : (

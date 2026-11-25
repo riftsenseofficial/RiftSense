@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod client_session;
 mod commands;
 mod db;
 mod draft;
+mod lcu;
 mod live;
 mod overlay;
+mod riot_http;
 mod telemetry;
 
 use std::{fs, sync::Mutex};
@@ -19,6 +22,7 @@ fn main() {
                 .map_err(std::io::Error::other)?;
             app.manage(db::DbState(Mutex::new(database)));
             app.manage(overlay::OverlayState::default());
+            app.manage(client_session::ClientState::default());
             app.manage(telemetry::TelemetryState(Mutex::new(
                 telemetry::Monitor::new(),
             )));
@@ -27,7 +31,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::read_app_data,
             commands::review_draft,
-            live::read_live_match,
+            client_session::poll_client,
             overlay::read_overlay,
             overlay::publish_overlay,
             overlay::save_click_through,

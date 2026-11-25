@@ -1,4 +1,5 @@
 use crate::{
+    client_session::{Activity, ClientState, Mode},
     commands::database,
     db::{DbState, OverlayWidget, ScenarioData},
 };
@@ -25,6 +26,8 @@ pub struct OverlayFrame {
     revision: u64,
     widgets: Vec<OverlayWidget>,
     session: Option<OverlaySession>,
+    activity: Activity,
+    mode: Mode,
     click_through: bool,
 }
 
@@ -53,6 +56,7 @@ pub fn publish_overlay(
     app: AppHandle,
     db: State<'_, DbState>,
     state: State<'_, OverlayState>,
+    client: State<'_, ClientState>,
     revision: u64,
     session: Option<OverlaySession>,
 ) -> Result<(), String> {
@@ -68,6 +72,8 @@ pub fn publish_overlay(
     let (click_through, widgets) = database(&db)?
         .overlay_configuration()
         .map_err(|error| error.to_string())?;
+    let activity = client.activity()?;
+    let mode = Mode::resolve(session.is_some(), &activity);
     let (frame, click_mode_changed) = {
         let mut frame = state
             .0
@@ -81,6 +87,8 @@ pub fn publish_overlay(
             revision,
             widgets,
             session,
+            activity,
+            mode,
             click_through,
         };
         (frame.clone(), click_mode_changed)

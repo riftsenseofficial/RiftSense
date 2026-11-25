@@ -411,6 +411,22 @@ impl Database {
         require_row(changed, "Test scenario")
     }
 
+    pub fn record_match(
+        &self,
+        id: &str,
+        started_at: DateTime<Utc>,
+        duration_seconds: u32,
+    ) -> DataResult<bool> {
+        let timestamp = started_at.to_rfc3339_opts(SecondsFormat::Millis, true);
+        let inserted = self.connection.execute(
+            "INSERT INTO session_history (id, kind, label, started_at, duration_seconds, summary)
+             VALUES (?1, 'Match', 'League of Legends match', ?2, ?3, 'Completed in the local Riot client.')
+             ON CONFLICT (id) DO NOTHING",
+            params![id, timestamp, duration_seconds],
+        )?;
+        Ok(inserted == 1)
+    }
+
     pub fn record_simulation(
         &self,
         started_at: DateTime<Utc>,

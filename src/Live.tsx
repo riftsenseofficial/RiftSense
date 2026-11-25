@@ -1,7 +1,8 @@
 import { Clock3, Coins, Crosshair, Flag, Flame, Radio, Shield, Target, Castle, type LucideIcon } from "lucide-react";
+import { modeLabels } from "./clientView";
 import { useSimulationClock } from "./Overlay";
 import { alliedPicks, controlsFor, gamePhase, toOverlaySession } from "./simulation";
-import { objectiveKinds, roles, type ObjectiveControl, type Role, type ScenarioControls, type LiveMatch, type LivePlayer, type ObjectiveKind, type Side, type Simulation } from "./types";
+import { objectiveKinds, roles, type ClientActivity, type ObjectiveControl, type Role, type ScenarioControls, type LiveMatch, type LivePlayer, type ObjectiveKind, type Side, type Simulation, type WorkspaceMode } from "./types";
 import { Empty, PageTitle, RouteButton, duration } from "./ui";
 
 const guide = {
@@ -42,9 +43,10 @@ const demoTimeline: Record<Exclude<ObjectiveKind, "Turrets">, { name: string; av
   ],
 };
 
-export function Live({ simulation, match, feedError }: {
-  simulation: Simulation | null; match: LiveMatch | null; feedError: boolean;
+export function Live({ simulation, activity, mode, feedError }: {
+  simulation: Simulation | null; activity: ClientActivity; mode: WorkspaceMode; feedError: boolean;
 }) {
+  const match = activity.kind === "match" ? activity.data : null;
   const simulated = simulation && simulation.scenario.kind !== "Overlay" ? simulation : null;
   const simulatedClock = useSimulationClock(toOverlaySession(simulated));
   const controls = simulated ? controlsFor(simulated.scenario) : null;
@@ -58,16 +60,21 @@ export function Live({ simulation, match, feedError }: {
         action={<a href="#lab" className="button button-secondary">Open Test Lab</a>} />
       {seconds === undefined ? (
         <section className="panel">
-          <Empty icon={Radio} title="No active match" action={<RouteButton to="lab">Run a Live scenario</RouteButton>}>
-            {feedError ? "The local Riot feed is unavailable. Test Lab can preview the full match workspace."
-              : "The team comparison appears during a supported Summoner’s Rift match or a Live simulation."}
+          <div className="panel-heading"><h2>Match feed</h2><span className={`tag ${mode !== "standby" ? "tag-blue" : ""}`}>{modeLabels[mode]}</span></div>
+          <Empty icon={Radio}
+            title={activity.kind === "draft" ? "Champion select is active" : activity.kind === "match" ? "Waiting for match data" : "No active match"}
+            action={activity.kind === "draft" ? <RouteButton to="draft">Open Draft Desk</RouteButton> : <RouteButton to="lab">Open Test Lab</RouteButton>}>
+            {activity.kind === "match" ? "The League client reports an active game. Team and objective data appear when the local feed for a supported Summoner’s Rift match is ready."
+              : activity.kind === "draft" ? "Champion select data is available in Draft Desk."
+              : feedError ? "The local Riot feed is unavailable. Test Lab can preview the match workspace."
+              : "The team comparison appears during a supported Summoner’s Rift match or a Test Lab simulation."}
           </Empty>
         </section>
       ) : (
         <>
           <section className="panel live-banner">
             <div>
-              <span className="tag tag-blue">{simulated ? "Test Lab simulation" : "Read-only Riot feed"}</span>
+              <span className="tag tag-blue">{modeLabels[mode]}</span>
               <h2>{simulated ? simulated.scenario.name : "Summoner’s Rift"}</h2>
               {simulated && <p>{simulated.scenario.data.focus}</p>}
             </div>

@@ -2,8 +2,9 @@ import { listen } from "@tauri-apps/api/event";
 import { Activity, Clock3, Layers3 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { backend } from "./backend";
+import { clientTitle, idleActivity, modeLabels } from "./clientView";
 import { alliedPicks, controlsFor, gamePhase, simulationSeconds } from "./simulation";
-import type { OverlayFrame, OverlaySession, Widget } from "./types";
+import type { ClientActivity, OverlayFrame, OverlaySession, Widget } from "./types";
 import { duration } from "./ui";
 
 export const canvasWidth = 1280;
@@ -30,12 +31,17 @@ export function useSimulationClock(session: OverlaySession | null) {
   return session ? simulationSeconds(session, now) : 0;
 }
 
-export function WidgetContent({ widget, session, seconds }: {
+export function WidgetContent({ widget, session, activity, seconds }: {
   widget: Widget;
   session: OverlaySession | null;
+  activity: ClientActivity;
   seconds: number;
 }) {
   const Icon = widget.id === "session-clock" ? Clock3 : widget.id === "draft-notes" ? Layers3 : Activity;
+  if (!session && activity.kind !== "idle") return <>
+    <span className="overlay-card-title"><Icon size={14} aria-hidden="true" />{widget.label}<small>{modeLabels.liveClient}</small></span>
+    <ClientWidget widget={widget} activity={activity} />
+  </>;
   if (!session) return <>
     <span className="overlay-card-title"><Icon size={14} aria-hidden="true" />{widget.label}</span>
     <strong>Standby</strong>
@@ -51,7 +57,7 @@ export function WidgetContent({ widget, session, seconds }: {
       ? `${kind} ${duration(objective.seconds - seconds)}`
       : `${kind} ${objective.status === "Cleared" ? "cleared" : "available"}`);
   return <>
-    <span className="overlay-card-title"><Icon size={14} aria-hidden="true" />{widget.label}<small>TEST LAB</small></span>
+    <span className="overlay-card-title"><Icon size={14} aria-hidden="true" />{widget.label}<small>{modeLabels.testLab}</small></span>
     {widget.id === "session-clock" ? <>
       <strong>{duration(seconds)}</strong><small>{phase} game</small>
     </> : widget.id === "draft-notes" ? <>
@@ -65,10 +71,37 @@ export function WidgetContent({ widget, session, seconds }: {
   </>;
 }
 
+function ClientWidget({ widget, activity }: { widget: Widget; activity: Exclude<ClientActivity, { kind: "idle" }> }) {
+  const lineups = widget.id === "draft-notes";
+  if (activity.kind === "draft") {
+    const allies = [...(activity.draft?.picks.filter(Boolean) ?? []), ...(activity.draft?.unassigned ?? [])];
+    return <>
+      <strong>{clientTitle(activity)}</strong>
+      <small>{lineups && allies.length ? `Locked allies · ${allies.join(", ")}` : "Read-only draft feed"}</small>
+    </>;
+  }
+  if (!activity.data) return <><strong>Waiting for match data</strong><small>League client reports an active match</small></>;
+  const data = activity.data;
+  const clock = duration(data.elapsedSeconds);
+  if (lineups) return <>
+    <strong>In-game lineups</strong>
+    <small>Blue · {data.players.filter((player) => player.side === "Blue").map((player) => player.champion).join(", ") || "Awaiting data"}</small>
+    <small>Red · {data.players.filter((player) => player.side === "Red").map((player) => player.champion).join(", ") || "Awaiting data"}</small>
+  </>;
+  if (widget.id === "session-clock") return <><strong>{clock}</strong><small>{gamePhase(data.elapsedSeconds)} game</small></>;
+  const recent = data.objectives.reduce<(typeof data.objectives)[number] | undefined>((last, event) =>
+    event.occurredAt <= data.elapsedSeconds && (!last || event.occurredAt >= last.occurredAt) ? event : last, undefined);
+  return <>
+    <strong>{gamePhase(data.elapsedSeconds)} · {clock}</strong>
+    <small>{recent ? `${recent.kind} reported at ${duration(recent.occurredAt)}` : "Waiting for reported objective events"}</small>
+  </>;
+}
+
 export function OverlayWindow() {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const session = frame?.session ?? null;
+  const session = frame?.mode === "testLab" ? frame.session : null;
+  const activity = frame?.mode === "liveClient" ? frame.activity : idleActivity;
   const seconds = useSimulationClock(session);
 
   useEffect(() => {
@@ -94,7 +127,7 @@ export function OverlayWindow() {
     {unavailable && <span className="overlay-native-message" role="status">Overlay update connection unavailable</span>}
     {frame?.widgets.filter((widget) => widget.visible).map((widget) => <section key={widget.id}
       className="native-widget" data-widget={widget.id} style={widgetStyle(widget)}>
-      <WidgetContent widget={widget} session={session} seconds={seconds} />
+      <WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} />
     </section>)}
   </main>;
 }

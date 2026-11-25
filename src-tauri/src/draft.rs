@@ -11,6 +11,8 @@ pub struct Board {
     red_picks: [Option<String>; 5],
     blue_bans: [Option<String>; 5],
     red_bans: [Option<String>; 5],
+    #[serde(default)]
+    accept_mirrors: bool,
     side: Side,
     role: Role,
 }
@@ -192,7 +194,7 @@ pub fn review(board: Board, pool: &[ChampionEntry]) -> Result<Review, String> {
     }
     let taken: HashSet<_> = seen_picks.iter().map(|name| key(name)).collect();
     let banned: HashSet<_> = seen_bans.iter().map(|name| key(name)).collect();
-    if taken.len() != seen_picks.len() || !taken.is_disjoint(&banned) {
+    if (!board.accept_mirrors && taken.len() != seen_picks.len()) || !taken.is_disjoint(&banned) {
         return Err("A revealed pick cannot appear twice or also be banned.".into());
     }
 

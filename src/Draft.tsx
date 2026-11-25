@@ -2,7 +2,8 @@ import { ArrowRight, Ban, Crosshair, RotateCcw, Shield, Swords, Target } from "l
 import { useEffect, useMemo, useState } from "react";
 import { backend, errorMessage } from "./backend";
 import { championNames } from "./championNames";
-import { roles, type ChampionEntry, type Composition, type DraftBoard, type DraftReview, type Recommendation, type Side, type Simulation } from "./types";
+import { clientTitle, modeLabels } from "./clientView";
+import { roles, type ChampionEntry, type ClientActivity, type Composition, type DraftBoard, type DraftReview, type Recommendation, type Side, type Simulation, type WorkspaceMode } from "./types";
 import { PageTitle } from "./ui";
 
 const emptySlots = () => Array<null>(5).fill(null);
@@ -15,14 +16,20 @@ type SlotGroup = "bluePicks" | "redPicks" | "blueBans" | "redBans";
 
 const sides = ["Blue", "Red"] as const;
 
-export function Draft({ simulation, champions, ready, board, update }: {
+export function Draft({ simulation, activity, mode, champions, ready, board, update }: {
   simulation: Simulation | null;
+  activity: ClientActivity;
+  mode: WorkspaceMode;
   champions: ChampionEntry[];
   ready: boolean;
   board: DraftBoard;
   update: (board: DraftBoard) => void;
 }) {
   const draft = simulation && simulation.scenario.kind !== "Overlay" ? simulation.scenario : null;
+  const clientDraft = activity.kind === "draft" ? activity.draft : null;
+  const sideLabel = (side: Side) => activity.kind === "draft"
+    ? side === "Blue" ? "Allied team" : "Opposing team"
+    : `${side} team`;
   const [review, setReview] = useState<DraftReview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(ready);
@@ -51,8 +58,9 @@ export function Draft({ simulation, champions, ready, board, update }: {
     const unavailable = type === "pick" ? [...picks, ...bans] : [...picks, ...board[group]];
     const available = options.filter((name) => name === value || !unavailable.includes(name));
     const label = role ? `${side} ${role} pick` : `${side} ban ${index + 1}`;
+    const locked = activity.kind === "match" || (!!draft && type === "pick") || (group === "bluePicks" && !!clientDraft?.picks[index]);
     return <select key={label} className={`draft-select ${value ? "draft-select-filled" : ""}`} aria-label={label}
-      value={value ?? ""} disabled={!!draft && type === "pick"} onChange={(event) => setSlot(group, index, event.target.value || null)}>
+      value={value ?? ""} disabled={locked} onChange={(event) => setSlot(group, index, event.target.value || null)}>
       <option value="">{type === "pick" ? "Unrevealed" : "Open ban"}</option>
       {value && !available.includes(value) && <option>{value}</option>}
       {available.map((name) => <option key={name}>{name}</option>)}
@@ -63,16 +71,18 @@ export function Draft({ simulation, champions, ready, board, update }: {
     <>
       <PageTitle title="Draft Command Center" description="Enter revealed champions and review choices from your personal pool."
         action={draft ? <a className="button button-secondary" href="#lab">Edit test lineup</a>
-          : <button className="button button-secondary" onClick={() => update(newDraft())}><RotateCcw size={15} aria-hidden="true" /> Reset board</button>} />
+          : activity.kind !== "match" && <button className="button button-secondary" onClick={() => update(newDraft())}><RotateCcw size={15} aria-hidden="true" /> Reset board</button>} />
       <section className="panel draft-board">
         <div className="panel-heading">
-          <div><h2>{draft ? draft.name : "Draft board"}</h2><p>{draft ? draft.data.focus : "Manual draft review"}</p></div>
-          <span className={`tag ${draft ? "tag-blue" : ""}`}>{draft ? "Test Lab simulation" : "No active draft"}</span>
+          <div><h2>{draft ? draft.name : activity.kind !== "idle" ? clientTitle(activity) : "Draft board"}</h2><p>{draft ? draft.data.focus
+            : activity.kind === "draft" ? "LCU fills locked allied picks. Enter opponents only after the client reveals them."
+            : activity.kind === "match" ? "Teams from the active match feed." : "Manual draft review · No active draft"}</p></div>
+          <span className={`tag ${mode !== "standby" ? "tag-blue" : ""}`}>{modeLabels[mode]}</span>
         </div>
         <div className="match-table">
-          <div className="match-team blue-team"><span className="status-dot status-dot-blue" /> Blue team</div>
+          <div className="match-team blue-team"><span className="status-dot status-dot-blue" /> {sideLabel("Blue")}</div>
           <div className="match-table-label">Role</div>
-          <div className="match-team red-team"><span className="status-dot" /> Red team</div>
+          <div className="match-team red-team"><span className="status-dot" /> {sideLabel("Red")}</div>
           {roles.map((role, index) => (
             <div className="match-row" key={role}>
               {slot("bluePicks", "Blue", index, "pick", role)}
@@ -81,33 +91,34 @@ export function Draft({ simulation, champions, ready, board, update }: {
             </div>
           ))}
         </div>
-        <div className="ban-board">
+        {!!clientDraft?.unassigned.length && <p className="panel-copy">Locked allies without an assigned role · {clientDraft.unassigned.join(", ")}</p>}
+        {activity.kind !== "match" && <div className="ban-board">
           {sides.map((side) => <div key={side} className={side === "Blue" ? "blue-team" : "red-team"}>
-            <h3><Ban size={14} aria-hidden="true" /> {side} bans</h3>
+            <h3><Ban size={14} aria-hidden="true" /> {activity.kind === "draft" ? side === "Blue" ? "Allied" : "Opposing" : side} bans</h3>
             <div className="ban-slots">{Array.from({ length: 5 }, (_, index) => slot(side === "Blue" ? "blueBans" : "redBans", side, index, "ban"))}</div>
           </div>)}
-        </div>
+        </div>}
       </section>
       {error && <div className="notice notice-warning" role="alert">{error}</div>}
       {loading && !review && <div className="notice" role="status">Reviewing draft…</div>}
       <div className="analytics-grid">
-        <CompositionPanel side="Blue" composition={review?.blue} />
-        <CompositionPanel side="Red" composition={review?.red} />
+        <CompositionPanel side={sideLabel("Blue")} composition={review?.blue} />
+        <CompositionPanel side={sideLabel("Red")} composition={review?.red} />
       </div>
-      <section className="panel">
+      {activity.kind !== "match" && <section className="panel">
         <div className="panel-heading">
           <div><h2>Pool recommendations</h2><p>Ranked by saved priority, role, and the revealed board.</p></div>
           <a className="inline-link" href="#pool">Open pool <ArrowRight size={15} aria-hidden="true" /></a>
         </div>
         <div className="recommendation-filters">
-          <label>Your side<select value={board.side} onChange={(event) => update({ ...board, side: event.target.value as Side })}>{sides.map((side) => <option key={side}>{side}</option>)}</select></label>
+          {activity.kind !== "draft" && <label>Your side<select value={board.side} onChange={(event) => update({ ...board, side: event.target.value as Side })}>{sides.map((side) => <option key={side}>{side}</option>)}</select></label>}
           <label>Role<select value={board.role} onChange={(event) => update({ ...board, role: event.target.value as DraftBoard["role"] })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label>
         </div>
         <div className="analytics-grid recommendation-grid" aria-busy={loading}>
           <Recommendations title="Available picks" list={review?.picks} empty="No eligible pool picks for this role and board." />
           <Recommendations title="Priority bans" list={review?.bans} empty="No eligible priority bans for open opposing roles." />
         </div>
-      </section>
+      </section>}
       <section className="panel win-panel">
         <div className="panel-heading"><h2>Win conditions</h2><Target size={17} aria-hidden="true" /></div>
         {review ? <ul>{review.winConditions.map((condition) => <li key={condition}>{condition}</li>)}</ul>
@@ -117,7 +128,7 @@ export function Draft({ simulation, champions, ready, board, update }: {
   );
 }
 
-function CompositionPanel({ side, composition }: { side: Side; composition?: Composition }) {
+function CompositionPanel({ side, composition }: { side: string; composition?: Composition }) {
   const damage = composition?.damage;
   const level = (score: number) => score >= 8 ? "High" : score >= 4 ? "Moderate" : "Low";
   return (

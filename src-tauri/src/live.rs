@@ -1,22 +1,28 @@
-use reqwest::{redirect::Policy, Certificate, Client, StatusCode};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::{sync::OnceLock, time::Duration};
+use crate::riot_http;
+use serde::{Deserialize, Serialize};
 
 const ENDPOINT: &str = "https://127.0.0.1:2999/liveclientdata/";
-const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
-// Riot's published Live Client Data API root, scoped to this loopback client.
-const RIOT_ROOT: &[u8] = include_bytes!("../certs/riotgames.pem");
-static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveMatch {
-    elapsed_seconds: u32,
+    pub elapsed_seconds: u32,
     players: Vec<LivePlayer>,
     objectives: Vec<ObjectiveEvent>,
 }
 
-#[derive(Serialize)]
+#[cfg(test)]
+impl LiveMatch {
+    pub fn for_test(elapsed_seconds: u32) -> Self {
+        Self {
+            elapsed_seconds,
+            players: Vec::new(),
+            objectives: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LivePlayer {
     champion: String,
@@ -25,7 +31,7 @@ struct LivePlayer {
     level: u8,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ObjectiveEvent {
     kind: &'static str,
@@ -63,110 +69,46 @@ struct Event {
     event_time: f64,
 }
 
-fn client() -> Result<&'static Client, String> {
-    CLIENT
-        .get_or_init(|| {
-            let certificate =
-                Certificate::from_pem(RIOT_ROOT).map_err(|error| error.to_string())?;
-            Client::builder()
-                .tls_backend_native()
-                .tls_certs_only([certificate])
-                .no_proxy()
-                .redirect(Policy::none())
-                .timeout(Duration::from_secs(2))
-                .build()
-                .map_err(|error| error.to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+#[derive(Debug)]
+pub enum Feed {
+    Unavailable,
+    Running(LiveMatch),
+    Finished(u32),
 }
 
-async fn read_endpoint<T: DeserializeOwned>(
-    client: &Client,
-    endpoint: &str,
-) -> Result<Option<T>, String> {
-    let response = client.get(format!("{ENDPOINT}{endpoint}")).send().await;
-    let mut response = match response {
-        Ok(response) if response.status() == StatusCode::OK => response,
-        Ok(response)
-            if matches!(
-                response.status(),
-                StatusCode::NOT_FOUND | StatusCode::SERVICE_UNAVAILABLE
-            ) =>
-        {
-            return Ok(None)
-        }
-        Ok(response) => {
-            return Err(format!(
-                "Live Client Data returned HTTP {}.",
-                response.status()
-            ))
-        }
-        Err(error) if error.is_connect() && error.source_chain_has_connection_refused() => {
-            return Ok(None)
-        }
-        Err(_) => return Err("Could not read the local Riot Live Client Data feed.".into()),
-    };
-
-    let mut data = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "Live Client Data response was interrupted.")?
-    {
-        if data.len() + chunk.len() > MAX_RESPONSE_BYTES {
-            return Err("Live Client Data response exceeded the size limit.".into());
-        }
-        data.extend_from_slice(&chunk);
-    }
-    serde_json::from_slice(&data)
-        .map(Some)
-        .map_err(|_| "Live Client Data response did not match the expected format.".into())
-}
-
-trait ConnectionError {
-    fn source_chain_has_connection_refused(&self) -> bool;
-}
-
-impl ConnectionError for reqwest::Error {
-    fn source_chain_has_connection_refused(&self) -> bool {
-        let mut error: Option<&dyn std::error::Error> = Some(self);
-        while let Some(cause) = error {
-            if cause
-                .downcast_ref::<std::io::Error>()
-                .is_some_and(|cause| cause.kind() == std::io::ErrorKind::ConnectionRefused)
-            {
-                return true;
-            }
-            error = cause.source();
-        }
-        false
-    }
-}
-
-#[tauri::command]
-pub async fn read_live_match() -> Result<Option<LiveMatch>, String> {
-    let client = client()?;
-    let Some(stats): Option<GameStats> = read_endpoint(client, "gamestats").await? else {
-        return Ok(None);
+pub async fn read() -> Result<Feed, &'static str> {
+    let client = riot_http::client()?;
+    let Some(stats): Option<GameStats> =
+        riot_http::read(client.get(format!("{ENDPOINT}gamestats"))).await?
+    else {
+        return Ok(Feed::Unavailable);
     };
     if stats.map_number != 11 || stats.game_mode != "CLASSIC" {
-        return Ok(None);
+        return Ok(Feed::Unavailable);
     }
-    let Some(players): Option<Vec<Player>> = read_endpoint(client, "playerlist").await? else {
-        return Ok(None);
+    let events: Option<Events> =
+        riot_http::read(client.get(format!("{ENDPOINT}eventdata"))).await?;
+    let Some(events) = events else {
+        return Ok(Feed::Unavailable);
     };
-    let Some(events): Option<Events> = read_endpoint(client, "eventdata").await? else {
-        return Ok(None);
+    if let Some(duration) = completed_duration(&events) {
+        return Ok(Feed::Finished(duration));
+    }
+    let Some(players): Option<Vec<Player>> =
+        riot_http::read(client.get(format!("{ENDPOINT}playerlist"))).await?
+    else {
+        return Ok(Feed::Unavailable);
     };
-    if events
+    Ok(Feed::Running(snapshot(stats, players, events)))
+}
+
+fn completed_duration(events: &Events) -> Option<u32> {
+    events
         .events
         .iter()
-        .any(|event| event.event_name == "GameEnd")
-    {
-        return Ok(None);
-    }
-    Ok(Some(snapshot(stats, players, events)))
+        .rev()
+        .find(|event| event.event_name == "GameEnd" && event.event_time > 0.0)
+        .map(|event| event.event_time as u32)
 }
 
 fn snapshot(stats: GameStats, players: Vec<Player>, events: Events) -> LiveMatch {
@@ -223,6 +165,19 @@ fn snapshot(stats: GameStats, players: Vec<Player>, events: Events) -> LiveMatch
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn game_end_uses_the_confirmed_game_clock() {
+        let events: Events = serde_json::from_str(
+            r#"{"Events":[
+            {"EventName":"GameStart","EventTime":0.15},
+            {"EventName":"GameEnd","EventTime":1843.26,"Result":"Win"}
+        ]}"#,
+        )
+        .unwrap();
+        assert_eq!(completed_duration(&events), Some(1843));
+        assert_eq!(completed_duration(&Events { events: Vec::new() }), None);
+    }
 
     #[test]
     fn projects_only_champions_visible_roles_and_objective_events() {

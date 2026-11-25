@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { backend, desktop, errorMessage } from "./backend";
+import { clientTitle, draftFromClient, idleActivity, modeLabels } from "./clientView";
 import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
 import { Draft, newDraft } from "./Draft";
@@ -13,7 +14,7 @@ import { Live } from "./Live";
 import { Settings } from "./Settings";
 import { Studio } from "./Studio";
 import { alliedPicks, controlsFor, toOverlaySession } from "./simulation";
-import type { AppData, ChampionEntry, DraftBoard, LiveMatch, Mutate, ScenarioEntry, Simulation, Telemetry } from "./types";
+import type { AppData, ChampionEntry, ClientStatus, DraftBoard, Mutate, ScenarioEntry, Simulation, Telemetry, WorkspaceMode } from "./types";
 import { elapsedSince, TelemetryPulse } from "./ui";
 
 const navigation = [
@@ -33,6 +34,9 @@ const navigation = [
 const pages = navigation.flatMap((section) => [...section.items]);
 const pageFromHash = () => pages.find((page) => `#${page.route}` === window.location.hash) ?? pages[0];
 const noChampions: ChampionEntry[] = [];
+const initialClient: ClientStatus = {
+  activity: idleActivity, lcuConnected: false, feedError: false, historyChanged: false, historyPending: false,
+};
 
 export default function App() {
   const [page, setPage] = useState(pageFromHash);
@@ -45,8 +49,9 @@ export default function App() {
   const [simulation, setSimulation] = useState<Simulation | null>(null);
   const [personalDraft, setPersonalDraft] = useState<DraftBoard>(newDraft);
   const [practiceDraft, setPracticeDraft] = useState<DraftBoard>(newDraft);
-  const [liveMatch, setLiveMatch] = useState<LiveMatch | null>(null);
-  const [feedError, setFeedError] = useState(false);
+  const [client, setClient] = useState<ClientStatus>(initialClient);
+  const [clientBoard, setClientBoard] = useState<DraftBoard>(newDraft);
+  const lastClientStage = useRef(client.activity.kind);
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [overlayBusy, setOverlayBusy] = useState(false);
   const [overlayError, setOverlayError] = useState("");
@@ -54,6 +59,8 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [telemetryError, setTelemetryError] = useState(false);
   const monitorEnabled = data?.settings.telemetryEnabled === true;
+  const activity = simulation ? idleActivity : client.activity;
+  const mode: WorkspaceMode = simulation ? "testLab" : activity.kind === "idle" ? "standby" : "liveClient";
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -118,16 +125,18 @@ export default function App() {
     let timer: number | undefined;
     const poll = async () => {
       try {
-        const match = await backend.liveMatch();
-        if (active) {
-          setLiveMatch(match);
-          setFeedError(false);
+        const result = await backend.pollClient();
+        if (!active) return;
+        if (result.activity.kind === "draft" && lastClientStage.current !== "draft") {
+          setClientBoard({ ...newDraft(), role: result.activity.draft?.role ?? "Mid" });
         }
+        lastClientStage.current = result.activity.kind;
+        setClient((previous) => JSON.stringify(previous.activity) === JSON.stringify(result.activity)
+          ? { ...result, activity: previous.activity }
+          : result);
+        if (result.historyChanged) await reload();
       } catch {
-        if (active) {
-          setLiveMatch(null);
-          setFeedError(true);
-        }
+        if (active) setClient((previous) => ({ ...previous, activity: idleActivity, feedError: true }));
       } finally {
         if (active) timer = window.setTimeout(poll, 4000);
       }
@@ -137,7 +146,7 @@ export default function App() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [reload]);
 
   useEffect(() => {
     if (!data || !desktop) return;
@@ -148,7 +157,7 @@ export default function App() {
       if (active) setOverlayError(errorMessage(error));
     });
     return () => { active = false; };
-  }, [data, simulation]);
+  }, [client.activity, data, simulation]);
 
   const mutate: Mutate = async (action) => {
     if (writing.current) return false;
@@ -208,7 +217,8 @@ export default function App() {
   const overlayAction = <button className="button button-secondary" disabled={!data || overlayBusy}
     onClick={() => void toggleOverlay()}><Monitor size={16} aria-hidden="true" /> {overlayVisible ? "Hide overlay" : "Open overlay"}</button>;
   const draftBoard = useMemo(() => {
-    if (!simulation || simulation.scenario.kind === "Overlay") return personalDraft;
+    if (!simulation) return activity.kind === "idle" ? personalDraft : draftFromClient(activity, clientBoard);
+    if (simulation.scenario.kind === "Overlay") return personalDraft;
     const controls = controlsFor(simulation.scenario);
     const bluePicks = alliedPicks(controls);
     const redPicks = controls.opponents;
@@ -218,18 +228,30 @@ export default function App() {
       blueBans: practiceDraft.blueBans.map((ban) => revealed.has(ban) ? null : ban),
       redBans: practiceDraft.redBans.map((ban) => revealed.has(ban) ? null : ban),
     };
-  }, [personalDraft, practiceDraft, simulation]);
+  }, [activity, clientBoard, personalDraft, practiceDraft, simulation]);
+
+  const updateDraftBoard = (board: DraftBoard) => {
+    if (simulation && simulation.scenario.kind !== "Overlay") setPracticeDraft(board);
+    else if (activity.kind !== "idle") {
+      // Only manual slots and review preferences are persisted in the local board.
+      // The client-provided lineup is merged again on each render.
+      if (activity.kind === "draft") {
+        const known = activity.draft?.picks ?? [];
+        setClientBoard({ ...board, bluePicks: board.bluePicks.map((pick, index) => known[index] ? null : pick) });
+      } else setClientBoard((previous) => ({ ...previous, side: board.side, role: board.role }));
+    } else setPersonalDraft(board);
+  };
 
   const renderPage = () => {
     switch (page.route) {
-      case "draft": return <Draft simulation={simulation} champions={data?.champions ?? noChampions}
-        ready={!!data} board={draftBoard} update={simulation && simulation.scenario.kind !== "Overlay" ? setPracticeDraft : setPersonalDraft} />;
-      case "live": return <Live simulation={simulation} match={liveMatch} feedError={feedError} />;
+      case "draft": return <Draft simulation={simulation} activity={activity} mode={mode} champions={data?.champions ?? noChampions}
+        ready={!!data} board={draftBoard} update={updateDraftBoard} />;
+      case "live": return <Live simulation={simulation} activity={activity} mode={mode} feedError={client.feedError} />;
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
-      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
+      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} activity={activity} mode={mode} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
       case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} update={updateSimulation} overlayAction={overlayAction} />;
       case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
-      case "dashboard": return <Dashboard data={data} simulation={simulation} live={!!liveMatch} />;
+      case "dashboard": return <Dashboard data={data} simulation={simulation} activity={activity} />;
     }
   };
 
@@ -248,7 +270,8 @@ export default function App() {
                 <a key={route} href={`#${route}`} aria-current={page.route === route ? "page" : undefined}>
                   <Icon size={17} aria-hidden="true" /><span className="nav-label">{label}</span>
                   {route === "pool" && data && <span className="nav-badge" aria-label={`${data.champions.length} entries`}>{data.champions.length}</span>}
-                  {route === "live" && liveMatch && <span className="status-dot status-dot-blue nav-status" aria-label="Match active" />}
+                  {((route === "live" && activity.kind === "match") || (route === "draft" && activity.kind === "draft")) &&
+                    <span className="status-dot status-dot-blue nav-status" aria-label="Live Client active" />}
                   {route === "lab" && simulation && <span className="status-dot status-dot-blue nav-status" aria-label="Simulation active" />}
                 </a>
               ))}
@@ -260,8 +283,10 @@ export default function App() {
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{page.label}</strong></div>
         <div className="topbar-status">
-          {simulation && <a className="status-pill status-pill-blue simulation-pill" href="#lab"><FlaskConical size={15} aria-hidden="true" /> Test Lab active</a>}
-          <span className={`status-pill ${liveMatch ? "status-pill-blue" : ""}`}><span className={`status-dot ${liveMatch ? "status-dot-blue" : ""}`} />{liveMatch ? "Riot match live" : feedError ? "Riot feed unavailable" : "No match feed"}</span>
+          {simulation ? <a className="status-pill status-pill-blue simulation-pill" href="#lab"><FlaskConical size={15} aria-hidden="true" /> {modeLabels[mode]}</a>
+            : <span className={`status-pill ${mode === "liveClient" ? "status-pill-blue" : ""}`}
+              title={activity.kind !== "idle" ? clientTitle(activity) : client.feedError ? "Riot feed unavailable" : client.lcuConnected ? "League client connected" : "Waiting for League client"}>
+              <span className={`status-dot ${mode === "liveClient" ? "status-dot-blue" : ""}`} />{modeLabels[mode]}</span>}
           <TelemetryPulse enabled={monitorEnabled} reading={telemetry} failure={telemetryError} />
           <nav className="quick-nav" aria-label="Quick shortcuts">
             <a href="#draft" aria-label="Open Draft Desk" title="Draft Desk"><Swords size={16} aria-hidden="true" /></a>
@@ -277,6 +302,7 @@ export default function App() {
           {loadError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not read local data. {loadError}</span><button className="button button-secondary" onClick={() => void reload()}>Retry</button></div>}
           {writeError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not save changes. {writeError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setWriteError(null)}><X size={16} aria-hidden="true" /></button></div>}
           {overlayError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>{overlayError}</span><button className="icon-button" aria-label="Dismiss overlay error" onClick={() => setOverlayError("")}><X size={16} aria-hidden="true" /></button></div>}
+          {client.historyPending && <div className="notice notice-warning" role="status">A completed match is waiting to be saved. RiftSense will retry.</div>}
           {renderPage()}
         </div>
       </main>

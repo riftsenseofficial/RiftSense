@@ -11,6 +11,7 @@ fn board() -> Board {
         red_picks: empty(),
         blue_bans: empty(),
         red_bans: empty(),
+        accept_mirrors: false,
         side: Side::Blue,
         role: Role::Mid,
     }
@@ -138,4 +139,14 @@ fn rejects_duplicate_picks_and_banned_picks() {
     revealed.red_picks[2] = Some("Orianna".into());
     revealed.blue_bans[0] = Some("Orianna".into());
     assert!(review(revealed, &[]).is_err());
+}
+
+#[test]
+fn observed_in_game_lineups_can_include_mirror_picks() {
+    let mut revealed = board();
+    revealed.accept_mirrors = true;
+    revealed.blue_picks[2] = Some("Ahri".into());
+    revealed.red_picks[2] = Some("Ahri".into());
+    let result = review(revealed, &[]).unwrap();
+    assert_eq!(result.blue, result.red);
 }

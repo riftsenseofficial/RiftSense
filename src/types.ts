@@ -86,6 +86,7 @@ export interface DraftBoard {
   redPicks: DraftSlots;
   blueBans: DraftSlots;
   redBans: DraftSlots;
+  acceptMirrors?: boolean;
   side: Side;
   role: Role;
 }
@@ -166,5 +167,28 @@ export interface OverlayFrame {
   revision: number;
   widgets: Widget[];
   session: OverlaySession | null;
+  activity: ClientActivity;
+  mode: WorkspaceMode;
   clickThrough: boolean;
+}
+
+export type WorkspaceMode = "standby" | "testLab" | "liveClient";
+
+export interface AlliedDraft {
+  picks: DraftSlots;
+  unassigned: string[];
+  role: Role | null;
+}
+
+export type ClientActivity =
+  | { kind: "idle" }
+  | { kind: "draft"; draft: AlliedDraft | null }
+  | { kind: "match"; data: LiveMatch | null };
+
+export interface ClientStatus {
+  activity: ClientActivity;
+  lcuConnected: boolean;
+  feedError: boolean;
+  historyChanged: boolean;
+  historyPending: boolean;
 }
