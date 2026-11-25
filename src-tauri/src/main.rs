@@ -2,6 +2,8 @@
 
 mod commands;
 mod db;
+mod draft;
+mod live;
 mod telemetry;
 
 use std::{fs, sync::Mutex};
@@ -22,6 +24,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::read_app_data,
+            commands::review_draft,
+            live::read_live_match,
             commands::save_settings,
             commands::save_widget,
             commands::save_champion,

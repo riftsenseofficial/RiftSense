@@ -1,17 +1,19 @@
 import {
   AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid,
-  Radio, Settings2, Swords, UsersRound, X, Zap,
+  Radio, Settings2, Swords, UsersRound, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { backend, desktop, errorMessage } from "./backend";
+import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
+import { Draft, newDraft } from "./Draft";
 import { Lab } from "./Lab";
 import { Pool } from "./Pool";
-import { Draft, Live } from "./SessionPages";
+import { Live } from "./Live";
 import { Settings } from "./Settings";
 import { Studio } from "./Studio";
-import type { AppData, ChampionEntry, Mutate, ScenarioEntry, Simulation, Telemetry } from "./types";
-import { elapsedSince, TelemetryPanel } from "./ui";
+import type { AppData, ChampionEntry, DraftBoard, LiveMatch, Mutate, ScenarioEntry, Simulation, Telemetry } from "./types";
+import { elapsedSince, TelemetryPulse } from "./ui";
 
 const navigation = [
   { heading: "Workspace", items: [
@@ -40,6 +42,10 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [simulation, setSimulation] = useState<Simulation | null>(null);
+  const [personalDraft, setPersonalDraft] = useState<DraftBoard>(() => newDraft());
+  const [practiceDraft, setPracticeDraft] = useState<DraftBoard>(() => newDraft(true));
+  const [liveMatch, setLiveMatch] = useState<LiveMatch | null>(null);
+  const [feedError, setFeedError] = useState(false);
   const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [telemetryError, setTelemetryError] = useState(false);
   const monitorEnabled = data?.settings.telemetryEnabled === true;
@@ -101,6 +107,33 @@ export default function App() {
     };
   }, [monitorEnabled]);
 
+  useEffect(() => {
+    if (!desktop) return;
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const match = await backend.liveMatch();
+        if (active) {
+          setLiveMatch(match);
+          setFeedError(false);
+        }
+      } catch {
+        if (active) {
+          setLiveMatch(null);
+          setFeedError(true);
+        }
+      } finally {
+        if (active) timer = window.setTimeout(poll, 4000);
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
   const mutate: Mutate = async (action) => {
     if (writing.current) return false;
     writing.current = true;
@@ -120,7 +153,9 @@ export default function App() {
   };
 
   const start = (scenario: ScenarioEntry) => {
-    setSimulation((active) => active ?? { scenario, startedAt: new Date().toISOString() });
+    if (simulation) return;
+    if (scenario.kind === "Draft") setPracticeDraft(newDraft(true));
+    setSimulation({ scenario, startedAt: new Date().toISOString() });
   };
 
   const stop = async () => {
@@ -129,15 +164,17 @@ export default function App() {
     }
   };
 
+  const simulatedDraft = simulation?.scenario.kind === "Draft";
   const renderPage = () => {
     switch (page.route) {
-      case "draft": return <Draft simulation={simulation} champions={data?.champions ?? noChampions} />;
-      case "live": return <Live simulation={simulation} />;
+      case "draft": return <Draft simulation={simulation} champions={data?.champions ?? noChampions}
+        ready={!!data} board={simulatedDraft ? practiceDraft : personalDraft} update={simulatedDraft ? setPracticeDraft : setPersonalDraft} />;
+      case "live": return <Live simulation={simulation} match={liveMatch} feedError={feedError} />;
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
       case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} />;
       case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} />;
       case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
-      case "dashboard": return <Dashboard data={data} simulation={simulation} />;
+      case "dashboard": return <Dashboard data={data} simulation={simulation} live={!!liveMatch} />;
     }
   };
 
@@ -145,8 +182,8 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="#dashboard" aria-label="RiftSense overview">
-          <span className="brand-mark"><Zap size={22} fill="currentColor" aria-hidden="true" /></span>
-          <span>Rift<span>Sense</span><small>Desktop workspace</small></span>
+          <span className="brand-mark"><img src={logo} alt="" width={34} height={34} /></span>
+          <span>Rift<span>Sense</span></span>
         </a>
         <nav aria-label="Main navigation">
           {navigation.map(({ heading, items }) => (
@@ -154,20 +191,28 @@ export default function App() {
               <p>{heading}</p>
               {items.map(({ route, label, icon: Icon }) => (
                 <a key={route} href={`#${route}`} aria-current={page.route === route ? "page" : undefined}>
-                  <Icon size={17} aria-hidden="true" /><span>{label}</span>
+                  <Icon size={17} aria-hidden="true" /><span className="nav-label">{label}</span>
+                  {route === "pool" && data && <span className="nav-badge" aria-label={`${data.champions.length} entries`}>{data.champions.length}</span>}
+                  {route === "live" && liveMatch && <span className="status-dot status-dot-blue nav-status" aria-label="Match active" />}
+                  {route === "lab" && simulation && <span className="status-dot status-dot-blue nav-status" aria-label="Simulation active" />}
                 </a>
               ))}
             </div>
           ))}
         </nav>
-        <TelemetryPanel enabled={monitorEnabled} reading={telemetry} failure={telemetryError} />
+        <div className="sidebar-data"><Database size={15} aria-hidden="true" /> <span>{data ? "SQLite ready" : "Local data unavailable"}</span></div>
       </aside>
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" /><strong>{page.label}</strong></div>
         <div className="topbar-status">
-          {simulation && <a className="status-pill status-pill-blue" href="#lab"><FlaskConical size={15} aria-hidden="true" /> Simulation active</a>}
-          <span className="status-pill"><span className="status-dot" /> Client offline</span>
-          <span className="topbar-db" title={data ? "Local SQLite database ready" : "Local SQLite database unavailable"}><Database size={15} aria-hidden="true" /> {data ? "Local data" : "Offline data"}</span>
+          {simulation && <a className="status-pill status-pill-blue simulation-pill" href="#lab"><FlaskConical size={15} aria-hidden="true" /> Test Lab active</a>}
+          <span className={`status-pill ${liveMatch ? "status-pill-blue" : ""}`}><span className={`status-dot ${liveMatch ? "status-dot-blue" : ""}`} />{liveMatch ? "Riot match live" : feedError ? "Riot feed unavailable" : "No match feed"}</span>
+          <TelemetryPulse enabled={monitorEnabled} reading={telemetry} failure={telemetryError} />
+          <nav className="quick-nav" aria-label="Quick shortcuts">
+            <a href="#draft" aria-label="Open Draft Desk" title="Draft Desk"><Swords size={16} aria-hidden="true" /></a>
+            <a href="#live" aria-label="Open Live View" title="Live View"><Radio size={16} aria-hidden="true" /></a>
+            <a href="#lab" aria-label="Open Test Lab" title="Test Lab"><FlaskConical size={16} aria-hidden="true" /></a>
+          </nav>
         </div>
       </header>
       <main className="workspace" id="main-content">

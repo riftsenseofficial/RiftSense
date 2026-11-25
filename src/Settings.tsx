@@ -15,7 +15,8 @@ export function Settings({ settings, busy, mutate }: { settings?: SettingsData; 
       )}
       <section className="panel">
         <div className="panel-heading"><h2>Data sources</h2><Database size={17} aria-hidden="true" /></div>
-        <p className="panel-copy">RiftSense stores your preferences, layouts, and scenarios in a local SQLite database. Test Lab uses synthetic session data. The current release has no Riot client connection.</p>
+        <p className="panel-copy">RiftSense stores your preferences, layouts, and scenarios in a local SQLite database. Test Lab uses synthetic session data. Live View reads approved fields from the local Riot Live Client Data API during supported matches. Draft Desk uses the revealed champions you enter.</p>
+        <p className="panel-copy riot-notice">RiftSense is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </section>
     </>
   );

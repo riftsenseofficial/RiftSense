@@ -2,6 +2,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   AppData,
   Champion,
+  DraftBoard,
+  DraftReview,
+  LiveMatch,
   Scenario,
   Settings,
   Simulation,
@@ -13,6 +16,8 @@ export const desktop = isTauri();
 
 export const backend = {
   read: () => invoke<AppData>("read_app_data"),
+  reviewDraft: (board: DraftBoard) => invoke<DraftReview>("review_draft", { board }),
+  liveMatch: () => invoke<LiveMatch | null>("read_live_match"),
   telemetry: () => invoke<Telemetry>("read_telemetry"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   saveWidget: (widget: Widget) => invoke<void>("save_widget", { widget }),

@@ -1,0 +1,187 @@
+import { Clock3, Coins, Crosshair, Flag, Flame, Radio, Shield, Target, Castle, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { objectiveKinds, roles, type LiveMatch, type LivePlayer, type ObjectiveKind, type Side, type Simulation } from "./types";
+import { Empty, PageTitle, RouteButton, duration, elapsedSince } from "./ui";
+
+const guide = {
+  Early: {
+    window: "0–14 min",
+    priority: ["Voidgrubs", "Dragons"],
+    tasks: ["Use lane priority before rotating.", "Coordinate recalls around the first neutral objective.", "Set up vision with nearby teammates before contesting."],
+  },
+  Mid: {
+    window: "14–25 min",
+    priority: ["Rift Herald", "Dragons", "Turrets"],
+    tasks: ["Move together after pushing the nearest wave.", "Use side-lane pressure to create time for an objective.", "Exchange a contested objective for safe map pressure when needed."],
+  },
+  Late: {
+    window: "25+ min",
+    priority: ["Baron", "Dragons", "Turrets"],
+    tasks: ["Establish vision and a safe retreat before committing.", "Play around backline protection and group for key fights.", "Convert a won fight into structures or a neutral objective."],
+  },
+} as const;
+
+const objectiveIcons: Record<ObjectiveKind, LucideIcon> = {
+  Voidgrubs: Crosshair, Dragons: Flame, "Rift Herald": Shield, Baron: Target, Turrets: Castle,
+};
+
+const demoTeams: Record<Side, string[]> = {
+  Blue: ["Ornn", "Vi", "Ahri", "Jinx", "Rell"],
+  Red: ["Garen", "Lee Sin", "Syndra", "Caitlyn", "Nautilus"],
+};
+
+const demoTimeline: Record<Exclude<ObjectiveKind, "Turrets">, { name: string; available: number; cleared: number }[]> = {
+  Voidgrubs: [{ name: "First spawn", available: 360, cleared: 414 }],
+  Dragons: [
+    { name: "First dragon", available: 300, cleared: 410 },
+    { name: "Second dragon", available: 710, cleared: 805 },
+    { name: "Third dragon", available: 1105, cleared: 1170 },
+    { name: "Fourth dragon", available: 1470, cleared: 1560 },
+    { name: "Next dragon", available: 1860, cleared: 1945 },
+  ],
+  "Rift Herald": [{ name: "Shelly", available: 960, cleared: 1040 }],
+  Baron: [
+    { name: "First Baron", available: 1500, cleared: 1600 },
+    { name: "Second Baron", available: 1960, cleared: 2080 },
+  ],
+};
+
+export function Live({ simulation, match, feedError }: {
+  simulation: Simulation | null; match: LiveMatch | null; feedError: boolean;
+}) {
+  const simulated = simulation?.scenario.kind === "Live" ? simulation : null;
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (!simulated) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [simulated]);
+
+  const seconds = simulated ? simulated.scenario.data.elapsedSeconds + elapsedSince(simulated.startedAt, now) : match?.elapsedSeconds;
+  const phase = (seconds ?? 0) < 14 * 60 ? "Early" : (seconds ?? 0) < 25 * 60 ? "Mid" : "Late";
+  const players = simulated && seconds !== undefined ? simulatedPlayers(seconds) : match?.players ?? [];
+  const phaseGuide = guide[phase];
+  return (
+    <>
+      <PageTitle title="Live Match Command Center" description="Compare roles, read objective status, and review phase goals."
+        action={<a href="#lab" className="button button-secondary">Open Test Lab</a>} />
+      {seconds === undefined ? (
+        <section className="panel">
+          <Empty icon={Radio} title="No active match" action={<RouteButton to="lab">Run a Live scenario</RouteButton>}>
+            {feedError ? "The local Riot feed is unavailable. Test Lab can preview the full match workspace."
+              : "The team comparison appears during a supported Summoner’s Rift match or a Live simulation."}
+          </Empty>
+        </section>
+      ) : (
+        <>
+          <section className="panel live-banner">
+            <div>
+              <span className="tag tag-blue">{simulated ? "Test Lab simulation" : "Read-only Riot feed"}</span>
+              <h2>{simulated ? simulated.scenario.name : "Summoner’s Rift"}</h2>
+              {simulated && <p>{simulated.scenario.data.focus}</p>}
+            </div>
+            <div className="clock-block"><span><Clock3 size={15} aria-hidden="true" /> Match clock</span><strong>{duration(seconds)}</strong><span>{phase} game</span></div>
+          </section>
+          <GoldLead seconds={simulated ? seconds : undefined} />
+          <div className="command-columns live-columns">
+            <TeamComparison players={players} />
+            <section className="panel">
+              <div className="panel-heading"><h2>Objectives</h2><span className="tag">{simulated ? "Simulation timers" : "Reported events"}</span></div>
+              <ul className="row-list">
+                {objectiveKinds.map((kind) => {
+                  const Icon = objectiveIcons[kind];
+                  const [detail, status] = simulated ? simulatedObjective(kind, seconds) : observedObjective(kind, seconds, match?.objectives ?? []);
+                  const priority = (phaseGuide.priority as readonly ObjectiveKind[]).includes(kind);
+                  return <li className="data-row objective-row" key={kind}>
+                    <span className="icon-tile small"><Icon size={16} aria-hidden="true" /></span>
+                    <div className="row-main"><strong>{kind}</strong><span>{detail}</span></div>
+                    <div className="objective-status"><span>{status}</span>{priority && <span className="tag tag-blue">Priority</span>}</div>
+                  </li>;
+                })}
+              </ul>
+            </section>
+          </div>
+        </>
+      )}
+      <section className="panel">
+        <div className="panel-heading"><h2>Phase guide</h2><Flag size={17} aria-hidden="true" /></div>
+        <div className="phase-grid">
+          {Object.entries(guide).map(([name, item]) => (
+            <section key={name} className={`phase-card ${seconds !== undefined && name === phase ? "phase-current" : ""}`}>
+              <div><h3>{name}</h3><span className="tag">{item.window}</span></div>
+              <ul>{item.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+            </section>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function TeamComparison({ players }: { players: LivePlayer[] }) {
+  const unknown = players.some((player) => player.role === null);
+  return <section className="panel">
+    <div className="panel-heading"><h2>Team comparison</h2><span className="tag">{players.length} champions</span></div>
+    <div className="match-table live-team-table">
+      <div className="match-team blue-team">Blue team</div><div className="match-table-label">Role</div><div className="match-team red-team">Red team</div>
+      {[...roles, ...(unknown ? [null] : [])].map((role) => <div className="match-row" key={role ?? "Unknown"}>
+        <RolePlayers players={players.filter((player) => player.role === role && player.side === "Blue")} side="Blue" />
+        <span className="match-role">{role ?? "Unknown"}</span>
+        <RolePlayers players={players.filter((player) => player.role === role && player.side === "Red")} side="Red" />
+      </div>)}
+    </div>
+  </section>;
+}
+
+function RolePlayers({ players, side }: { players: LivePlayer[]; side: Side }) {
+  const className = `live-role-players ${side === "Blue" ? "blue-team" : "red-team"}`;
+  return <div className={className}>{players.length ? players.map((player, index) => (
+    <span key={`${player.champion}-${index}`}><strong>{player.champion}</strong><small>Lv {player.level}</small></span>
+  )) : <span className="no-role-data">—</span>}</div>;
+}
+
+function GoldLead({ seconds }: { seconds?: number }) {
+  const gold = seconds === undefined ? null : simulatedGold(seconds);
+  const diff = gold ? gold.blue - gold.red : 0;
+  const percent = gold && gold.blue + gold.red > 0 ? gold.blue / (gold.blue + gold.red) * 100 : 50;
+  const lead = diff === 0 ? "Even gold" : `${diff > 0 ? "Blue" : "Red"} +${Math.abs(diff).toLocaleString()}`;
+  return <section className="panel gold-panel">
+    <div className="panel-heading"><h2><Coins size={17} aria-hidden="true" /> Team gold</h2><span className="tag">{gold ? lead : "Unavailable from Riot feed"}</span></div>
+    {gold ? <div className="gold-body">
+      <div><span className="blue-team">Blue <strong>{gold.blue.toLocaleString()}</strong></span><span className="red-team">Red <strong>{gold.red.toLocaleString()}</strong></span></div>
+      <div className="gold-track" role="img" aria-label={`Simulated gold split. ${lead}.`}><span style={{ width: `${percent}%` }} /></div>
+    </div> : <p className="panel-copy">The Live Client Data API does not expose team totals. Run a Live scenario to preview gold difference.</p>}
+  </section>;
+}
+
+function simulatedGold(seconds: number) {
+  return {
+    blue: 2500 + seconds * 31 + Math.floor(seconds / 92) * 170,
+    red: 2500 + seconds * 31 + Math.floor(seconds / 106) * 190 + Math.round(760 * Math.sin(seconds / 240)),
+  };
+}
+
+function simulatedPlayers(seconds: number): LivePlayer[] {
+  return (Object.keys(demoTeams) as Side[]).flatMap((side) => demoTeams[side].map((champion, index) => ({
+    side, champion, role: roles[index], level: Math.min(18, 1 + Math.floor(seconds / (index === 4 ? 115 : 88))),
+  })));
+}
+
+function simulatedObjective(kind: ObjectiveKind, seconds: number): [string, string] {
+  if (kind === "Turrets") {
+    const taken = (timeline: number[]) => timeline.filter((event) => seconds >= event).length;
+    return ["Structures destroyed", `${taken([680, 975, 1310, 1570, 2020])} – ${taken([745, 1100, 1500])}`];
+  }
+  const current = demoTimeline[kind].find(({ cleared }) => seconds < cleared);
+  if (!current) return ["Scenario timeline complete", "Cleared"];
+  return [current.name, seconds >= current.available ? "Available" : `In ${duration(current.available - seconds)}`];
+}
+
+function observedObjective(kind: ObjectiveKind, seconds: number, events: LiveMatch["objectives"]): [string, string] {
+  const latest = events.reduce<number | null>((time, event) => {
+    if (event.kind !== kind || event.occurredAt > seconds) return time;
+    return Math.max(time ?? 0, event.occurredAt);
+  }, null);
+  return latest === null ? ["No event reported", "—"] : [`Latest event at ${duration(latest)}`, `${duration(seconds - latest)} ago`];
+}

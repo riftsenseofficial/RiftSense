@@ -1,5 +1,6 @@
 use crate::{
     db::{AppData, AppSettings, Champion, Database, DbState, OverlayWidget, Scenario},
+    draft::{self, Board, Review},
     telemetry::{TelemetrySnapshot, TelemetryState},
 };
 use chrono::{DateTime, Utc};
@@ -87,4 +88,12 @@ pub fn read_telemetry(state: State<'_, TelemetryState>) -> Result<TelemetrySnaps
         .lock()
         .map_err(|_| "System monitor is unavailable.".to_owned())?;
     Ok(monitor.sample())
+}
+
+#[tauri::command]
+pub fn review_draft(state: State<'_, DbState>, board: Board) -> Result<Review, String> {
+    let pool = database(&state)?
+        .read_champions()
+        .map_err(|error| error.to_string())?;
+    draft::review(board, &pool)
 }

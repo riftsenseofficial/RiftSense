@@ -143,7 +143,9 @@ fn champion_create_read_update_delete() {
         champion: "  Viktor  ".into(),
         tier: "A".into(),
         preference: "Pick".into(),
+        style: "Counter Pick".into(),
         notes: "Control mage".into(),
+        matchup_notes: "Keep range into melee lanes.".into(),
     };
     let id = db.save_champion(None, champion()).unwrap();
     assert!(db.save_champion(None, champion()).is_err());
@@ -231,4 +233,47 @@ fn scenario_create_read_update_delete_and_session_recording() {
     assert_eq!(data.sessions[0].kind, "Simulation");
     assert_eq!(data.sessions[0].started_at, started_at);
     assert_eq!(data.sessions[0].duration_seconds, 42);
+}
+
+#[test]
+fn upgrades_bot_roles_without_losing_legacy_records_or_reusing_ids() {
+    let connection = Connection::open_in_memory().unwrap();
+    connection.execute_batch(MIGRATIONS[0]).unwrap();
+    connection.execute_batch(MIGRATIONS[1]).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA user_version = 2;
+         UPDATE champion_pool SET notes = 'My lane notes', tier = 'C' WHERE champion = 'Jinx';
+         INSERT INTO champion_pool VALUES (100, 'Bot', 'Ashe', 'S', 'Pick', '');
+         DELETE FROM champion_pool WHERE id = 100;",
+        )
+        .unwrap();
+
+    let db = Database::initialize(connection).unwrap();
+    let data = db.read().unwrap();
+    let entry = data
+        .champions
+        .iter()
+        .find(|entry| entry.champion.champion == "Jinx")
+        .unwrap();
+    assert_eq!(entry.champion.role, "ADC");
+    assert_eq!(entry.champion.tier, "C");
+    assert_eq!(entry.champion.notes, "My lane notes");
+    assert_eq!(entry.champion.style, "Comfort");
+
+    let champion = Champion {
+        role: "ADC".into(),
+        champion: "Ashe".into(),
+        tier: "S".into(),
+        preference: "Pick".into(),
+        style: "Blind Pick".into(),
+        notes: String::new(),
+        matchup_notes: "Save ult for engage.".into(),
+    };
+    let id = db.save_champion(None, champion).unwrap();
+    assert!(id > 100);
+    let data = db.read().unwrap();
+    let entry = data.champions.iter().find(|entry| entry.id == id).unwrap();
+    assert_eq!(entry.champion.style, "Blind Pick");
+    assert_eq!(entry.champion.matchup_notes, "Save ult for engage.");
 }

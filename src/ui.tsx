@@ -1,4 +1,4 @@
-import { ArrowRight, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Telemetry } from "./types";
 
@@ -55,43 +55,19 @@ export function duration(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function TelemetryPanel({
-  enabled,
-  reading,
-  failure,
-}: {
+export function TelemetryPulse({ enabled, reading, failure }: {
   enabled: boolean;
   reading: Telemetry | null;
   failure: boolean;
 }) {
-  const ramPercent = reading?.memoryTotalBytes
+  const memory = reading?.memoryTotalBytes
     ? Math.round(100 * reading.memoryUsedBytes / reading.memoryTotalBytes)
     : null;
-  const gib = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
-  return (
-    <div className="system-monitor">
-      <div className="monitor-title"><span className={`status-dot ${enabled && reading ? "status-dot-blue" : ""}`} /> System monitor</div>
-      {!enabled || failure ? (
-        <p>{failure ? "Readings unavailable" : "Readings paused"}</p>
-      ) : (
-        <>
-          <Meter label="CPU" value={reading?.cpuPercent ?? null} />
-          <Meter
-            label="RAM"
-            value={ramPercent}
-            title={reading?.memoryTotalBytes ? `${gib(reading.memoryUsedBytes)} / ${gib(reading.memoryTotalBytes)} GiB` : undefined}
-          />
-        </>
-      )}
-    </div>
-  );
-}
-
-function Meter({ label, value, title }: { label: string; value: number | null; title?: string }) {
-  return (
-    <div className="meter" title={title}>
-      <div><span>{label}</span><span>{value === null ? "—" : `${Math.round(value)}%`}</span></div>
-      <progress aria-label={`${label} usage`} value={value ?? 0} max={100} />
-    </div>
-  );
+  const cpu = reading?.cpuPercent;
+  const readings = `CPU ${cpu == null ? "—" : `${Math.round(cpu)}%`} · RAM ${memory == null ? "—" : `${memory}%`}`;
+  const label = failure ? "Unavailable" : !enabled ? "Paused" : readings;
+  return <div className="telemetry-pulse" title={`System monitor · ${label}`}>
+    <Activity size={16} aria-hidden="true" />
+    <span>{label}</span>
+  </div>;
 }

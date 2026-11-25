@@ -18,7 +18,7 @@ const shortcuts = [
   { to: "studio", title: "Overlay Studio", detail: "Configure your widget layout", icon: Layers3 },
 ];
 
-export function Dashboard({ data, simulation }: { data: AppData | null; simulation: Simulation | null }) {
+export function Dashboard({ data, simulation, live }: { data: AppData | null; simulation: Simulation | null; live: boolean }) {
   const metrics = [
     { label: "Champion pool", value: data?.champions.length, detail: "Saved role entries", icon: UsersRound, route: "pool" },
     { label: "Overlay widgets", value: data?.widgets.filter((widget) => widget.visible).length, detail: "Visible in Studio", icon: Layers3, route: "studio" },
@@ -38,11 +38,12 @@ export function Dashboard({ data, simulation }: { data: AppData | null; simulati
           <Radar size={88} strokeWidth={0.8} />
         </div>
         <div className="hero-content">
-          <span className="hero-status"><span className={`status-dot ${simulation ? "status-dot-blue" : ""}`} />{simulation ? "Simulation running" : "Standing by"}</span>
-          <h2 id="session-hero-title">{simulation ? simulation.scenario.name : "No active match"}</h2>
-          <p>{simulation ? simulation.scenario.data.focus : "Review your champion pool or run a simulated session while you wait."}</p>
+          <span className="hero-status"><span className={`status-dot ${simulation || live ? "status-dot-blue" : ""}`} />{simulation ? "Simulation running" : live ? "Riot feed active" : "Standing by"}</span>
+          <h2 id="session-hero-title">{simulation ? simulation.scenario.name : live ? "Match in progress" : "No active match"}</h2>
+          <p>{simulation ? simulation.scenario.data.focus : live ? "Review the team comparison and objectives reported by the client." : "Review your champion pool or run a simulated session while you wait."}</p>
           <div className="flex flex-wrap gap-2.5">
-            <a href="#lab" className="button button-primary"><FlaskConical size={16} aria-hidden="true" />{simulation ? "Manage simulation" : "Open Test Lab"}<ArrowRight size={15} aria-hidden="true" /></a>
+            {live && !simulation ? <a href="#live" className="button button-primary"><Radio size={16} aria-hidden="true" /> Open Live View <ArrowRight size={15} aria-hidden="true" /></a>
+              : <a href="#lab" className="button button-primary"><FlaskConical size={16} aria-hidden="true" />{simulation ? "Manage simulation" : "Open Test Lab"}<ArrowRight size={15} aria-hidden="true" /></a>}
             <a href="#draft" className="button button-secondary">Draft Desk</a>
           </div>
         </div>

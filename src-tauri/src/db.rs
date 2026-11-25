@@ -3,9 +3,10 @@ use rusqlite::{params, Connection, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex, time::Duration};
 
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     include_str!("../migrations/001_schema.sql"),
     include_str!("../migrations/002_seed.sql"),
+    include_str!("../migrations/003_pool_details.sql"),
 ];
 
 pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -31,12 +32,15 @@ pub struct OverlayWidget {
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Champion {
     pub role: String,
     pub champion: String,
     pub tier: String,
     pub preference: String,
+    pub style: String,
     pub notes: String,
+    pub matchup_notes: String,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -137,24 +141,7 @@ impl Database {
                     })
                 },
             )?,
-            champions: list(
-                &tx,
-                "SELECT id, role, champion, tier, preference, notes FROM champion_pool
-                 ORDER BY CASE role WHEN 'Top' THEN 1 WHEN 'Jungle' THEN 2 WHEN 'Mid' THEN 3
-                                    WHEN 'Bot' THEN 4 ELSE 5 END, champion COLLATE NOCASE",
-                |row| {
-                    Ok(ChampionEntry {
-                        id: row.get(0)?,
-                        champion: Champion {
-                            role: row.get(1)?,
-                            champion: row.get(2)?,
-                            tier: row.get(3)?,
-                            preference: row.get(4)?,
-                            notes: row.get(5)?,
-                        },
-                    })
-                },
-            )?,
+            champions: Self::champions(&tx)?,
             scenarios: list(
                 &tx,
                 "SELECT id, name, kind, description, data FROM test_scenarios ORDER BY id",
@@ -206,6 +193,31 @@ impl Database {
         Ok(data)
     }
 
+    fn champions(connection: &Connection) -> DataResult<Vec<ChampionEntry>> {
+        list(
+            connection,
+            "SELECT id, role, champion, tier, preference, style, notes, matchup_notes FROM champion_pool
+             ORDER BY CASE role WHEN 'Top' THEN 1 WHEN 'Jungle' THEN 2 WHEN 'Mid' THEN 3
+                                WHEN 'ADC' THEN 4 ELSE 5 END, tier, champion COLLATE NOCASE",
+            |row| Ok(ChampionEntry {
+                id: row.get(0)?,
+                champion: Champion {
+                    role: row.get(1)?,
+                    champion: row.get(2)?,
+                    tier: row.get(3)?,
+                    preference: row.get(4)?,
+                    style: row.get(5)?,
+                    notes: row.get(6)?,
+                    matchup_notes: row.get(7)?,
+                },
+            }),
+        )
+    }
+
+    pub fn read_champions(&self) -> DataResult<Vec<ChampionEntry>> {
+        Self::champions(&self.connection)
+    }
+
     pub fn save_settings(&self, settings: AppSettings) -> DataResult<()> {
         let changed = self.connection.execute(
             "UPDATE app_settings SET telemetry_enabled = ?1, overlay_preview_enabled = ?2 WHERE id = 1",
@@ -235,8 +247,8 @@ impl Database {
 
     pub fn save_champion(&self, id: Option<i64>, entry: Champion) -> DataResult<i64> {
         let sql = match id {
-            Some(_) => "UPDATE champion_pool SET role = ?1, champion = ?2, tier = ?3, preference = ?4, notes = ?5 WHERE id = ?6",
-            None => "INSERT INTO champion_pool (role, champion, tier, preference, notes, id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            Some(_) => "UPDATE champion_pool SET role = ?1, champion = ?2, tier = ?3, preference = ?4, style = ?5, notes = ?6, matchup_notes = ?7 WHERE id = ?8",
+            None => "INSERT INTO champion_pool (role, champion, tier, preference, style, notes, matchup_notes, id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         };
         let changed = self.connection.execute(
             sql,
@@ -245,7 +257,9 @@ impl Database {
                 entry.champion.trim(),
                 entry.tier,
                 entry.preference,
+                entry.style,
                 entry.notes.trim(),
+                entry.matchup_notes.trim(),
                 id
             ],
         )?;
