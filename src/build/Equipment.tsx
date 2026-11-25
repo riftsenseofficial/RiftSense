@@ -1,4 +1,5 @@
-import { ArrowRight, Shield, Swords } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { BuildSection } from "./BuildSection";
 import { Asset, useCatalog } from "./catalog";
 import { defaultSpells } from "./templates";
 import type { Role } from "../types";
@@ -19,16 +20,16 @@ export function Equipment({ kit, role, change, synthetic, editing }: {
   const { catalog } = useCatalog();
   const defaults = defaultSpells(role);
   const pairs = defaults.some((pair) => pairsEqual(kit.spells, pair)) ? defaults : [kit.spells, ...defaults];
-  return <div className="build-stack">
-    <section className="build-card spell-card" aria-label="Summoner Spells">
-      <div className="build-card-heading"><Shield size={16} /><h2>Summoner Spells</h2></div>
+  return <div className="build-equipment">
+    <BuildSection title="Summoner Spells" className="spell-card">
       <div className="build-spell-pairs">
-        {pairs.map((pair, index) => {
+        {pairs.map((pair) => {
           const names = pair.map((spell) => catalog.spells[spell]?.name ?? spell);
+          const sample = synthetic ? ["62.4%", "25.1%", "12.5%"][defaults.findIndex((candidate) => pairsEqual(pair, candidate))] : undefined;
           return <button className="build-spell-pair" aria-pressed={pairsEqual(kit.spells, pair)} key={pair.join("-")} onClick={() => change({ ...kit, spells: pair })}>
             <span className="build-inline-assets">{pair.map((spell) => <Asset key={spell} image={catalog.spells[spell]?.image} label={catalog.spells[spell]?.name ?? spell} />)}</span>
             <span className="build-spell-names">{names.join(" + ")}</span>
-            <span className="build-rate">{synthetic && index < defaults.length ? ["62.4%", "25.1%", "12.5%"][index] : "—"}</span>
+            {sample && <span className="build-rate" title="Test Lab sample rate">{sample}</span>}
           </button>;
         })}
       </div>
@@ -39,9 +40,8 @@ export function Equipment({ kit, role, change, synthetic, editing }: {
           {Object.entries(catalog.spells).map(([key, spell]) => <option key={key} value={key} disabled={key === kit.spells[1 - index]}>{spell.name}</option>)}
         </select>)}
       </div>}
-    </section>
-    <section className="build-card item-card" aria-label="Items">
-      <div className="build-card-heading"><Swords size={16} /><h2>Items</h2></div>
+    </BuildSection>
+    <BuildSection title="Items" className="item-card">
       {groups.map(({ key, label }) => <div className="build-item-group" key={key}>
         <h3>{label}</h3>
         <div className="build-item-row" aria-label={label}>
@@ -60,7 +60,7 @@ export function Equipment({ kit, role, change, synthetic, editing }: {
           {Object.entries(catalog.items).map(([id, item]) => <option value={id} key={id}>{item.name}</option>)}
         </select>}
       </div>)}
-    </section>
+    </BuildSection>
   </div>;
 }
 

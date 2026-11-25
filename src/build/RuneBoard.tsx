@@ -1,6 +1,7 @@
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { BuildSection } from "./BuildSection";
 import { Asset, useCatalog } from "./catalog";
-import { abilities, abilityLevels, basicAbilities, shardRows } from "./templates";
+import { abilities, abilityLevels, basicAbilities, runeIcon, shardRows } from "./templates";
 import type { BasicAbility, BuildKit, CatalogChampion, Icon, Rune, RuneTree } from "./types";
 
 export function RuneBoard({ kit, change, synthetic }: {
@@ -26,50 +27,53 @@ export function RuneBoard({ kit, change, synthetic }: {
     change({ ...kit, secondary: picked });
   };
 
-  return <section className="build-card rune-card" aria-label="Rune setup">
-    <div className="build-card-heading"><Sparkles size={16} /><h2>Rune Setup</h2><span className="build-card-meta">Ranked Solo</span></div>
+  return <BuildSection title="Runes" className="rune-card">
     <div className="build-rune-columns">
+      <TreeSummary kind="Primary" tree={primary} sampleRune={runeIcon(catalog, kit.primary[0])} rate={synthetic ? "61.2%" : undefined} />
+      <TreeSummary kind="Secondary" tree={secondary} rate={synthetic ? "43.7%" : undefined} />
       <div className="build-rune-tree" data-tree="primary">
-        <TreeSelect kind="Primary" tree={primary} trees={catalog.trees} change={(tree) => changeTree("primary", tree)} rate={synthetic ? "61.2%" : undefined} />
+        <TreePicker kind="Primary" tree={primary} trees={catalog.trees} change={(tree) => changeTree("primary", tree)} />
         {primary.rows.map((row, index) => <div className={`build-rune-row ${index === 0 ? "build-keystone-row" : ""}`} role="group" aria-label={index === 0 ? "Keystones" : `Primary rune row ${index}`} key={index}>
           {row.map((rune) => <RuneButton key={rune.id} rune={rune} selected={kit.primary[index] === rune.id}
             onClick={() => change({ ...kit, primary: kit.primary.map((id, slot) => slot === index ? rune.id : id) })} />)}
         </div>)}
       </div>
       <div className="build-rune-tree" data-tree="secondary">
-        <TreeSelect kind="Secondary" tree={secondary} trees={catalog.trees.filter((tree) => tree.id !== primary.id)}
-          change={(tree) => changeTree("secondary", tree)} rate={synthetic ? "43.7%" : undefined} />
+        <TreePicker kind="Secondary" tree={secondary} trees={catalog.trees.filter((tree) => tree.id !== primary.id)}
+          change={(tree) => changeTree("secondary", tree)} />
         {secondary.rows.slice(1).map((row, index) => <div className="build-rune-row" role="group" aria-label={`Secondary rune row ${index + 1}`} key={index}>
           {row.map((rune) => <RuneButton key={rune.id} rune={rune} selected={kit.secondary[index] === rune.id}
             onClick={() => changeSecondary(index, rune.id)} />)}
         </div>)}
-        <p className="build-rune-hint">Two runes from different rows</p>
+        <div className="build-shards">
+          <h3>Stat shards</h3>
+          <div className="build-shard-rows">
+            {shardRows.map((row, index) => <div role="group" aria-label={`${["Offense", "Flex", "Defense"][index]} stat shards`} key={index}>
+              {row.map((id) => <RuneButton key={id} rune={{ ...catalog.shards[id], id }} selected={kit.shards[index] === id}
+                onClick={() => change({ ...kit, shards: kit.shards.map((saved, slot) => slot === index ? id : saved) })} />)}
+            </div>)}
+          </div>
+        </div>
       </div>
     </div>
-    <div className="build-shards">
-      <h3>Stat shards</h3>
-      <div className="build-shard-rows">
-        {shardRows.map((row, index) => <div role="group" aria-label={`${["Offense", "Flex", "Defense"][index]} stat shards`} key={index}>
-          {row.map((id) => <RuneButton key={id} rune={{ ...catalog.shards[id], id }} selected={kit.shards[index] === id}
-            onClick={() => change({ ...kit, shards: kit.shards.map((saved, slot) => slot === index ? id : saved) })} />)}
-        </div>)}
-      </div>
-    </div>
-  </section>;
+  </BuildSection>;
 }
 
-function TreeSelect({ kind, tree, trees, change, rate }: {
-  kind: string; tree: RuneTree; trees: RuneTree[]; change: (tree: RuneTree) => void; rate?: string;
+function TreeSummary({ kind, tree, sampleRune, rate }: {
+  kind: string; tree: RuneTree; sampleRune?: Icon; rate?: string;
 }) {
-  return <div className="build-tree-choice">
-    <div className="build-tree-label"><span>{kind}</span><span title={rate ? "Test Lab sample rate" : "Ranked data unavailable"}>{rate ?? "—"}</span></div>
-    <div>
-      <Asset image={tree.image} label={tree.name} />
-      <select aria-label={`${kind} rune tree`} value={tree.id} onChange={(event) => {
-        const next = trees.find((candidate) => candidate.id === Number(event.target.value));
-        if (next) change(next);
-      }}>{trees.map((tree) => <option value={tree.id} key={tree.id}>{tree.name}</option>)}</select>
-    </div>
+  return <div className="build-tree-summary" role="group" aria-label={`${kind} rune summary`}>
+    <Asset image={tree.image} label={tree.name} />
+    {sampleRune && <Asset image={sampleRune.image} label={sampleRune.name} className="build-tree-keystone" />}
+    <span className="build-tree-name"><strong>{tree.name}</strong><small>{kind}</small></span>
+    {rate && <span className="build-rate" title="Test Lab sample rate">{rate}</span>}
+  </div>;
+}
+
+function TreePicker({ kind, tree, trees, change }: { kind: string; tree: RuneTree; trees: RuneTree[]; change: (tree: RuneTree) => void }) {
+  return <div className="build-tree-picker" role="group" aria-label={`${kind} rune tree`}>
+    {trees.map((candidate) => <RuneButton key={candidate.id} rune={candidate} selected={candidate.id === tree.id}
+      onClick={() => { if (candidate.id !== tree.id) change(candidate); }} />)}
   </div>;
 }
 
@@ -91,9 +95,9 @@ export function AbilityPlan({ champion, kit, change, editing }: {
     change({ ...kit, priority: updated, levels: abilityLevels(updated) });
   }
   return <section className="build-card ability-card" aria-label="Ability Max Order">
-    <div className="build-card-heading"><h2>Ability Max Order</h2><span className="build-card-meta">Levels 1–18</span></div>
     <div className="build-ability-layout">
       <div className="build-ability-priority" aria-label="Ability priority">
+        <h2>Ability Max Order</h2>
         <AbilitySequence champion={champion} priority={kit.priority} />
         {editing && <div className="build-priority-editor">
           {kit.priority.map((code, index) => <select key={index} aria-label={`Ability priority ${index + 1}`} value={code}
@@ -105,10 +109,10 @@ export function AbilityPlan({ champion, kit, change, editing }: {
       <div className="build-level-wrap">
         <table className="build-level-matrix" aria-label="Ability level matrix">
           <thead><tr><th scope="col">Lv</th>{kit.levels.map((_, index) => <th scope="col" key={index}>{index + 1}</th>)}</tr></thead>
-          <tbody>{abilities.map((ability) => <tr key={ability}><th scope="row" title={icon(ability)?.name}>
+          <tbody>{abilities.map((ability) => <tr key={ability} data-ability={ability}><th scope="row" title={icon(ability)?.name}>
             <span className="build-matrix-label"><Asset image={icon(ability)?.image} label={icon(ability)?.name ?? ability} className="build-matrix-icon" fallback={ability} />{ability}</span></th>
             {kit.levels.map((assigned, index) => <td key={index} data-assigned={assigned === ability || undefined}
-              aria-label={assigned === ability ? `${ability} at level ${index + 1}` : undefined}>{assigned === ability ? <span aria-hidden="true" /> : null}</td>)}</tr>)}</tbody>
+              aria-label={assigned === ability ? `${ability} at level ${index + 1}` : undefined}>{assigned === ability ? <span aria-hidden="true">{ability}</span> : null}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </div>
