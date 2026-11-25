@@ -1,6 +1,8 @@
 import { ArrowRight, FlaskConical, Layers3, Pencil, Play, Plus, Radio, Square, Swords, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { backend } from "./backend";
+import { ScenarioControlsEditor } from "./ScenarioControls";
+import { controlsFor } from "./simulation";
 import { scenarioKinds, type Mutate, type Scenario, type ScenarioEntry, type Simulation } from "./types";
 import { Empty, PageTitle, duration } from "./ui";
 
@@ -11,7 +13,7 @@ const scenarioTypes = {
   Overlay: { route: "studio", icon: Layers3, view: "Overlay Studio" },
 };
 
-export function Lab({ entries, simulation, ready, busy, mutate, start, stop }: {
+export function Lab({ entries, simulation, ready, busy, mutate, start, stop, update, overlayAction }: {
   entries: ScenarioEntry[];
   simulation: Simulation | null;
   ready: boolean;
@@ -19,13 +21,15 @@ export function Lab({ entries, simulation, ready, busy, mutate, start, stop }: {
   mutate: Mutate;
   start: (scenario: ScenarioEntry) => void;
   stop: () => void;
+  update: (scenario: ScenarioEntry) => void;
+  overlayAction: React.ReactNode;
 }) {
   const [editor, setEditor] = useState<ScenarioEntry | "new" | null>(null);
   const activeType = simulation ? scenarioTypes[simulation.scenario.kind] : null;
   return (
     <>
       <PageTitle title="Test Lab" description="Run saved scenarios with synthetic session data."
-        action={<button className="button button-primary" disabled={!ready || busy} onClick={() => setEditor("new")}><Plus size={16} aria-hidden="true" /> Add scenario</button>} />
+        action={<div className="flex flex-wrap gap-2">{overlayAction}<button className="button button-primary" disabled={!ready || busy} onClick={() => setEditor("new")}><Plus size={16} aria-hidden="true" /> Add scenario</button></div>} />
       <section className="panel">
         {simulation && activeType ? (
           <>
@@ -40,6 +44,13 @@ export function Lab({ entries, simulation, ready, busy, mutate, start, stop }: {
           <Empty icon={FlaskConical} title="No simulation running">Start a saved scenario to preview its tools.</Empty>
         )}
       </section>
+      {simulation && <section className="panel">
+        <div className="panel-heading"><div><h2>Simulation controls</h2><p>Changes are sent to the command centers and overlay as you edit.</p></div><span className="tag tag-blue">Synthetic</span></div>
+        <ScenarioControlsEditor scenario={simulation.scenario} active onChange={(data) => update({ ...simulation.scenario, data })} />
+        <div className="form-actions"><button className="button button-primary" disabled={busy} onClick={() => void mutate(
+          () => backend.saveScenario(simulation.scenario.id, simulation.scenario),
+        )}>Save controls to scenario</button></div>
+      </section>}
       {editor && (
         <ScenarioEditor
           key={editor === "new" ? editor : editor.id}
@@ -89,16 +100,16 @@ function ScenarioEditor({ initial, id, busy, mutate, close }: {
   return (
     <form className="panel" onSubmit={async (event) => {
       event.preventDefault();
-      if (await mutate(() => backend.saveScenario(id, scenario))) close();
+      if (await mutate(() => backend.saveScenario(id, { ...scenario, data: { ...scenario.data, controls: controlsFor(scenario) } }))) close();
     }}>
       <div className="panel-heading"><h2>{id === null ? "Add scenario" : `Edit ${initial.name}`}</h2></div>
       <div className="form-grid form-grid-3">
         <label>Name<input autoFocus required maxLength={60} value={scenario.name} onChange={(event) => setScenario({ ...scenario, name: event.target.value })} /></label>
         <label>Type<select value={scenario.kind} onChange={(event) => setScenario({ ...scenario, kind: event.target.value as Scenario["kind"] })}>{scenarioKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></label>
-        <label>Start time (seconds)<input type="number" required min={0} max={7200} disabled={scenario.kind !== "Live"} value={scenario.data.elapsedSeconds} onChange={(event) => setData({ elapsedSeconds: Number(event.target.value) })} /></label>
         <label className="form-wide">Focus<input required maxLength={100} value={scenario.data.focus} onChange={(event) => setData({ focus: event.target.value })} /></label>
         <label className="form-wide">Description<textarea rows={2} maxLength={240} value={scenario.description} onChange={(event) => setScenario({ ...scenario, description: event.target.value })} /></label>
       </div>
+      <ScenarioControlsEditor scenario={scenario} onChange={(data) => setScenario({ ...scenario, data })} />
       <div className="form-actions">
         <button type="submit" className="button button-primary" disabled={busy}>Save scenario</button>
         <button type="button" className="button button-secondary" disabled={busy} onClick={close}>Cancel</button>

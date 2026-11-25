@@ -13,6 +13,7 @@ export type ScenarioKind = (typeof scenarioKinds)[number];
 export interface Settings {
   telemetryEnabled: boolean;
   overlayPreviewEnabled: boolean;
+  overlayClickThrough: boolean;
 }
 
 export interface Widget {
@@ -41,7 +42,7 @@ export interface Scenario {
   name: string;
   kind: ScenarioKind;
   description: string;
-  data: { focus: string; elapsedSeconds: number };
+  data: ScenarioData;
 }
 
 export type ChampionEntry = Champion & { id: number };
@@ -73,6 +74,7 @@ export interface Telemetry {
 export interface Simulation {
   scenario: ScenarioEntry;
   startedAt: string;
+  clockStartedAt: string;
 }
 
 export type Mutate = (action: () => Promise<unknown>) => Promise<boolean>;
@@ -128,4 +130,41 @@ export interface LiveMatch {
   elapsedSeconds: number;
   players: LivePlayer[];
   objectives: { kind: ObjectiveKind; occurredAt: number }[];
+}
+
+export const gamePhases = ["Early", "Mid", "Late"] as const;
+export const threatKinds = ["Heavy engage", "Backline dive", "Split push", "Objective contest"] as const;
+export type GamePhase = (typeof gamePhases)[number];
+export type Threat = (typeof threatKinds)[number];
+export type ObjectiveControl = { status: "Available" | "Countdown" | "Cleared"; seconds: number };
+
+export interface ScenarioControls {
+  role: Role;
+  champion: string;
+  allies: DraftSlots;
+  opponents: DraftSlots;
+  phase: GamePhase | null;
+  goldDiff: number | null;
+  objectives: Partial<Record<ObjectiveKind, ObjectiveControl>>;
+  threats: Threat[];
+}
+
+export interface ScenarioData {
+  focus: string;
+  elapsedSeconds: number;
+  controls?: ScenarioControls;
+}
+
+export interface OverlaySession {
+  name: string;
+  kind: ScenarioKind;
+  data: ScenarioData;
+  clockStartedAt: string;
+}
+
+export interface OverlayFrame {
+  revision: number;
+  widgets: Widget[];
+  session: OverlaySession | null;
+  clickThrough: boolean;
 }

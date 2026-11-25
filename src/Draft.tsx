@@ -7,15 +7,8 @@ import { PageTitle } from "./ui";
 
 const emptySlots = () => Array<null>(5).fill(null);
 
-export function newDraft(simulated = false): DraftBoard {
-  return {
-    bluePicks: simulated ? ["Ornn", "Vi", null, "Jinx", "Rell"] : emptySlots(),
-    redPicks: simulated ? ["Garen", "Lee Sin", "Syndra", "Caitlyn", null] : emptySlots(),
-    blueBans: simulated ? ["Darius", "Leona", null, null, null] : emptySlots(),
-    redBans: simulated ? ["Zed", "Ashe", null, null, null] : emptySlots(),
-    side: "Blue",
-    role: "Mid",
-  };
+export function newDraft(): DraftBoard {
+  return { bluePicks: emptySlots(), redPicks: emptySlots(), blueBans: emptySlots(), redBans: emptySlots(), side: "Blue", role: "Mid" };
 }
 
 type SlotGroup = "bluePicks" | "redPicks" | "blueBans" | "redBans";
@@ -29,7 +22,7 @@ export function Draft({ simulation, champions, ready, board, update }: {
   board: DraftBoard;
   update: (board: DraftBoard) => void;
 }) {
-  const draft = simulation?.scenario.kind === "Draft" ? simulation.scenario : null;
+  const draft = simulation && simulation.scenario.kind !== "Overlay" ? simulation.scenario : null;
   const [review, setReview] = useState<DraftReview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(ready);
@@ -59,7 +52,7 @@ export function Draft({ simulation, champions, ready, board, update }: {
     const available = options.filter((name) => name === value || !unavailable.includes(name));
     const label = role ? `${side} ${role} pick` : `${side} ban ${index + 1}`;
     return <select key={label} className={`draft-select ${value ? "draft-select-filled" : ""}`} aria-label={label}
-      value={value ?? ""} onChange={(event) => setSlot(group, index, event.target.value || null)}>
+      value={value ?? ""} disabled={!!draft && type === "pick"} onChange={(event) => setSlot(group, index, event.target.value || null)}>
       <option value="">{type === "pick" ? "Unrevealed" : "Open ban"}</option>
       {value && !available.includes(value) && <option>{value}</option>}
       {available.map((name) => <option key={name}>{name}</option>)}
@@ -69,7 +62,8 @@ export function Draft({ simulation, champions, ready, board, update }: {
   return (
     <>
       <PageTitle title="Draft Command Center" description="Enter revealed champions and review choices from your personal pool."
-        action={<button className="button button-secondary" onClick={() => update(newDraft(!!draft))}><RotateCcw size={15} aria-hidden="true" /> Reset board</button>} />
+        action={draft ? <a className="button button-secondary" href="#lab">Edit test lineup</a>
+          : <button className="button button-secondary" onClick={() => update(newDraft())}><RotateCcw size={15} aria-hidden="true" /> Reset board</button>} />
       <section className="panel draft-board">
         <div className="panel-heading">
           <div><h2>{draft ? draft.name : "Draft board"}</h2><p>{draft ? draft.data.focus : "Manual draft review"}</p></div>

@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use std::sync::MutexGuard;
 use tauri::State;
 
-fn database(state: &DbState) -> Result<MutexGuard<'_, Database>, String> {
+pub(crate) fn database(state: &DbState) -> Result<MutexGuard<'_, Database>, String> {
     state
         .0
         .lock()

@@ -1,33 +1,37 @@
 import { Eye, EyeOff, Layers3, LockKeyhole, Monitor, UnlockKeyhole } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { backend } from "./backend";
-import type { Mutate, Simulation, Widget } from "./types";
+import { canvasHeight, canvasWidth, useSimulationClock, WidgetContent, widgetStyle } from "./Overlay";
+import { toOverlaySession } from "./simulation";
+import type { Mutate, OverlaySession, Simulation, Widget } from "./types";
 import { Empty, PageTitle, RouteButton } from "./ui";
 
-const canvasWidth = 1280;
-const canvasHeight = 720;
 
-export function Studio({ widgets, preview, busy, mutate, simulation }: {
+export function Studio({ widgets, preview, busy, mutate, simulation, overlayAction, clickThrough }: {
   widgets: Widget[];
   preview: boolean;
   busy: boolean;
   mutate: Mutate;
   simulation: Simulation | null;
+  clickThrough: boolean;
+  overlayAction: ReactNode;
 }) {
   const [selectedId, selectWidget] = useState<string>();
   const selected = widgets.find((widget) => widget.id === selectedId) ?? widgets[0];
-  const overlay = simulation?.scenario.kind === "Overlay" ? simulation.scenario : null;
+  const overlay = toOverlaySession(simulation);
   return (
     <>
-      <PageTitle title="Overlay Studio" description="Configure widget position, size, visibility, and opacity in the local preview." />
-      {overlay && (
-        <section className="panel">
-          <div className="panel-heading"><h2>{overlay.name}</h2><span className="tag tag-blue">Simulation</span></div>
-          <p className="panel-copy">{overlay.data.focus}</p>
-        </section>
-      )}
+      <PageTitle title="Overlay Studio" description="Configure saved widgets and the separate desktop overlay." action={overlayAction} />
+      <section className="panel overlay-studio-status">
+        <div className="panel-heading"><h2>{overlay ? overlay.name : "Overlay on standby"}</h2><span className="tag">{overlay ? "Test Lab" : "Standby"}</span></div>
+        <label className="setting-item">
+          <span><strong>Click-through mode</strong><span>Mouse events pass through the entire overlay window.</span></span>
+          <input type="checkbox" disabled={busy || !selected} checked={clickThrough}
+            onChange={(event) => void mutate(() => backend.setClickThrough(event.target.checked))} />
+        </label>
+      </section>
       {selected ? (
-        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} />
+        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} session={overlay} />
       ) : (
         <section className="panel"><Empty icon={Layers3} title="No widgets available">Saved widgets appear here once local data is available.</Empty></section>
       )}
@@ -35,15 +39,17 @@ export function Studio({ widgets, preview, busy, mutate, simulation }: {
   );
 }
 
-function WidgetEditor({ selected, widgets, preview, busy, mutate, select }: {
+function WidgetEditor({ selected, widgets, preview, busy, mutate, select, session }: {
   selected: Widget;
   widgets: Widget[];
   preview: boolean;
   busy: boolean;
   mutate: Mutate;
   select: (id: string) => void;
+  session: OverlaySession | null;
 }) {
   const [draft, setDraft] = useState(selected);
+  const seconds = useSimulationClock(session);
   const update = (change: Partial<Widget>) => setDraft({ ...draft, ...change });
   const geometry = [
     { label: "X position", key: "x", min: 0, max: canvasWidth - draft.width },
@@ -61,13 +67,7 @@ function WidgetEditor({ selected, widgets, preview, busy, mutate, select }: {
               const widget = saved.id === selected.id ? draft : saved;
               if (!widget.visible) return null;
               return <button type="button" key={widget.id} className="canvas-widget" aria-pressed={widget.id === selected.id} onClick={() => select(widget.id)}
-                style={{
-                  left: `${100 * widget.x / canvasWidth}%`,
-                  top: `${100 * widget.y / canvasHeight}%`,
-                  width: `${100 * widget.width / canvasWidth}%`,
-                  height: `${100 * widget.height / canvasHeight}%`,
-                  opacity: widget.opacity,
-                }}>{widget.label}</button>;
+                style={widgetStyle(widget)}><WidgetContent widget={widget} session={session} seconds={seconds} /></button>;
             })}
           </div>
         ) : (

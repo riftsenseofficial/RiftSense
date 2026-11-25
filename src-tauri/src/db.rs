@@ -1,12 +1,13 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use std::{path::Path, sync::Mutex, time::Duration};
+use std::{collections::BTreeMap, path::Path, sync::Mutex, time::Duration};
 
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     include_str!("../migrations/001_schema.sql"),
     include_str!("../migrations/002_seed.sql"),
     include_str!("../migrations/003_pool_details.sql"),
+    include_str!("../migrations/004_overlay_click_through.sql"),
 ];
 
 pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -16,9 +17,10 @@ pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub struct AppSettings {
     pub telemetry_enabled: bool,
     pub overlay_preview_enabled: bool,
+    pub overlay_click_through: bool,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OverlayWidget {
     pub id: String,
     pub label: String,
@@ -50,11 +52,104 @@ pub struct ChampionEntry {
     pub champion: Champion,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScenarioData {
     pub focus: String,
     pub elapsed_seconds: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controls: Option<ScenarioControls>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScenarioControls {
+    pub role: String,
+    pub champion: String,
+    pub allies: [Option<String>; 5],
+    pub opponents: [Option<String>; 5],
+    pub phase: Option<GamePhase>,
+    pub gold_diff: Option<i32>,
+    pub objectives: BTreeMap<ObjectiveKind, ObjectiveControl>,
+    pub threats: Vec<Threat>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum GamePhase {
+    Early,
+    Mid,
+    Late,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ObjectiveKind {
+    Voidgrubs,
+    Dragons,
+    #[serde(rename = "Rift Herald")]
+    RiftHerald,
+    Baron,
+    Turrets,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ObjectiveControl {
+    pub status: ObjectiveStatus,
+    pub seconds: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ObjectiveStatus {
+    Available,
+    Countdown,
+    Cleared,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Threat {
+    #[serde(rename = "Heavy engage")]
+    HeavyEngage,
+    #[serde(rename = "Backline dive")]
+    BacklineDive,
+    #[serde(rename = "Split push")]
+    SplitPush,
+    #[serde(rename = "Objective contest")]
+    ObjectiveContest,
+}
+
+impl ScenarioData {
+    pub fn validate(&self) -> DataResult<()> {
+        if !(1..=100).contains(&self.focus.trim().chars().count()) || self.elapsed_seconds > 7200 {
+            return Err(
+                "Enter a focus of 1–100 characters and a clock of at most 7,200 seconds.".into(),
+            );
+        }
+        if let Some(controls) = &self.controls {
+            let valid_role =
+                ["Top", "Jungle", "Mid", "ADC", "Support"].contains(&controls.role.as_str());
+            let invalid_pick = controls
+                .allies
+                .iter()
+                .chain(&controls.opponents)
+                .flatten()
+                .any(|pick| !(1..=48).contains(&pick.trim().chars().count()));
+            let invalid_objective = controls
+                .objectives
+                .values()
+                .any(|objective| objective.seconds > 7200);
+            if !valid_role
+                || controls.champion.chars().count() > 48
+                || invalid_pick
+                || invalid_objective
+                || controls
+                    .gold_diff
+                    .is_some_and(|gold| !(-100_000..=100_000).contains(&gold))
+                || controls.threats.len() > 4
+            {
+                return Err("The simulation controls contain unsupported values.".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -113,34 +208,8 @@ impl Database {
     pub fn read(&self) -> DataResult<AppData> {
         let tx = self.connection.unchecked_transaction()?;
         let data = AppData {
-            settings: tx.query_row(
-                "SELECT telemetry_enabled, overlay_preview_enabled FROM app_settings WHERE id = 1",
-                [],
-                |row| {
-                    Ok(AppSettings {
-                        telemetry_enabled: row.get(0)?,
-                        overlay_preview_enabled: row.get(1)?,
-                    })
-                },
-            )?,
-            widgets: list(
-                &tx,
-                "SELECT id, label, x, y, width, height, visible, opacity, locked
-                 FROM overlay_widgets ORDER BY rowid",
-                |row| {
-                    Ok(OverlayWidget {
-                        id: row.get(0)?,
-                        label: row.get(1)?,
-                        x: row.get(2)?,
-                        y: row.get(3)?,
-                        width: row.get(4)?,
-                        height: row.get(5)?,
-                        visible: row.get(6)?,
-                        opacity: row.get(7)?,
-                        locked: row.get(8)?,
-                    })
-                },
-            )?,
+            settings: Self::settings(&tx)?,
+            widgets: Self::widgets(&tx)?,
             champions: Self::champions(&tx)?,
             scenarios: list(
                 &tx,
@@ -191,6 +260,46 @@ impl Database {
         };
         tx.commit()?;
         Ok(data)
+    }
+
+    fn settings(connection: &Connection) -> DataResult<AppSettings> {
+        Ok(connection.query_row(
+            "SELECT telemetry_enabled, overlay_preview_enabled, overlay_click_through FROM app_settings WHERE id = 1",
+            [],
+            |row| Ok(AppSettings {
+                telemetry_enabled: row.get(0)?,
+                overlay_preview_enabled: row.get(1)?,
+                overlay_click_through: row.get(2)?,
+            }),
+        )?)
+    }
+
+    fn widgets(connection: &Connection) -> DataResult<Vec<OverlayWidget>> {
+        list(
+            connection,
+            "SELECT id, label, x, y, width, height, visible, opacity, locked FROM overlay_widgets ORDER BY rowid",
+            |row| Ok(OverlayWidget {
+                id: row.get(0)?, label: row.get(1)?, x: row.get(2)?, y: row.get(3)?,
+                width: row.get(4)?, height: row.get(5)?, visible: row.get(6)?,
+                opacity: row.get(7)?, locked: row.get(8)?,
+            }),
+        )
+    }
+
+    pub fn overlay_configuration(&self) -> DataResult<(bool, Vec<OverlayWidget>)> {
+        let tx = self.connection.unchecked_transaction()?;
+        let settings = Self::settings(&tx)?;
+        let widgets = Self::widgets(&tx)?;
+        tx.commit()?;
+        Ok((settings.overlay_click_through, widgets))
+    }
+
+    pub fn set_overlay_click_through(&self, enabled: bool) -> DataResult<()> {
+        let changed = self.connection.execute(
+            "UPDATE app_settings SET overlay_click_through = ?1 WHERE id = 1",
+            [enabled],
+        )?;
+        require_row(changed, "Application settings")
     }
 
     fn champions(connection: &Connection) -> DataResult<Vec<ChampionEntry>> {
@@ -275,13 +384,7 @@ impl Database {
     }
 
     pub fn save_scenario(&self, id: Option<i64>, scenario: Scenario) -> DataResult<i64> {
-        let focus_length = scenario.data.focus.trim().chars().count();
-        if !(1..=100).contains(&focus_length) || scenario.data.elapsed_seconds > 7200 {
-            return Err(
-                "Enter a focus of 1–100 characters and a start time of at most 7,200 seconds."
-                    .into(),
-            );
-        }
+        scenario.data.validate()?;
         let data = serde_json::to_string(&scenario.data)?;
         let sql = match id {
             Some(_) => "UPDATE test_scenarios SET name = ?1, kind = ?2, description = ?3, data = ?4 WHERE id = ?5",

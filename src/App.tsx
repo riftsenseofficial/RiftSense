@@ -1,8 +1,8 @@
 import {
-  AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid,
+  AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid, Monitor,
   Radio, Settings2, Swords, UsersRound, X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { backend, desktop, errorMessage } from "./backend";
 import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
@@ -12,6 +12,7 @@ import { Pool } from "./Pool";
 import { Live } from "./Live";
 import { Settings } from "./Settings";
 import { Studio } from "./Studio";
+import { alliedPicks, controlsFor, toOverlaySession } from "./simulation";
 import type { AppData, ChampionEntry, DraftBoard, LiveMatch, Mutate, ScenarioEntry, Simulation, Telemetry } from "./types";
 import { elapsedSince, TelemetryPulse } from "./ui";
 
@@ -42,10 +43,14 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const [simulation, setSimulation] = useState<Simulation | null>(null);
-  const [personalDraft, setPersonalDraft] = useState<DraftBoard>(() => newDraft());
-  const [practiceDraft, setPracticeDraft] = useState<DraftBoard>(() => newDraft(true));
+  const [personalDraft, setPersonalDraft] = useState<DraftBoard>(newDraft);
+  const [practiceDraft, setPracticeDraft] = useState<DraftBoard>(newDraft);
   const [liveMatch, setLiveMatch] = useState<LiveMatch | null>(null);
   const [feedError, setFeedError] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(false);
+  const [overlayBusy, setOverlayBusy] = useState(false);
+  const [overlayError, setOverlayError] = useState("");
+  const overlayRevision = useRef(0);
   const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [telemetryError, setTelemetryError] = useState(false);
   const monitorEnabled = data?.settings.telemetryEnabled === true;
@@ -134,6 +139,17 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!data || !desktop) return;
+    let active = true;
+    const revision = Math.max(Date.now(), overlayRevision.current + 1);
+    overlayRevision.current = revision;
+    void backend.publishOverlay(revision, toOverlaySession(simulation)).catch((error: unknown) => {
+      if (active) setOverlayError(errorMessage(error));
+    });
+    return () => { active = false; };
+  }, [data, simulation]);
+
   const mutate: Mutate = async (action) => {
     if (writing.current) return false;
     writing.current = true;
@@ -154,8 +170,9 @@ export default function App() {
 
   const start = (scenario: ScenarioEntry) => {
     if (simulation) return;
-    if (scenario.kind === "Draft") setPracticeDraft(newDraft(true));
-    setSimulation({ scenario, startedAt: new Date().toISOString() });
+    if (scenario.kind !== "Overlay") setPracticeDraft({ ...newDraft(), role: controlsFor(scenario).role });
+    const startedAt = new Date().toISOString();
+    setSimulation({ scenario, startedAt, clockStartedAt: startedAt });
   };
 
   const stop = async () => {
@@ -164,15 +181,53 @@ export default function App() {
     }
   };
 
-  const simulatedDraft = simulation?.scenario.kind === "Draft";
+  const updateSimulation = (scenario: ScenarioEntry) => {
+    if (!simulation) return;
+    const role = controlsFor(scenario).role;
+    if (scenario.kind !== "Overlay" && role !== controlsFor(simulation.scenario).role) {
+      setPracticeDraft((board) => ({ ...board, role }));
+    }
+    const clockStartedAt = scenario.data.elapsedSeconds === simulation.scenario.data.elapsedSeconds
+      ? simulation.clockStartedAt : new Date().toISOString();
+    setSimulation({ ...simulation, scenario, clockStartedAt });
+  };
+
+  const toggleOverlay = async () => {
+    if (overlayBusy) return;
+    setOverlayBusy(true);
+    setOverlayError("");
+    try {
+      setOverlayVisible(await backend.toggleOverlay());
+    } catch (error) {
+      setOverlayError(errorMessage(error));
+    } finally {
+      setOverlayBusy(false);
+    }
+  };
+
+  const overlayAction = <button className="button button-secondary" disabled={!data || overlayBusy}
+    onClick={() => void toggleOverlay()}><Monitor size={16} aria-hidden="true" /> {overlayVisible ? "Hide overlay" : "Open overlay"}</button>;
+  const draftBoard = useMemo(() => {
+    if (!simulation || simulation.scenario.kind === "Overlay") return personalDraft;
+    const controls = controlsFor(simulation.scenario);
+    const bluePicks = alliedPicks(controls);
+    const redPicks = controls.opponents;
+    const revealed = new Set([...bluePicks, ...redPicks]);
+    return {
+      ...practiceDraft, bluePicks, redPicks,
+      blueBans: practiceDraft.blueBans.map((ban) => revealed.has(ban) ? null : ban),
+      redBans: practiceDraft.redBans.map((ban) => revealed.has(ban) ? null : ban),
+    };
+  }, [personalDraft, practiceDraft, simulation]);
+
   const renderPage = () => {
     switch (page.route) {
       case "draft": return <Draft simulation={simulation} champions={data?.champions ?? noChampions}
-        ready={!!data} board={simulatedDraft ? practiceDraft : personalDraft} update={simulatedDraft ? setPracticeDraft : setPersonalDraft} />;
+        ready={!!data} board={draftBoard} update={simulation && simulation.scenario.kind !== "Overlay" ? setPracticeDraft : setPersonalDraft} />;
       case "live": return <Live simulation={simulation} match={liveMatch} feedError={feedError} />;
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
-      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} />;
-      case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} />;
+      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
+      case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} update={updateSimulation} overlayAction={overlayAction} />;
       case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
       case "dashboard": return <Dashboard data={data} simulation={simulation} live={!!liveMatch} />;
     }
@@ -221,6 +276,7 @@ export default function App() {
           {loading && !data && <div className="notice" role="status"><Database size={17} aria-hidden="true" /> Loading local workspace…</div>}
           {loadError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not read local data. {loadError}</span><button className="button button-secondary" onClick={() => void reload()}>Retry</button></div>}
           {writeError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>Could not save changes. {writeError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => setWriteError(null)}><X size={16} aria-hidden="true" /></button></div>}
+          {overlayError && <div className="notice notice-warning" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>{overlayError}</span><button className="icon-button" aria-label="Dismiss overlay error" onClick={() => setOverlayError("")}><X size={16} aria-hidden="true" /></button></div>}
           {renderPage()}
         </div>
       </main>

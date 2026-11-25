@@ -1,7 +1,8 @@
 import { Clock3, Coins, Crosshair, Flag, Flame, Radio, Shield, Target, Castle, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { objectiveKinds, roles, type LiveMatch, type LivePlayer, type ObjectiveKind, type Side, type Simulation } from "./types";
-import { Empty, PageTitle, RouteButton, duration, elapsedSince } from "./ui";
+import { useSimulationClock } from "./Overlay";
+import { alliedPicks, controlsFor, gamePhase, toOverlaySession } from "./simulation";
+import { objectiveKinds, roles, type ObjectiveControl, type Role, type ScenarioControls, type LiveMatch, type LivePlayer, type ObjectiveKind, type Side, type Simulation } from "./types";
+import { Empty, PageTitle, RouteButton, duration } from "./ui";
 
 const guide = {
   Early: {
@@ -25,11 +26,6 @@ const objectiveIcons: Record<ObjectiveKind, LucideIcon> = {
   Voidgrubs: Crosshair, Dragons: Flame, "Rift Herald": Shield, Baron: Target, Turrets: Castle,
 };
 
-const demoTeams: Record<Side, string[]> = {
-  Blue: ["Ornn", "Vi", "Ahri", "Jinx", "Rell"],
-  Red: ["Garen", "Lee Sin", "Syndra", "Caitlyn", "Nautilus"],
-};
-
 const demoTimeline: Record<Exclude<ObjectiveKind, "Turrets">, { name: string; available: number; cleared: number }[]> = {
   Voidgrubs: [{ name: "First spawn", available: 360, cleared: 414 }],
   Dragons: [
@@ -49,18 +45,12 @@ const demoTimeline: Record<Exclude<ObjectiveKind, "Turrets">, { name: string; av
 export function Live({ simulation, match, feedError }: {
   simulation: Simulation | null; match: LiveMatch | null; feedError: boolean;
 }) {
-  const simulated = simulation?.scenario.kind === "Live" ? simulation : null;
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    if (!simulated) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [simulated]);
-
-  const seconds = simulated ? simulated.scenario.data.elapsedSeconds + elapsedSince(simulated.startedAt, now) : match?.elapsedSeconds;
-  const phase = (seconds ?? 0) < 14 * 60 ? "Early" : (seconds ?? 0) < 25 * 60 ? "Mid" : "Late";
-  const players = simulated && seconds !== undefined ? simulatedPlayers(seconds) : match?.players ?? [];
+  const simulated = simulation && simulation.scenario.kind !== "Overlay" ? simulation : null;
+  const simulatedClock = useSimulationClock(toOverlaySession(simulated));
+  const controls = simulated ? controlsFor(simulated.scenario) : null;
+  const seconds = simulated ? simulatedClock : match?.elapsedSeconds;
+  const phase = gamePhase(seconds ?? 0, controls?.phase);
+  const players = controls && seconds !== undefined ? simulatedPlayers(seconds, controls) : match?.players ?? [];
   const phaseGuide = guide[phase];
   return (
     <>
@@ -83,15 +73,15 @@ export function Live({ simulation, match, feedError }: {
             </div>
             <div className="clock-block"><span><Clock3 size={15} aria-hidden="true" /> Match clock</span><strong>{duration(seconds)}</strong><span>{phase} game</span></div>
           </section>
-          <GoldLead seconds={simulated ? seconds : undefined} />
+          <GoldLead seconds={simulated ? seconds : undefined} override={controls?.goldDiff} />
           <div className="command-columns live-columns">
-            <TeamComparison players={players} />
+            <TeamComparison players={players} selectedRole={controls?.role} />
             <section className="panel">
               <div className="panel-heading"><h2>Objectives</h2><span className="tag">{simulated ? "Simulation timers" : "Reported events"}</span></div>
               <ul className="row-list">
                 {objectiveKinds.map((kind) => {
                   const Icon = objectiveIcons[kind];
-                  const [detail, status] = simulated ? simulatedObjective(kind, seconds) : observedObjective(kind, seconds, match?.objectives ?? []);
+                  const [detail, status] = simulated ? simulatedObjective(kind, seconds, controls?.objectives[kind]) : observedObjective(kind, seconds, match?.objectives ?? []);
                   const priority = (phaseGuide.priority as readonly ObjectiveKind[]).includes(kind);
                   return <li className="data-row objective-row" key={kind}>
                     <span className="icon-tile small"><Icon size={16} aria-hidden="true" /></span>
@@ -102,6 +92,10 @@ export function Live({ simulation, match, feedError }: {
               </ul>
             </section>
           </div>
+          {!!controls?.threats.length && <section className="panel">
+            <div className="panel-heading"><h2>Simulated threats</h2><Crosshair size={17} aria-hidden="true" /></div>
+            <div className="section-controls threat-tags">{controls.threats.map((threat) => <span className="tag tag-blue" key={threat}>{threat}</span>)}</div>
+          </section>}
         </>
       )}
       <section className="panel">
@@ -119,7 +113,7 @@ export function Live({ simulation, match, feedError }: {
   );
 }
 
-function TeamComparison({ players }: { players: LivePlayer[] }) {
+function TeamComparison({ players, selectedRole }: { players: LivePlayer[]; selectedRole?: Role }) {
   const unknown = players.some((player) => player.role === null);
   return <section className="panel">
     <div className="panel-heading"><h2>Team comparison</h2><span className="tag">{players.length} champions</span></div>
@@ -127,7 +121,7 @@ function TeamComparison({ players }: { players: LivePlayer[] }) {
       <div className="match-team blue-team">Blue team</div><div className="match-table-label">Role</div><div className="match-team red-team">Red team</div>
       {[...roles, ...(unknown ? [null] : [])].map((role) => <div className="match-row" key={role ?? "Unknown"}>
         <RolePlayers players={players.filter((player) => player.role === role && player.side === "Blue")} side="Blue" />
-        <span className="match-role">{role ?? "Unknown"}</span>
+        <span className={`match-role ${role === selectedRole ? "selected-role" : ""}`}>{role ?? "Unknown"}</span>
         <RolePlayers players={players.filter((player) => player.role === role && player.side === "Red")} side="Red" />
       </div>)}
     </div>
@@ -141,8 +135,8 @@ function RolePlayers({ players, side }: { players: LivePlayer[]; side: Side }) {
   )) : <span className="no-role-data">—</span>}</div>;
 }
 
-function GoldLead({ seconds }: { seconds?: number }) {
-  const gold = seconds === undefined ? null : simulatedGold(seconds);
+function GoldLead({ seconds, override }: { seconds?: number; override?: number | null }) {
+  const gold = seconds === undefined ? null : simulatedGold(seconds, override);
   const diff = gold ? gold.blue - gold.red : 0;
   const percent = gold && gold.blue + gold.red > 0 ? gold.blue / (gold.blue + gold.red) * 100 : 50;
   const lead = diff === 0 ? "Even gold" : `${diff > 0 ? "Blue" : "Red"} +${Math.abs(diff).toLocaleString()}`;
@@ -155,20 +149,31 @@ function GoldLead({ seconds }: { seconds?: number }) {
   </section>;
 }
 
-function simulatedGold(seconds: number) {
+function simulatedGold(seconds: number, override?: number | null) {
+  if (override != null) {
+    const base = 2500 + seconds * 31;
+    return { blue: base + Math.max(override, 0), red: base + Math.max(-override, 0) };
+  }
   return {
     blue: 2500 + seconds * 31 + Math.floor(seconds / 92) * 170,
     red: 2500 + seconds * 31 + Math.floor(seconds / 106) * 190 + Math.round(760 * Math.sin(seconds / 240)),
   };
 }
 
-function simulatedPlayers(seconds: number): LivePlayer[] {
-  return (Object.keys(demoTeams) as Side[]).flatMap((side) => demoTeams[side].map((champion, index) => ({
+function simulatedPlayers(seconds: number, controls: ScenarioControls): LivePlayer[] {
+  const lineups: Record<Side, (string | null)[]> = { Blue: alliedPicks(controls), Red: controls.opponents };
+  return (Object.keys(lineups) as Side[]).flatMap((side) => lineups[side].flatMap((champion, index) => champion ? [{
     side, champion, role: roles[index], level: Math.min(18, 1 + Math.floor(seconds / (index === 4 ? 115 : 88))),
-  })));
+  }] : []));
 }
 
-function simulatedObjective(kind: ObjectiveKind, seconds: number): [string, string] {
+function simulatedObjective(kind: ObjectiveKind, seconds: number, override?: ObjectiveControl): [string, string] {
+  if (override) {
+    const status = override.status === "Countdown"
+      ? seconds >= override.seconds ? "Available" : `In ${duration(override.seconds - seconds)}`
+      : override.status;
+    return ["Test Lab override", status];
+  }
   if (kind === "Turrets") {
     const taken = (timeline: number[]) => timeline.filter((event) => seconds >= event).length;
     return ["Structures destroyed", `${taken([680, 975, 1310, 1570, 2020])} – ${taken([745, 1100, 1500])}`];

@@ -26,6 +26,7 @@ fn rerunning_migrations_keeps_changes_and_does_not_restore_deleted_seeds() {
     db.save_settings(AppSettings {
         telemetry_enabled: false,
         overlay_preview_enabled: true,
+        overlay_click_through: true,
     })
     .unwrap();
     db.delete_champion(data.champions[0].id).unwrap();
@@ -102,6 +103,7 @@ fn persists_settings_and_widget_updates_and_enforces_layout_constraints() {
     let settings = AppSettings {
         telemetry_enabled: false,
         overlay_preview_enabled: false,
+        overlay_click_through: true,
     };
     db.save_settings(AppSettings { ..settings }).unwrap();
 
@@ -193,6 +195,7 @@ fn scenario_create_read_update_delete_and_session_recording() {
         data: ScenarioData {
             focus: "Review the phase".into(),
             elapsed_seconds: 360,
+            controls: None,
         },
     };
     let id = db.save_scenario(None, scenario()).unwrap();
@@ -276,4 +279,75 @@ fn upgrades_bot_roles_without_losing_legacy_records_or_reusing_ids() {
     let entry = data.champions.iter().find(|entry| entry.id == id).unwrap();
     assert_eq!(entry.champion.style, "Blind Pick");
     assert_eq!(entry.champion.matchup_notes, "Save ult for engage.");
+}
+
+#[test]
+fn overlay_migration_preserves_saved_widgets_and_persists_click_through() {
+    let connection = Connection::open_in_memory().unwrap();
+    for migration in &MIGRATIONS[..3] {
+        connection.execute_batch(migration).unwrap();
+    }
+    connection.execute_batch(
+        "PRAGMA user_version = 3;
+        UPDATE overlay_widgets SET x = 70, y = 80, visible = 0, opacity = 0.45, locked = 1 WHERE id = 'live-status';",
+    ).unwrap();
+
+    let db = Database::initialize(connection).unwrap();
+    let (click_through, widgets) = db.overlay_configuration().unwrap();
+    assert!(click_through);
+    assert_eq!(widgets.len(), 3);
+    assert_eq!(
+        (widgets[0].x, widgets[0].y, widgets[0].opacity),
+        (70, 80, 0.45)
+    );
+    assert!(!widgets[0].visible);
+    assert!(widgets[0].locked);
+
+    db.set_overlay_click_through(false).unwrap();
+    assert!(!db.read().unwrap().settings.overlay_click_through);
+    assert_eq!(db.overlay_configuration().unwrap().1, widgets);
+}
+
+#[test]
+fn scenario_controls_round_trip_and_old_presets_still_load() {
+    let db = database();
+    assert!(db.read().unwrap().scenarios[0]
+        .scenario
+        .data
+        .controls
+        .is_none());
+    let data = serde_json::from_str::<ScenarioData>(
+        r#"{
+        "focus":"Review the remaining objectives",
+        "elapsedSeconds":1200,
+        "controls":{
+            "role":"ADC", "champion":"Jinx",
+            "allies":["Ornn","Vi","Orianna","Jinx","Rell"],
+            "opponents":["Garen",null,"Syndra","Caitlyn",null],
+            "phase":"Late", "goldDiff":-2000,
+            "objectives":{"Baron":{"status":"Countdown","seconds":1600}},
+            "threats":["Backline dive"]
+        }
+    }"#,
+    )
+    .unwrap();
+    let scenario = Scenario {
+        name: "Late setup".into(),
+        kind: "Live".into(),
+        description: String::new(),
+        data: data.clone(),
+    };
+    let id = db.save_scenario(None, scenario).unwrap();
+    let saved = db
+        .read()
+        .unwrap()
+        .scenarios
+        .into_iter()
+        .find(|item| item.id == id)
+        .unwrap();
+    assert_eq!(saved.scenario.data, data);
+
+    let mut invalid = saved.scenario;
+    invalid.data.controls.as_mut().unwrap().gold_diff = Some(100_001);
+    assert!(db.save_scenario(Some(id), invalid).is_err());
 }

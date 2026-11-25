@@ -1,0 +1,6 @@
+{
+  "identifier": "overlay-events",
+  "description": "Allow the transparent overlay to subscribe to local snapshot updates.",
+  "windows": ["overlay"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

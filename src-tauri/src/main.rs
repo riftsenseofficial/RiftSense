@@ -4,6 +4,7 @@ mod commands;
 mod db;
 mod draft;
 mod live;
+mod overlay;
 mod telemetry;
 
 use std::{fs, sync::Mutex};
@@ -17,6 +18,7 @@ fn main() {
             let database = db::Database::open(directory.join("riftsense.sqlite3"))
                 .map_err(std::io::Error::other)?;
             app.manage(db::DbState(Mutex::new(database)));
+            app.manage(overlay::OverlayState::default());
             app.manage(telemetry::TelemetryState(Mutex::new(
                 telemetry::Monitor::new(),
             )));
@@ -26,6 +28,10 @@ fn main() {
             commands::read_app_data,
             commands::review_draft,
             live::read_live_match,
+            overlay::read_overlay,
+            overlay::publish_overlay,
+            overlay::save_click_through,
+            overlay::toggle_overlay,
             commands::save_settings,
             commands::save_widget,
             commands::save_champion,
