@@ -52,7 +52,7 @@ fn draft_projects_only_completed_ally_picks_and_public_roles() {
     assert_eq!(
         json,
         serde_json::json!({
-            "picks":[null,null,"Ahri",null,null], "unassigned":["Vi"], "role":"Mid"
+            "picks":[null,null,"Ahri",null,null], "unassigned":["Vi"], "role":"Mid", "champion":"Ahri"
         })
     );
 }

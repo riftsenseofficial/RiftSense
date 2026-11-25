@@ -41,4 +41,5 @@ jobs:
         run: |
           call "%RIFTSENSE_VSDEVCMD%" -arch=x64 -host_arch=x64 || exit /b 1
           call npm.cmd ci || exit /b 1
+          call npm.cmd test || exit /b 1
           call npm.cmd run build

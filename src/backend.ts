@@ -1,3 +1,4 @@
+import type { BuildPreview, CatalogStatus, Preset, PresetInput } from "./build/types";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   AppData,
@@ -17,11 +18,16 @@ import type {
 export const desktop = isTauri();
 
 export const backend = {
+  dragonCatalog: (refresh: boolean) => invoke<CatalogStatus>("dragon_catalog", { refresh }),
+  dragonImages: (patch: string, keys: string[]) => invoke<Record<string, string>>("dragon_images", { patch, keys }),
+  buildPresets: (championId: string, role: string) => invoke<Preset[]>("list_build_presets", { championId, role }),
+  saveBuild: (id: number | null, preset: PresetInput) => invoke<number>("store_build_preset", { id, preset }),
+  removeBuild: (id: number) => invoke<void>("remove_build_preset", { id }),
   read: () => invoke<AppData>("read_app_data"),
   reviewDraft: (board: DraftBoard) => invoke<DraftReview>("review_draft", { board }),
   pollClient: () => invoke<ClientStatus>("poll_client"),
   readOverlay: () => invoke<OverlayFrame>("read_overlay"),
-  publishOverlay: (revision: number, session: OverlaySession | null) => invoke<void>("publish_overlay", { revision, session }),
+  publishOverlay: (revision: number, session: OverlaySession | null, build: BuildPreview | null = null) => invoke<void>("publish_overlay", { revision, session, build }),
   toggleOverlay: () => invoke<boolean>("toggle_overlay"),
   setClickThrough: (enabled: boolean) => invoke<void>("save_click_through", { enabled }),
   telemetry: () => invoke<Telemetry>("read_telemetry"),

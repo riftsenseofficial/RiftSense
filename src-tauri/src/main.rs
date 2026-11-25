@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod builds;
 mod client_session;
 mod commands;
 mod db;
 mod draft;
+mod dragon;
 mod lcu;
 mod live;
 mod overlay;
@@ -20,6 +22,8 @@ fn main() {
             fs::create_dir_all(&directory)?;
             let database = db::Database::open(directory.join("riftsense.sqlite3"))
                 .map_err(std::io::Error::other)?;
+            let dragon_cache = app.path().app_cache_dir()?.join("data-dragon");
+            app.manage(dragon::DataDragon::new(dragon_cache));
             app.manage(db::DbState(Mutex::new(database)));
             app.manage(overlay::OverlayState::default());
             app.manage(client_session::ClientState::default());
@@ -30,6 +34,11 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::read_app_data,
+            dragon::dragon_catalog,
+            dragon::dragon_images,
+            builds::list_build_presets,
+            builds::store_build_preset,
+            builds::remove_build_preset,
             commands::review_draft,
             client_session::poll_client,
             overlay::read_overlay,

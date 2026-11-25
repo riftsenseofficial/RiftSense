@@ -19,6 +19,7 @@ pub struct AlliedDraft {
     pub picks: [Option<String>; 5],
     pub unassigned: Vec<String>,
     pub role: Option<&'static str>,
+    pub champion: Option<String>,
 }
 
 #[derive(Debug)]
@@ -125,6 +126,7 @@ mod parser {
         let mut picks: [Option<String>; 5] = Default::default();
         let mut unassigned = Vec::new();
         let mut role = None;
+        let mut champion = None;
         for ally in champ_select.my_team {
             let position = position(&ally.assigned_position);
             if Some(ally.cell_id) == champ_select.local_player_cell_id {
@@ -143,6 +145,9 @@ mod parser {
                 })
                 .and_then(|action| names.get(&action.champion_id));
             if let Some(name) = name {
+                if Some(ally.cell_id) == champ_select.local_player_cell_id {
+                    champion = Some(name.clone());
+                }
                 match position {
                     Some((_, index)) if picks[index].is_none() => picks[index] = Some(name.clone()),
                     _ => unassigned.push(name.clone()),
@@ -153,6 +158,7 @@ mod parser {
             picks,
             unassigned,
             role,
+            champion,
         }
     }
 

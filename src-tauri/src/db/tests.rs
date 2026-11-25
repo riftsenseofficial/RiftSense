@@ -11,7 +11,7 @@ fn seeds_all_five_tables() {
     let data = db.read().unwrap();
     assert!(data.settings.telemetry_enabled);
     assert!(data.settings.overlay_preview_enabled);
-    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.widgets.len(), 4);
     assert_eq!(data.champions.len(), 7);
     assert_eq!(data.scenarios.len(), 3);
     assert_eq!(data.scenarios[1].scenario.data.elapsed_seconds, 900);
@@ -41,7 +41,7 @@ fn rerunning_migrations_keeps_changes_and_does_not_restore_deleted_seeds() {
         .unwrap();
     assert_eq!(version, MIGRATIONS.len());
     assert!(!data.settings.telemetry_enabled);
-    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.widgets.len(), 4);
     assert_eq!(data.champions.len(), 6);
     assert_eq!(data.scenarios.len(), 2);
     assert_eq!(data.sessions.len(), 1);
@@ -58,7 +58,7 @@ fn upgrades_a_schema_only_database_without_overwriting_existing_settings() {
     let data = db.read().unwrap();
     assert!(!data.settings.telemetry_enabled);
     assert!(!data.settings.overlay_preview_enabled);
-    assert_eq!(data.widgets.len(), 3);
+    assert_eq!(data.widgets.len(), 4);
     assert_eq!(data.scenarios.len(), 3);
 }
 
@@ -295,7 +295,7 @@ fn overlay_migration_preserves_saved_widgets_and_persists_click_through() {
     let db = Database::initialize(connection).unwrap();
     let (click_through, widgets) = db.overlay_configuration().unwrap();
     assert!(click_through);
-    assert_eq!(widgets.len(), 3);
+    assert_eq!(widgets.len(), 4);
     assert_eq!(
         (widgets[0].x, widgets[0].y, widgets[0].opacity),
         (70, 80, 0.45)
@@ -363,4 +363,74 @@ fn completed_riot_game_is_logged_once_without_affecting_other_history() {
     assert_eq!(history[0].kind, "Match");
     assert_eq!(history[0].duration_seconds, 1440);
     assert_eq!(history[1].kind, "Demo");
+}
+
+fn preset(champion: &str, role: &str, name: &str) -> crate::builds::PresetInput {
+    serde_json::from_value(serde_json::json!({
+        "championId":champion, "role":role, "name":name, "category":"OTP", "matchupId":"Syndra",
+        "kit":{
+            "primaryTree":8100, "primary":[8112,8139,8137,8106],
+            "secondaryTree":8200, "secondary":[8226,8210,null], "shards":[5008,5008,5001],
+            "priority":["Q","W","E"],
+            "levels":["Q","W","E","Q","Q","R","Q","W","Q","W","R","W","W","E","E","R","E","E"],
+            "spells":["SummonerFlash","SummonerTeleport"], "starting":["1056","3340"],
+            "path":["3020","6655","4645"], "completed":["6655","4645","3089"], "situational":["3157"]
+        }
+    })).unwrap()
+}
+
+#[test]
+fn build_presets_round_trip_and_remain_scoped_to_champion_and_role() {
+    let db = database();
+    let id = db
+        .save_build_preset(None, preset("Ahri", "Mid", "My burst page"))
+        .unwrap();
+    db.save_build_preset(None, preset("Ahri", "Support", "My burst page"))
+        .unwrap();
+    db.save_build_preset(None, preset("Viktor", "Mid", "My burst page"))
+        .unwrap();
+    let members = db.build_presets("Ahri", "Mid").unwrap();
+    assert_eq!(members.len(), 1);
+    assert_eq!(members[0].id, id);
+    assert_eq!(members[0].value.category, "OTP");
+    assert_eq!(members[0].value.kit.primary, [8112, 8139, 8137, 8106]);
+    assert_eq!(members[0].value.kit.levels.len(), 18);
+    assert!(db
+        .save_build_preset(None, preset("Ahri", "Mid", "my burst page"))
+        .is_err());
+    assert!(db
+        .save_build_preset(Some(id), preset("Viktor", "Mid", "Wrong"))
+        .is_err());
+    assert_eq!(
+        db.save_build_preset(Some(id), preset("Ahri", "Mid", "Revised"))
+            .unwrap(),
+        id
+    );
+    assert_eq!(
+        db.build_presets("Ahri", "Mid").unwrap()[0].value.name,
+        "Revised"
+    );
+    db.delete_build_preset(id).unwrap();
+    assert!(db.build_presets("Ahri", "Mid").unwrap().is_empty());
+    assert_eq!(db.build_presets("Ahri", "Support").unwrap().len(), 1);
+}
+
+#[test]
+fn build_presets_reject_invalid_rune_structure_and_preserve_older_layouts() {
+    let connection = Connection::open_in_memory().unwrap();
+    for migration in &MIGRATIONS[..4] {
+        connection.execute_batch(migration).unwrap();
+    }
+    connection
+        .execute_batch(
+            "PRAGMA user_version = 4; UPDATE overlay_widgets SET x = 80 WHERE id = 'live-status';",
+        )
+        .unwrap();
+    let db = Database::initialize(connection).unwrap();
+    assert_eq!(db.read().unwrap().widgets[0].x, 80);
+    assert_eq!(db.read().unwrap().widgets[3].id, "build-plan");
+    let mut invalid = preset("Ahri", "Mid", "Invalid");
+    invalid.kit.secondary = [None, Some(8210), None];
+    assert!(db.save_build_preset(None, invalid).is_err());
+    assert!(db.build_presets("Ahri", "Mid").unwrap().is_empty());
 }

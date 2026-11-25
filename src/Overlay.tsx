@@ -2,9 +2,11 @@ import { listen } from "@tauri-apps/api/event";
 import { Activity, Clock3, Layers3 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { backend } from "./backend";
+import { BuildCompact } from "./build/BuildWorkspace";
+import type { BuildPreview } from "./build/types";
 import { clientTitle, idleActivity, modeLabels } from "./clientView";
 import { alliedPicks, controlsFor, gamePhase, simulationSeconds } from "./simulation";
-import type { ClientActivity, OverlayFrame, OverlaySession, Widget } from "./types";
+import type { ClientActivity, OverlayFrame, OverlaySession, Widget, WorkspaceMode } from "./types";
 import { duration } from "./ui";
 
 export const canvasWidth = 1280;
@@ -31,12 +33,17 @@ export function useSimulationClock(session: OverlaySession | null) {
   return session ? simulationSeconds(session, now) : 0;
 }
 
-export function WidgetContent({ widget, session, activity, seconds }: {
+export function WidgetContent({ widget, session, activity, seconds, build, mode }: {
   widget: Widget;
   session: OverlaySession | null;
   activity: ClientActivity;
   seconds: number;
+  build?: BuildPreview | null;
+  mode?: WorkspaceMode;
 }) {
+  if (widget.id === "build-plan") return build
+    ? <BuildCompact plan={build} mode={mode ?? "standby"} />
+    : <><strong>Build Suggestions</strong><small>Choose a build to preview it here.</small></>;
   const Icon = widget.id === "session-clock" ? Clock3 : widget.id === "draft-notes" ? Layers3 : Activity;
   if (!session && activity.kind !== "idle") return <>
     <span className="overlay-card-title"><Icon size={14} aria-hidden="true" />{widget.label}<small>{modeLabels.liveClient}</small></span>
@@ -125,9 +132,9 @@ export function OverlayWindow() {
 
   return <main className="overlay-canvas-native" aria-label="RiftSense overlay">
     {unavailable && <span className="overlay-native-message" role="status">Overlay update connection unavailable</span>}
-    {frame?.widgets.filter((widget) => widget.visible).map((widget) => <section key={widget.id}
+    {frame?.widgets.filter((widget) => widget.visible && (widget.id !== "build-plan" || frame.build)).map((widget) => <section key={widget.id}
       className="native-widget" data-widget={widget.id} style={widgetStyle(widget)}>
-      <WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} />
+      <WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} build={frame.build} mode={frame.mode} />
     </section>)}
   </main>;
 }

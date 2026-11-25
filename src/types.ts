@@ -1,3 +1,5 @@
+import type { BuildPreview } from "./build/types";
+
 export const roles = ["Top", "Jungle", "Mid", "ADC", "Support"] as const;
 export const tiers = ["S", "A", "B"] as const;
 export const playstyles = ["Blind Pick", "Counter Pick", "Comfort"] as const;
@@ -169,6 +171,7 @@ export interface OverlayFrame {
   session: OverlaySession | null;
   activity: ClientActivity;
   mode: WorkspaceMode;
+  build: BuildPreview | null;
   clickThrough: boolean;
 }
 
@@ -178,6 +181,7 @@ export interface AlliedDraft {
   picks: DraftSlots;
   unassigned: string[];
   role: Role | null;
+  champion: string | null;
 }
 
 export type ClientActivity =

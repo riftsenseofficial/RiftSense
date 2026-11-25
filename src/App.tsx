@@ -1,5 +1,5 @@
 import {
-  AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid, Monitor,
+  AlertCircle, ChevronRight, Database, FlaskConical, Layers3, LayoutGrid, Monitor, Package,
   Radio, Settings2, Swords, UsersRound, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +7,10 @@ import { backend, desktop, errorMessage } from "./backend";
 import { clientTitle, draftFromClient, idleActivity, modeLabels } from "./clientView";
 import logo from "./assets/logo-app.png";
 import { Dashboard } from "./Dashboard";
+import { BuildWorkspace } from "./build/BuildWorkspace";
+import { useCatalog } from "./build/catalog";
+import { buildPreview, championByName, championFor, referenceTemplates, roleHint } from "./build/templates";
+import type { BuildContext, BuildPreview } from "./build/types";
 import { Draft, newDraft } from "./Draft";
 import { Lab } from "./Lab";
 import { Pool } from "./Pool";
@@ -14,6 +18,7 @@ import { Live } from "./Live";
 import { Settings } from "./Settings";
 import { Studio } from "./Studio";
 import { alliedPicks, controlsFor, toOverlaySession } from "./simulation";
+import { roles } from "./types";
 import type { AppData, ChampionEntry, ClientStatus, DraftBoard, Mutate, ScenarioEntry, Simulation, Telemetry, WorkspaceMode } from "./types";
 import { elapsedSince, TelemetryPulse } from "./ui";
 
@@ -21,6 +26,7 @@ const navigation = [
   { heading: "Workspace", items: [
     { route: "dashboard", label: "Overview", icon: LayoutGrid },
     { route: "draft", label: "Draft Desk", icon: Swords },
+    { route: "build", label: "Builds", icon: Package },
     { route: "live", label: "Live View", icon: Radio },
     { route: "pool", label: "Champion Pool", icon: UsersRound },
   ] },
@@ -40,6 +46,8 @@ const initialClient: ClientStatus = {
 
 export default function App() {
   const [page, setPage] = useState(pageFromHash);
+  const { catalog, source } = useCatalog();
+  const [selectedBuild, setSelectedBuild] = useState<BuildPreview | null>(null);
   const [data, setData] = useState<AppData | null>(null);
   const [loading, setLoading] = useState(desktop);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -148,16 +156,7 @@ export default function App() {
     };
   }, [reload]);
 
-  useEffect(() => {
-    if (!data || !desktop) return;
-    let active = true;
-    const revision = Math.max(Date.now(), overlayRevision.current + 1);
-    overlayRevision.current = revision;
-    void backend.publishOverlay(revision, toOverlaySession(simulation)).catch((error: unknown) => {
-      if (active) setOverlayError(errorMessage(error));
-    });
-    return () => { active = false; };
-  }, [client.activity, data, simulation]);
+
 
   const mutate: Mutate = async (action) => {
     if (writing.current) return false;
@@ -230,6 +229,43 @@ export default function App() {
     };
   }, [activity, clientBoard, personalDraft, practiceDraft, simulation]);
 
+  const buildContext = useMemo<BuildContext | null>(() => {
+    if (simulation && simulation.scenario.kind !== "Overlay") {
+      const controls = controlsFor(simulation.scenario);
+      const slot = roles.indexOf(controls.role);
+      const champion = championByName(catalog, controls.champion || alliedPicks(controls)[slot]);
+      const matchup = championByName(catalog, controls.opponents[slot]);
+      return champion ? { championId: champion.id, role: controls.role, matchupId: matchup?.id ?? null } : null;
+    }
+    if (activity.kind === "draft" && activity.draft) {
+      const champion = championByName(catalog, activity.draft.champion);
+      if (!champion) return null;
+      const role = activity.draft.role ?? roleHint(champion);
+      const matchup = championByName(catalog, draftBoard.redPicks[roles.indexOf(role)]);
+      return { championId: champion.id, role, matchupId: matchup?.id ?? null };
+    }
+    return null;
+  }, [activity, catalog, draftBoard.redPicks, simulation]);
+  const overlayBuild = useMemo(() => {
+    if (!buildContext) return selectedBuild;
+    if (selectedBuild?.championId === buildContext.championId && selectedBuild.role === buildContext.role) return selectedBuild;
+    const champion = championFor(catalog, buildContext.championId);
+    if (!champion) return null;
+    const template = referenceTemplates(catalog, champion, buildContext.role)[0];
+    return buildPreview(champion.id, buildContext.role, template.name, template.kit);
+  }, [buildContext, catalog, selectedBuild]);
+
+  useEffect(() => {
+    if (!data || !desktop) return;
+    let active = true;
+    const revision = Math.max(Date.now(), overlayRevision.current + 1);
+    overlayRevision.current = revision;
+    void backend.publishOverlay(revision, toOverlaySession(simulation), overlayBuild).catch((error: unknown) => {
+      if (active) setOverlayError(errorMessage(error));
+    });
+    return () => { active = false; };
+  }, [client.activity, data, overlayBuild, simulation]);
+
   const updateDraftBoard = (board: DraftBoard) => {
     if (simulation && simulation.scenario.kind !== "Overlay") setPracticeDraft(board);
     else if (activity.kind !== "idle") {
@@ -244,11 +280,13 @@ export default function App() {
 
   const renderPage = () => {
     switch (page.route) {
-      case "draft": return <Draft simulation={simulation} activity={activity} mode={mode} champions={data?.champions ?? noChampions}
-        ready={!!data} board={draftBoard} update={updateDraftBoard} />;
+      case "draft": return <BuildWorkspace key="draft" initial="Suggestions" context={buildContext} mode={mode} onPreview={setSelectedBuild}
+        board={<Draft simulation={simulation} activity={activity} mode={mode} champions={data?.champions ?? noChampions}
+          ready={!!data} board={draftBoard} update={updateDraftBoard} />} />;
+      case "build": return <BuildWorkspace key="build" initial="Builds" context={buildContext} mode={mode} onPreview={setSelectedBuild} />;
       case "live": return <Live simulation={simulation} activity={activity} mode={mode} feedError={client.feedError} />;
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
-      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} activity={activity} mode={mode} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
+      case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} activity={activity} mode={mode} build={overlayBuild} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
       case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} update={updateSimulation} overlayAction={overlayAction} />;
       case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
       case "dashboard": return <Dashboard data={data} simulation={simulation} activity={activity} />;
@@ -293,6 +331,7 @@ export default function App() {
             <a href="#live" aria-label="Open Live View" title="Live View"><Radio size={16} aria-hidden="true" /></a>
             <a href="#lab" aria-label="Open Test Lab" title="Test Lab"><FlaskConical size={16} aria-hidden="true" /></a>
           </nav>
+          <span className="patch-pill" title={`Riot Data Dragon · ${source}`}><Package size={12} aria-hidden="true" /> Patch {catalog.patch}</span>
         </div>
       </header>
       <main className="workspace" id="main-content">

@@ -1,13 +1,15 @@
+use crate::builds::{Preset, PresetInput};
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path, sync::Mutex, time::Duration};
 
-const MIGRATIONS: [&str; 4] = [
+const MIGRATIONS: [&str; 5] = [
     include_str!("../migrations/001_schema.sql"),
     include_str!("../migrations/002_seed.sql"),
     include_str!("../migrations/003_pool_details.sql"),
     include_str!("../migrations/004_overlay_click_through.sql"),
+    include_str!("../migrations/005_build_presets.sql"),
 ];
 
 pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -409,6 +411,72 @@ impl Database {
             .connection
             .execute("DELETE FROM test_scenarios WHERE id = ?1", [id])?;
         require_row(changed, "Test scenario")
+    }
+
+    pub fn build_presets(&self, champion: &str, role: &str) -> DataResult<Vec<Preset>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, name, category, matchup_id, kit FROM build_presets
+             WHERE champion_id = ?1 AND role = ?2 ORDER BY id DESC",
+        )?;
+        let mut rows = statement.query(params![champion, role])?;
+        let mut result = Vec::new();
+        while let Some(row) = rows.next()? {
+            let kit: String = row.get(4)?;
+            result.push(Preset {
+                id: row.get(0)?,
+                value: PresetInput {
+                    champion_id: champion.to_owned(),
+                    role: role.to_owned(),
+                    name: row.get(1)?,
+                    category: row.get(2)?,
+                    matchup_id: row.get(3)?,
+                    kit: serde_json::from_str(&kit)?,
+                },
+            });
+        }
+        Ok(result)
+    }
+
+    pub fn save_build_preset(&self, id: Option<i64>, preset: PresetInput) -> DataResult<i64> {
+        preset.validate()?;
+        let kit = serde_json::to_string(&preset.kit)?;
+        if let Some(id) = id {
+            let changed = self.connection.execute(
+                "UPDATE build_presets SET name = ?1, category = ?2, matchup_id = ?3, kit = ?4
+                 WHERE id = ?5 AND champion_id = ?6 AND role = ?7",
+                params![
+                    preset.name.trim(),
+                    preset.category,
+                    preset.matchup_id,
+                    kit,
+                    id,
+                    preset.champion_id,
+                    preset.role
+                ],
+            )?;
+            require_row(changed, "Build preset")?;
+            return Ok(id);
+        }
+        self.connection.execute(
+            "INSERT INTO build_presets (champion_id, role, name, category, matchup_id, kit)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                preset.champion_id,
+                preset.role,
+                preset.name.trim(),
+                preset.category,
+                preset.matchup_id,
+                kit
+            ],
+        )?;
+        Ok(self.connection.last_insert_rowid())
+    }
+
+    pub fn delete_build_preset(&self, id: i64) -> DataResult<()> {
+        let changed = self
+            .connection
+            .execute("DELETE FROM build_presets WHERE id = ?1", [id])?;
+        require_row(changed, "Build preset")
     }
 
     pub fn record_match(

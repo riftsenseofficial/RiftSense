@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Layers3, LockKeyhole, Monitor, UnlockKeyhole } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { backend } from "./backend";
+import type { BuildPreview } from "./build/types";
 import { clientTitle, modeLabels } from "./clientView";
 import { canvasHeight, canvasWidth, useSimulationClock, WidgetContent, widgetStyle } from "./Overlay";
 import { toOverlaySession } from "./simulation";
@@ -8,7 +9,7 @@ import type { ClientActivity, Mutate, OverlaySession, Simulation, Widget, Worksp
 import { Empty, PageTitle, RouteButton } from "./ui";
 
 
-export function Studio({ widgets, preview, busy, mutate, simulation, activity, mode, overlayAction, clickThrough }: {
+export function Studio({ widgets, preview, busy, mutate, simulation, activity, mode, build, overlayAction, clickThrough }: {
   widgets: Widget[];
   preview: boolean;
   busy: boolean;
@@ -16,6 +17,7 @@ export function Studio({ widgets, preview, busy, mutate, simulation, activity, m
   simulation: Simulation | null;
   activity: ClientActivity;
   mode: WorkspaceMode;
+  build: BuildPreview | null;
   clickThrough: boolean;
   overlayAction: ReactNode;
 }) {
@@ -35,7 +37,7 @@ export function Studio({ widgets, preview, busy, mutate, simulation, activity, m
         </label>
       </section>
       {selected ? (
-        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} session={overlay} activity={activity} />
+        <WidgetEditor key={selected.id} selected={selected} widgets={widgets} preview={preview} busy={busy} mutate={mutate} select={selectWidget} session={overlay} activity={activity} build={build} mode={mode} />
       ) : (
         <section className="panel"><Empty icon={Layers3} title="No widgets available">Saved widgets appear here once local data is available.</Empty></section>
       )}
@@ -43,7 +45,7 @@ export function Studio({ widgets, preview, busy, mutate, simulation, activity, m
   );
 }
 
-function WidgetEditor({ selected, widgets, preview, busy, mutate, select, session, activity }: {
+function WidgetEditor({ selected, widgets, preview, busy, mutate, select, session, activity, build, mode }: {
   selected: Widget;
   widgets: Widget[];
   preview: boolean;
@@ -51,6 +53,8 @@ function WidgetEditor({ selected, widgets, preview, busy, mutate, select, sessio
   mutate: Mutate;
   select: (id: string) => void;
   session: OverlaySession | null;
+  build: BuildPreview | null;
+  mode: WorkspaceMode;
   activity: ClientActivity;
 }) {
   const [draft, setDraft] = useState(selected);
@@ -72,7 +76,7 @@ function WidgetEditor({ selected, widgets, preview, busy, mutate, select, sessio
               const widget = saved.id === selected.id ? draft : saved;
               if (!widget.visible) return null;
               return <button type="button" key={widget.id} className="canvas-widget" aria-pressed={widget.id === selected.id} onClick={() => select(widget.id)}
-                style={widgetStyle(widget)}><WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} /></button>;
+                style={widgetStyle(widget)}><WidgetContent widget={widget} session={session} activity={activity} seconds={seconds} build={build} mode={mode} /></button>;
             })}
           </div>
         ) : (

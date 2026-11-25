@@ -1,0 +1,165 @@
+.build-workspace {
+  --build-line: #22385e;
+  --build-muted: #92a7ca;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  color: #e5efff;
+}
+.build-control {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #244478;
+  border-radius: 12px;
+  background: #0d1526;
+}
+.build-control::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background-image: linear-gradient(90deg, #101b32 18%, #10203adf 47%, #08112891 72%, #06101b7a), var(--champion-splash, none);
+  background-position: center, right 35%;
+  background-size: cover, 65% auto;
+  background-repeat: no-repeat;
+  opacity: .86;
+}
+.build-title-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 18px 13px }
+.build-title { display:flex; align-items:center; min-width:0; gap:12px }
+.build-title-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border:1px solid #315998; border-radius:9px; background:#142850; color:#77cbff; box-shadow:inset 0 1px #4478bd55 }
+.build-title h1 { font-size:clamp(19px,2.7vw,30px); line-height:1.1; font-weight:740; letter-spacing:-.036em }
+.build-title p { margin-top:4px; color:var(--build-muted); font-size:12px }
+.build-title p span { color:#5189e0; margin:0 2px }
+.build-sync { display:flex; flex-direction:column; align-items:flex-end; flex:none; gap:5px }
+.build-mode,.build-source { font-size:10px; font-weight:720; letter-spacing:.08em; white-space:nowrap }
+.build-mode { display:inline-flex; align-items:center; gap:7px; padding:5px 8px; border:1px solid #2b4b7f; border-radius:6px; background:#111c36; color:#c6ddff }
+.build-mode i { width:6px; height:6px; border-radius:50%; background:#637ca1 }
+.build-mode i[data-live="true"] { background:#38bdf8; box-shadow:0 0 9px #38bdf8 }
+.build-source { color:#a5c9f9 }
+.build-toolbar { display:flex; justify-content:space-between; align-items:end; gap:14px; padding:10px 14px; border-top:1px solid #28436a8f; background:#080f21ba }
+.build-tabs { display:flex; flex-wrap:wrap; gap:4px; flex:none }
+.build-tabs button,.build-filters button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; border:1px solid transparent; border-radius:6px; padding:4px 9px; color:#a1b6d9; font-size:12px; font-weight:630; white-space:nowrap }
+.build-tabs button:hover,.build-filters button:hover { background:#182b54; color:#e6f0ff }
+.build-tabs button[aria-pressed="true"],.build-filters button[aria-pressed="true"] { border-color:#315f9e; background:#1a3a75; color:#ecf5ff }
+.build-tabs button svg,.build-card-heading svg { color:#7dccff; flex:none }
+.build-selectors { min-width:0; display:flex; flex-wrap:wrap; align-items:end; gap:7px }
+.build-selectors label,.build-save-form label { display:grid; gap:3px; min-width:0; color:var(--build-muted); font-size:10px; font-weight:690 }
+.build-selectors label > span:first-child { padding-left:2px }
+.build-workspace select,.build-save-form input { padding:4px 7px; min-height:31px; min-width:0; max-width:100%; border:1px solid #2a446f; border-radius:6px; background:#111d36; color:#daeaff; font-size:12px; font-weight:620 }
+.build-icon-select { display:flex; min-width:0; align-items:center; gap:4px }
+.build-icon-select .build-asset { width:27px; height:27px }
+.build-icon-select select { max-width:119px }
+.build-asset { display:inline-grid; place-items:center; flex:none; width:30px; height:30px; border-radius:5px; object-fit:contain; vertical-align:middle; background:#101c34 }
+.build-asset-missing { border:1px solid #284372; color:#a2badf; font-size:11px; font-weight:700 }
+.build-grid { min-width:0; display:grid; grid-template-columns:minmax(190px,.84fr) minmax(320px,1.44fr) minmax(190px,.88fr); gap:12px; align-items:start }
+.build-stack { min-width:0; display:grid; gap:10px; align-content:start }
+.build-card { min-width:0; border:1px solid var(--build-line); border-radius:10px; background:#0d1526; overflow:hidden }
+.build-card-heading { display:flex; align-items:center; gap:7px; padding:10px 12px; min-height:42px; border-bottom:1px solid #203352 }
+.build-card-heading h2 { font-size:13px; font-weight:730; letter-spacing:.01em }
+.build-card-meta { color:var(--build-muted); font-size:10px; white-space:nowrap }
+.build-card-heading .build-card-meta { margin-left:auto }
+.build-filters { display:flex; flex-wrap:wrap; gap:4px; padding:9px 9px 2px }
+.build-filters button { flex:1; min-height:28px; padding:3px 5px; font-size:11px }
+.build-stat-note { padding:5px 11px 6px; color:#9eb5dc; font-size:10px }
+.build-presets { display:grid; gap:6px; padding:0 9px 9px }
+.build-preset { width:100%; display:grid; gap:6px; justify-items:start; padding:7px; border:1px solid #21375a; border-radius:7px; background:#121f38; text-align:left }
+.build-preset:hover,.build-preset[aria-pressed="true"] { border-color:#4b82cf; background:#172c51 }
+.build-preset[aria-pressed="true"] { box-shadow:inset 2px 0 #38bdf8 }
+.build-preset-heading { width:100%; display:flex; align-items:center; gap:7px; min-width:0 }
+.build-preset-heading > .build-asset { height:32px; width:32px; border-radius:50%; border:1px solid #577aaa; padding:2px }
+.build-preset-heading > span:not(.build-asset),.build-refs button > div { min-width:0; display:grid; gap:1px }
+.build-preset strong,.build-refs strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:700 }
+.build-preset small,.build-refs small { color:var(--build-muted); font-size:10px }
+.build-preset-stat { margin-left:auto; flex:none; text-align:right; color:#8cd6ff }
+.build-inline-assets,.build-item-row,.build-item-slot { display:inline-flex; align-items:center; flex-wrap:wrap; gap:5px }
+.build-inline-assets .build-asset { width:23px; height:23px }
+.build-item-icon { border:1px solid #375888 }
+.build-refs { padding:3px 9px 7px }
+.build-refs li + li { border-top:1px solid #203352 }
+.build-refs button { display:flex; width:100%; justify-content:space-between; align-items:center; gap:5px; padding:7px 3px; text-align:left }
+.build-refs button svg { color:#709bd7; flex:none }
+.build-refs button:hover,.build-refs button[aria-pressed="true"] { color:#84ddff }
+.build-empty { padding:9px 11px 5px; color:var(--build-muted); font-size:11px }
+.build-save { display:flex; gap:6px; padding:5px 9px 9px }
+.build-save .button { font-size:11px; padding:5px 9px }
+.build-save-form { display:grid; gap:6px; padding:0 9px 11px }
+.build-rune-columns { display:grid; grid-template-columns:1.07fr 1fr; gap:12px; padding:11px 11px 4px }
+.build-rune-tree { min-width:0 }
+.build-rune-tree + .build-rune-tree { border-left:1px solid #203655; padding-left:12px }
+.build-tree-choice { padding-bottom:7px; border-bottom:1px solid #223859 }
+.build-tree-choice > div:last-child { display:flex; align-items:center; gap:5px; min-width:0 }
+.build-tree-choice .build-asset { width:26px; height:26px; background:transparent }
+.build-tree-choice select { width:100%; min-height:29px }
+.build-tree-label { display:flex; justify-content:space-between; align-items:center; gap:3px; margin-bottom:5px; font-size:10px; text-transform:uppercase; font-weight:720; color:#a9bdde; letter-spacing:.06em }
+.build-tree-label span:last-child,.build-rate { color:#9bd9fc; font-size:10px; white-space:nowrap }
+.build-rune-row { display:flex; align-items:center; justify-content:space-around; gap:4px; min-height:41px; border-bottom:1px solid #1c2c45 }
+.build-keystone-row { min-height:46px }
+.build-rune { flex:none; display:grid; place-items:center; width:34px; height:34px; border:1px solid #293f61; border-radius:50%; padding:3px; background:#15243c }
+.build-rune .build-asset { width:100%; height:100%; border-radius:50%; opacity:.37; filter:saturate(.5); background:transparent }
+.build-rune:hover { border-color:#74aeef }
+.build-rune[aria-pressed="true"] { border-color:#76cbff; background:#17386a; box-shadow:0 0 0 2px #2563eb44,0 0 12px #2563eb4a }
+.build-rune[aria-pressed="true"] .build-asset { opacity:1; filter:none }
+.build-keystone-row .build-rune { width:38px; height:38px }
+.build-rune-hint { color:var(--build-muted); font-size:10px; margin:7px 0 }
+.build-shards { padding:8px 11px 11px }
+.build-shards h3,.build-item-group h3 { font-size:10px; font-weight:740; letter-spacing:.08em; text-transform:uppercase; color:#bed4f6; margin-bottom:6px }
+.build-shard-rows { display:grid; gap:4px; grid-template-columns:minmax(0,1fr); padding:8px 6px; border:1px solid #203658; border-radius:7px; background:#101c32 }
+.build-shard-rows > div { display:flex; justify-content:center; align-items:center; gap:10px; min-height:25px }
+.build-shard-rows > div + div { border-top:1px solid #243b5c; padding-top:4px }
+.build-shard-rows .build-rune { width:25px; height:25px; padding:2px }
+.build-ability-order { display:flex; align-items:center; gap:6px; padding:8px 11px; color:#81acdf }
+.build-ability-order > div,.build-ability-order > div > span { display:flex; align-items:center; gap:5px }
+.build-ability-order b { font-size:12px; color:#e8f4ff }
+.build-ability-order select { width:36px }
+.ability-card > .build-rune-hint { padding:0 11px }
+.build-level-wrap { overflow-x:auto; padding:0 10px 10px }
+.build-level-matrix { width:100%; min-width:332px; border-collapse:separate; border-spacing:2px; font-size:9px; text-align:center }
+.build-level-matrix th { min-width:13px; height:16px; color:#9cb5de; font-weight:600 }
+.build-level-matrix th:first-child { min-width:20px }
+.build-level-matrix .build-matrix-icon { width:14px; height:14px; border-radius:3px }
+.build-level-matrix td { width:17px; height:15px; border-radius:3px; background:#172641; color:#d6f0ff; font-weight:700 }
+.build-level-matrix td[data-assigned] { background:#2b5999; box-shadow:inset 0 1px #5b99ef }
+.build-spell-pairs { display:grid; gap:5px; padding:8px 9px }
+.build-spell-pair { width:100%; display:flex; align-items:center; gap:5px; min-width:0; padding:5px; border:1px solid transparent; border-radius:6px; background:#131f36; text-align:left }
+.build-spell-pair:hover,.build-spell-pair[aria-pressed="true"] { border-color:#3f71b5; background:#172d50 }
+.build-spell-pair .build-inline-assets { flex:none; flex-wrap:nowrap; gap:3px }
+.build-spell-names { min-width:0; font-size:11px; font-weight:630 }
+.build-spell-pair .build-rate { margin-left:auto }
+.build-spell-editor { display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:0 9px 9px }
+.build-item-group { padding:9px 11px }
+.build-item-group + .build-item-group { border-top:1px solid #203352 }
+.build-item-row { min-height:31px }
+.build-item-slot { flex-wrap:nowrap; gap:3px }
+.build-item-slot .build-asset { width:29px; height:29px }
+.build-item-arrow { color:#678ec3; flex:none }
+.build-item-group select { display:block; margin-top:5px; width:100% }
+.build-compact { display:grid; gap:5px; width:100%; min-width:0 }
+.build-compact .overlay-card-title { max-width:100% }
+.build-compact-head { display:flex; align-items:center; min-width:0; gap:6px }
+.build-compact-head > span { display:grid; min-width:0 }
+.build-compact-head strong,.build-compact-head small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.build-compact-head small { color:#aac8f6; font-size:.72em }
+.build-compact .build-inline-assets { flex-wrap:nowrap }
+.canvas-widget .build-compact { gap:1px }
+.canvas-widget .build-compact .build-asset { width:11px; height:11px; border-radius:2px }
+.patch-pill { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border-radius:5px; border:1px solid #294a7e; background:#102346; color:#c8e9ff; font-size:10px; white-space:nowrap; font-weight:700 }
+.patch-pill svg { color:#65c6ff }
+
+@media(max-width:1120px) {
+  .build-toolbar { flex-wrap:wrap; align-items:start; gap:7px }
+  .build-grid { grid-template-columns:minmax(174px,.82fr) minmax(300px,1.38fr) minmax(174px,.9fr) }
+  .build-rune-columns { gap:8px; padding-inline:8px }
+  .build-rune-tree + .build-rune-tree { padding-left:8px }
+}
+@media(max-width:950px) {
+  .build-grid { grid-template-columns:minmax(173px,.75fr) minmax(310px,1.25fr) }
+  .build-grid > .build-stack:last-child { grid-column:1/-1; grid-template-columns:1fr 1fr; align-items:start }
+}
+@media(max-width:700px) {
+  .build-grid,.build-grid > .build-stack:last-child { grid-template-columns:1fr }
+  .build-title-row { padding:12px }
+  .build-title-icon { width:34px; height:34px }
+  .build-selectors { width:100% }
+  .build-selectors label { flex:1 0 90px }
+}

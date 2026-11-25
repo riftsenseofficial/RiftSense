@@ -1,4 +1,5 @@
 use crate::{
+    builds::BuildPreview,
     client_session::{Activity, ClientState, Mode},
     commands::database,
     db::{DbState, OverlayWidget, ScenarioData},
@@ -28,6 +29,7 @@ pub struct OverlayFrame {
     session: Option<OverlaySession>,
     activity: Activity,
     mode: Mode,
+    build: Option<BuildPreview>,
     click_through: bool,
 }
 
@@ -59,8 +61,12 @@ pub fn publish_overlay(
     client: State<'_, ClientState>,
     revision: u64,
     session: Option<OverlaySession>,
+    build: Option<BuildPreview>,
 ) -> Result<(), String> {
     main_window(&window)?;
+    if build.as_ref().is_some_and(|build| !build.is_valid()) {
+        return Err("Invalid overlay build preview.".into());
+    }
     if let Some(session) = &session {
         if !(1..=60).contains(&session.name.trim().chars().count())
             || !["Draft", "Live", "Overlay"].contains(&session.kind.as_str())
@@ -89,6 +95,7 @@ pub fn publish_overlay(
             session,
             activity,
             mode,
+            build,
             click_through,
         };
         (frame.clone(), click_mode_changed)
