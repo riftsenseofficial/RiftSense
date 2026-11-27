@@ -86,8 +86,9 @@ class PlayerMemory:
             must=[models.FieldCondition(key="user_id", match=models.MatchValue(value=self.user_id)), *extra]
         )
 
-    async def add_mistake(self, mistake: MistakeIn) -> MistakeOut:
-        point_id = str(uuid.uuid4())
+    async def add_mistake(self, mistake: MistakeIn, *, point_id: str | None = None) -> MistakeOut:
+        """Store a mistake. Pass a deterministic point_id to make re-runs overwrite instead of duplicate."""
+        point_id = point_id or str(uuid.uuid4())
         created_at = datetime.now(UTC)
         payload = {**mistake.model_dump(), "user_id": self.user_id, "created_at": created_at.isoformat()}
         await self._store.client.upsert(

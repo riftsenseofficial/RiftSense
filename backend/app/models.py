@@ -30,6 +30,7 @@ class SubscriptionTier(str, enum.Enum):
 
 
 PAID_TIERS = frozenset({SubscriptionTier.basic, SubscriptionTier.standard, SubscriptionTier.premium})
+TIER_RANK = {SubscriptionTier.free: 0, SubscriptionTier.basic: 1, SubscriptionTier.standard: 2, SubscriptionTier.premium: 3}
 
 
 class User(Base):
@@ -49,6 +50,11 @@ class User(Base):
         server_default=SubscriptionTier.free.value,
     )
     subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    riot_puuid: Mapped[str | None] = mapped_column(String(78), index=True)
+    # LemonSqueezy billing link; billing_updated_at guards against out-of-order webhooks.
+    ls_subscription_id: Mapped[str | None] = mapped_column(String(32), unique=True)
+    ls_customer_id: Mapped[str | None] = mapped_column(String(32))
+    billing_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -80,5 +86,12 @@ class MatchSummary(Base):
     items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
     win: Mapped[bool] = mapped_column(Boolean)
     duration_seconds: Mapped[int] = mapped_column(Integer)
+    # Optional performance stats (filled by post-game analysis), used as benchmarks.
+    kills: Mapped[int | None] = mapped_column(Integer)
+    deaths: Mapped[int | None] = mapped_column(Integer)
+    assists: Mapped[int | None] = mapped_column(Integer)
+    cs: Mapped[int | None] = mapped_column(Integer)
+    vision_score: Mapped[int | None] = mapped_column(Integer)
+    gold_earned: Mapped[int | None] = mapped_column(Integer)
     played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

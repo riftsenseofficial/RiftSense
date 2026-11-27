@@ -36,6 +36,12 @@ class MatchSummaryIn(BaseModel):
     win: bool
     duration_seconds: int = Field(ge=60, le=4 * 3600)
     played_at: datetime
+    kills: int | None = Field(default=None, ge=0)
+    deaths: int | None = Field(default=None, ge=0)
+    assists: int | None = Field(default=None, ge=0)
+    cs: int | None = Field(default=None, ge=0)
+    vision_score: int | None = Field(default=None, ge=0)
+    gold_earned: int | None = Field(default=None, ge=0)
 
     @field_validator("items")
     @classmethod

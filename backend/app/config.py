@@ -2,6 +2,8 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.models import SubscriptionTier
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -30,6 +32,31 @@ class Settings(BaseSettings):
     embedding_dim: int = 256
 
     auto_create_tables: bool = True
+
+    # Riot API (server-side only)
+    riot_platform: str = "euw1"
+    riot_timeout: float = 8.0
+    ddragon_base: str = "https://ddragon.leagueoflegends.com"
+
+    # LemonSqueezy billing
+    lemonsqueezy_signing_secret: str = ""
+    # JSON map variant_id -> tier, e.g. {"123":"basic","124":"standard","125":"premium"}
+    lemonsqueezy_variant_tiers: dict[str, SubscriptionTier] = {}
+    past_due_grace_days: int = 3
+
+    # Text to speech (ElevenLabs). Without a key, voice messages carry text only.
+    elevenlabs_api_key: str | None = None
+    elevenlabs_voice_id: str = "21m00Tcm4TlvDzkqPrjk"
+    elevenlabs_model: str = "eleven_flash_v2_5"
+
+    # In-game coach pacing
+    live_card_cooldown: int = 120  # same card kind again after N seconds of game time
+    live_min_gap: int = 15  # minimum game seconds between non-critical cards
+    live_voice_cooldown: int = 45
+    live_back_gold: int = 1300
+
+    # Post-game benchmarks need at least this many winning games of the champion
+    postgame_min_games: int = 20
 
 
 @lru_cache

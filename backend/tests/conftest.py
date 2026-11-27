@@ -2,6 +2,7 @@ import os
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import jwt
 import pytest
 from fakeredis import FakeAsyncRedis
@@ -15,6 +16,7 @@ from app.main import create_app
 TEST_DB = os.getenv("TEST_DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/riftsense_test")
 SECRET = "test-secret-at-least-32-bytes-long-xx"
 ADMIN = "test-admin-key"
+LS_SECRET = "ls-test-signing-secret"
 
 
 @pytest.fixture
@@ -24,14 +26,44 @@ def settings() -> Settings:
         jwt_secret=SECRET,
         admin_api_key=ADMIN,
         meta_min_games=1,
+        postgame_min_games=3,
         memory_collection="player_memory_test",
+        riot_api_key="RGAPI-test",
+        lemonsqueezy_signing_secret=LS_SECRET,
+        lemonsqueezy_variant_tiers={"101": "basic", "102": "standard", "103": "premium"},
     )
 
 
 @pytest.fixture
-async def app(settings):
+def http_routes() -> dict:
+    """Fake outside world: maps "host/path" (no scheme, no query) to (status, json) or a callable."""
+    return {}
+
+
+@pytest.fixture
+def http_client(http_routes):
+    def handler(request: httpx.Request) -> httpx.Response:
+        key = request.url.host + request.url.path
+        hit = http_routes.get(key)
+        if callable(hit):
+            hit = hit(request)
+        if hit is None:
+            return httpx.Response(404, json={"status": {"message": "not found", "key": key}})
+        status, body = hit
+        if isinstance(body, bytes):
+            return httpx.Response(status, content=body)
+        return httpx.Response(status, json=body)
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+@pytest.fixture
+async def app(settings, http_client):
     application = create_app(
-        settings, redis=FakeAsyncRedis(decode_responses=True), qdrant=AsyncQdrantClient(location=":memory:")
+        settings,
+        redis=FakeAsyncRedis(decode_responses=True),
+        qdrant=AsyncQdrantClient(location=":memory:"),
+        http=http_client,
     )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:

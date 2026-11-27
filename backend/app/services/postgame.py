@@ -1,0 +1,229 @@
+"""Post-game analysis: compare the player's game with the collective database,
+pick the 3 biggest mistakes and store them in the player's Qdrant memory.
+
+All paid tiers get the 3 mistakes. Premium gets the deep version: exact death
+times, deaths right before an enemy objective, and CS at 10 minutes.
+"""
+
+import uuid
+from datetime import UTC, datetime
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import MatchSummary
+from app.riot import StaticData
+from app.schemas import MistakeIn
+from app.services import meta
+from app.services.memory import PlayerMemory
+
+# Used until the collective database has enough winning games for a champion.
+DEFAULT_BENCH = {"cs_per_min": 7.0, "deaths": 4.5, "vision_per_min": 0.9}
+SUPPORT_BENCH = {"cs_per_min": 1.2, "deaths": 5.0, "vision_per_min": 2.2}
+OBJECTIVE_WINDOW_MS = 60_000
+
+
+class Benchmarks(BaseModel):
+    source: str  # "collective" | "default"
+    games: int
+    cs_per_min: float
+    deaths: float
+    vision_per_min: float
+
+
+class Mistake(BaseModel):
+    category: str
+    severity: float
+    text: str
+    times_seconds: list[int] = []
+
+
+class PlayerGame(BaseModel):
+    match_id: str
+    patch: str
+    queue_id: int | None
+    role: str | None
+    champion: str
+    opponent_champion: str | None
+    items: list[int]
+    win: bool
+    duration_seconds: int
+    played_at: datetime
+    kills: int
+    deaths: int
+    assists: int
+    cs: int
+    vision_score: int
+    gold_earned: int
+    death_times_ms: list[int] = []
+    objective_deaths: list[dict] = []  # {death_s, objective, objective_s}
+    cs_at_10: int | None = None
+
+
+class PostGameReport(BaseModel):
+    match_id: str
+    champion: str
+    win: bool
+    deep: bool
+    benchmarks: Benchmarks
+    mistakes: list[Mistake]
+    cs_at_10: int | None = None
+
+
+def _fmt(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def extract_player_game(match: dict, timeline: dict | None, puuid: str) -> PlayerGame:
+    info = match["info"]
+    p = next((x for x in info["participants"] if x.get("puuid") == puuid), None)
+    if p is None:
+        raise LookupError("player_not_in_match")
+    opp = next(
+        (x for x in info["participants"]
+         if x["teamId"] != p["teamId"] and p.get("teamPosition") and x.get("teamPosition") == p.get("teamPosition")),
+        None,
+    )
+    duration = int(info["gameDuration"])
+    version = info.get("gameVersion", "0.0").split(".")
+    game = PlayerGame(
+        match_id=match["metadata"]["matchId"],
+        patch=".".join(version[:2]),
+        queue_id=info.get("queueId"),
+        role=p.get("teamPosition") or None,
+        champion=p["championName"],
+        opponent_champion=opp["championName"] if opp else None,
+        items=[p[f"item{i}"] for i in range(7) if p.get(f"item{i}")],
+        win=bool(p["win"]),
+        duration_seconds=duration,
+        played_at=datetime.fromtimestamp(info.get("gameEndTimestamp", info.get("gameStartTimestamp", 0)) / 1000, UTC),
+        kills=p["kills"], deaths=p["deaths"], assists=p["assists"],
+        cs=p.get("totalMinionsKilled", 0) + p.get("neutralMinionsKilled", 0),
+        vision_score=p.get("visionScore", 0),
+        gold_earned=p.get("goldEarned", 0),
+    )
+    if timeline:
+        pid = next(
+            (x["participantId"] for x in timeline["info"].get("participants", []) if x.get("puuid") == puuid),
+            p.get("participantId"),
+        )
+        events = [ev for fr in timeline["info"]["frames"] for ev in fr.get("events", [])]
+        game.death_times_ms = sorted(ev["timestamp"] for ev in events if ev.get("type") == "CHAMPION_KILL" and ev.get("victimId") == pid)
+        enemy_objs = [
+            ev for ev in events
+            if ev.get("type") == "ELITE_MONSTER_KILL" and ev.get("killerTeamId") not in (None, p["teamId"])
+            and ev.get("monsterType") in ("DRAGON", "BARON_NASHOR", "RIFTHERALD", "HORDE", "ATAKHAN")
+        ]
+        for d in game.death_times_ms:
+            obj = next((o for o in enemy_objs if 0 <= o["timestamp"] - d <= OBJECTIVE_WINDOW_MS), None)
+            if obj:
+                game.objective_deaths.append(
+                    {"death_s": d // 1000, "objective": obj["monsterType"], "objective_s": obj["timestamp"] // 1000}
+                )
+        frame10 = next((fr for fr in timeline["info"]["frames"] if fr.get("timestamp", 0) >= 600_000), None)
+        if frame10:
+            pf = frame10.get("participantFrames", {}).get(str(pid), {})
+            game.cs_at_10 = pf.get("minionsKilled", 0) + pf.get("jungleMinionsKilled", 0)
+    return game
+
+
+async def benchmarks(session: AsyncSession, champion: str, role: str | None, min_games: int) -> Benchmarks:
+    conds = [MatchSummary.champion == champion, MatchSummary.win.is_(True), MatchSummary.deaths.is_not(None)]
+    if role:
+        conds.append(MatchSummary.role == role)
+    minutes = MatchSummary.duration_seconds / 60.0
+    g, cs, deaths, vis = (
+        await session.execute(
+            select(func.count(), func.avg(MatchSummary.cs / minutes), func.avg(MatchSummary.deaths),
+                   func.avg(MatchSummary.vision_score / minutes)).where(*conds)
+        )
+    ).one()
+    if g >= min_games:
+        return Benchmarks(source="collective", games=g, cs_per_min=float(cs), deaths=float(deaths), vision_per_min=float(vis))
+    d = SUPPORT_BENCH if role == "UTILITY" else DEFAULT_BENCH
+    return Benchmarks(source="default", games=g, **d)
+
+
+def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
+    minutes = game.duration_seconds / 60
+    out: list[Mistake] = []
+    deaths_s = [t // 1000 for t in game.death_times_ms]
+
+    if game.deaths >= 4 and game.deaths >= bench.deaths + 2:
+        text = f"Umro si {game.deaths} puta, pobjednici na {game.champion} u prosjeku {bench.deaths:.1f}."
+        early = [t for t in deaths_s if t < 600]
+        if deep and deaths_s:
+            text += " Smrti: " + ", ".join(_fmt(t) for t in deaths_s) + "."
+            if early:
+                text += f" {len(early)} prije 10:00, to je najskuplji dio."
+        out.append(Mistake(category="deaths", severity=(game.deaths - bench.deaths) / max(bench.deaths, 1),
+                           text=text, times_seconds=deaths_s if deep else []))
+
+    if game.objective_deaths:
+        n = len(game.objective_deaths)
+        text = f"{n}x si poginuo neposredno prije nego što je protivnik uzeo objektiv."
+        if deep:
+            text += " " + "; ".join(f"{_fmt(o['death_s'])} → {o['objective'].replace('_', ' ').lower()} {_fmt(o['objective_s'])}"
+                                    for o in game.objective_deaths) + "."
+        out.append(Mistake(category="objective", severity=0.6 * n, text=text,
+                           times_seconds=[o["death_s"] for o in game.objective_deaths] if deep else []))
+
+    cpm = game.cs / minutes if minutes else 0
+    if game.role != "UTILITY" and bench.cs_per_min > 0 and cpm < 0.85 * bench.cs_per_min:
+        text = f"Farma {cpm:.1f} CS/min, cilj je {bench.cs_per_min:.1f}."
+        if deep and game.cs_at_10 is not None:
+            text += f" Na 10:00 si imao {game.cs_at_10} CS (cilj ~{bench.cs_per_min * 10:.0f})."
+        out.append(Mistake(category="farming", severity=3 * (1 - cpm / bench.cs_per_min), text=text))
+
+    vpm = game.vision_score / minutes if minutes else 0
+    if bench.vision_per_min > 0 and vpm < 0.75 * bench.vision_per_min:
+        out.append(Mistake(category="vision", severity=2 * (1 - vpm / bench.vision_per_min),
+                           text=f"Vision {vpm:.2f}/min, pobjednici imaju {bench.vision_per_min:.2f}. Kupuj Control Ward na svakom povratku."))
+
+    if not game.win and top_items and not set(game.items) & set(top_items[:5]):
+        names = ", ".join(static.item(i) for i in top_items[:2])
+        out.append(Mistake(category="build", severity=0.4,
+                           text=f"Build ne prati ono što pobjeđuje na {game.champion}. Probaj {names}."))
+
+    out.sort(key=lambda m: m.severity, reverse=True)
+    return out[:3]
+
+
+async def analyse(
+    *,
+    session: AsyncSession,
+    memory: PlayerMemory,
+    static: StaticData,
+    user_id: uuid.UUID,
+    match: dict,
+    timeline: dict | None,
+    puuid: str,
+    deep: bool,
+    min_games: int,
+) -> PostGameReport:
+    game = extract_player_game(match, timeline, puuid)
+
+    # Feed the collective database (idempotent per user and match).
+    await session.execute(
+        insert(MatchSummary).values(
+            user_id=user_id, **game.model_dump(exclude={"death_times_ms", "objective_deaths", "cs_at_10"})
+        ).on_conflict_do_nothing(constraint="uq_match_user")
+    )
+    await session.commit()
+
+    bench = await benchmarks(session, game.champion, game.role, min_games)
+    top = await meta.item_stats(session, game.champion, patch=None, opponent=None, min_games=min_games, limit=5)
+    mistakes = find_mistakes(game, bench, [i.item_id for i in top], static, deep)
+
+    for m in mistakes:
+        pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"riftsense:{user_id}:{game.match_id}:{m.category}"))
+        await memory.add_mistake(
+            MistakeIn(text=m.text, category=m.category, match_id=game.match_id, champion=game.champion,
+                      game_time_seconds=m.times_seconds[0] if m.times_seconds else None),
+            point_id=pid,
+        )
+
+    return PostGameReport(match_id=game.match_id, champion=game.champion, win=game.win, deep=deep,
+                          benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None)
