@@ -1,0 +1,84 @@
+import enum
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+
+class SubscriptionTier(str, enum.Enum):
+    free = "free"
+    basic = "basic"
+    standard = "standard"
+    premium = "premium"
+
+
+PAID_TIERS = frozenset({SubscriptionTier.basic, SubscriptionTier.standard, SubscriptionTier.premium})
+
+
+class User(Base):
+    """A RiftSense account and its subscription package.
+
+    user_id is the Supabase auth user id (JWT `sub`), so the client never
+    has to send it separately.
+    """
+
+    __tablename__ = "users"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    riot_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # "GameName#TAG"
+    subscription_tier: Mapped[SubscriptionTier] = mapped_column(
+        Enum(SubscriptionTier, name="subscription_tier", values_callable=lambda e: [m.value for m in e]),
+        default=SubscriptionTier.free,
+        server_default=SubscriptionTier.free.value,
+    )
+    subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MatchSummary(Base):
+    """One finished game of one user. Feeds the collective meta database."""
+
+    __tablename__ = "match_summaries"
+    __table_args__ = (
+        UniqueConstraint("match_id", "user_id", name="uq_match_user"),
+        CheckConstraint("duration_seconds > 0", name="ck_duration_positive"),
+        Index("ix_match_champion_patch", "champion", "patch"),
+        Index("ix_match_champion_opponent", "champion", "opponent_champion"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    match_id: Mapped[str] = mapped_column(String(32))  # Riot match id, e.g. "EUW1_7123456789"
+    # SET NULL keeps the anonymous stats if an account is deleted.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), index=True
+    )
+    patch: Mapped[str] = mapped_column(String(16), index=True)
+    queue_id: Mapped[int | None] = mapped_column(Integer)
+    role: Mapped[str | None] = mapped_column(String(16))
+    champion: Mapped[str] = mapped_column(String(32))
+    opponent_champion: Mapped[str | None] = mapped_column(String(32))
+    items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+    win: Mapped[bool] = mapped_column(Boolean)
+    duration_seconds: Mapped[int] = mapped_column(Integer)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
