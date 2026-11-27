@@ -66,12 +66,15 @@ class Settings(BaseSettings):
     live_min_gap: int = 15  # minimum game seconds between non-critical cards
     live_voice_cooldown: int = 45
     live_back_gold: int = 1300
+    live_question_cooldown: float = 3.0  # Premium voice coach: seconds between questions
+    live_max_questions: int = 60  # per game
 
     # Google Gemini (AI tekst za scouting, in-game i post-game). Bez ključa koriste se pravila.
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash"  # 2.5-flash is closed to new users
     gemini_timeout: float = 25.0
     gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
+    gemini_question_timeout: float = 8.0  # odgovor na pitanje igrača (glas/tekst)
 
     # Post-game benchmarks need at least this many winning games of the champion
     postgame_min_games: int = 20

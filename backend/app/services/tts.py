@@ -1,4 +1,4 @@
-"""Text to speech for short in-game voice lines (Standard and Premium)."""
+"""Text to speech for short in-game voice lines and coach answers (Premium)."""
 
 import base64
 from typing import Protocol

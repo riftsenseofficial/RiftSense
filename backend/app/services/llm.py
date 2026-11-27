@@ -12,6 +12,7 @@ all input as data only.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import re
@@ -41,14 +42,17 @@ def clean(value: str | None, limit: int = 40) -> str | None:
 
 
 class LLM(Protocol):
-    async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None) -> Any: ...
+    async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
+                            audio: tuple[bytes, str] | None = None) -> Any: ...
 
 
 class GeminiClient:
     def __init__(self, http: httpx.AsyncClient, api_key: str, model: str, timeout: float = 8.0) -> None:
         self.http, self.api_key, self.model, self.timeout = http, api_key, model, timeout
 
-    async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None) -> Any:
+    async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
+                            audio: tuple[bytes, str] | None = None) -> Any:
+        """`audio` is (bytes, mime): a short voice clip that Gemini hears together with `data`."""
         config: dict[str, Any] = {
             "temperature": 0.4,
             "maxOutputTokens": 1024,
@@ -58,9 +62,12 @@ class GeminiClient:
         if "flash" in self.model:
             # Flash models think by default, which costs time and output tokens we need for the answer.
             config["thinkingConfig"] = {"thinkingBudget": 0}
+        parts: list[dict] = [{"text": json.dumps(data, ensure_ascii=False, default=str)}]
+        if audio is not None:
+            parts.append({"inlineData": {"mimeType": audio[1], "data": base64.b64encode(audio[0]).decode()}})
         body = {
             "systemInstruction": {"parts": [{"text": BASE_RULES + "\n\n" + task}]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps(data, ensure_ascii=False, default=str)}]}],
+            "contents": [{"role": "user", "parts": parts}],
             "generationConfig": config,
         }
         try:
