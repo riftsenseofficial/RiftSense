@@ -41,9 +41,9 @@ async def test_quiet_when_nothing_happens():
     assert await s.handle(snap(400, health_pct=0.9, current_gold=300, enemies=dead(0))) == []
 
 
-async def test_low_hp_is_critical_with_voice_for_standard():
+async def test_low_hp_is_critical_with_voice_for_premium():
     tts = FakeTTS()
-    s = LiveCoachSession(SubscriptionTier.standard, CoachSettings(), tts=tts)
+    s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(), tts=tts)
     out = await s.handle(snap(400, health_pct=0.1))
     assert kinds(out) == ["low_hp"]
     voice = [o for o in out if o["type"] == "voice"]
@@ -51,9 +51,10 @@ async def test_low_hp_is_critical_with_voice_for_standard():
     assert tts.calls == ["Povuci se odmah, ne ulazi u borbu."]
 
 
-async def test_basic_gets_cards_but_never_voice():
+@pytest.mark.parametrize("tier", [SubscriptionTier.basic, SubscriptionTier.standard])
+async def test_basic_and_standard_get_text_cards_but_never_voice(tier):
     tts = FakeTTS()
-    s = LiveCoachSession(SubscriptionTier.basic, CoachSettings(), tts=tts)
+    s = LiveCoachSession(tier, CoachSettings(), tts=tts)
     out = await s.handle(snap(400, health_pct=0.1))
     assert kinds(out) == ["low_hp"] and not [o for o in out if o["type"] == "voice"]
     assert tts.calls == []
@@ -159,8 +160,8 @@ def test_ws_basic_gets_card_without_voice(ws_app):
         assert ws.receive_json() == {"type": "error", "detail": "expected_snapshot"}  # no voice was queued
 
 
-def test_ws_standard_gets_voice_and_validates(ws_app):
-    uid = _user(ws_app, "standard")
+def test_ws_premium_gets_voice_and_validates(ws_app):
+    uid = _user(ws_app, "premium")
     with ws_app.websocket_connect(f"/api/v1/coach/live?token={make_token(uid)}") as ws:
         ws.send_json({"type": "snapshot", "data": {"game_time": 400, "champion": "Ahri", "health_pct": 0.1}})
         assert ws.receive_json()["type"] == "card"

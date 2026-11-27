@@ -93,7 +93,7 @@ class LiveCoachSession:
 
     @property
     def voice_enabled(self) -> bool:
-        return has_tier(self.tier, SubscriptionTier.standard)
+        return has_tier(self.tier, SubscriptionTier.premium)
 
     def _rules(self, s: LiveSnapshot) -> list[Card]:
         cards: list[Card] = []
