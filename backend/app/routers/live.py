@@ -2,11 +2,13 @@
 
 Auth: the paywall checks the token (Authorization header, or `?token=` since
 browser WebSockets can't set headers) before the socket is accepted.
+Live cards need Standard or Premium: Basic is post-game only and is closed with
+4409 "upgrade_required".
 
 Client -> server: {"type": "snapshot", "data": LiveSnapshot}
                   {"type": "question", "text": "..."}                       (Premium)
                   {"type": "question", "audio_b64": "...", "mime": "audio/webm"} (Premium, push-to-talk clip)
-Server -> client: {"type": "card", "card": {...}}           (Basic+)
+Server -> client: {"type": "card", "card": {...}}           (Standard+)
                   {"type": "voice", "text", "audio_b64", "mime"}  (Premium, critical moments only)
                   {"type": "answer", "question", "text", "audio_b64", "mime", "source"}  (Premium)
                   {"type": "error", "detail": ...}
@@ -18,13 +20,20 @@ import binascii
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from app.models import SubscriptionTier
 from app.services.live_coach import AUDIO_MIMES, MAX_AUDIO_BYTES, CoachSettings, LiveCoachSession, LiveSnapshot
 
+from app.tiers import has_tier
+
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
+UPGRADE_CLOSE = 4409
 
 
 @router.websocket("/live")
 async def live_coach(ws: WebSocket) -> None:
+    if not has_tier(ws.state.subscription_tier, SubscriptionTier.standard):
+        await ws.close(code=UPGRADE_CLOSE, reason="upgrade_required")
+        return
     state = ws.app.state
     s = state.settings
     session = LiveCoachSession(
