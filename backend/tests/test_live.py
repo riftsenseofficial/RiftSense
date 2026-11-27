@@ -150,8 +150,13 @@ def test_ws_rejects_without_token_and_free_users(ws_app):
     assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(free)}") == 4402
 
 
-def test_ws_basic_gets_card_without_voice(ws_app):
+def test_ws_basic_is_post_game_only(ws_app):
     uid = _user(ws_app, "basic")
+    assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(uid)}") == 4409
+
+
+def test_ws_standard_gets_card_without_voice(ws_app):
+    uid = _user(ws_app, "standard")
     with ws_app.websocket_connect("/api/v1/coach/live", headers=auth(uid)) as ws:
         ws.send_json({"type": "snapshot", "data": {"game_time": 400, "champion": "Ahri", "health_pct": 0.1}})
         msg = ws.receive_json()

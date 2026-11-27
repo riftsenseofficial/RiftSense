@@ -23,6 +23,7 @@ PRICES = {"pri_basic": "basic", "pri_standard": "standard", "pri_premium": "prem
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
+        _env_file=None,  # never read a developer's real backend/.env in tests
         database_url=TEST_DB,
         jwt_secret=SECRET,
         admin_api_key=ADMIN,
