@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     jwt_algorithm: str = "HS256"
     jwt_audience: str | None = "authenticated"
+    # New Supabase projects (JWT signing keys): tokens are verified with the project's JWKS.
+    supabase_url: str | None = None  # https://<project>.supabase.co
+    supabase_jwks_url: str | None = None  # override, normally derived from supabase_url
 
     admin_api_key: str = "change-me-admin"
     riot_api_key: str | None = None  # server-side only, never shipped in the client

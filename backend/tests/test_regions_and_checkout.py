@@ -122,3 +122,41 @@ async def test_cors_for_desktop_app_on_paywall_reply(client):
         "Origin": "http://localhost:1420", "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "authorization,content-type"})
     assert r.status_code == 200
+
+
+# ---- Supabase asymmetric (JWKS) tokens -----------------------------------
+
+async def test_es256_token_verified_with_jwks(client, app, monkeypatch):
+    import time
+
+    import jwt as pyjwt
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app import auth as auth_mod
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    jwk = pyjwt.PyJWK.from_dict({**json.loads(pyjwt.algorithms.ECAlgorithm.to_jwk(key.public_key())), "kid": "k1"})
+
+    class FakeJWKS:
+        def get_signing_key_from_jwt(self, token):
+            assert pyjwt.get_unverified_header(token)["kid"] == "k1"
+            return jwk
+
+    monkeypatch.setattr(auth_mod, "_jwks", lambda url: FakeJWKS())
+    uid = uuid.uuid4()
+    token = pyjwt.encode({"sub": str(uid), "aud": "authenticated", "exp": int(time.time()) + 600}, key,
+                         algorithm="ES256", headers={"kid": "k1"})
+    hdr = {"Authorization": f"Bearer {token}"}
+    # Without SUPABASE_URL an ES256 token is rejected.
+    assert (await client.post("/api/v1/users/me", json={"riot_id": "Es#EUW"}, headers=hdr)).status_code == 401
+    app.state.settings.supabase_url = "https://proj.supabase.co"
+    try:
+        assert auth_mod.jwks_url(app.state.settings) == "https://proj.supabase.co/auth/v1/.well-known/jwks.json"
+        r = await client.post("/api/v1/users/me", json={"riot_id": "Es#EUW"}, headers=hdr)
+        assert r.status_code == 201 and r.json()["user_id"] == str(uid)
+        other = ec.generate_private_key(ec.SECP256R1())
+        forged = pyjwt.encode({"sub": str(uuid.uuid4()), "aud": "authenticated", "exp": int(time.time()) + 600},
+                              other, algorithm="ES256", headers={"kid": "k1"})
+        assert (await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {forged}"})).status_code == 401
+    finally:
+        app.state.settings.supabase_url = None
