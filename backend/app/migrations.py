@@ -1,0 +1,26 @@
+"""Idempotent schema upgrades for databases created by an earlier phase.
+
+create_all() only creates missing tables, it never adds columns. Until we move to
+Alembic, every column added after Phase 1 is listed here and applied on startup.
+"""
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+STATEMENTS = [
+    # Phase 2: Riot PUUID + LemonSqueezy billing link on users
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS riot_puuid VARCHAR(78)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS ls_subscription_id VARCHAR(32)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS ls_customer_id VARCHAR(32)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS billing_updated_at TIMESTAMPTZ",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_ls_subscription_id ON users (ls_subscription_id)",
+    "CREATE INDEX IF NOT EXISTS ix_users_riot_puuid ON users (riot_puuid)",
+    # Phase 2: performance stats on match summaries (post-game benchmarks)
+    *[f"ALTER TABLE match_summaries ADD COLUMN IF NOT EXISTS {c} INTEGER"
+      for c in ("kills", "deaths", "assists", "cs", "vision_score", "gold_earned")],
+]
+
+
+async def upgrade(conn: AsyncConnection) -> None:
+    for stmt in STATEMENTS:
+        await conn.execute(text(stmt))

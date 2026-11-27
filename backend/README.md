@@ -1,4 +1,4 @@
-# RiftSense AI Coach – backend (Faza 1)
+# RiftSense AI Coach – backend (Faza 1 + 2)
 
 FastAPI + PostgreSQL + Redis + Qdrant. Klijent (Tauri app) se ne mijenja; on samo zove ovaj API.
 
@@ -21,7 +21,7 @@ Bez Dockera: Python 3.12+, `pip install -r requirements-dev.txt`, pokreni Postgr
 | Korisnici i paketi | `app/models.py` → `users` | `user_id` (Supabase `sub`), `riot_id`, `subscription_tier` (free/basic/standard/premium), `subscription_expires_at` |
 | Kolektivna meta baza | `match_summaries` + `app/services/meta.py` | sažetak svake partije (šampion, protivnik, predmeti, pobjeda, trajanje, patch). Rang po Wilson donjoj granici, najbolji predmeti i matchupovi po patchu |
 | Lična memorija | `app/services/memory.py` (Qdrant) | greške igrača; jedna kolekcija s `user_id` tenant indeksom, svaki upit je zaključan na igrača kroz `PlayerMemory` |
-| Paywall | `app/paywall.py` | sve pod `/api/v1/coach/*` traži aktivan plaćeni paket |
+| Paywall | `app/paywall.py` | sve pod `/api/v1/coach/*` (HTTP i WebSocket) traži aktivan plaćeni paket |
 
 ## Paywall odgovori
 
@@ -42,6 +42,25 @@ Status paketa se kešira u Redisu 60 s, ali se rok isteka provjerava na svakom z
 - `GET /api/v1/coach/meta/champions?patch=&role=&min_games=` (paywall)
 - `GET /api/v1/coach/meta/champions/{champion}?opponent=&patch=` (paywall)
 - `POST|GET|DELETE /api/v1/coach/memory/mistakes`, `GET /api/v1/coach/memory/search?q=` (paywall)
+
+## Faza 2: Coach Engine, glas i naplata
+
+| Funkcija | Ruta | Paket |
+|---|---|---|
+| LemonSqueezy webhook | `POST /api/v1/webhooks/lemonsqueezy` | – (potpis `X-Signature`) |
+| Pre-Game Scouting | `GET /api/v1/coach/scouting?platform=euw1` | Standard, Premium |
+| In-Game Coach | `WS /api/v1/coach/live?token=...` | kartice Basic+, glas Standard+ |
+| Post-Game analiza | `POST /api/v1/coach/postgame` `{"match_id": "EUW1_..."}` | svi plaćeni, Premium duboka |
+
+**LemonSqueezy.** U LemonSqueezy dashboardu dodaj webhook na `/api/v1/webhooks/lemonsqueezy` sa `subscription_*` eventovima i signing secretom (`LEMONSQUEEZY_SIGNING_SECRET`). `LEMONSQUEEZY_VARIANT_TIERS` mapira variant_id na paket. Klijent otvara checkout sa `checkout[custom][user_id]=<Supabase user id>`, tako se prva uplata veže za nalog; kasniji eventi se nalaze i po subscription id. `active`/`on_trial` → paket do `renews_at`, `cancelled` → paket do `ends_at`, `past_due` → +3 dana grace, `expired`/`unpaid`/`paused` → free. Stariji eventi (po `updated_at`) se ignorišu. Odgovor je uvijek 200 za potpisan event, da LemonSqueezy ne ponavlja one koje namjerno ignorišemo.
+
+**Scouting.** Čita aktivni meč (spectator-v5), mastery i ranked svakog protivnika, plus kolektivnu bazu (tvoj šampion protiv njihovog, predmeti koji tu pobjeđuju) i vraća 3 kratka saveta rangirana po važnosti. Riot ID → PUUID se kešira na korisniku.
+
+**In-Game Coach.** Klijent šalje `{"type":"snapshot","data":{game_time, champion, current_gold, health_pct, is_dead, enemies[{champion,is_dead,respawn_timer}], events[{name,time}]}}` (polja iz Live Client API-ja). Server vraća kartice samo za kritične trenutke (malo HP-a, brojčana prednost za Zmaja/Barona, objektiv za 30–60 s, povratak sa puno golda) i jednom podsjetnik iz lične memorije. Ista kartica čeka 120 s, obične kartice imaju razmak 15 s, glas (ElevenLabs) samo za kritične, najviše jednom u 45 s. Free/neregistrovan: socket se zatvara sa 4402/4403/4401.
+
+**Post-Game.** Povlači meč i timeline (match-v5), upisuje sažetak u kolektivnu bazu, poredi sa prosjekom pobjednika na istom šampionu i ulozi (ili sa podrazumijevanim vrijednostima dok nema 20 partija) i bira 3 najveće greške: smrti, smrti prije neprijateljskog objektiva, farma, vision, build. Greške idu u Qdrant memoriju igrača (ponovna analiza istog meča ne pravi duplikate). Premium dobija tačna vremena smrti, koji objektiv je izgubljen i CS na 10:00.
+
+Kolone dodate u Fazi 2 se dodaju same pri startu (`app/migrations.py`), postojeća baza iz Faze 1 radi bez brisanja.
 
 ## Napomene
 

@@ -1,0 +1,136 @@
+"""Minimal async Riot API + Data Dragon client. The API key never leaves the server."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from urllib.parse import quote
+
+import httpx
+from redis.asyncio import Redis
+
+REGIONAL = {
+    "euw1": "europe", "eun1": "europe", "tr1": "europe", "ru": "europe", "me1": "europe",
+    "na1": "americas", "br1": "americas", "la1": "americas", "la2": "americas",
+    "kr": "asia", "jp1": "asia",
+    "oc1": "sea", "ph2": "sea", "sg2": "sea", "th2": "sea", "tw2": "sea", "vn2": "sea",
+}
+
+
+class RiotError(Exception):
+    def __init__(self, status: int, message: str = "") -> None:
+        super().__init__(message or f"riot api error {status}")
+        self.status = status
+
+
+class RiotNotFound(RiotError):
+    pass
+
+
+class RiotRateLimited(RiotError):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(429, "rate limited")
+        self.retry_after = retry_after
+
+
+class RiotNotConfigured(RiotError):
+    def __init__(self) -> None:
+        super().__init__(503, "RIOT_API_KEY is not set")
+
+
+def regional_for(platform: str) -> str:
+    try:
+        return REGIONAL[platform.lower()]
+    except KeyError:
+        raise ValueError(f"unknown platform {platform!r}") from None
+
+
+class RiotClient:
+    def __init__(self, http: httpx.AsyncClient, api_key: str | None) -> None:
+        self.http = http
+        self.api_key = api_key
+
+    async def _get(self, host: str, path: str, params: dict | None = None):
+        if not self.api_key:
+            raise RiotNotConfigured()
+        r = await self.http.get(
+            f"https://{host}.api.riotgames.com{path}", params=params, headers={"X-Riot-Token": self.api_key}
+        )
+        if r.status_code == 404:
+            raise RiotNotFound(404)
+        if r.status_code == 429:
+            raise RiotRateLimited(int(r.headers.get("Retry-After", "10")))
+        if r.status_code >= 400:
+            raise RiotError(r.status_code)
+        return r.json()
+
+    async def account_by_riot_id(self, platform: str, riot_id: str) -> dict:
+        name, _, tag = riot_id.partition("#")
+        return await self._get(
+            regional_for(platform), f"/riot/account/v1/accounts/by-riot-id/{quote(name)}/{quote(tag)}"
+        )
+
+    async def active_game(self, platform: str, puuid: str) -> dict:
+        return await self._get(platform, f"/lol/spectator/v5/active-games/by-summoner/{puuid}")
+
+    async def mastery(self, platform: str, puuid: str, champion_id: int) -> dict | None:
+        try:
+            return await self._get(
+                platform, f"/lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/by-champion/{champion_id}"
+            )
+        except RiotNotFound:
+            return None
+
+    async def league_entries(self, platform: str, puuid: str) -> list[dict]:
+        return await self._get(platform, f"/lol/league/v4/entries/by-puuid/{puuid}")
+
+    async def match(self, platform: str, match_id: str) -> dict:
+        return await self._get(regional_for(platform), f"/lol/match/v5/matches/{match_id}")
+
+    async def timeline(self, platform: str, match_id: str) -> dict:
+        return await self._get(regional_for(platform), f"/lol/match/v5/matches/{match_id}/timeline")
+
+
+@dataclass
+class StaticData:
+    version: str
+    champions_by_key: dict[int, str]  # 103 -> "Ahri" (Data Dragon id == match-v5 championName)
+    item_names: dict[int, str]
+
+    def champion(self, key: int) -> str:
+        return self.champions_by_key.get(int(key), str(key))
+
+    def item(self, item_id: int) -> str:
+        return self.item_names.get(int(item_id), f"item {item_id}")
+
+
+class DataDragon:
+    """Champion/item names from Data Dragon, cached in Redis for 6 hours."""
+
+    KEY = "ddragon:static"
+
+    def __init__(self, http: httpx.AsyncClient, redis: Redis, base: str) -> None:
+        self.http, self.redis, self.base = http, redis, base.rstrip("/")
+
+    async def load(self) -> StaticData:
+        cached = await self.redis.get(self.KEY)
+        if cached:
+            d = json.loads(cached)
+        else:
+            version = (await self._json("/api/versions.json"))[0]
+            champs = (await self._json(f"/cdn/{version}/data/en_US/champion.json"))["data"]
+            items = (await self._json(f"/cdn/{version}/data/en_US/item.json"))["data"]
+            d = {
+                "version": version,
+                "champions": {c["key"]: c["id"] for c in champs.values()},
+                "items": {k: v["name"] for k, v in items.items()},
+            }
+            await self.redis.set(self.KEY, json.dumps(d), ex=6 * 3600)
+        return StaticData(
+            d["version"], {int(k): v for k, v in d["champions"].items()}, {int(k): v for k, v in d["items"].items()}
+        )
+
+    async def _json(self, path: str):
+        r = await self.http.get(self.base + path)
+        r.raise_for_status()
+        return r.json()

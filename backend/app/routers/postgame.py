@@ -1,0 +1,46 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session, paid_user_id, player_memory
+from app.models import SubscriptionTier
+from app.riot import RiotError
+from app.routers.riot_helpers import check_platform, ensure_puuid, riot_http_error
+from app.services.memory import PlayerMemory
+from app.services.postgame import PostGameReport, analyse
+from app.tiers import has_tier
+
+router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
+
+
+class PostGameIn(BaseModel):
+    match_id: str = Field(min_length=3, max_length=32, pattern=r"^[A-Z0-9]+_\d+$")
+    platform: str | None = None
+
+
+@router.post("/postgame", response_model=PostGameReport)
+async def post_game(
+    body: PostGameIn,
+    request: Request,
+    user_id: uuid.UUID = Depends(paid_user_id),
+    session: AsyncSession = Depends(db_session),
+    memory: PlayerMemory = Depends(player_memory),
+) -> PostGameReport:
+    """All paid tiers: top 3 mistakes, saved to the player's memory. Premium: deep analysis with exact times."""
+    state = request.app.state
+    platform = check_platform(request, body.platform)
+    deep = has_tier(request.state.subscription_tier, SubscriptionTier.premium)
+    try:
+        puuid = await ensure_puuid(session, state.riot, user_id, platform)
+        match = await state.riot.match(platform, body.match_id)
+        timeline = await state.riot.timeline(platform, body.match_id)
+        static = await state.ddragon.load()
+    except RiotError as exc:
+        raise riot_http_error(exc, "match_not_found") from None
+    try:
+        return await analyse(session=session, memory=memory, static=static, user_id=user_id, match=match,
+                             timeline=timeline, puuid=puuid, deep=deep, min_games=state.settings.postgame_min_games)
+    except LookupError:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "player_not_in_match") from None

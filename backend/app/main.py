@@ -1,15 +1,18 @@
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 
-from app import models  # noqa: F401  (registers tables on Base.metadata)
+from app import migrations, models  # noqa: F401  (models registers tables on Base.metadata)
 from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
-from app.routers import coach, matches, users
+from app.riot import DataDragon, RiotClient
+from app.routers import coach, live, matches, postgame, scouting, users, webhooks
 from app.services.memory import HashingEmbedder, PlayerMemoryStore
+from app.services.tts import ElevenLabsTTS, NullTTS
 
 
 def create_app(
@@ -17,6 +20,7 @@ def create_app(
     *,
     redis: Redis | None = None,
     qdrant: AsyncQdrantClient | None = None,
+    http: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
@@ -26,6 +30,7 @@ def create_app(
         if settings.auto_create_tables:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+                await migrations.upgrade(conn)
         r = redis or Redis.from_url(settings.redis_url, decode_responses=True)
         q = qdrant or AsyncQdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
         store = PlayerMemoryStore(q, settings.memory_collection, HashingEmbedder(settings.embedding_dim))
@@ -35,10 +40,21 @@ def create_app(
         app.state.sessionmaker = make_sessionmaker(engine)
         app.state.redis = r
         app.state.memory_store = store
+        h = http or httpx.AsyncClient(timeout=settings.riot_timeout)
+        app.state.http = h
+        app.state.riot = RiotClient(h, settings.riot_api_key)
+        app.state.ddragon = DataDragon(h, r, settings.ddragon_base)
+        app.state.tts = (
+            ElevenLabsTTS(h, settings.elevenlabs_api_key, settings.elevenlabs_voice_id, settings.elevenlabs_model)
+            if settings.elevenlabs_api_key
+            else NullTTS()
+        )
         try:
             yield
         finally:
             await engine.dispose()
+            if http is None:
+                await h.aclose()
             if redis is None:
                 await r.aclose()
             if qdrant is None:
@@ -50,6 +66,10 @@ def create_app(
     app.include_router(users.router)
     app.include_router(matches.router)
     app.include_router(coach.router)
+    app.include_router(scouting.router)
+    app.include_router(postgame.router)
+    app.include_router(live.router)
+    app.include_router(webhooks.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:

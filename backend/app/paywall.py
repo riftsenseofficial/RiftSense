@@ -9,6 +9,8 @@ else is rejected before it reaches a route:
   403 user_not_registered
   402 subscription_required  (free tier, or paid tier that has expired)
 
+WebSockets under the same prefix are closed before accept with 4401/4403/4402.
+
 The expiry is checked on every request, so a cached status can never
 extend a subscription past subscription_expires_at.
 """
@@ -27,7 +29,7 @@ class PaywallMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
 
         state = scope["app"].state
@@ -38,6 +40,11 @@ class PaywallMiddleware:
 
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         token = bearer_token(headers.get("authorization"))
+        if token is None and scope["type"] == "websocket":
+            # Browser WebSockets can't set headers, so the token may come as ?token=
+            from urllib.parse import parse_qs
+
+            token = (parse_qs(scope.get("query_string", b"").decode()).get("token") or [None])[0]
         if token is None:
             return await _reject(scope, receive, send, 401, {"detail": "missing_token"})
         try:
@@ -63,6 +70,13 @@ class PaywallMiddleware:
         return await self.app(scope, receive, send)
 
 
+WS_CLOSE_CODES = {401: 4401, 402: 4402, 403: 4403}
+
+
 async def _reject(scope: Scope, receive: Receive, send: Send, code: int, body: dict) -> None:
+    if scope["type"] == "websocket":
+        await receive()  # websocket.connect
+        await send({"type": "websocket.close", "code": WS_CLOSE_CODES[code], "reason": body["detail"]})
+        return
     headers = {"WWW-Authenticate": "Bearer"} if code == 401 else None
     await JSONResponse(body, status_code=code, headers=headers)(scope, receive, send)

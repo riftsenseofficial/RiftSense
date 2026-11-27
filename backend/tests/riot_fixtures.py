@@ -1,0 +1,31 @@
+"""Small, realistic Riot API / Data Dragon payloads for tests."""
+
+DD = "ddragon.leagueoflegends.com"
+VERSION = "16.23.1"
+CHAMPS = {"Ahri": "103", "Zed": "238", "Yasuo": "157", "Lux": "99", "Jinx": "222", "LeeSin": "64",
+          "Garen": "86", "Thresh": "412", "Darius": "122", "Ezreal": "81"}
+
+
+def ddragon_routes() -> dict:
+    return {
+        f"{DD}/api/versions.json": (200, [VERSION, "16.22.1"]),
+        f"{DD}/cdn/{VERSION}/data/en_US/champion.json": (
+            200, {"data": {n: {"id": n, "key": k, "name": n} for n, k in CHAMPS.items()}}),
+        f"{DD}/cdn/{VERSION}/data/en_US/item.json": (
+            200, {"data": {"3157": {"name": "Zhonya's Hourglass"}, "3020": {"name": "Sorcerer's Shoes"},
+                           "3089": {"name": "Rabadon's Deathcap"}, "6655": {"name": "Luden's Companion"}}}),
+    }
+
+
+def account_route(puuid: str, name="Me", tag="EUW") -> dict:
+    return {f"europe.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{name}/{tag}":
+            (200, {"puuid": puuid, "gameName": name, "tagLine": tag})}
+
+
+def participant(pid, puuid, champ, team, pos, win, *, k=5, d=5, a=5, cs=200, vision=20, items=(3020,)):
+    p = {"participantId": pid, "puuid": puuid, "championName": champ, "teamId": team, "teamPosition": pos,
+         "win": win, "kills": k, "deaths": d, "assists": a, "totalMinionsKilled": cs, "neutralMinionsKilled": 0,
+         "visionScore": vision, "goldEarned": 10000}
+    for i in range(7):
+        p[f"item{i}"] = items[i] if i < len(items) else 0
+    return p
