@@ -1,0 +1,326 @@
+import { useEffect, useRef, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
+import { getMe } from '../coach/api';
+import { COACH_WS_URL, coachConfigured } from '../coach/config';
+import { getAccessToken } from '../coach/supabase';
+import { isTauri } from '../lib/tauri';
+import type { LiveGame, LivePlayer } from '../types/live';
+
+/**
+ * One card for the CoachCards widget: a backend card (`{"type":"card"}`), a voice-coach answer
+ * (`kind: 'answer'`, with the player's `question`), or the push-to-talk state
+ * (`kind: 'ptt-listening' | 'ptt-thinking'`).
+ */
+export interface CoachCard {
+  kind: string;
+  severity: 'info' | 'warning' | 'critical' | (string & {});
+  title: string;
+  text: string;
+  question?: string;
+}
+
+interface Shown extends CoachCard {
+  id: number;
+  until: number;
+}
+
+type PttState = 'idle' | 'listening' | 'thinking';
+
+const SEND_EVERY_MS = 5000;
+const CARD_MS = 25_000;
+const ANSWER_MS = 30_000;
+const MAX_CARDS = 3;
+/** Not logged in / no package / not registered: stop for this game, never pop anything in game. */
+const FINAL_CLOSE = new Set([4401, 4402, 4403]);
+/** Basic package: live cards are Standard+ (server closes with 4409 "upgrade_required"). */
+const UPGRADE_CLOSE = 4409;
+const MAX_RECORD_MS = 15_000;
+const MIN_RECORD_MS = 300;
+const THINKING_TIMEOUT_MS = 20_000;
+
+/** Backend error codes for questions -> short Serbian text (shown as a small card). */
+const QUESTION_ERRORS: Record<string, string> = {
+  question_too_fast: 'Sačekaj par sekundi prije sljedećeg pitanja.',
+  question_limit: 'Dostignut je limit pitanja za ovaj meč.',
+  voice_requires_premium: 'Glasovna pitanja su dio Premium paketa.',
+  unsupported_audio: 'Snimak nije uspio, probaj ponovo.',
+  audio_too_large: 'Snimak je predug, pitaj kraće.',
+  invalid_audio: 'Snimak nije uspio, probaj ponovo.',
+  empty_question: 'Nisam te čuo, pokušaj ponovo.',
+};
+
+const player = (p: LivePlayer) => ({ champion: p.championName, is_dead: p.isDead, respawn_timer: p.respawnTimer, level: p.level || 1 });
+
+/** LiveGame (Rust Live Client poller) -> backend LiveSnapshot. null when we don't know who we are. */
+export function toSnapshot(g: LiveGame) {
+  const a = g.active;
+  if (!a || !a.championName) return null;
+  const me = g.players.find((p) => p.isActive);
+  const hp = a.maxHealth && a.maxHealth > 0 ? Math.min(1, Math.max(0, (a.currentHealth ?? a.maxHealth) / a.maxHealth)) : 1;
+  return {
+    game_time: Math.max(0, g.gameTime),
+    champion: a.championName,
+    level: a.level || 1,
+    current_gold: a.currentGold,
+    health_pct: hp,
+    is_dead: me?.isDead ?? false,
+    allies: g.players.filter((p) => !p.isActive && p.team === a.team).map(player),
+    enemies: g.players.filter((p) => p.team !== a.team).map(player),
+    events: (g.events ?? []).map((e) => ({ name: e.name, time: e.time })),
+  };
+}
+
+const PREVIEW_CARD: Shown = {
+  id: -1, until: Number.MAX_SAFE_INTEGER, kind: 'preview', severity: 'warning',
+  title: 'AI Coach', text: 'Zmaj za 45 s i protivnički jungler je mrtav: pripremi vision i idi sa timom.',
+};
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/** Coach answer without server audio: the system voice, Serbian / Croatian / Bosnian if installed. */
+function speak(text: string) {
+  if (typeof speechSynthesis === 'undefined' || !text) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = speechSynthesis.getVoices();
+    const v = voices.find((x) => /^(sr|hr|bs)(-|_|$)/i.test(x.lang)) ?? null;
+    if (v) {
+      u.voice = v;
+      u.lang = v.lang;
+    }
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch {
+    /* no speech engine */
+  }
+}
+
+function play(audioB64: string | null | undefined, mime: string | undefined, fallbackText: string) {
+  if (audioB64) {
+    try {
+      void new Audio(`data:${mime || 'audio/mpeg'};base64,${audioB64}`).play().catch(() => speak(fallbackText));
+      return;
+    } catch {
+      /* fall through to the system voice */
+    }
+  }
+  speak(fallbackText);
+}
+
+/**
+ * Live AI Coach for the overlay: WebSocket to /api/v1/coach/live while a LoL game runs (or in the
+ * overlay preview, for testing push-to-talk), a snapshot every 5 s, the last 3 cards for 25 s each,
+ * voice when the server sends audio. Premium: hold Alt+V (Rust global shortcut -> "coach-ptt")
+ * to ask the coach by voice. Does nothing when the coach isn't configured or nobody is logged in.
+ */
+export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard[] {
+  const [cards, setCards] = useState<Shown[]>([]);
+  const [ptt, setPtt] = useState<PttState>('idle');
+  const gameRef = useRef(game);
+  gameRef.current = game;
+  const inGame = Boolean(game?.active && game.gameMode !== 'TFT');
+  // Preview: socket for questions only (no snapshots of the mock game).
+  const active = coachConfigured && (preview || (!preview && inGame));
+
+  useEffect(() => {
+    if (!active) return;
+    let ws: WebSocket | null = null;
+    let stopped = false;
+    let sendTimer: number | undefined;
+    let retryTimer: number | undefined;
+    let thinkingTimer: number | undefined;
+    let backoff = 5000;
+    let nextId = 1;
+    let premium = false;
+
+    // push-to-talk recording state
+    let recorder: MediaRecorder | null = null;
+    let stream: MediaStream | null = null;
+    let startedAt = 0;
+    let maxTimer: number | undefined;
+    let wantStop = false;
+
+    const push = (c: CoachCard, ms = CARD_MS) => {
+      const card: Shown = { ...c, id: nextId++, until: Date.now() + ms };
+      setCards((cur) => [card, ...cur.filter((x) => x.until > Date.now())].slice(0, MAX_CARDS));
+    };
+
+    const sendSnapshot = () => {
+      const g = gameRef.current;
+      if (preview || !g || !ws || ws.readyState !== WebSocket.OPEN) return;
+      const data = toSnapshot(g);
+      if (data) ws.send(JSON.stringify({ type: 'snapshot', data }));
+    };
+
+    const retry = () => {
+      if (stopped) return;
+      retryTimer = window.setTimeout(() => void connect(), backoff);
+      backoff = Math.min(backoff * 2, 60_000);
+    };
+
+    const stopThinking = () => {
+      window.clearTimeout(thinkingTimer);
+      setPtt('idle');
+    };
+
+    const connect = async () => {
+      const token = await getAccessToken();
+      if (stopped) return;
+      if (!token) return; // not logged in: nothing to show
+      // Push-to-talk is Premium only; the server checks it too (voice_requires_premium).
+      try {
+        const me = await getMe();
+        premium = me.has_active_subscription && me.subscription_tier === 'premium';
+      } catch {
+        premium = false;
+      }
+      if (stopped) return;
+      try {
+        ws = new WebSocket(`${COACH_WS_URL}/api/v1/coach/live?token=${encodeURIComponent(token)}`);
+      } catch {
+        retry();
+        return;
+      }
+      ws.onopen = () => {
+        backoff = 5000;
+        sendSnapshot();
+        sendTimer = window.setInterval(sendSnapshot, SEND_EVERY_MS);
+      };
+      ws.onmessage = (e) => {
+        let msg: {
+          type?: string; card?: CoachCard; audio_b64?: string | null; mime?: string;
+          text?: string; question?: string; detail?: string;
+        };
+        try {
+          msg = JSON.parse(String(e.data));
+        } catch {
+          return;
+        }
+        if (msg.type === 'card' && msg.card) {
+          push(msg.card);
+        } else if (msg.type === 'voice') {
+          play(msg.audio_b64, msg.mime, '');
+        } else if (msg.type === 'answer') {
+          stopThinking();
+          const text = msg.text ?? '';
+          push({ kind: 'answer', severity: 'info', title: 'AI Coach', text, question: msg.question || undefined }, ANSWER_MS);
+          play(msg.audio_b64, msg.mime, text);
+        } else if (msg.type === 'error' && msg.detail && QUESTION_ERRORS[msg.detail]) {
+          stopThinking();
+          push({ kind: 'ptt-error', severity: 'warning', title: 'AI Coach', text: QUESTION_ERRORS[msg.detail] }, 6000);
+        }
+      };
+      ws.onclose = (e) => {
+        window.clearInterval(sendTimer);
+        ws = null;
+        stopThinking();
+        if (FINAL_CLOSE.has(e.code)) {
+          stopped = true;
+          return;
+        }
+        if (e.code === UPGRADE_CLOSE) {
+          // Once per game (this effect run): a short hint, no reconnect loop, no paywall pop-up in game.
+          stopped = true;
+          push({ kind: 'upgrade', severity: 'info', title: 'AI Coach', text: 'Live kartice su u Standard paketu.' }, 8000);
+          return;
+        }
+        retry();
+      };
+    };
+
+    // ------------------------------------------------------------ push-to-talk (Alt+V)
+    const finishRecording = () => {
+      window.clearTimeout(maxTimer);
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    };
+
+    const startRecording = async () => {
+      if (!premium || recorder || !ws || ws.readyState !== WebSocket.OPEN) return; // not Premium: Alt+V shows nothing
+      wantStop = false;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        console.error('[coach-ptt] microphone unavailable', err);
+        push({ kind: 'ptt-error', severity: 'warning', title: 'AI Coach', text: 'Mikrofon nije dostupan.' }, 6000);
+        return;
+      }
+      if (stopped) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const type = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+      const chunks: Blob[] = [];
+      const rec = new MediaRecorder(stream, { mimeType: type });
+      recorder = rec;
+      rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+      rec.onstop = () => {
+        stream?.getTracks().forEach((t) => t.stop());
+        stream = null;
+        recorder = null;
+        const duration = Date.now() - startedAt;
+        if (duration < MIN_RECORD_MS || !chunks.length || !ws || ws.readyState !== WebSocket.OPEN) {
+          setPtt('idle');
+          return;
+        }
+        setPtt('thinking');
+        thinkingTimer = window.setTimeout(() => setPtt('idle'), THINKING_TIMEOUT_MS);
+        void blobToBase64(new Blob(chunks, { type: 'audio/webm' }))
+          .then((audio_b64) => ws?.send(JSON.stringify({ type: 'question', audio_b64, mime: 'audio/webm' })))
+          .catch(() => setPtt('idle'));
+      };
+      startedAt = Date.now();
+      rec.start();
+      setPtt('listening');
+      maxTimer = window.setTimeout(finishRecording, MAX_RECORD_MS);
+      if (wantStop) finishRecording(); // key was released while the mic was starting
+    };
+
+    let unlisten: (() => void) | null = null;
+    if (isTauri()) {
+      void listen<{ down: boolean }>('coach-ptt', (e) => {
+        if (e.payload?.down) void startRecording();
+        else {
+          wantStop = true;
+          finishRecording();
+        }
+      }).then((u) => { if (stopped) u(); else unlisten = u; });
+    }
+
+    void connect();
+    return () => {
+      stopped = true;
+      unlisten?.();
+      window.clearInterval(sendTimer);
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(maxTimer);
+      window.clearTimeout(thinkingTimer);
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      stream?.getTracks().forEach((t) => t.stop());
+      ws?.close();
+      setCards([]);
+      setPtt('idle');
+    };
+  }, [active, preview]);
+
+  // Drop cards whose time is over.
+  useEffect(() => {
+    if (!cards.length) return;
+    const soonest = Math.min(...cards.map((c) => c.until)) - Date.now();
+    const id = window.setTimeout(() => setCards((c) => c.filter((x) => x.until > Date.now())), Math.max(250, soonest));
+    return () => window.clearTimeout(id);
+  }, [cards]);
+
+  const status: CoachCard[] =
+    ptt === 'listening' ? [{ kind: 'ptt-listening', severity: 'info', title: 'AI Coach', text: 'Slušam…' }]
+      : ptt === 'thinking' ? [{ kind: 'ptt-thinking', severity: 'info', title: 'AI Coach', text: 'Razmišljam…' }]
+        : [];
+  const base = preview && coachConfigured ? [PREVIEW_CARD, ...cards] : cards;
+  return [...status, ...base].slice(0, MAX_CARDS + 1);
+}

@@ -1,0 +1,107 @@
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveItem {
+    pub id: i32,
+    pub name: String,
+    pub count: u32,
+    pub price: u32,
+    pub slot: i32,
+    pub can_use: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveAbility {
+    /// "Q" | "W" | "E" | "R" | "Passive"
+    pub key: String,
+    pub name: String,
+    pub level: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LivePlayer {
+    pub summoner_name: String,
+    pub riot_id: String,
+    pub champion_name: String,
+    /// "ORDER" | "CHAOS"
+    pub team: String,
+    /// "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | "" (empty in custom / some modes)
+    pub position: String,
+    pub level: u32,
+    pub is_dead: bool,
+    pub respawn_timer: f64,
+    pub is_bot: bool,
+    pub is_active: bool,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub cs: u32,
+    pub ward_score: f64,
+    pub items: Vec<LiveItem>,
+    pub spells: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivePlayer {
+    pub riot_id: String,
+    pub summoner_name: String,
+    pub champion_name: String,
+    pub team: String,
+    pub level: u32,
+    pub current_gold: f64,
+    pub abilities: Vec<LiveAbility>,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub cs: u32,
+    /// championStats.currentHealth / maxHealth (AI Coach "low HP" card). 0 when not reported.
+    pub current_health: f64,
+    pub max_health: f64,
+}
+
+/// Raw Live Client event (EventName / EventTime), forwarded to the AI Coach backend.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameEvent {
+    pub name: String,
+    pub time: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KillEvent {
+    pub time: f64,
+    pub killer: String,
+    pub victim: String,
+    pub assisters: Vec<String>,
+}
+
+/// A neutral objective and when it (re)spawns, in GAME seconds.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Objective {
+    /// "Dragon" | "Elder Dragon" | "Baron" | "Herald" | "Voidgrubs"
+    pub kind: String,
+    /// "pending" (not spawned yet) | "up" | "dead" (waiting to respawn) | "taken" | "expired"
+    pub status: String,
+    /// Game time (s) at which it spawns / respawns. None when it won't come back.
+    pub spawn_at: Option<f64>,
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveGame {
+    pub game_time: f64,
+    pub game_mode: String,
+    pub map_number: i32,
+    pub active: Option<ActivePlayer>,
+    pub players: Vec<LivePlayer>,
+    pub kills: Vec<KillEvent>,
+    pub objectives: Vec<Objective>,
+    pub events: Vec<GameEvent>,
+}

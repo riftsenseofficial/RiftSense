@@ -1,0 +1,102 @@
+# RiftSense release: push a tag like v1.0.1 and GitHub builds the signed Windows installer,
+# the updater signature and latest.json, and publishes them on GitHub Releases.
+# Installed apps read
+#   https://github.com/riftsenseofficial/RiftSense/releases/latest/download/latest.json
+# and offer the update ("Ažuriraj i restartuj odmah").
+#
+#   git tag -a v1.0.1 -m "Šta je novo u ovoj verziji"   (this text becomes the release notes)
+#   git push origin v1.0.1
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contents of the private .key file (required)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  the key's password (required)
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_COACH_API_URL   public AI Coach settings (optional)
+# Never put the Riot / Gemini / Paddle keys here: they belong to the backend, not the .exe.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Version and release notes from the tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          # The app version must match the tag, otherwise installed apps never see the update.
+          node -e "
+            const fs = require('fs');
+            for (const f of ['src-tauri/tauri.conf.json', 'package.json']) {
+              const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+              j.version = process.argv[1];
+              fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
+            }" "$VERSION"
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          NOTES="$(git tag -l --format='%(contents)' "$TAG" | sed '/-----BEGIN PGP SIGNATURE-----/,$d')"
+          [ -z "${NOTES//[[:space:]]/}" ] && NOTES="RiftSense ${TAG}: ispravke i poboljšanja."
+          {
+            echo "version=$VERSION"
+            echo "notes<<RIFTSENSE_NOTES_EOF"
+            echo "$NOTES"
+            echo "RIFTSENSE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Public app settings (.env.local)
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_COACH_API_URL: ${{ secrets.VITE_COACH_API_URL }}
+        run: |
+          : > .env.local
+          [ -n "$VITE_SUPABASE_URL" ] && echo "VITE_SUPABASE_URL=$VITE_SUPABASE_URL" >> .env.local
+          [ -n "$VITE_SUPABASE_ANON_KEY" ] && echo "VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY" >> .env.local
+          [ -n "$VITE_COACH_API_URL" ] && echo "VITE_COACH_API_URL=$VITE_COACH_API_URL" >> .env.local
+          true
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build, sign and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: RiftSense ${{ github.ref_name }}
+          releaseBody: ${{ steps.meta.outputs.notes }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true

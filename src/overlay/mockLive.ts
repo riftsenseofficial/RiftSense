@@ -1,0 +1,42 @@
+import type { LiveGame, LiveItem, LivePlayer } from '../types/live';
+
+const item = (id: number, slot = 0): LiveItem => ({ id, name: '', count: 1, price: 0, slot, canUse: true });
+const base: Omit<LivePlayer, 'championName' | 'team'> = {
+  summonerName: '', riotId: '', position: 'MIDDLE', level: 11, isDead: false, respawnTimer: 0, isBot: false,
+  isActive: false, kills: 0, deaths: 0, assists: 0, cs: 0, wardScore: 0, items: [], spells: [],
+};
+const P = (championName: string, team: 'ORDER' | 'CHAOS', o: Partial<LivePlayer> = {}): LivePlayer => ({
+  ...base, championName, team, summonerName: championName, riotId: championName, ...o,
+});
+
+/**
+ * A fake mid-game used by "Preview Overlay HUD". Clock starts at 13:30 and runs in real time,
+ * so Herald (14:00), Dragon and the gold-spike banner all show up within seconds.
+ */
+export function mockGame(elapsedSec: number): LiveGame {
+  const t = 810 + elapsedSec;
+  return {
+    gameTime: t,
+    gameMode: 'CLASSIC',
+    mapNumber: 11,
+    active: {
+      riotId: 'Galio', summonerName: 'Galio', championName: "Galio", team: 'ORDER', level: 11,
+      currentGold: Math.min(1700, 1250 + elapsedSec * 12), abilities: [], kills: 2, deaths: 1, assists: 4, cs: 98,
+    },
+    players: [
+      P('Galio', 'ORDER', { isActive: true, kills: 2, deaths: 1, assists: 4, items: [item(1026), item(3340, 6)] }),
+      P('Ashe', 'ORDER', { position: 'BOTTOM' }),
+      P('Zed', 'CHAOS', { kills: 6, assists: 1, items: [item(3142), item(6692)] }),
+      P('Rengar', 'CHAOS', { position: 'JUNGLE', kills: 4, assists: 2, items: [item(6692)] }),
+      P('Soraka', 'CHAOS', { position: 'UTILITY', assists: 7, items: [item(3916)] }),
+      P('Lux', 'CHAOS', { position: 'BOTTOM', kills: 1 }),
+    ],
+    kills: [],
+    objectives: [
+      { kind: 'Voidgrubs', status: 'taken', spawnAt: null, detail: '3/3 taken' },
+      { kind: 'Herald', status: 'pending', spawnAt: 840, detail: null },
+      { kind: 'Dragon', status: 'pending', spawnAt: 870, detail: 'Blue 1 · Red 0' },
+      { kind: 'Baron', status: 'pending', spawnAt: 1200, detail: null },
+    ],
+  };
+}

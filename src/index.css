@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Base ---------- */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply overflow-hidden bg-obsidian font-sans text-ink antialiased select-none;
+  }
+
+  input,
+  textarea {
+    @apply select-text;
+  }
+
+  /* Custom scrollbars. WebView2 is Chromium, so the -webkit- pseudo-elements apply.
+     (Do not also set `scrollbar-width` / `scrollbar-color`: Chromium 121+ then ignores these.) */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(59, 130, 246, 0.3);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.55);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::selection {
+    background: rgba(56, 189, 248, 0.35);
+  }
+}
+
+/* ---------- Components ---------- */
+@layer components {
+  /* Standard card / panel: #141B29 + 1px rgba(59,130,246,.16) border */
+  .panel {
+    @apply rounded-xl border border-line bg-obsidian-card;
+  }
+
+  /* Raised row inside a panel */
+  .row-surface {
+    @apply rounded-lg border border-transparent bg-obsidian-raised transition-colors duration-150 hover:border-line-strong;
+  }
+
+  /* Headings / numbers: Space Grotesk with tabular figures */
+  .num {
+    @apply font-display tabular-nums;
+  }
+
+  /* ---- Glassmorphism ----
+     Keep these on small surfaces only (badges, HUD widgets): backdrop blur is the
+     most expensive effect in the stack. */
+  .glass {
+    background: rgba(15, 20, 31, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .glass-strong {
+    background: rgba(10, 13, 20, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* In-game HUD widget (matches the overlay spec: rgba(10,13,20,.85) + blur) */
+  .glass-hud {
+    background: rgba(10, 13, 20, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Pills */
+  .pill {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-semibold;
+  }
+}
+
+/* ---------- Utilities ---------- */
+@layer utilities {
+  .text-glow {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

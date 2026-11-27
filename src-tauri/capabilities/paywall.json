@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "paywall",
+  "description": "Permissions for the AI Coach paywall window (login, packages, Paddle checkout in the browser)",
+  "windows": [
+    "paywall"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-focus",
+    "opener:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}

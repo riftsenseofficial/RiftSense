@@ -1,6 +1,7 @@
 {
-  "identifier": "overlay-events",
-  "description": "Allow the transparent overlay to subscribe to local snapshot updates.",
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Permissions for the transparent in-game overlay window",
   "windows": ["overlay"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": ["core:default"]
 }

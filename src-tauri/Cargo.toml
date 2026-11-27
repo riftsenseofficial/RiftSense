@@ -1,22 +1,47 @@
 [package]
-name = "riftsense"
+name = "app"
 version = "0.1.0"
-description = "RiftSense desktop command center"
+description = "Gaming Companion"
+authors = ["you"]
 edition = "2021"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+# Complete [dependencies] for Steps 1-7. Keep the [package], [lib] and [build-dependencies]
+# sections your create-tauri-app template generated (the lib name must match src-tauri/src/main.rs).
+
 [dependencies]
 tauri = { version = "2", features = [] }
-rusqlite = { version = "0.37", features = ["bundled"] }
-chrono = { version = "0.4", features = ["serde"] }
-sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+tauri-plugin-opener = "2"
+tauri-plugin-global-shortcut = "2"      # Step 5: Alt+O / Alt+Shift+O overlay hotkeys
+tauri-plugin-updater = "2"              # Auto-update from GitHub Releases (latest.json)
+tauri-plugin-process = "2"              # Restart after an update is installed
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
-base64 = "0.23"
 
-[profile.dev]
-debug = 0
-incremental = false
+# Timers for the LCU and Live Client pollers (tauri already ships the tokio runtime)
+tokio = { version = "1", features = ["time"] }
+
+# HTTPS to the League client and 127.0.0.1:2999. On Windows the default TLS is schannel: no OpenSSL needed.
+reqwest = { version = "0.12", features = ["json"] }
+
+# League client process lookup + live memory figure for the title bar
+sysinfo = "0.33"
+
+# AI Voice Coach push-to-talk: allow the microphone for our own overlay page (WebView2 permission
+# handler). Same versions wry/tauri already use, so nothing new is compiled in.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

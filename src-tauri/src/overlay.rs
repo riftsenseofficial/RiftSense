@@ -1,180 +1,153 @@
-use crate::{
-    builds::BuildPreview,
-    client_session::{Activity, ClientState, Mode},
-    commands::database,
-    db::{DbState, OverlayWidget, ScenarioData},
-};
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+//! Transparent, always-on-top, click-through overlay window.
+//!
+//! One window, created lazily on first use, shared by every overlay (LoL now, TFT in Step 6):
+//! the React side (overlay.html) decides WHAT to draw; this module only owns the window.
+//!
+//! League must run in "Borderless" or "Windowed" mode: a transparent window cannot draw over
+//! exclusive fullscreen.
+
 use std::sync::Mutex;
+
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-const LABEL: &str = "overlay";
-const EVENT: &str = "riftsense-overlay";
+pub const LABEL: &str = "overlay";
 
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OverlaySession {
-    name: String,
-    kind: String,
-    data: ScenarioData,
-    clock_started_at: DateTime<Utc>,
+pub struct OverlayState {
+    click_through: Mutex<bool>,
+    preview: Mutex<bool>,
 }
 
-#[derive(Clone, Default, Serialize)]
+impl OverlayState {
+    pub fn new() -> Self {
+        Self {
+            click_through: Mutex::new(true),
+            preview: Mutex::new(false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct OverlayFrame {
-    revision: u64,
-    widgets: Vec<OverlayWidget>,
-    session: Option<OverlaySession>,
-    activity: Activity,
-    mode: Mode,
-    build: Option<BuildPreview>,
-    click_through: bool,
+pub struct OverlayInfo {
+    pub visible: bool,
+    pub click_through: bool,
+    pub preview: bool,
 }
 
-#[derive(Default)]
-pub struct OverlayState(Mutex<OverlayFrame>);
-
-fn main_window(window: &WebviewWindow) -> Result<(), String> {
-    if window.label() == "main" {
-        return Ok(());
+fn info(app: &AppHandle) -> OverlayInfo {
+    let st = app.state::<OverlayState>();
+    OverlayInfo {
+        visible: app
+            .get_webview_window(LABEL)
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false),
+        click_through: st.click_through.lock().map(|g| *g).unwrap_or(true),
+        preview: st.preview.lock().map(|g| *g).unwrap_or(false),
     }
-    Err("Overlay controls are available in the main window.".into())
+}
+
+fn broadcast(app: &AppHandle) {
+    let _ = app.emit("overlay:state", info(app));
+}
+
+/// Create the window if needed and cover the primary monitor with it.
+fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        return Ok(w);
+    }
+    let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
+        .title("Overlay")
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    if let Ok(Some(m)) = w.primary_monitor() {
+        let _ = w.set_position(*m.position());
+        let _ = w.set_size(*m.size());
+    }
+    // Click-through from the start: the HUD must never steal mouse input from the game.
+    w.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+    // AI Voice Coach push-to-talk: the overlay can never show WebView2's mic prompt, so allow it here.
+    crate::mic::allow_microphone(&w);
+    Ok(w)
+}
+
+fn apply_click_through(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    let w = ensure(app)?;
+    w.set_ignore_cursor_events(enabled).map_err(|e| e.to_string())?;
+    if let Ok(mut c) = app.state::<OverlayState>().click_through.lock() {
+        *c = enabled;
+    }
+    broadcast(app);
+    Ok(())
+}
+
+pub fn show(app: &AppHandle) -> Result<(), String> {
+    let w = ensure(app)?;
+    w.show().map_err(|e| e.to_string())?;
+    let _ = w.set_always_on_top(true);
+    broadcast(app);
+    Ok(())
+}
+
+pub fn hide(app: &AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        w.hide().map_err(|e| e.to_string())?;
+    }
+    broadcast(app);
+    Ok(())
+}
+
+pub fn toggle_visible(app: &AppHandle) {
+    let _ = if info(app).visible { hide(app) } else { show(app) };
+}
+
+pub fn toggle_click_through(app: &AppHandle) {
+    let next = !info(app).click_through;
+    let _ = show(app).and_then(|_| apply_click_through(app, next));
+}
+
+// ------------------------------------------------------------------ commands
+
+#[tauri::command]
+pub fn overlay_show(app: AppHandle) -> Result<(), String> {
+    show(&app)
 }
 
 #[tauri::command]
-pub fn read_overlay(state: State<'_, OverlayState>) -> Result<OverlayFrame, String> {
-    Ok(state
-        .0
-        .lock()
-        .map_err(|_| "Overlay state is unavailable.")?
-        .clone())
+pub fn overlay_hide(app: AppHandle) -> Result<(), String> {
+    hide(&app)
 }
 
 #[tauri::command]
-pub fn publish_overlay(
-    window: WebviewWindow,
-    app: AppHandle,
-    db: State<'_, DbState>,
-    state: State<'_, OverlayState>,
-    client: State<'_, ClientState>,
-    revision: u64,
-    session: Option<OverlaySession>,
-    build: Option<BuildPreview>,
-) -> Result<(), String> {
-    main_window(&window)?;
-    if build.as_ref().is_some_and(|build| !build.is_valid()) {
-        return Err("Invalid overlay build preview.".into());
+pub fn overlay_set_click_through(app: AppHandle, enabled: bool) -> Result<(), String> {
+    apply_click_through(&app, enabled)
+}
+
+/// Preview mode: the overlay draws synthetic game data so it can be tested outside a match.
+#[tauri::command]
+pub fn overlay_set_preview(app: AppHandle, state: State<'_, OverlayState>, enabled: bool) -> Result<(), String> {
+    if let Ok(mut p) = state.preview.lock() {
+        *p = enabled;
     }
-    if let Some(session) = &session {
-        if !(1..=60).contains(&session.name.trim().chars().count())
-            || !["Draft", "Live", "Overlay"].contains(&session.kind.as_str())
-        {
-            return Err("Invalid Test Lab overlay session.".into());
-        }
-        session.data.validate().map_err(|error| error.to_string())?;
+    if enabled {
+        show(&app)?;
+    } else {
+        hide(&app)?;
     }
-    let (click_through, widgets) = database(&db)?
-        .overlay_configuration()
-        .map_err(|error| error.to_string())?;
-    let activity = client.activity()?;
-    let mode = Mode::resolve(session.is_some(), &activity);
-    let (frame, click_mode_changed) = {
-        let mut frame = state
-            .0
-            .lock()
-            .map_err(|_| "Overlay state is unavailable.")?;
-        if revision <= frame.revision {
-            return Ok(());
-        }
-        let click_mode_changed = frame.click_through != click_through;
-        *frame = OverlayFrame {
-            revision,
-            widgets,
-            session,
-            activity,
-            mode,
-            build,
-            click_through,
-        };
-        (frame.clone(), click_mode_changed)
-    };
-    if let Some(overlay) = app.get_webview_window(LABEL) {
-        let click_through = frame.click_through;
-        app.emit_to(LABEL, EVENT, frame)
-            .map_err(|error| error.to_string())?;
-        if click_mode_changed && overlay.is_visible().map_err(|error| error.to_string())? {
-            overlay
-                .set_ignore_cursor_events(click_through)
-                .map_err(|error| error.to_string())?;
-        }
-    }
+    broadcast(&app);
     Ok(())
 }
 
 #[tauri::command]
-pub fn save_click_through(
-    window: WebviewWindow,
-    db: State<'_, DbState>,
-    enabled: bool,
-) -> Result<(), String> {
-    main_window(&window)?;
-    database(&db)?
-        .set_overlay_click_through(enabled)
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub async fn toggle_overlay(
-    window: WebviewWindow,
-    app: AppHandle,
-    db: State<'_, DbState>,
-) -> Result<bool, String> {
-    main_window(&window)?;
-    let existing = app.get_webview_window(LABEL);
-    if let Some(overlay) = &existing {
-        if overlay.is_visible().map_err(|error| error.to_string())? {
-            overlay.hide().map_err(|error| error.to_string())?;
-            return Ok(false);
-        }
-    }
-    let (click_through, _) = database(&db)?
-        .overlay_configuration()
-        .map_err(|error| error.to_string())?;
-    let overlay = if let Some(overlay) = existing {
-        overlay
-    } else {
-        let scale = window
-            .current_monitor()
-            .ok()
-            .flatten()
-            .map_or(1.0, |monitor| {
-                let scale_factor = monitor.scale_factor();
-                let width = f64::from(monitor.size().width) / scale_factor;
-                let height = f64::from(monitor.size().height) / scale_factor;
-                (width / 1280.0).min(height / 720.0).min(1.0)
-            });
-        WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
-            .title("RiftSense Overlay")
-            .inner_size(1280.0 * scale, 720.0 * scale)
-            .center()
-            .resizable(false)
-            .decorations(false)
-            .shadow(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .focusable(false)
-            .focused(false)
-            .visible(false)
-            .build()
-            .map_err(|error| error.to_string())?
-    };
-    // The GTK input region exists only after the native window is shown.
-    overlay.show().map_err(|error| error.to_string())?;
-    overlay
-        .set_ignore_cursor_events(click_through)
-        .map_err(|error| error.to_string())?;
-    Ok(true)
+pub fn overlay_state(app: AppHandle) -> OverlayInfo {
+    info(&app)
 }

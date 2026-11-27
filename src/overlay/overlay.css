@@ -1,0 +1,9 @@
+/* The overlay window is transparent: nothing may paint a background. */
+html, body, #root {
+  background: transparent !important;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+body { background-image: none !important; }
