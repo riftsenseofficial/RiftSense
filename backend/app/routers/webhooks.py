@@ -11,18 +11,18 @@ from app.services.billing import apply_event, verify_signature
 router = APIRouter(prefix="/api/v1/webhooks", tags=["billing"])
 
 
-@router.post("/lemonsqueezy")
-async def lemonsqueezy(
+@router.post("/paddle")
+async def paddle(
     request: Request,
-    x_signature: str | None = Header(default=None),
+    paddle_signature: str | None = Header(default=None),
     session: AsyncSession = Depends(db_session),
     redis: Redis = Depends(redis_client),
 ) -> dict:
     settings = request.app.state.settings
-    if not settings.lemonsqueezy_signing_secret:
+    if not settings.paddle_webhook_secret:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "webhook_not_configured")
     body = await request.body()
-    if not verify_signature(settings.lemonsqueezy_signing_secret, body, x_signature):
+    if not verify_signature(settings.paddle_webhook_secret, body, paddle_signature):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_signature")
     try:
         payload = json.loads(body)
@@ -32,7 +32,7 @@ async def lemonsqueezy(
     result = await apply_event(session, payload, settings)
     if result.user_id is not None and result.status == "updated":
         await invalidate_subscription(result.user_id, redis)
-    # Always 200 for a verified event, so LemonSqueezy doesn't retry events we chose to ignore.
+    # Always 200 for a verified event, so Paddle doesn't retry events we chose to ignore.
     return {
         "status": result.status,
         "reason": result.reason,

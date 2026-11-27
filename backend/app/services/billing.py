@@ -1,36 +1,56 @@
-"""LemonSqueezy subscription webhooks -> users.subscription_tier / subscription_expires_at.
+"""Paddle Billing -> users.subscription_tier / subscription_expires_at.
 
-Setup in LemonSqueezy: Settings -> Webhooks -> URL `/api/v1/webhooks/lemonsqueezy`,
-a signing secret (LEMONSQUEEZY_SIGNING_SECRET) and the subscription_* events.
-The client must open checkout with `checkout[custom][user_id]=<Supabase user id>`,
-so the first event can be linked to the account. Later events are matched by
-the LemonSqueezy subscription id as well.
+Setup in Paddle (Developer tools -> Notifications): a destination with URL
+`/api/v1/webhooks/paddle` and the `subscription.*` events. Its secret key goes
+in PADDLE_WEBHOOK_SECRET. Each price (Basic, Standard, Premium) is mapped to a
+tier in PADDLE_PRICE_TIERS.
+
+Checkout is created on the server (POST /api/v1/billing/checkout), which puts
+the Supabase user id into `custom_data.user_id`, so the first subscription
+event can be linked to the account. Later events are matched by the Paddle
+subscription id as well.
 """
 
 import hashlib
 import hmac
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.models import SubscriptionTier, User
+from app.models import PAID_TIERS, SubscriptionTier, User
 
 log = logging.getLogger(__name__)
 
-ACCESS_STATUSES = {"active", "on_trial", "past_due", "cancelled"}  # cancelled = paid until ends_at
-NO_ACCESS_STATUSES = {"expired", "unpaid", "paused"}
+ACCESS_STATUSES = {"active", "trialing", "past_due"}
+NO_ACCESS_STATUSES = {"canceled", "paused"}  # Paddle sets canceled when the cancellation takes effect
+SIGNATURE_TOLERANCE = 300  # seconds
 
 
-def verify_signature(secret: str, body: bytes, signature: str | None) -> bool:
-    if not secret or not signature:
+def verify_signature(secret: str, body: bytes, header: str | None, *, now: float | None = None) -> bool:
+    """Paddle-Signature: `ts=<unix>;h1=<hex>` (h1 may repeat while a secret is being rotated).
+    The signed payload is `<ts>:<raw body>`, HMAC-SHA256 with the destination's secret key."""
+    if not secret or not header:
         return False
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature.strip())
+    ts, sigs = None, []
+    for part in header.split(";"):
+        key, _, value = part.strip().partition("=")
+        if key == "ts":
+            ts = value
+        elif key == "h1":
+            sigs.append(value)
+    if not ts or not ts.isdigit() or not sigs:
+        return False
+    if abs((now or time.time()) - int(ts)) > SIGNATURE_TOLERANCE:
+        return False  # replayed or very late
+    expected = hmac.new(secret.encode(), ts.encode() + b":" + body, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, s) for s in sigs)
 
 
 def _dt(value: str | None) -> datetime | None:
@@ -48,20 +68,28 @@ class BillingResult:
     expires_at: datetime | None = None
 
 
-def resolve_access(attrs: dict, tier: SubscriptionTier, settings: Settings, now: datetime):
-    status = attrs.get("status")
+def tier_for_items(items: list[dict], price_tiers: dict[str, SubscriptionTier]) -> SubscriptionTier | None:
+    """Highest tier among the subscription's active items."""
+    tiers = [
+        price_tiers[pid]
+        for it in items or []
+        if it.get("status", "active") in ("active", "trialing")
+        and (pid := str((it.get("price") or {}).get("id"))) in price_tiers
+    ]
+    order = [SubscriptionTier.basic, SubscriptionTier.standard, SubscriptionTier.premium]
+    return max(tiers, key=order.index) if tiers else None
+
+
+def resolve_access(sub: dict, tier: SubscriptionTier, settings: Settings, now: datetime):
+    status = sub.get("status")
     if status in NO_ACCESS_STATUSES:
         return SubscriptionTier.free, None
     if status not in ACCESS_STATUSES:
         return None
-    if status == "on_trial":
-        exp = _dt(attrs.get("trial_ends_at")) or _dt(attrs.get("renews_at"))
-    elif status == "cancelled":
-        exp = _dt(attrs.get("ends_at"))
-    else:
-        exp = _dt(attrs.get("renews_at"))
+    period = sub.get("current_billing_period") or {}
+    exp = _dt(period.get("ends_at")) or _dt(sub.get("next_billed_at"))
     if status == "past_due":
-        # LemonSqueezy retries the card for a while; keep access for a short grace period.
+        # Paddle retries the payment for a while; keep access for a short grace period.
         exp = max(exp or now, now) + timedelta(days=settings.past_due_grace_days)
     if exp is None or exp <= now:
         return SubscriptionTier.free, None
@@ -69,15 +97,15 @@ def resolve_access(attrs: dict, tier: SubscriptionTier, settings: Settings, now:
 
 
 async def apply_event(session: AsyncSession, payload: dict, settings: Settings) -> BillingResult:
-    meta = payload.get("meta") or {}
-    data = payload.get("data") or {}
-    if data.get("type") != "subscriptions":
+    if not str(payload.get("event_type", "")).startswith("subscription."):
         return BillingResult("ignored", "not_a_subscription_event")
-    attrs = data.get("attributes") or {}
-    sub_id = str(data.get("id"))
+    sub = payload.get("data") or {}
+    sub_id = str(sub.get("id") or "")
+    if not sub_id:
+        return BillingResult("ignored", "no_subscription_id")
 
     user: User | None = None
-    raw_uid = (meta.get("custom_data") or {}).get("user_id")
+    raw_uid = (sub.get("custom_data") or {}).get("user_id")
     if raw_uid:
         try:
             user = await session.get(User, uuid.UUID(str(raw_uid)), with_for_update=True)
@@ -85,30 +113,77 @@ async def apply_event(session: AsyncSession, payload: dict, settings: Settings) 
             user = None
     if user is None:
         user = (
-            await session.execute(select(User).where(User.ls_subscription_id == sub_id).with_for_update())
+            await session.execute(select(User).where(User.paddle_subscription_id == sub_id).with_for_update())
         ).scalar_one_or_none()
     if user is None:
-        log.warning("lemonsqueezy: no user for subscription %s", sub_id)
+        log.warning("paddle: no user for subscription %s", sub_id)
         return BillingResult("ignored", "unknown_user")
+    if user.paddle_subscription_id and user.paddle_subscription_id != sub_id and sub.get("status") in NO_ACCESS_STATUSES:
+        # An old subscription ending must not cancel the one the user has now.
+        return BillingResult("ignored", "other_subscription", user.user_id)
 
-    event_time = _dt(attrs.get("updated_at")) or datetime.now(UTC)
+    event_time = _dt(sub.get("updated_at")) or _dt(payload.get("occurred_at")) or datetime.now(UTC)
     if user.billing_updated_at and event_time < user.billing_updated_at:
         return BillingResult("ignored", "stale_event", user.user_id)
 
-    tier = settings.lemonsqueezy_variant_tiers.get(str(attrs.get("variant_id")))
-    if tier is None and attrs.get("status") not in NO_ACCESS_STATUSES:
-        log.error("lemonsqueezy: variant %s is not mapped to a tier", attrs.get("variant_id"))
-        return BillingResult("ignored", "unknown_variant", user.user_id)
+    tier = tier_for_items(sub.get("items") or [], settings.paddle_price_tiers)
+    if tier is None and sub.get("status") not in NO_ACCESS_STATUSES:
+        log.error("paddle: no item of subscription %s is mapped to a tier", sub_id)
+        return BillingResult("ignored", "unknown_price", user.user_id)
 
-    access = resolve_access(attrs, tier or SubscriptionTier.free, settings, datetime.now(UTC))
+    access = resolve_access(sub, tier or SubscriptionTier.free, settings, datetime.now(UTC))
     if access is None:
-        return BillingResult("ignored", f"unhandled_status:{attrs.get('status')}", user.user_id)
+        return BillingResult("ignored", f"unhandled_status:{sub.get('status')}", user.user_id)
     new_tier, expires = access
 
     user.subscription_tier = new_tier
     user.subscription_expires_at = expires
-    user.ls_subscription_id = sub_id
-    user.ls_customer_id = str(attrs.get("customer_id")) if attrs.get("customer_id") is not None else None
+    user.paddle_subscription_id = sub_id
+    user.paddle_customer_id = str(sub["customer_id"]) if sub.get("customer_id") else user.paddle_customer_id
     user.billing_updated_at = event_time
     await session.commit()
     return BillingResult("updated", None, user.user_id, new_tier, expires)
+
+
+# ---- checkout ---------------------------------------------------------------
+
+class PaddleError(Exception):
+    pass
+
+
+def paddle_api_base(settings: Settings) -> str:
+    return "https://sandbox-api.paddle.com" if settings.paddle_environment == "sandbox" else "https://api.paddle.com"
+
+
+def price_for_tier(settings: Settings, tier: SubscriptionTier) -> str | None:
+    return next((pid for pid, t in settings.paddle_price_tiers.items() if t == tier), None)
+
+
+async def create_checkout(http: httpx.AsyncClient, settings: Settings, user: User, tier: SubscriptionTier) -> str:
+    """Creates a Paddle transaction for the tier and returns its hosted checkout URL.
+    Needs a default payment link set in Paddle (Checkout -> Checkout settings)."""
+    if tier not in PAID_TIERS:
+        raise ValueError("not_a_paid_tier")
+    price = price_for_tier(settings, tier)
+    if not settings.paddle_api_key or price is None:
+        raise PaddleError("paddle_not_configured")
+    body: dict = {"items": [{"price_id": price, "quantity": 1}], "custom_data": {"user_id": str(user.user_id)}}
+    if user.paddle_customer_id:
+        body["customer_id"] = user.paddle_customer_id
+    if settings.paddle_checkout_url:
+        body["checkout"] = {"url": settings.paddle_checkout_url}
+    try:
+        r = await http.post(
+            f"{paddle_api_base(settings)}/transactions",
+            headers={"Authorization": f"Bearer {settings.paddle_api_key}"},
+            json=body,
+        )
+    except httpx.HTTPError as exc:
+        raise PaddleError("paddle_unreachable") from exc
+    if r.status_code not in (200, 201):
+        log.error("paddle: create transaction failed with HTTP %s", r.status_code)
+        raise PaddleError("paddle_error")
+    url = ((r.json().get("data") or {}).get("checkout") or {}).get("url")
+    if not url:
+        raise PaddleError("paddle_no_checkout_url")
+    return url

@@ -8,6 +8,12 @@ from app.models import SubscriptionTier
 
 class UserRegister(BaseModel):
     riot_id: str = Field(min_length=3, max_length=64, pattern=r"^.+#.+$")
+    platform: str | None = Field(default=None, max_length=8)  # euw1, eun1, na1, kr, ... (default: server setting)
+
+
+class UserUpdate(BaseModel):
+    riot_id: str | None = Field(default=None, min_length=3, max_length=64, pattern=r"^.+#.+$")
+    platform: str | None = Field(default=None, max_length=8)
 
 
 class SubscriptionUpdate(BaseModel):
@@ -20,6 +26,7 @@ class UserOut(BaseModel):
 
     user_id: uuid.UUID
     riot_id: str
+    riot_platform: str
     subscription_tier: SubscriptionTier
     subscription_expires_at: datetime | None
     has_active_subscription: bool = False

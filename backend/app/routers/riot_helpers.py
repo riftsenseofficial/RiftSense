@@ -7,8 +7,8 @@ from app.models import User
 from app.riot import RiotClient, RiotError, RiotNotConfigured, RiotNotFound, RiotRateLimited, regional_for
 
 
-def check_platform(request: Request, platform: str | None) -> str:
-    platform = (platform or request.app.state.settings.riot_platform).lower()
+def valid_platform(platform: str) -> str:
+    platform = platform.strip().lower()
     try:
         regional_for(platform)
     except ValueError:
@@ -16,7 +16,16 @@ def check_platform(request: Request, platform: str | None) -> str:
     return platform
 
 
+async def resolve_platform(request: Request, session: AsyncSession, user_id: uuid.UUID, platform: str | None) -> str:
+    """Explicit ?platform= wins, otherwise the server saved on the user's account."""
+    if platform:
+        return valid_platform(platform)
+    user = await session.get(User, user_id)
+    return valid_platform(user.riot_platform if user and user.riot_platform else request.app.state.settings.riot_platform)
+
+
 async def ensure_puuid(session: AsyncSession, riot: RiotClient, user_id: uuid.UUID, platform: str) -> str:
+    """PUUIDs are global across Riot servers, so one lookup is enough."""
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "user_not_registered")

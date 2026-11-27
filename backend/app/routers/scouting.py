@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session, paid_user_id
 from app.models import SubscriptionTier
 from app.riot import RiotError
-from app.routers.riot_helpers import check_platform, ensure_puuid, riot_http_error
+from app.routers.riot_helpers import resolve_platform, ensure_puuid, riot_http_error
 from app.services.scouting import ScoutingReport, scout
 from app.tiers import require_tier
 
@@ -26,7 +26,7 @@ async def pre_game_scouting(
 ) -> ScoutingReport:
     """Standard+. Call from the loading screen: scouts the enemy team and returns 3 tips."""
     state = request.app.state
-    platform = check_platform(request, platform)
+    platform = await resolve_platform(request, session, user_id, platform)
     try:
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
         static = await state.ddragon.load()

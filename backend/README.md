@@ -35,8 +35,10 @@ Status paketa se kešira u Redisu 60 s, ali se rok isteka provjerava na svakom z
 
 ## Rute
 
-- `POST /api/v1/users/me` – registracija (`{"riot_id": "Ime#TAG"}`), počinje na free
-- `GET /api/v1/users/me`
+- `POST /api/v1/users/me` – registracija (`{"riot_id": "Ime#TAG", "platform": "eun1"}`), počinje na free. `platform` je opciono: bez njega server se sam prepoznaje preko Riot-a (account-v1 active region), inače `RIOT_PLATFORM`.
+- `GET /api/v1/users/me`, `PATCH /api/v1/users/me` (`riot_id` i/ili `platform`)
+- `GET /api/v1/regions` – svi Riot serveri: euw1, eun1, na1, kr, br1, jp1, la1, la2, oc1, tr1, ru, me1, sg2, tw2, vn2...
+- `GET /api/v1/billing/plans` – paketi za Paywall (javno), `POST /api/v1/billing/checkout` `{"tier":"standard"}` → `checkout_url` (Paddle)
 - `PUT /api/v1/admin/users/{user_id}/subscription` – header `X-Admin-Key` (kasnije ide preko payment webhook-a)
 - `POST /api/v1/matches` – sažetak partije (svi registrovani korisnici doprinose, i free)
 - `GET /api/v1/coach/meta/champions?patch=&role=&min_games=` (paywall)
@@ -47,12 +49,14 @@ Status paketa se kešira u Redisu 60 s, ali se rok isteka provjerava na svakom z
 
 | Funkcija | Ruta | Paket |
 |---|---|---|
-| LemonSqueezy webhook | `POST /api/v1/webhooks/lemonsqueezy` | – (potpis `X-Signature`) |
-| Pre-Game Scouting | `GET /api/v1/coach/scouting?platform=euw1` | Standard, Premium |
+| Paddle webhook | `POST /api/v1/webhooks/paddle` | – (potpis `Paddle-Signature`) |
+| Pre-Game Scouting | `GET /api/v1/coach/scouting` (server sa naloga, ili `?platform=`) | Standard, Premium |
 | In-Game Coach | `WS /api/v1/coach/live?token=...` | kartice Basic+, glas Standard+ |
 | Post-Game analiza | `POST /api/v1/coach/postgame` `{"match_id": "EUW1_..."}` | svi plaćeni, Premium duboka |
 
-**LemonSqueezy.** U LemonSqueezy dashboardu dodaj webhook na `/api/v1/webhooks/lemonsqueezy` sa `subscription_*` eventovima i signing secretom (`LEMONSQUEEZY_SIGNING_SECRET`). `LEMONSQUEEZY_VARIANT_TIERS` mapira variant_id na paket. Klijent otvara checkout sa `checkout[custom][user_id]=<Supabase user id>`, tako se prva uplata veže za nalog; kasniji eventi se nalaze i po subscription id. `active`/`on_trial` → paket do `renews_at`, `cancelled` → paket do `ends_at`, `past_due` → +3 dana grace, `expired`/`unpaid`/`paused` → free. Stariji eventi (po `updated_at`) se ignorišu. Odgovor je uvijek 200 za potpisan event, da LemonSqueezy ne ponavlja one koje namjerno ignorišemo.
+**Paddle Billing** (zamjenjuje LemonSqueezy, koji ne radi u Crnoj Gori). U Paddle → Developer tools → Notifications dodaj destination na `/api/v1/webhooks/paddle` sa `subscription.*` eventovima, a njen secret key upiši u `PADDLE_WEBHOOK_SECRET`. `PADDLE_PRICE_TIERS` mapira price_id na paket. Checkout pravi server (`POST /api/v1/billing/checkout`) i u `custom_data.user_id` stavlja korisnika, pa se uplata veže za nalog; kasniji eventi se nalaze i po subscription id. Potpis: HMAC-SHA256 od `ts:body`, stariji od 5 min se odbija. `active`/`trialing` → paket do kraja `current_billing_period`, zakazano otkazivanje → do kraja perioda, `past_due` → +3 dana grace, `canceled`/`paused` → free. Stariji eventi (po `updated_at`) se ignorišu, a završetak stare pretplate ne gasi novu. Za probu koristi `PADDLE_ENVIRONMENT=sandbox`, za prave uplate `production`. U Paddle → Checkout settings postavi default payment link.
+
+**CORS.** `CORS_ORIGINS` po defaultu dozvoljava RiftSense aplikaciju (`http://localhost:1420`, `tauri://localhost`, `http://tauri.localhost`).
 
 **Scouting.** Čita aktivni meč (spectator-v5), mastery i ranked svakog protivnika, plus kolektivnu bazu (tvoj šampion protiv njihovog, predmeti koji tu pobjeđuju) i vraća 3 kratka saveta rangirana po važnosti. Riot ID → PUUID se kešira na korisniku.
 
