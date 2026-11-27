@@ -14,7 +14,7 @@ from tests.conftest import auth
 from tests.test_postgame import EU, MATCH, match_payload, user_with
 from tests.test_scouting import game_routes, seed_matchup, standard_user
 
-GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"
 
 
 class FakeLLM:
@@ -46,7 +46,7 @@ async def test_client_sends_key_in_header_and_parses_json():
         return httpx.Response(200, json=gemini_reply([{"kind": "tempo", "title": "T", "text": "X"}]))
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as h:
-        c = GeminiClient(h, "AIza-test", "gemini-2.5-flash")
+        c = GeminiClient(h, "AIza-test", "gemini-3.5-flash")
         out = await c.generate_json(task="zadatak", data={"a": 1}, schema=tips_schema(["tempo"], 1))
     assert out == [{"kind": "tempo", "title": "T", "text": "X"}]
     assert seen["url"] == "https://" + GEMINI  # key is not in the URL
@@ -72,7 +72,7 @@ async def test_client_returns_none_on_errors():
             raise httpx.ConnectTimeout("slow", request=req)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as h:
-        c = GeminiClient(h, "k", "gemini-2.5-flash")
+        c = GeminiClient(h, "k", "gemini-3.5-flash")
         for _ in range(4):
             assert await c.generate_json(task="t", data={}, schema={}) is None
 

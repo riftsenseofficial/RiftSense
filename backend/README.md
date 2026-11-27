@@ -68,7 +68,7 @@ Kolone dodate u Fazi 2 se dodaju same pri startu (`app/migrations.py`), postoje�
 
 ## Google Gemini (AI tekst)
 
-U `backend/.env` upiši `GEMINI_API_KEY=...` (opciono `GEMINI_MODEL`, podrazumijevano `gemini-2.5-flash`). Ključ ostaje na serveru, ide Google-u samo u `x-goog-api-key` headeru i nikad u klijent ili git.
+U `backend/.env` upiši `GEMINI_API_KEY=...` (opciono `GEMINI_MODEL`, podrazumijevano `gemini-3.5-flash`; `gemini-2.5-flash` više nije dostupan novim korisnicima). Ključ ostaje na serveru, ide Google-u samo u `x-goog-api-key` headeru i nikad u klijent ili git.
 
 - **Scouting:** Gemini dobija samo prikupljene činjenice (mastery, rank, winrate, matchup iz naše baze, najbolji item) i vraća tačno 3 savjeta.
 - **In-Game:** pravila i dalje odlučuju *kada* kartica ide. Gemini samo prepisuje tekst kartica za Zmaja/Barona i podsjetnika iz memorije, sa limitom od 2,5 s (`GEMINI_LIVE_TIMEOUT`). „Malo HP-a" nikad ne čeka Gemini. Glas čita Gemini tekst.
