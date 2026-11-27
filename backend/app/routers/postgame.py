@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id, player_memory
@@ -16,8 +16,16 @@ router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
 
 
 class PostGameIn(BaseModel):
-    match_id: str = Field(min_length=3, max_length=32, pattern=r"^[A-Z0-9]+_\d+$")
+    # Either a Match-V5 id ("EUN1_123") or the numeric game id the League client shows (LCU gameId).
+    match_id: str | None = Field(default=None, min_length=3, max_length=32, pattern=r"^[A-Z0-9]+_\d+$")
+    game_id: int | None = Field(default=None, gt=0)
     platform: str | None = None
+
+    @model_validator(mode="after")
+    def _one_id(self):
+        if (self.match_id is None) == (self.game_id is None):
+            raise ValueError("send exactly one of match_id or game_id")
+        return self
 
 
 @router.post("/postgame", response_model=PostGameReport)
@@ -32,10 +40,11 @@ async def post_game(
     state = request.app.state
     platform = await resolve_platform(request, session, user_id, body.platform)
     deep = has_tier(request.state.subscription_tier, SubscriptionTier.premium)
+    match_id = body.match_id or f"{platform.upper()}_{body.game_id}"
     try:
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
-        match = await state.riot.match(platform, body.match_id)
-        timeline = await state.riot.timeline(platform, body.match_id)
+        match = await state.riot.match(platform, match_id)
+        timeline = await state.riot.timeline(platform, match_id)
         static = await state.ddragon.load()
     except RiotError as exc:
         raise riot_http_error(exc, "match_not_found") from None

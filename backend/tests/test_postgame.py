@@ -135,3 +135,12 @@ async def test_unknown_match_and_bad_id(client, http_routes):
 async def test_free_is_paywalled(client):
     uid = await register(client)
     assert (await client.post(URL, json={"match_id": MATCH}, headers=auth(uid))).status_code == 402
+
+
+async def test_numeric_game_id_from_client_uses_users_server(client, http_routes):
+    uid = await user_with(client, http_routes, "basic")
+    r = await client.post(URL, json={"game_id": 7000000001}, headers=auth(uid))
+    assert r.status_code == 200 and r.json()["match_id"] == MATCH
+    assert (await client.post(URL, json={}, headers=auth(uid))).status_code == 422
+    both = {"game_id": 1, "match_id": MATCH}
+    assert (await client.post(URL, json=both, headers=auth(uid))).status_code == 422
