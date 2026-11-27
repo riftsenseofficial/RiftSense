@@ -20,6 +20,14 @@ PADDLE_SECRET = "pdl_ntfset_test_secret"
 PRICES = {"pri_basic": "basic", "pri_standard": "standard", "pri_premium": "premium"}
 
 
+@pytest.fixture(autouse=True)
+def _no_real_settings_env(monkeypatch):
+    """docker compose injects backend/.env as process env vars; keep them out of test Settings."""
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
