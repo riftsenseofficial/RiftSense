@@ -18,6 +18,11 @@ export interface Settings {
   overlayClickThrough: boolean;
 }
 
+export interface RiotId {
+  gameName: string;
+  tagLine: string;
+}
+
 export interface Widget {
   id: string;
   label: string;
@@ -61,6 +66,7 @@ export interface Session {
 
 export interface AppData {
   settings: Settings;
+  riotId: RiotId | null;
   widgets: Widget[];
   champions: ChampionEntry[];
   scenarios: ScenarioEntry[];
@@ -127,10 +133,13 @@ export interface LivePlayer {
   side: Side;
   role: Role | null;
   level: number;
+  /** True for the champion of the saved Riot ID. */
+  you: boolean;
 }
 
 export interface LiveMatch {
   elapsedSeconds: number;
+  practiceTool: boolean;
   players: LivePlayer[];
   objectives: { kind: ObjectiveKind; occurredAt: number }[];
 }

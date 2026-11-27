@@ -228,8 +228,13 @@ pub async fn poll_client(
         return Err("Client polling is available in the main window.".into());
     }
     let _poll = state.poll.lock().await;
+    // A missing or unreadable Riot ID only disables the "You" marker.
+    let own_riot_id = database(&db)
+        .ok()
+        .and_then(|db| db.read_riot_id().ok().flatten())
+        .map(|id| id.display());
     let lcu_task = async_runtime::spawn(lcu::read());
-    let feed = live::read().await;
+    let feed = live::read(own_riot_id.as_deref()).await;
     let lcu = lcu_task
         .await
         .map_err(|_| "LCU polling did not complete.")?;

@@ -4,12 +4,13 @@ use rusqlite::{params, Connection, Row, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::Path, sync::Mutex, time::Duration};
 
-const MIGRATIONS: [&str; 5] = [
+const MIGRATIONS: [&str; 6] = [
     include_str!("../migrations/001_schema.sql"),
     include_str!("../migrations/002_seed.sql"),
     include_str!("../migrations/003_pool_details.sql"),
     include_str!("../migrations/004_overlay_click_through.sql"),
     include_str!("../migrations/005_build_presets.sql"),
+    include_str!("../migrations/006_riot_id.sql"),
 ];
 
 pub type DataResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -20,6 +21,43 @@ pub struct AppSettings {
     pub telemetry_enabled: bool,
     pub overlay_preview_enabled: bool,
     pub overlay_click_through: bool,
+}
+
+/// The player's own Riot ID, entered manually and used only to mark their champion.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RiotId {
+    pub game_name: String,
+    pub tag_line: String,
+}
+
+impl RiotId {
+    /// Trims input, collapses inner spaces, drops a leading `#` and applies Riot's format:
+    /// a 3–16 character game name and a 3–5 character alphanumeric tagline.
+    pub fn normalized(self) -> DataResult<Self> {
+        let game_name = self
+            .game_name
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let tag_line = self.tag_line.trim().trim_start_matches('#').to_owned();
+        if !(3..=16).contains(&game_name.chars().count()) || game_name.contains('#') {
+            return Err("Enter a game name of 3–16 characters without #.".into());
+        }
+        if !(3..=5).contains(&tag_line.chars().count())
+            || !tag_line.chars().all(char::is_alphanumeric)
+        {
+            return Err("Enter a tagline of 3–5 letters or digits.".into());
+        }
+        Ok(Self {
+            game_name,
+            tag_line,
+        })
+    }
+
+    pub fn display(&self) -> String {
+        format!("{}#{}", self.game_name, self.tag_line)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -184,6 +222,7 @@ pub struct Session {
 #[serde(rename_all = "camelCase")]
 pub struct AppData {
     pub settings: AppSettings,
+    pub riot_id: Option<RiotId>,
     pub widgets: Vec<OverlayWidget>,
     pub champions: Vec<ChampionEntry>,
     pub scenarios: Vec<ScenarioEntry>,
@@ -211,6 +250,7 @@ impl Database {
         let tx = self.connection.unchecked_transaction()?;
         let data = AppData {
             settings: Self::settings(&tx)?,
+            riot_id: Self::riot_id(&tx)?,
             widgets: Self::widgets(&tx)?,
             champions: Self::champions(&tx)?,
             scenarios: list(
@@ -274,6 +314,37 @@ impl Database {
                 overlay_click_through: row.get(2)?,
             }),
         )?)
+    }
+
+    fn riot_id(connection: &Connection) -> DataResult<Option<RiotId>> {
+        let (game_name, tag_line): (Option<String>, Option<String>) = connection.query_row(
+            "SELECT riot_game_name, riot_tag_line FROM app_settings WHERE id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok(game_name.zip(tag_line).map(|(game_name, tag_line)| RiotId {
+            game_name,
+            tag_line,
+        }))
+    }
+
+    pub fn read_riot_id(&self) -> DataResult<Option<RiotId>> {
+        Self::riot_id(&self.connection)
+    }
+
+    /// Saves a validated Riot ID, or clears it with `None`.
+    pub fn save_riot_id(&self, riot_id: Option<RiotId>) -> DataResult<Option<RiotId>> {
+        let riot_id = riot_id.map(RiotId::normalized).transpose()?;
+        let (game_name, tag_line) = riot_id
+            .as_ref()
+            .map(|id| (id.game_name.as_str(), id.tag_line.as_str()))
+            .unzip();
+        let changed = self.connection.execute(
+            "UPDATE app_settings SET riot_game_name = ?1, riot_tag_line = ?2 WHERE id = 1",
+            params![game_name, tag_line],
+        )?;
+        require_row(changed, "Application settings")?;
+        Ok(riot_id)
     }
 
     fn widgets(connection: &Connection) -> DataResult<Vec<OverlayWidget>> {

@@ -46,6 +46,7 @@ fn main() {
             overlay::save_click_through,
             overlay::toggle_overlay,
             commands::save_settings,
+            commands::save_riot_id,
             commands::save_widget,
             commands::save_champion,
             commands::delete_champion,

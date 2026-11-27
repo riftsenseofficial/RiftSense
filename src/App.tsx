@@ -289,7 +289,7 @@ export default function App() {
       case "pool": return <Pool entries={data?.champions ?? noChampions} ready={!!data} busy={busy} mutate={mutate} />;
       case "studio": return <Studio widgets={data?.widgets ?? []} preview={data?.settings.overlayPreviewEnabled ?? false} busy={busy} mutate={mutate} simulation={simulation} activity={activity} mode={mode} build={overlayBuild} overlayAction={overlayAction} clickThrough={data?.settings.overlayClickThrough ?? true} />;
       case "lab": return <Lab entries={data?.scenarios ?? []} simulation={simulation} ready={!!data} busy={busy} mutate={mutate} start={start} stop={() => void stop()} update={updateSimulation} overlayAction={overlayAction} />;
-      case "settings": return <Settings settings={data?.settings} busy={busy} mutate={mutate} />;
+      case "settings": return <Settings settings={data?.settings} riotId={data?.riotId ?? null} ready={!!data} busy={busy} mutate={mutate} />;
       case "dashboard": return <Dashboard data={data} simulation={simulation} activity={activity} />;
     }
   };

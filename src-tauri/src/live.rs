@@ -7,6 +7,7 @@ const ENDPOINT: &str = "https://127.0.0.1:2999/liveclientdata/";
 #[serde(rename_all = "camelCase")]
 pub struct LiveMatch {
     pub elapsed_seconds: u32,
+    practice_tool: bool,
     players: Vec<LivePlayer>,
     objectives: Vec<ObjectiveEvent>,
 }
@@ -16,6 +17,7 @@ impl LiveMatch {
     pub fn for_test(elapsed_seconds: u32) -> Self {
         Self {
             elapsed_seconds,
+            practice_tool: false,
             players: Vec::new(),
             objectives: Vec::new(),
         }
@@ -29,6 +31,8 @@ struct LivePlayer {
     side: &'static str,
     role: Option<&'static str>,
     level: u8,
+    /// True only for the player whose saved Riot ID matches; no Riot ID is projected.
+    you: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -54,6 +58,8 @@ struct Player {
     #[serde(default)]
     position: String,
     level: u8,
+    #[serde(default)]
+    riot_id: String,
 }
 
 #[derive(Deserialize)]
@@ -76,16 +82,26 @@ pub enum Feed {
     Finished(u32),
 }
 
-pub async fn read() -> Result<Feed, &'static str> {
+/// Summoner's Rift modes the feed supports: matchmade games and the Practice Tool.
+fn supported_mode(stats: &GameStats) -> Option<bool> {
+    match (stats.map_number, stats.game_mode.as_str()) {
+        (11, "CLASSIC") => Some(false),
+        (11, "PRACTICETOOL") => Some(true),
+        _ => None,
+    }
+}
+
+/// `own_riot_id` is the saved `GameName#TAG`, used only to mark the player's own champion.
+pub async fn read(own_riot_id: Option<&str>) -> Result<Feed, &'static str> {
     let client = riot_http::client()?;
     let Some(stats): Option<GameStats> =
         riot_http::read(client.get(format!("{ENDPOINT}gamestats"))).await?
     else {
         return Ok(Feed::Unavailable);
     };
-    if stats.map_number != 11 || stats.game_mode != "CLASSIC" {
+    let Some(practice_tool) = supported_mode(&stats) else {
         return Ok(Feed::Unavailable);
-    }
+    };
     let events: Option<Events> =
         riot_http::read(client.get(format!("{ENDPOINT}eventdata"))).await?;
     let Some(events) = events else {
@@ -99,7 +115,13 @@ pub async fn read() -> Result<Feed, &'static str> {
     else {
         return Ok(Feed::Unavailable);
     };
-    Ok(Feed::Running(snapshot(stats, players, events)))
+    Ok(Feed::Running(snapshot(
+        stats,
+        practice_tool,
+        players,
+        events,
+        own_riot_id,
+    )))
 }
 
 fn completed_duration(events: &Events) -> Option<u32> {
@@ -111,7 +133,17 @@ fn completed_duration(events: &Events) -> Option<u32> {
         .map(|event| event.event_time as u32)
 }
 
-fn snapshot(stats: GameStats, players: Vec<Player>, events: Events) -> LiveMatch {
+fn snapshot(
+    stats: GameStats,
+    practice_tool: bool,
+    players: Vec<Player>,
+    events: Events,
+    own_riot_id: Option<&str>,
+) -> LiveMatch {
+    let is_own = |riot_id: &str| {
+        own_riot_id
+            .is_some_and(|own| !riot_id.is_empty() && own.to_lowercase() == riot_id.to_lowercase())
+    };
     let players = players
         .into_iter()
         .filter_map(|player| {
@@ -129,6 +161,7 @@ fn snapshot(stats: GameStats, players: Vec<Player>, events: Events) -> LiveMatch
                 _ => None,
             };
             Some(LivePlayer {
+                you: is_own(&player.riot_id),
                 champion: player.champion_name,
                 side,
                 role,
@@ -157,6 +190,7 @@ fn snapshot(stats: GameStats, players: Vec<Player>, events: Events) -> LiveMatch
         .collect();
     LiveMatch {
         elapsed_seconds: stats.game_time.max(0.0) as u32,
+        practice_tool,
         players,
         objectives,
     }
@@ -196,20 +230,56 @@ mod tests {
         ]}"#,
         )
         .unwrap();
-        let result = serde_json::to_value(snapshot(stats, players, events)).unwrap();
+        let result = serde_json::to_value(snapshot(stats, false, players, events, None)).unwrap();
         assert_eq!(result["elapsedSeconds"], 104);
         assert_eq!(
             result["players"][0],
-            serde_json::json!({"champion":"Ahri","side":"Blue","role":"Mid","level":3})
+            serde_json::json!({"champion":"Ahri","side":"Blue","role":"Mid","level":3,"you":false})
         );
         assert_eq!(
             result["players"][1],
-            serde_json::json!({"champion":"Jinx","side":"Red","role":null,"level":2})
+            serde_json::json!({"champion":"Jinx","side":"Red","role":null,"level":2,"you":false})
         );
         assert_eq!(result["players"].as_array().unwrap().len(), 2);
         assert_eq!(
             result["objectives"],
             serde_json::json!([{"kind":"Dragons","occurredAt":64}])
+        );
+    }
+
+    #[test]
+    fn practice_tool_is_supported_and_other_modes_are_not() {
+        let stats = |mode: &str, map: u8| -> GameStats {
+            serde_json::from_value(
+                serde_json::json!({"gameTime": 1.0, "gameMode": mode, "mapNumber": map}),
+            )
+            .unwrap()
+        };
+        assert_eq!(supported_mode(&stats("CLASSIC", 11)), Some(false));
+        assert_eq!(supported_mode(&stats("PRACTICETOOL", 11)), Some(true));
+        assert_eq!(supported_mode(&stats("ARAM", 12)), None);
+        assert_eq!(supported_mode(&stats("PRACTICETOOL", 12)), None);
+    }
+
+    #[test]
+    fn marks_only_the_saved_riot_id_without_projecting_identities() {
+        let stats =
+            serde_json::from_str(r#"{"gameTime":42.0,"gameMode":"PRACTICETOOL","mapNumber":11}"#)
+                .unwrap();
+        let players = serde_json::from_str(r#"[
+            {"championName":"Ahri","team":"ORDER","position":"","level":7,"riotId":"Igrac#EUNE"},
+            {"championName":"Target Dummy","team":"CHAOS","position":"","level":1,"riotId":"Target Dummy"}
+        ]"#).unwrap();
+        let events = serde_json::from_str(r#"{"Events":[]}"#).unwrap();
+        let result =
+            serde_json::to_value(snapshot(stats, true, players, events, Some("igrac#eune")))
+                .unwrap();
+        assert_eq!(result["practiceTool"], true);
+        assert_eq!(result["players"][0]["you"], true);
+        assert_eq!(result["players"][1]["you"], false);
+        assert!(
+            !result.to_string().contains("Igrac"),
+            "Riot IDs stay out of the UI payload"
         );
     }
 }

@@ -64,10 +64,10 @@ export function Live({ simulation, activity, mode, feedError }: {
           <Empty icon={Radio}
             title={activity.kind === "draft" ? "Champion select is active" : activity.kind === "match" ? "Waiting for match data" : "No active match"}
             action={activity.kind === "draft" ? <RouteButton to="draft">Open Draft Desk</RouteButton> : <RouteButton to="lab">Open Test Lab</RouteButton>}>
-            {activity.kind === "match" ? "The League client reports an active game. Team and objective data appear when the local feed for a supported Summoner’s Rift match is ready."
+            {activity.kind === "match" ? "The League client reports an active game. Team and objective data appear when the local feed for a Summoner’s Rift match or the Practice Tool is ready."
               : activity.kind === "draft" ? "Champion select data is available in Draft Desk."
               : feedError ? "The local Riot feed is unavailable. Test Lab can preview the match workspace."
-              : "The team comparison appears during a supported Summoner’s Rift match or a Test Lab simulation."}
+              : "The team comparison appears during a Summoner’s Rift match, the Practice Tool, or a Test Lab simulation."}
           </Empty>
         </section>
       ) : (
@@ -75,7 +75,7 @@ export function Live({ simulation, activity, mode, feedError }: {
           <section className="panel live-banner">
             <div>
               <span className="tag tag-blue">{modeLabels[mode]}</span>
-              <h2>{simulated ? simulated.scenario.name : "Summoner’s Rift"}</h2>
+              <h2>{simulated ? simulated.scenario.name : match?.practiceTool ? "Practice Tool" : "Summoner’s Rift"}</h2>
               {simulated && <p>{simulated.scenario.data.focus}</p>}
             </div>
             <div className="clock-block"><span><Clock3 size={15} aria-hidden="true" /> Match clock</span><strong>{duration(seconds)}</strong><span>{phase} game</span></div>
@@ -138,7 +138,7 @@ function TeamComparison({ players, selectedRole }: { players: LivePlayer[]; sele
 function RolePlayers({ players, side }: { players: LivePlayer[]; side: Side }) {
   const className = `live-role-players ${side === "Blue" ? "blue-team" : "red-team"}`;
   return <div className={className}>{players.length ? players.map((player, index) => (
-    <span key={`${player.champion}-${index}`}><strong>{player.champion}</strong><small>Lv {player.level}</small></span>
+    <span key={`${player.champion}-${index}`}><strong>{player.champion}</strong><small>Lv {player.level}</small>{player.you && <span className="tag tag-blue">You</span>}</span>
   )) : <span className="no-role-data">—</span>}</div>;
 }
 
@@ -170,7 +170,7 @@ function simulatedGold(seconds: number, override?: number | null) {
 function simulatedPlayers(seconds: number, controls: ScenarioControls): LivePlayer[] {
   const lineups: Record<Side, (string | null)[]> = { Blue: alliedPicks(controls), Red: controls.opponents };
   return (Object.keys(lineups) as Side[]).flatMap((side) => lineups[side].flatMap((champion, index) => champion ? [{
-    side, champion, role: roles[index], level: Math.min(18, 1 + Math.floor(seconds / (index === 4 ? 115 : 88))),
+    side, champion, role: roles[index], you: false, level: Math.min(18, 1 + Math.floor(seconds / (index === 4 ? 115 : 88))),
   }] : []));
 }
 
