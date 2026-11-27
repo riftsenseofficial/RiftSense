@@ -4,7 +4,9 @@ Design goal is "say little, say it when it matters":
 - a card only fires on a rule that matters right now,
 - the same kind of card waits `card_cooldown` game seconds before repeating,
 - non-critical cards keep `min_gap` game seconds between each other,
-- voice (Standard/Premium) only for critical cards, at most once per `voice_cooldown`.
+- voice (Premium) only for critical cards, at most once per `voice_cooldown`.
+- Premium can also ask the coach a question (text, or a short voice clip that
+  Gemini hears) and gets a spoken answer based on the latest snapshot.
 
 With Gemini (GEMINI_API_KEY) the rules still decide *when* a card fires; Gemini
 only rewrites the text of cards where a short wait is fine (objective calls and
@@ -12,12 +14,13 @@ reminders from past games) with a hard time limit. Instant cards like low HP
 never wait for it, and any failure keeps the rule text.
 """
 
+import time
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
 
 from app.models import SubscriptionTier
-from app.services.llm import LINE_SCHEMA, LLM, short
+from app.services.llm import LINE_SCHEMA, LLM, clean, short
 from app.services.memory import PlayerMemory
 from app.services.tts import TTSProvider, encode_audio
 from app.tiers import has_tier
@@ -64,6 +67,9 @@ class CoachSettings:
     voice_cooldown: int = 45
     back_gold: int = 1300
     llm_timeout: float = 2.5
+    question_cooldown: float = 3.0  # wall-clock seconds between two questions
+    max_questions: int = 60  # per socket (one game)
+    question_timeout: float = 8.0
 
 
 LIVE_TASK = (
@@ -72,6 +78,21 @@ LIVE_TASK = (
     "Ne mijenjaj brojeve ni smisao. Ako je kind 'memory', poveži grešku iz prošlog meča sa trenutnim momentom."
 )
 LLM_KINDS = ("numbers_baron", "numbers_dragon", "dragon_soon", "baron_soon", "memory")
+
+
+QUESTION_TASK = (
+    "Zadatak: igrač ti postavlja pitanje uživo, tokom meča. Pitanje je u polju 'question' ili u priloženom "
+    "glasovnom snimku. U 'heard' upiši pitanje kako si ga razumio (do 120 znakova). U 'answer' odgovori kao "
+    "trener koji mu govori na uho: najviše 2 kratke rečenice, do 220 znakova, konkretna radnja, bez emojija. "
+    "Oslanjaj se na stanje meča iz 'game'. Ako pitanje nije o igri ili ga nisi razumio, kratko to reci."
+)
+QUESTION_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"heard": {"type": "STRING"}, "answer": {"type": "STRING"}},
+    "required": ["heard", "answer"],
+}
+AUDIO_MIMES = frozenset({"audio/webm", "audio/ogg", "audio/wav", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/aac", "audio/flac"})
+MAX_AUDIO_BYTES = 1_500_000  # ~30 s of opus
 
 
 def next_spawn(events: list[LiveEvent], kill_event: str, first: int, respawn: int) -> float:
@@ -90,10 +111,56 @@ class LiveCoachSession:
     _last_card: float = -1e9
     _last_voice: float = -1e9
     _reminded: set[str] = field(default_factory=set)
+    _last_snap: LiveSnapshot | None = None
+    _last_question: float = -1e9
+    _questions: int = 0
 
     @property
     def voice_enabled(self) -> bool:
         return has_tier(self.tier, SubscriptionTier.premium)
+
+    def _game_state(self) -> dict:
+        s = self._last_snap
+        if s is None:
+            return {"in_game": False}
+        return {
+            "in_game": True, "game_time_s": int(s.game_time), "champion": clean(s.champion), "level": s.level,
+            "gold": int(s.current_gold), "health_pct": round(s.health_pct * 100), "is_dead": s.is_dead,
+            "allies": [{"champion": clean(a.champion), "dead": a.is_dead, "level": a.level} for a in s.allies],
+            "enemies": [{"champion": clean(e.champion), "dead": e.is_dead, "respawn_s": int(e.respawn_timer), "level": e.level}
+                        for e in s.enemies],
+            "recent_events": [{"name": clean(e.name), "time_s": int(e.time)} for e in s.events[-8:]],
+        }
+
+    async def ask(self, *, text: str | None = None, audio: tuple[bytes, str] | None = None,
+                  now: float | None = None) -> dict:
+        """Two-way voice coach (Premium): one question in, one spoken answer out."""
+        if not self.voice_enabled:
+            return {"type": "error", "detail": "voice_requires_premium"}
+        text = (text or "").strip()[:300] or None
+        if text is None and audio is None:
+            return {"type": "error", "detail": "empty_question"}
+        now = time.monotonic() if now is None else now
+        if self._questions >= self.settings.max_questions:
+            return {"type": "error", "detail": "question_limit"}
+        if now - self._last_question < self.settings.question_cooldown:
+            return {"type": "error", "detail": "question_too_fast"}
+        self._last_question = now
+        self._questions += 1
+
+        out = None
+        if self.llm is not None:
+            data = {"question": clean(text, 300), "game": self._game_state()}
+            kw = {"audio": audio} if audio is not None else {}
+            out = await self.llm.generate_json(task=QUESTION_TASK, data=data, schema=QUESTION_SCHEMA,
+                                               timeout=self.settings.question_timeout, **kw)
+        if isinstance(out, dict) and str(out.get("answer", "")).strip():
+            heard, answer, source = short(out.get("heard") or text or "", 120), short(out["answer"], 220), "gemini"
+        else:
+            heard, source = text or "", "rules"
+            answer = "Trener trenutno ne može da odgovori. Prati kartice na ekranu i pokušaj ponovo za par sekundi."
+        audio_b64, mime = encode_audio(await self.tts.synthesize(answer) if self.tts else None)
+        return {"type": "answer", "question": heard, "text": answer, "audio_b64": audio_b64, "mime": mime, "source": source}
 
     def _rules(self, s: LiveSnapshot) -> list[Card]:
         cards: list[Card] = []
@@ -161,6 +228,7 @@ class LiveCoachSession:
         return card.model_copy(update={"title": short(out["title"], 30), "text": short(out["text"], 110)})
 
     async def handle(self, s: LiveSnapshot) -> list[dict]:
+        self._last_snap = s
         t = s.game_time
         out: list[dict] = []
         cards = self._rules(s)
