@@ -1,4 +1,4 @@
-# RiftSense AI Coach – backend (Faza 1 + 2)
+# RiftSense AI Coach – backend (Faza 1 + 2 + Gemini)
 
 FastAPI + PostgreSQL + Redis + Qdrant. Klijent (Tauri app) se ne mijenja; on samo zove ovaj API.
 
@@ -61,6 +61,16 @@ Status paketa se kešira u Redisu 60 s, ali se rok isteka provjerava na svakom z
 **Post-Game.** Povlači meč i timeline (match-v5), upisuje sažetak u kolektivnu bazu, poredi sa prosjekom pobjednika na istom šampionu i ulozi (ili sa podrazumijevanim vrijednostima dok nema 20 partija) i bira 3 najveće greške: smrti, smrti prije neprijateljskog objektiva, farma, vision, build. Greške idu u Qdrant memoriju igrača (ponovna analiza istog meča ne pravi duplikate). Premium dobija tačna vremena smrti, koji objektiv je izgubljen i CS na 10:00.
 
 Kolone dodate u Fazi 2 se dodaju same pri startu (`app/migrations.py`), postojeća baza iz Faze 1 radi bez brisanja.
+
+## Google Gemini (AI tekst)
+
+U `backend/.env` upiši `GEMINI_API_KEY=...` (opciono `GEMINI_MODEL`, podrazumijevano `gemini-2.5-flash`). Ključ ostaje na serveru, ide Google-u samo u `x-goog-api-key` headeru i nikad u klijent ili git.
+
+- **Scouting:** Gemini dobija samo prikupljene činjenice (mastery, rank, winrate, matchup iz naše baze, najbolji item) i vraća tačno 3 savjeta.
+- **In-Game:** pravila i dalje odlučuju *kada* kartica ide. Gemini samo prepisuje tekst kartica za Zmaja/Barona i podsjetnika iz memorije, sa limitom od 2,5 s (`GEMINI_LIVE_TIMEOUT`). „Malo HP-a" nikad ne čeka Gemini. Glas čita Gemini tekst.
+- **Post-Game:** pravila mjere greške (brojevi, vremena), Gemini bira 3 najvažnije od najviše 5 kandidata i piše savjet. Ne može izmisliti kategoriju, vremena ostaju iz pravila.
+
+Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, vrati grešku (npr. kvota besplatnog ključa) ili loš JSON, coach radi na pravilima kao ranije. Testovi nikad ne zovu pravi Gemini.
 
 ## Napomene
 

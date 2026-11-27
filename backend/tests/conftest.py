@@ -31,6 +31,8 @@ def settings() -> Settings:
         riot_api_key="RGAPI-test",
         lemonsqueezy_signing_secret=LS_SECRET,
         lemonsqueezy_variant_tiers={"101": "basic", "102": "standard", "103": "premium"},
+        gemini_api_key=None,  # tests never call the real Gemini, even with a key in a local .env
+        elevenlabs_api_key=None,
     )
 
 

@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     live_voice_cooldown: int = 45
     live_back_gold: int = 1300
 
+    # Google Gemini (AI tekst za scouting, in-game i post-game). Bez ključa koriste se pravila.
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout: float = 8.0
+    gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
+
     # Post-game benchmarks need at least this many winning games of the champion
     postgame_min_games: int = 20
 
