@@ -23,9 +23,10 @@ async def live_coach(ws: WebSocket) -> None:
     s = state.settings
     session = LiveCoachSession(
         tier=ws.state.subscription_tier,
-        settings=CoachSettings(s.live_card_cooldown, s.live_min_gap, s.live_voice_cooldown, s.live_back_gold),
+        settings=CoachSettings(s.live_card_cooldown, s.live_min_gap, s.live_voice_cooldown, s.live_back_gold, s.gemini_live_timeout),
         memory=state.memory_store.for_player(ws.state.user_id),
         tts=state.tts,
+        llm=getattr(state, "llm", None),
     )
     await ws.accept()
     try:

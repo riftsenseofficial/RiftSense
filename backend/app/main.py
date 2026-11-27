@@ -11,6 +11,7 @@ from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
 from app.routers import coach, live, matches, postgame, scouting, users, webhooks
+from app.services.llm import GeminiClient
 from app.services.memory import HashingEmbedder, PlayerMemoryStore
 from app.services.tts import ElevenLabsTTS, NullTTS
 
@@ -48,6 +49,11 @@ def create_app(
             ElevenLabsTTS(h, settings.elevenlabs_api_key, settings.elevenlabs_voice_id, settings.elevenlabs_model)
             if settings.elevenlabs_api_key
             else NullTTS()
+        )
+        app.state.llm = (
+            GeminiClient(h, settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout)
+            if settings.gemini_api_key
+            else None
         )
         try:
             yield

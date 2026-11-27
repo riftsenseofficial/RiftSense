@@ -5,6 +5,11 @@ Design goal is "say little, say it when it matters":
 - the same kind of card waits `card_cooldown` game seconds before repeating,
 - non-critical cards keep `min_gap` game seconds between each other,
 - voice (Standard/Premium) only for critical cards, at most once per `voice_cooldown`.
+
+With Gemini (GEMINI_API_KEY) the rules still decide *when* a card fires; Gemini
+only rewrites the text of cards where a short wait is fine (objective calls and
+reminders from past games) with a hard time limit. Instant cards like low HP
+never wait for it, and any failure keeps the rule text.
 """
 
 from dataclasses import dataclass, field
@@ -12,6 +17,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from app.models import SubscriptionTier
+from app.services.llm import LINE_SCHEMA, LLM, short
 from app.services.memory import PlayerMemory
 from app.services.tts import TTSProvider, encode_audio
 from app.tiers import has_tier
@@ -57,6 +63,15 @@ class CoachSettings:
     min_gap: int = 15
     voice_cooldown: int = 45
     back_gold: int = 1300
+    llm_timeout: float = 2.5
+
+
+LIVE_TASK = (
+    "Zadatak: in-game kartica za igrača dok igra. Dobijaš karticu iz pravila i stanje meča. "
+    "Prepiši je da bude jasna i lična: title do 30 znakova, text do 110 znakova, jedna radnja, bez emojija. "
+    "Ne mijenjaj brojeve ni smisao. Ako je kind 'memory', poveži grešku iz prošlog meča sa trenutnim momentom."
+)
+LLM_KINDS = ("numbers_baron", "numbers_dragon", "dragon_soon", "baron_soon", "memory")
 
 
 def next_spawn(events: list[LiveEvent], kill_event: str, first: int, respawn: int) -> float:
@@ -70,6 +85,7 @@ class LiveCoachSession:
     settings: CoachSettings
     memory: PlayerMemory | None = None
     tts: TTSProvider | None = None
+    llm: LLM | None = None
     _last_kind: dict[str, float] = field(default_factory=dict)
     _last_card: float = -1e9
     _last_voice: float = -1e9
@@ -130,6 +146,20 @@ class LiveCoachSession:
         return Card(kind=f"memory:{context}", severity="info", title="Podsjetnik iz prošlih mečeva",
                     text=text if len(text) <= 120 else text[:119] + "…")
 
+    async def _polish(self, card: Card, s: LiveSnapshot) -> Card:
+        if self.llm is None or not card.kind.startswith(LLM_KINDS):
+            return card
+        data = {
+            "card": {"kind": card.kind.split(":")[0], "severity": card.severity, "title": card.title, "text": card.text},
+            "game_time_s": int(s.game_time), "champion": s.champion, "level": s.level,
+            "gold": int(s.current_gold), "health_pct": round(s.health_pct * 100),
+            "enemies_dead": sum(e.is_dead for e in s.enemies), "allies_dead": sum(a.is_dead for a in s.allies),
+        }
+        out = await self.llm.generate_json(task=LIVE_TASK, data=data, schema=LINE_SCHEMA, timeout=self.settings.llm_timeout)
+        if not isinstance(out, dict) or not str(out.get("text", "")).strip() or not str(out.get("title", "")).strip():
+            return card
+        return card.model_copy(update={"title": short(out["title"], 30), "text": short(out["text"], 110)})
+
     async def handle(self, s: LiveSnapshot) -> list[dict]:
         t = s.game_time
         out: list[dict] = []
@@ -149,6 +179,7 @@ class LiveCoachSession:
             self._last_kind[card.kind] = t
             if card.severity != "critical":
                 self._last_card = t
+            card = await self._polish(card, s)
             out.append({"type": "card", "card": card.model_dump()})
             if card.severity == "critical" and self.voice_enabled and t - self._last_voice >= self.settings.voice_cooldown:
                 self._last_voice = t

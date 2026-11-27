@@ -3,6 +3,12 @@ pick the 3 biggest mistakes and store them in the player's Qdrant memory.
 
 All paid tiers get the 3 mistakes. Premium gets the deep version: exact death
 times, deaths right before an enemy objective, and CS at 10 minutes.
+
+The rules find and measure the mistakes (severity, times). With GEMINI_API_KEY,
+Gemini gets up to 5 of those candidates plus the game stats, picks the 3 that
+matter most and writes them as coaching advice. It can only choose from the
+candidates, so numbers and times always come from the rules. On any problem
+the rule ranking and text are used.
 """
 
 import uuid
@@ -17,6 +23,7 @@ from app.models import MatchSummary
 from app.riot import StaticData
 from app.schemas import MistakeIn
 from app.services import meta
+from app.services.llm import LLM, mistakes_schema, short
 from app.services.memory import PlayerMemory
 
 # Used until the collective database has enough winning games for a champion.
@@ -70,6 +77,15 @@ class PostGameReport(BaseModel):
     benchmarks: Benchmarks
     mistakes: list[Mistake]
     cs_at_10: int | None = None
+    source: str = "rules"  # "gemini" | "rules"
+
+
+POSTGAME_TASK = (
+    "Zadatak: analiza posle meča. Dobijaš statistiku igrača, benchmark pobjednika i kandidate za greške "
+    "(category, severity, text sa činjenicama). Izaberi tačno {n} najvažnije različite kategorije, najvažnija prva, "
+    "i za svaku napiši savjet do 260 znakova: šta se desilo (zadrži sve brojeve i vremena iz kandidata) i šta da "
+    "uradi drugačije sledeći put. Bez emojija."
+)
 
 
 def _fmt(seconds: int) -> str:
@@ -147,6 +163,38 @@ async def benchmarks(session: AsyncSession, champion: str, role: str | None, min
 
 
 def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
+    return mistake_candidates(game, bench, top_items, static, deep)[:3]
+
+
+async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: list[Mistake], deep: bool) -> list[Mistake] | None:
+    cands = cands[:5]
+    n = min(3, len(cands))
+    if n == 0:
+        return None
+    by_cat = {m.category: m for m in cands}
+    minutes = game.duration_seconds / 60 or 1
+    data = {
+        "champion": game.champion, "role": game.role, "opponent": game.opponent_champion, "win": game.win,
+        "duration": _fmt(game.duration_seconds), "kda": f"{game.kills}/{game.deaths}/{game.assists}",
+        "cs_per_min": round(game.cs / minutes, 1), "vision_per_min": round(game.vision_score / minutes, 2),
+        "cs_at_10": game.cs_at_10 if deep else None,
+        "benchmark": bench.model_dump(),
+        "candidates": [{"category": m.category, "severity": round(m.severity, 2), "text": m.text} for m in cands],
+    }
+    out = await llm.generate_json(task=POSTGAME_TASK.format(n=n), data=data, schema=mistakes_schema(list(by_cat), n))
+    if not isinstance(out, list) or len(out) < n:
+        return None
+    picked: list[Mistake] = []
+    for item in out[:n]:
+        cat = item.get("category") if isinstance(item, dict) else None
+        text = str(item.get("text", "")).strip() if isinstance(item, dict) else ""
+        if cat not in by_cat or any(m.category == cat for m in picked) or not text:
+            return None
+        picked.append(by_cat[cat].model_copy(update={"text": short(text, 300)}))
+    return picked
+
+
+def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
     minutes = game.duration_seconds / 60
     out: list[Mistake] = []
     deaths_s = [t // 1000 for t in game.death_times_ms]
@@ -188,7 +236,7 @@ def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], sta
                            text=f"Build ne prati ono što pobjeđuje na {game.champion}. Probaj {names}."))
 
     out.sort(key=lambda m: m.severity, reverse=True)
-    return out[:3]
+    return out
 
 
 async def analyse(
@@ -202,6 +250,7 @@ async def analyse(
     puuid: str,
     deep: bool,
     min_games: int,
+    llm: LLM | None = None,
 ) -> PostGameReport:
     game = extract_player_game(match, timeline, puuid)
 
@@ -215,7 +264,10 @@ async def analyse(
 
     bench = await benchmarks(session, game.champion, game.role, min_games)
     top = await meta.item_stats(session, game.champion, patch=None, opponent=None, min_games=min_games, limit=5)
-    mistakes = find_mistakes(game, bench, [i.item_id for i in top], static, deep)
+    cands = mistake_candidates(game, bench, [i.item_id for i in top], static, deep)
+    mistakes = await llm_mistakes(llm, game, bench, cands, deep) if llm is not None else None
+    source = "gemini" if mistakes else "rules"
+    mistakes = mistakes or cands[:3]
 
     for m in mistakes:
         pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"riftsense:{user_id}:{game.match_id}:{m.category}"))
@@ -226,4 +278,4 @@ async def analyse(
         )
 
     return PostGameReport(match_id=game.match_id, champion=game.champion, win=game.win, deep=deep,
-                          benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None)
+                          benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None, source=source)

@@ -31,6 +31,6 @@ async def pre_game_scouting(
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
         static = await state.ddragon.load()
         return await scout(riot=state.riot, static=static, session=session, platform=platform, puuid=puuid,
-                           min_games=state.settings.meta_min_games)
+                           min_games=state.settings.meta_min_games, llm=getattr(state, "llm", None))
     except RiotError as exc:
         raise riot_http_error(exc, "not_in_game") from None
