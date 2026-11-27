@@ -293,6 +293,8 @@ a, button, input, select, textarea { outline-offset: 3px; }
 .form-help { color: var(--muted); font-size: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 16px; }
 .form-end { margin-left: auto; }
+.field-error { color: #fca5a5; font-size: 12px; font-weight: 500; }
+.form-grid input[aria-invalid="true"] { border-color: #f87171; }
 .scenario-time { color: var(--subtle); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .studio-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(224px, 1fr); align-items: start; gap: 14px; }

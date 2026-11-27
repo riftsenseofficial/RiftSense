@@ -3,3 +3,8 @@ dist/
 src-tauri/target/
 src-tauri/gen/schemas/
 *.local
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example

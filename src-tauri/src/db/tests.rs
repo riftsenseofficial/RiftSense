@@ -434,3 +434,66 @@ fn build_presets_reject_invalid_rune_structure_and_preserve_older_layouts() {
     assert!(db.save_build_preset(None, invalid).is_err());
     assert!(db.build_presets("Ahri", "Mid").unwrap().is_empty());
 }
+
+#[test]
+fn riot_id_is_normalized_validated_and_clearable() {
+    let db = database();
+    assert_eq!(db.read().unwrap().riot_id, None);
+
+    let saved = db
+        .save_riot_id(Some(RiotId {
+            game_name: "  Hide  on   bush ".into(),
+            tag_line: " #KR1 ".into(),
+        }))
+        .unwrap()
+        .unwrap();
+    assert_eq!(saved.display(), "Hide on bush#KR1");
+    assert_eq!(db.read().unwrap().riot_id, Some(saved));
+
+    let unicode = RiotId {
+        game_name: "Dušan Ć".into(),
+        tag_line: "ŠĐ1".into(),
+    };
+    assert!(db.save_riot_id(Some(unicode)).is_ok());
+
+    for (game_name, tag_line) in [
+        ("ab", "EUW"),
+        ("a".repeat(17).as_str(), "EUW"),
+        ("Na#me", "EUW"),
+        ("Name", "EU"),
+        ("Name", "EU W"),
+        ("Name", "EUNE12"),
+    ] {
+        let invalid = RiotId {
+            game_name: game_name.into(),
+            tag_line: tag_line.into(),
+        };
+        assert!(
+            db.save_riot_id(Some(invalid)).is_err(),
+            "{game_name}#{tag_line}"
+        );
+    }
+    assert!(
+        db.read().unwrap().riot_id.is_some(),
+        "a rejected value keeps the saved Riot ID"
+    );
+
+    assert_eq!(db.save_riot_id(None).unwrap(), None);
+    assert_eq!(db.read().unwrap().riot_id, None);
+}
+
+#[test]
+fn riot_id_migration_keeps_existing_settings() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    connection
+        .execute_batch(&MIGRATIONS[..5].join(";\n"))
+        .unwrap();
+    connection
+        .execute_batch("PRAGMA user_version = 5; UPDATE app_settings SET telemetry_enabled = 0;")
+        .unwrap();
+    migrate(&mut connection).unwrap();
+    let db = Database { connection };
+    let data = db.read().unwrap();
+    assert!(!data.settings.telemetry_enabled);
+    assert_eq!(data.riot_id, None);
+}

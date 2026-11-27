@@ -8,6 +8,7 @@ import type {
   ClientStatus,
   OverlayFrame,
   OverlaySession,
+  RiotId,
   Scenario,
   Settings,
   Simulation,
@@ -32,6 +33,7 @@ export const backend = {
   setClickThrough: (enabled: boolean) => invoke<void>("save_click_through", { enabled }),
   telemetry: () => invoke<Telemetry>("read_telemetry"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
+  saveRiotId: (riotId: RiotId | null) => invoke<RiotId | null>("save_riot_id", { riotId }),
   saveWidget: (widget: Widget) => invoke<void>("save_widget", { widget }),
   saveChampion: (id: number | null, entry: Champion) =>
     invoke<number>("save_champion", { id, entry }),

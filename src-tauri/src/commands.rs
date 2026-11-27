@@ -1,5 +1,5 @@
 use crate::{
-    db::{AppData, AppSettings, Champion, Database, DbState, OverlayWidget, Scenario},
+    db::{AppData, AppSettings, Champion, Database, DbState, OverlayWidget, RiotId, Scenario},
     draft::{self, Board, Review},
     telemetry::{TelemetrySnapshot, TelemetryState},
 };
@@ -23,6 +23,16 @@ pub fn read_app_data(state: State<'_, DbState>) -> Result<AppData, String> {
 pub fn save_settings(state: State<'_, DbState>, settings: AppSettings) -> Result<(), String> {
     database(&state)?
         .save_settings(settings)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_riot_id(
+    state: State<'_, DbState>,
+    riot_id: Option<RiotId>,
+) -> Result<Option<RiotId>, String> {
+    database(&state)?
+        .save_riot_id(riot_id)
         .map_err(|error| error.to_string())
 }
 
