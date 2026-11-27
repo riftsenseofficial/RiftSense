@@ -1,0 +1,126 @@
+"""Personal memory in Qdrant: each player's own mistakes from their games.
+
+Isolation: all players share one collection, partitioned by a `user_id`
+payload field indexed as a Qdrant tenant key (Qdrant's recommended
+multitenancy setup). Code never touches the collection directly; it goes
+through `PlayerMemory`, which is bound to one user_id and adds that
+user_id filter to every read, write and delete. A player can therefore
+only ever see or remove their own entries.
+
+Embeddings: Faza 1 ships a dependency-free hashing embedder so the whole
+stack runs offline. It's behind the `Embedder` protocol, so a real
+embedding model can replace it later without touching this API (the
+collection must be recreated if the vector size changes).
+"""
+
+import hashlib
+import math
+import re
+import uuid
+from datetime import UTC, datetime
+from typing import Protocol
+
+from qdrant_client import AsyncQdrantClient, models
+
+from app.schemas import MistakeIn, MistakeOut
+
+_TOKEN = re.compile(r"[\w']+", re.UNICODE)
+
+
+class Embedder(Protocol):
+    dim: int
+
+    def embed(self, text: str) -> list[float]: ...
+
+
+class HashingEmbedder:
+    """Feature-hashing bag of words + bigrams, L2-normalised."""
+
+    def __init__(self, dim: int = 256) -> None:
+        self.dim = dim
+
+    def embed(self, text: str) -> list[float]:
+        tokens = _TOKEN.findall(text.lower())
+        features = tokens + [f"{a} {b}" for a, b in zip(tokens, tokens[1:])]
+        vec = [0.0] * self.dim
+        for f in features:
+            h = int.from_bytes(hashlib.blake2b(f.encode(), digest_size=8).digest(), "big")
+            vec[h % self.dim] += 1.0 if (h >> 63) & 1 else -1.0
+        norm = math.sqrt(sum(v * v for v in vec))
+        if norm == 0:
+            vec[0] = 1.0  # Qdrant rejects all-zero vectors for cosine
+            return vec
+        return [v / norm for v in vec]
+
+
+class PlayerMemoryStore:
+    def __init__(self, client: AsyncQdrantClient, collection: str, embedder: Embedder) -> None:
+        self.client = client
+        self.collection = collection
+        self.embedder = embedder
+
+    async def ensure_collection(self) -> None:
+        if await self.client.collection_exists(self.collection):
+            return
+        await self.client.create_collection(
+            self.collection,
+            vectors_config=models.VectorParams(size=self.embedder.dim, distance=models.Distance.COSINE),
+        )
+        await self.client.create_payload_index(
+            self.collection,
+            field_name="user_id",
+            field_schema=models.KeywordIndexParams(type=models.KeywordIndexType.KEYWORD, is_tenant=True),
+        )
+
+    def for_player(self, user_id: uuid.UUID) -> "PlayerMemory":
+        return PlayerMemory(self, user_id)
+
+
+class PlayerMemory:
+    def __init__(self, store: PlayerMemoryStore, user_id: uuid.UUID) -> None:
+        self._store = store
+        self.user_id = str(user_id)
+
+    def _scope(self, *extra: models.Condition) -> models.Filter:
+        return models.Filter(
+            must=[models.FieldCondition(key="user_id", match=models.MatchValue(value=self.user_id)), *extra]
+        )
+
+    async def add_mistake(self, mistake: MistakeIn) -> MistakeOut:
+        point_id = str(uuid.uuid4())
+        created_at = datetime.now(UTC)
+        payload = {**mistake.model_dump(), "user_id": self.user_id, "created_at": created_at.isoformat()}
+        await self._store.client.upsert(
+            self._store.collection,
+            points=[models.PointStruct(id=point_id, vector=self._store.embedder.embed(mistake.text), payload=payload)],
+        )
+        return MistakeOut(id=point_id, created_at=created_at, **mistake.model_dump())
+
+    async def search(self, query: str, *, limit: int = 5, champion: str | None = None) -> list[MistakeOut]:
+        extra = [models.FieldCondition(key="champion", match=models.MatchValue(value=champion))] if champion else []
+        res = await self._store.client.query_points(
+            self._store.collection,
+            query=self._store.embedder.embed(query),
+            query_filter=self._scope(*extra),
+            limit=limit,
+            with_payload=True,
+        )
+        return [_to_out(p.id, p.payload, p.score) for p in res.points]
+
+    async def recent(self, *, limit: int = 20) -> list[MistakeOut]:
+        points, _ = await self._store.client.scroll(
+            self._store.collection, scroll_filter=self._scope(), limit=limit, with_payload=True
+        )
+        items = [_to_out(p.id, p.payload) for p in points]
+        items.sort(key=lambda m: m.created_at, reverse=True)
+        return items
+
+    async def delete_all(self) -> None:
+        await self._store.client.delete(
+            self._store.collection, points_selector=models.FilterSelector(filter=self._scope())
+        )
+
+
+def _to_out(point_id, payload: dict, score: float | None = None) -> MistakeOut:
+    data = {k: v for k, v in payload.items() if k != "user_id"}
+    return MistakeOut(id=str(point_id), score=score, **data)
