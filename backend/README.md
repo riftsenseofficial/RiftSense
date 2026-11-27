@@ -51,7 +51,7 @@ Status paketa se kešira u Redisu 60 s, ali se rok isteka provjerava na svakom z
 |---|---|---|
 | Paddle webhook | `POST /api/v1/webhooks/paddle` | – (potpis `Paddle-Signature`) |
 | Pre-Game Scouting | `GET /api/v1/coach/scouting` (server sa naloga, ili `?platform=`) | Standard, Premium |
-| In-Game Coach | `WS /api/v1/coach/live?token=...` | kartice Basic+, glas Standard+ |
+| In-Game Coach | `WS /api/v1/coach/live?token=...` | tekstualne kartice Basic+, glas (AI Voice Coach) samo Premium |
 | Post-Game analiza | `POST /api/v1/coach/postgame` `{"match_id": "EUW1_..."}` | svi plaćeni, Premium duboka |
 
 **Paddle Billing** (zamjenjuje LemonSqueezy, koji ne radi u Crnoj Gori). U Paddle → Developer tools → Notifications dodaj destination na `/api/v1/webhooks/paddle` sa `subscription.*` eventovima, a njen secret key upiši u `PADDLE_WEBHOOK_SECRET`. `PADDLE_PRICE_TIERS` mapira price_id na paket. Checkout pravi server (`POST /api/v1/billing/checkout`) i u `custom_data.user_id` stavlja korisnika, pa se uplata veže za nalog; kasniji eventi se nalaze i po subscription id. Potpis: HMAC-SHA256 od `ts:body`, stariji od 5 min se odbija. `active`/`trialing` → paket do kraja `current_billing_period`, zakazano otkazivanje → do kraja perioda, `past_due` → +3 dana grace, `canceled`/`paused` → free. Stariji eventi (po `updated_at`) se ignorišu, a završetak stare pretplate ne gasi novu. Za probu koristi `PADDLE_ENVIRONMENT=sandbox`, za prave uplate `production`. U Paddle → Checkout settings postavi default payment link.

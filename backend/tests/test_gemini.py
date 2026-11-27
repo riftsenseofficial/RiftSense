@@ -145,7 +145,7 @@ async def test_live_rewrites_objective_card_and_voice_says_new_text():
             return b"ID3", "audio/mpeg"
 
     llm, tts = FakeLLM({"title": "Zmaj sad!", "text": "Dvojica mrtva 30s, idite na zmaja odmah."}), TTS()
-    s = LiveCoachSession(SubscriptionTier.standard, CoachSettings(llm_timeout=1.5), tts=tts, llm=llm)
+    s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(llm_timeout=1.5), tts=tts, llm=llm)
     out = await s.handle(snap(700, enemies=dead(2)))
     card = next(o["card"] for o in out if o["type"] == "card")
     assert card["kind"] == "numbers_dragon" and card["title"] == "Zmaj sad!"
