@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 
@@ -10,7 +11,7 @@ from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import coach, live, matches, postgame, scouting, users, webhooks
+from app.routers import billing, coach, live, matches, postgame, scouting, users, webhooks
 from app.services.llm import GeminiClient
 from app.services.memory import HashingEmbedder, PlayerMemoryStore
 from app.services.tts import ElevenLabsTTS, NullTTS
@@ -69,6 +70,9 @@ def create_app(
     app = FastAPI(title="RiftSense AI Coach API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.add_middleware(PaywallMiddleware)
+    # Added last = outermost, so preflights and 401/402/403 paywall replies also carry CORS headers.
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
+                       allow_methods=["GET", "POST", "PATCH", "PUT"], allow_headers=["Authorization", "Content-Type"])
     app.include_router(users.router)
     app.include_router(matches.router)
     app.include_router(coach.router)
@@ -76,6 +80,7 @@ def create_app(
     app.include_router(postgame.router)
     app.include_router(live.router)
     app.include_router(webhooks.router)
+    app.include_router(billing.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:

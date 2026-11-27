@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     admin_api_key: str = "change-me-admin"
     riot_api_key: str | None = None  # server-side only, never shipped in the client
 
+    # Origins of the RiftSense desktop app webview (Tauri dev server and production).
+    cors_origins: list[str] = ["http://localhost:1420", "tauri://localhost", "http://tauri.localhost"]
+
     # Path prefixes that require an active paid subscription.
     paywalled_prefixes: tuple[str, ...] = ("/api/v1/coach",)
 
@@ -38,10 +41,16 @@ class Settings(BaseSettings):
     riot_timeout: float = 8.0
     ddragon_base: str = "https://ddragon.leagueoflegends.com"
 
-    # LemonSqueezy billing
-    lemonsqueezy_signing_secret: str = ""
-    # JSON map variant_id -> tier, e.g. {"123":"basic","124":"standard","125":"premium"}
-    lemonsqueezy_variant_tiers: dict[str, SubscriptionTier] = {}
+    # Paddle Billing (radi i za Crnu Goru). Notifications -> destination secret key.
+    paddle_webhook_secret: str = ""
+    paddle_api_key: str | None = None  # server-side API key, for creating checkouts
+    paddle_environment: str = "sandbox"  # "sandbox" | "production"
+    # JSON map price_id -> tier, e.g. {"pri_01..":"basic","pri_02..":"standard","pri_03..":"premium"}
+    paddle_price_tiers: dict[str, SubscriptionTier] = {}
+    # Shown on the paywall, e.g. {"basic":"4,99 € / mjesec"}
+    paddle_price_labels: dict[str, str] = {}
+    # Optional approved page with Paddle.js that opens the checkout; empty = Paddle's default payment link
+    paddle_checkout_url: str | None = None
     past_due_grace_days: int = 3
 
     # Text to speech (ElevenLabs). Without a key, voice messages carry text only.

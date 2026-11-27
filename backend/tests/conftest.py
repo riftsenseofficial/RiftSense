@@ -16,7 +16,8 @@ from app.main import create_app
 TEST_DB = os.getenv("TEST_DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/riftsense_test")
 SECRET = "test-secret-at-least-32-bytes-long-xx"
 ADMIN = "test-admin-key"
-LS_SECRET = "ls-test-signing-secret"
+PADDLE_SECRET = "pdl_ntfset_test_secret"
+PRICES = {"pri_basic": "basic", "pri_standard": "standard", "pri_premium": "premium"}
 
 
 @pytest.fixture
@@ -29,8 +30,10 @@ def settings() -> Settings:
         postgame_min_games=3,
         memory_collection="player_memory_test",
         riot_api_key="RGAPI-test",
-        lemonsqueezy_signing_secret=LS_SECRET,
-        lemonsqueezy_variant_tiers={"101": "basic", "102": "standard", "103": "premium"},
+        paddle_webhook_secret=PADDLE_SECRET,
+        paddle_api_key=None,
+        paddle_price_tiers=PRICES,
+        paddle_price_labels={"basic": "4,99 € / mjesec"},
         gemini_api_key=None,  # tests never call the real Gemini, even with a key in a local .env
         elevenlabs_api_key=None,
     )

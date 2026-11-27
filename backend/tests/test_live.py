@@ -1,5 +1,6 @@
 import uuid
 
+import httpx
 import pytest
 from fakeredis import FakeAsyncRedis
 from qdrant_client import AsyncQdrantClient
@@ -115,8 +116,9 @@ async def test_memory_reminder_once_at_start(app, client):
 
 @pytest.fixture
 def ws_app(settings):
+    offline = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(404)))
     application = create_app(settings, redis=FakeAsyncRedis(decode_responses=True),
-                             qdrant=AsyncQdrantClient(location=":memory:"))
+                             qdrant=AsyncQdrantClient(location=":memory:"), http=offline)
     with TestClient(application) as tc:
         tc.app_state = application.state
         yield tc

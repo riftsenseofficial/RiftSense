@@ -50,10 +50,12 @@ class User(Base):
         server_default=SubscriptionTier.free.value,
     )
     subscription_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Riot platform (server) of the account: euw1, eun1, na1, kr, ... See app.riot.REGIONAL.
+    riot_platform: Mapped[str] = mapped_column(String(8), default="euw1", server_default="euw1")
     riot_puuid: Mapped[str | None] = mapped_column(String(78), index=True)
-    # LemonSqueezy billing link; billing_updated_at guards against out-of-order webhooks.
-    ls_subscription_id: Mapped[str | None] = mapped_column(String(32), unique=True)
-    ls_customer_id: Mapped[str | None] = mapped_column(String(32))
+    # Paddle billing link; billing_updated_at guards against out-of-order webhooks.
+    paddle_subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    paddle_customer_id: Mapped[str | None] = mapped_column(String(64))
     billing_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

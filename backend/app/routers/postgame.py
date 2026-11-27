@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session, paid_user_id, player_memory
 from app.models import SubscriptionTier
 from app.riot import RiotError
-from app.routers.riot_helpers import check_platform, ensure_puuid, riot_http_error
+from app.routers.riot_helpers import resolve_platform, ensure_puuid, riot_http_error
 from app.services.memory import PlayerMemory
 from app.services.postgame import PostGameReport, analyse
 from app.tiers import has_tier
@@ -30,7 +30,7 @@ async def post_game(
 ) -> PostGameReport:
     """All paid tiers: top 3 mistakes, saved to the player's memory. Premium: deep analysis with exact times."""
     state = request.app.state
-    platform = check_platform(request, body.platform)
+    platform = await resolve_platform(request, session, user_id, body.platform)
     deep = has_tier(request.state.subscription_tier, SubscriptionTier.premium)
     try:
         puuid = await ensure_puuid(session, state.riot, user_id, platform)

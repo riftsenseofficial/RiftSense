@@ -53,9 +53,12 @@ class RiotClient:
     async def _get(self, host: str, path: str, params: dict | None = None):
         if not self.api_key:
             raise RiotNotConfigured()
-        r = await self.http.get(
-            f"https://{host}.api.riotgames.com{path}", params=params, headers={"X-Riot-Token": self.api_key}
-        )
+        try:
+            r = await self.http.get(
+                f"https://{host}.api.riotgames.com{path}", params=params, headers={"X-Riot-Token": self.api_key}
+            )
+        except httpx.HTTPError as exc:
+            raise RiotError(503, f"riot unreachable: {type(exc).__name__}") from exc
         if r.status_code == 404:
             raise RiotNotFound(404)
         if r.status_code == 429:
@@ -69,6 +72,12 @@ class RiotClient:
         return await self._get(
             regional_for(platform), f"/riot/account/v1/accounts/by-riot-id/{quote(name)}/{quote(tag)}"
         )
+
+    async def active_platform(self, puuid: str, regional: str = "europe") -> str | None:
+        """The LoL server this account currently plays on (account-v1 works from any regional host)."""
+        data = await self._get(regional, f"/riot/account/v1/region/by-game/lol/by-puuid/{quote(puuid)}")
+        region = str((data or {}).get("region") or "").lower()
+        return region if region in REGIONAL else None
 
     async def active_game(self, platform: str, puuid: str) -> dict:
         return await self._get(platform, f"/lol/spectator/v5/active-games/by-summoner/{puuid}")

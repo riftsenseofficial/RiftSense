@@ -18,6 +18,12 @@ STATEMENTS = [
     # Phase 2: performance stats on match summaries (post-game benchmarks)
     *[f"ALTER TABLE match_summaries ADD COLUMN IF NOT EXISTS {c} INTEGER"
       for c in ("kills", "deaths", "assists", "cs", "vision_score", "gold_earned")],
+    # Paddle Billing replaces LemonSqueezy (old ls_* columns are left in place, unused)
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS paddle_subscription_id VARCHAR(64)",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS paddle_customer_id VARCHAR(64)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_paddle_subscription_id ON users (paddle_subscription_id)",
+    # Multi-region: each user's Riot platform
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS riot_platform VARCHAR(8) NOT NULL DEFAULT 'euw1'",
 ]
 
 
