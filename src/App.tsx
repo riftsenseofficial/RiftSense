@@ -5,6 +5,7 @@ import { useNavigation } from './hooks/useNavigation';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
 import PlayerPage from './pages/PlayerPage';
+import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
 import UpdateBanner from './updater/UpdateBanner';
@@ -45,6 +46,7 @@ export default function App() {
       </main>
       <MatchEndedToast onOpen={() => nav.navigate('lol')} />
       <UpdateBanner auto />
+      <ScoutingWatcher />
     </div>
   );
 }

@@ -93,6 +93,15 @@ class RiotClient:
     async def league_entries(self, platform: str, puuid: str) -> list[dict]:
         return await self._get(platform, f"/lol/league/v4/entries/by-puuid/{puuid}")
 
+    async def match_ids(self, platform: str, puuid: str, *, count: int = 20, queue: int | None = None,
+                        match_type: str | None = "ranked") -> list[str]:
+        params: dict = {"start": 0, "count": count}
+        if queue is not None:
+            params["queue"] = queue
+        if match_type:
+            params["type"] = match_type
+        return await self._get(regional_for(platform), f"/lol/match/v5/matches/by-puuid/{quote(puuid)}/ids", params)
+
     async def match(self, platform: str, match_id: str) -> dict:
         return await self._get(regional_for(platform), f"/lol/match/v5/matches/{match_id}")
 

@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
     gemini_question_timeout: float = 8.0  # odgovor na pitanje igrača (glas/tekst)
 
+    # Pre-game scouting (all 10 players): ranked games read per player, enemy jungler timelines,
+    # parallel Riot requests. A dev key (100 req / 2 min) runs out fast: lower scout_recent_matches.
+    scout_recent_matches: int = 10
+    scout_jungle_timelines: int = 4
+    scout_concurrency: int = 10
+
     # Post-game benchmarks need at least this many winning games of the champion
     postgame_min_games: int = 20
 

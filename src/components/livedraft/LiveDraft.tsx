@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Lightbulb, Wrench } from 'lucide-react';
 import SimulatorPanel from '../draft/SimulatorPanel';
+import ScoutingPanel from '../scouting/ScoutingPanel';
 import DdIcon from '../DdIcon';
 import BuildsView from './BuildsView';
 import SuggestionsView from './SuggestionsView';
@@ -194,6 +195,9 @@ export default function LiveDraft() {
           {patch && <span className="num text-[11.5px] text-ink-muted">Patch: {patch}</span>}
         </div>
       </div>
+
+      {/* Pre-Game Scouting: all 10 players (champion select and loading screen; renders nothing otherwise) */}
+      <ScoutingPanel />
 
       {/* Body */}
       {dd.status === 'error' ? (
