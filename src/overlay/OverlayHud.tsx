@@ -11,15 +11,13 @@ import { useOverlayFeed, useOverlayInfo } from './useOverlayFeed';
 import { useCoachLive, type CoachCard } from './useCoachLive';
 import CoachCards from './widgets/CoachCards';
 import GoldCsStrip from './widgets/GoldCsStrip';
-import GoldSpikeBar from './widgets/GoldSpikeBar';
 import JunglePathing from './widgets/JunglePathing';
-import ObjectiveTimers from './widgets/ObjectiveTimers';
+import PopupStack from './widgets/PopupStack';
 import PreGameScoutingWidget from './widgets/PreGameScouting';
-import RunesStrip from './widgets/RunesStrip';
-import ShopAdvice from './widgets/ShopAdvice';
-import SkillOrderHud from './widgets/SkillOrderHud';
+import SkillLevelUp from './widgets/SkillLevelUp';
 import { TftEconomyWidget, TftPivotWidget } from './widgets/TftHud';
-import TrinketAlert from './widgets/TrinketAlert';
+import { previewPopups, usePopups } from './popups';
+import { useDDragon } from '../hooks/useDDragon';
 
 const ANCHOR_CLASS: Record<Anchor, string> = {
   'top-left': 'left-6 top-6 items-start',
@@ -32,7 +30,7 @@ const ANCHOR_CLASS: Record<Anchor, string> = {
   'right-center': 'right-6 top-1/2 -translate-y-1/2 items-end',
 };
 
-/** Sample cards for "Test live on screen" of the AI Coach module (no login / backend needed). */
+/** Sample cards for "Test live on screen" of the Coach module (no login / backend needed). */
 const SAMPLE_COACH_CARDS: CoachCard[] = [
   { kind: 'card', severity: 'critical', title: 'Baron in 0:45', text: 'Ward the pit now and group mid: their jungler is bot side.' },
   { kind: 'card', severity: 'info', title: 'Back now', text: '1,300 gold = Lost Chapter. Your wave is pushing, safe recall.' },
@@ -47,30 +45,19 @@ interface LolCtx { analysis: LiveAnalysis | null; game: LiveGame | null; preview
 const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   // Pre-Game Scouting must draw on the loading screen, before Live Client data exists.
   'tactical-loading': (c) => <PreGameScoutingWidget preview={c.preview} />,
-  'minimap-objectives': (c) =>
-    c.analysis || c.game ? (
-      <div className="flex flex-col gap-2">
-        {c.game && <GoldCsStrip game={c.game} />}
-        {c.analysis && <ObjectiveTimers objectives={c.analysis.objectives} />}
-      </div>
-    ) : null,
-  'shop-overlay': (c) =>
-    c.analysis ? (
-      <div className="flex flex-col gap-2">
-        <RunesStrip build={loadCurrentBuild() ?? (c.preview ? DEMO_BUILD : null)} />
-        <ShopAdvice analysis={c.analysis} />
-        <GoldSpikeBar spike={c.analysis.goldSpike} />
-      </div>
-    ) : null,
-  'trinket-alert': (c) => (c.analysis?.trinket ? <TrinketAlert alert={c.analysis.trinket} /> : null),
-  // Live level + skill ranks (Live Client API activePlayer.abilities) -> next skill to level.
-  'skill-order': (c) => (c.game?.active ? <SkillOrderHud game={c.game} /> : null),
+  // Only the small gold / CS strip stays on screen; objectives are pop-ups (overlay/popups.ts).
+  'minimap-objectives': (c) => (c.game ? <GoldCsStrip game={c.game} /> : null),
+  // Runes, shop, recall and trinket are pop-ups only (no permanent boxes).
 };
 
-/** Modules drawn at a fixed spot of the screen (not in an anchor corner): the minimap one. */
+/** Modules drawn at a fixed spot of the screen (not in an anchor corner): minimap and HUD ones. */
 const SCREEN_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'jungle-pathing': (c) => (c.game ? <JunglePathing game={c.game} preview={c.preview} /> : null),
+  // Gold frame + arrow over the game's own Q/W/E/R icon while a skill point is unspent.
+  'skill-order': (c) => (c.game?.active ? <SkillLevelUp game={c.game} preview={c.preview} /> : null),
 };
+/** Modules that only draw pop-ups (they have no box of their own). */
+const POPUP_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>(['shop-overlay', 'trinket-alert', 'minimap-objectives']);
 
 interface TftCtx { advice: TftAdvice; state: TftState }
 const TFT_RENDERERS: Partial<Record<ModuleId, (c: TftCtx) => ReactNode>> = {
@@ -107,6 +94,16 @@ export default function OverlayHud() {
   // AI Coach (backend/ WebSocket). Empty unless the coach is configured and the user is logged in.
   const liveCoachCards = useCoachLive(game, lolPreview);
   const coachCards = liveCoachCards.length === 0 && lolPreview ? SAMPLE_COACH_CARDS : liveCoachCards;
+
+  // Pop-ups: the build chosen in Live Draft (re-read when Live Draft saves a new one).
+  const dd = useDDragon();
+  const build = useMemo(() => loadCurrentBuild() ?? (lolPreview ? DEMO_BUILD : null), [lolPreview, game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const popupEnabled = useMemo(
+    () => (testDef ? {} : Object.fromEntries([...POPUP_MODULES].map((id) => [id, settings.enabled[id]]))),
+    [testDef, settings.enabled],
+  );
+  const livePopups = usePopups({ game: lolPreview ? null : game, analysis, build, dd, enabled: popupEnabled });
+  const popups = testDef && game && POPUP_MODULES.has(testDef.id) ? previewPopups(testDef.id, game, analysis, build, dd) : livePopups;
 
   // A live TFT game (if the client ever reports one) wins over the saved mode.
   const mode: GameKind = testDef ? testDef.game : game?.gameMode === 'TFT' ? 'tft' : savedMode;
@@ -152,10 +149,11 @@ export default function OverlayHud() {
         </div>
       ) : hint ? (
         <div className={cx('glass-hud absolute left-1/2 top-3 -translate-x-1/2 rounded-full px-4 py-1.5 text-[12px] font-semibold text-brand-soft')}>
-          RiftSense overlay is on{groups.size === 0 && screenLayer.length === 0 ? ' · waiting for game data' : ''} · Alt+Shift+O to hide
+          RiftSense overlay is on{groups.size === 0 && screenLayer.length === 0 && popups.length === 0 ? ' · waiting for game data' : ''} · Alt+Shift+O to hide
         </div>
       ) : null}
       {screenLayer}
+      {mode === 'lol' && <PopupStack popups={popups} build={build} test={Boolean(testDef)} />}
       {[...groups.entries()].map(([anchor, nodes]) => (
         <div key={anchor} className={cx('absolute flex flex-col gap-2', ANCHOR_CLASS[anchor])}>
           {nodes}

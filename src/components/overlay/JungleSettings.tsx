@@ -11,7 +11,7 @@ import { HotkeyButton } from './OverlayModuleRow';
 
 const box = 'rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted';
 
-function Slider({ label, value, min, max, unit = '', onChange }: { label: ReactNode; value: number; min: number; max: number; unit?: string; onChange: (v: number) => void }) {
+export function Slider({ label, value, min, max, unit = '', onChange }: { label: ReactNode; value: number; min: number; max: number; unit?: string; onChange: (v: number) => void }) {
   return (
     <label className="flex items-center justify-between gap-2">
       {label}
@@ -107,9 +107,10 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
         <Slider label="Fine size" value={mm.sizeAdjust} min={-30} max={30} unit="%" onChange={(v) => set({ sizeAdjust: v })} />
         <Slider label="Fine X" value={mm.offsetX} min={-400} max={400} unit="px" onChange={(v) => set({ offsetX: v })} />
         <Slider label="Fine Y" value={mm.offsetY} min={-400} max={400} unit="px" onChange={(v) => set({ offsetY: v })} />
+        <Slider label="Map border" value={mm.inset} min={0} max={12} unit="%" onChange={(v) => set({ inset: v })} />
         <p className="text-[11px] leading-snug">
           Set Minimap Scale to the value in League (Settings &gt; Interface). Then press Calibrate with League open in Borderless and nudge Fine
-          size / X / Y until the dashed frame sits exactly on your minimap.
+          size / X / Y until the dashed frame sits exactly on your minimap. If the camp dots sit a little inside or outside their camps, change Map border.
         </p>
       </div>
 

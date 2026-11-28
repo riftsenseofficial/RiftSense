@@ -28,16 +28,16 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + AI lane/jungle advice. Standard+', available: true, defaultAnchor: 'center-top' },
-  { id: 'minimap-objectives', game: 'lol', title: 'Gold/CS & Jungle Timers', blurb: 'Your gold, CS and CS/min plus Dragon, Herald, Grubs and Baron timers with a 15 s pre-spawn alert.', available: true, defaultAnchor: 'top-right' },
-  { id: 'skill-order', game: 'lol', title: 'Recommended Skill Order', blurb: 'Reads your level and the skills you already took from the Live Client API and highlights the next one (Q/W/E/R).', available: true, defaultAnchor: 'center-bottom' },
+  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + lane/jungle advice. Standard+', available: true, defaultAnchor: 'center-top' },
+  { id: 'minimap-objectives', game: 'lol', title: 'Gold/CS & Objective Pop-Ups', blurb: 'Small gold / CS strip, and a 4-5 s pop-up exactly 1 minute before the objective that matters most right now (Dragon, Herald, Grubs or Baron).', available: true, defaultAnchor: 'top-right' },
+  { id: 'skill-order', game: 'lol', title: 'Skill Level-Up Highlight', blurb: 'Gold frame and ▼ arrow right over the Q/W/E/R icon of your HUD while you have a skill point to spend; gone the moment you level it. Calibrate it to your HUD below.', available: true, defaultAnchor: 'center-bottom' },
   { id: 'jungle-pathing', game: 'lol', title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
-  { id: 'trinket-alert', game: 'lol', title: 'Context-Aware Trinket Alert', blurb: 'Control Ward and trinket swap reminders when vision matters.', available: true, defaultAnchor: 'center-top' },
+  { id: 'trinket-alert', game: 'lol', title: 'Trinket Swap Pop-Up', blurb: 'At level 9 / 10 a 4-5 s pop-up high on the screen reminds you to swap the Stealth Ward trinket, then hides.', available: true, defaultAnchor: 'center-top' },
   { id: 'ult-tracker', game: 'lol', title: 'Teamfight Ultimate & Spell Tracker', blurb: 'Enemy ultimate and summoner cooldowns.', available: false, defaultAnchor: 'top-left' },
-  { id: 'shop-overlay', game: 'lol', title: 'Live Build & Runes', blurb: 'Your runes, counter-item picks and the gold power-spike recall bar for the next item.', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'shop-overlay', game: 'lol', title: 'Runes, Shop & Recall Pop-Ups', blurb: 'Your runes once at the start, the next item in order (Starter → Boots → 1st core → 2nd core → situational) when you have the gold, and a recall pop-up at the right moment for an item spike.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'tft-pivot', game: 'tft', title: 'Auto-Pivot & Hex Copilot', blurb: 'Top pivots from your board and components, plus hex positioning.', available: true, defaultAnchor: 'top-right' },
   { id: 'tft-economy', game: 'tft', title: 'Economy & Leveling Advisor', blurb: 'Level / roll / save advice and your next opponent.', available: true, defaultAnchor: 'bottom-right' },
-  { id: 'ai-coach', game: 'lol', title: 'AI Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense AI Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
+  { id: 'ai-coach', game: 'lol', title: 'Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
 ];
 
 /** The four main LoL modules, in the order the In-Game Overlays tab lists them. */
@@ -71,8 +71,21 @@ export interface MinimapSettings {
   offsetX: number;
   offsetY: number;
   sizeAdjust: number;
+  /** Border of League's minimap frame around the map picture, percent of its size. */
+  inset: number;
 }
-export const DEFAULT_MINIMAP: MinimapSettings = { scale: 33, side: 'right', offsetX: 0, offsetY: 0, sizeAdjust: 0 };
+export const DEFAULT_MINIMAP: MinimapSettings = { scale: 33, side: 'right', offsetX: 0, offsetY: 0, sizeAdjust: 0, inset: 0 };
+
+/** Where the game's Q/W/E/R icons sit, so the level-up highlight lands right on them. */
+export interface HudSettings {
+  /** Same 0-100 value as League's Settings > Interface > HUD Scale. */
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  /** Fine tuning of icon size + spacing, percent. */
+  sizeAdjust: number;
+}
+export const DEFAULT_HUD: HudSettings = { scale: 100, offsetX: 0, offsetY: 0, sizeAdjust: 0 };
 
 export type JungleStart = 'auto' | 'red' | 'blue';
 /** Per-camp timer overrides in seconds (first spawn / respawn), when Riot retimes a camp. */
@@ -95,13 +108,14 @@ export interface OverlaySettings {
   autoBorderless: boolean;
   actionHotkeys: Record<ActionId, string>;
   minimap: MinimapSettings;
+  hud: HudSettings;
   jungleStart: JungleStart;
   campTimers: CampTimers;
 }
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
   minimal: ['minimap-objectives'],
-  balanced: ['minimap-objectives', 'shop-overlay'],
+  balanced: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order'],
   full: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order'],
 };
 
@@ -125,6 +139,7 @@ const defaults = (): OverlaySettings => ({
   autoBorderless: true,
   actionHotkeys: { ...DEFAULT_ACTION_HOTKEYS },
   minimap: { ...DEFAULT_MINIMAP },
+  hud: { ...DEFAULT_HUD },
   jungleStart: 'auto',
   campTimers: {},
 });
@@ -138,6 +153,16 @@ function cleanMinimap(m: Partial<MinimapSettings> | undefined): MinimapSettings 
     offsetX: clamp(m?.offsetX, -400, 400, d.offsetX),
     offsetY: clamp(m?.offsetY, -400, 400, d.offsetY),
     sizeAdjust: clamp(m?.sizeAdjust, -30, 30, d.sizeAdjust),
+    inset: clamp(m?.inset, 0, 12, d.inset),
+  };
+}
+function cleanHud(h: Partial<HudSettings> | undefined): HudSettings {
+  const d = DEFAULT_HUD;
+  return {
+    scale: clamp(h?.scale, 0, 100, d.scale),
+    offsetX: clamp(h?.offsetX, -600, 600, d.offsetX),
+    offsetY: clamp(h?.offsetY, -400, 400, d.offsetY),
+    sizeAdjust: clamp(h?.sizeAdjust, -40, 40, d.sizeAdjust),
   };
 }
 
@@ -164,6 +189,7 @@ function load(): OverlaySettings {
       autoBorderless: typeof p.autoBorderless === 'boolean' ? p.autoBorderless : d.autoBorderless,
       actionHotkeys: { ...d.actionHotkeys, ...p.actionHotkeys },
       minimap: cleanMinimap(p.minimap),
+      hud: cleanHud(p.hud),
       jungleStart: p.jungleStart === 'red' || p.jungleStart === 'blue' ? p.jungleStart : 'auto',
       campTimers: p.campTimers && typeof p.campTimers === 'object' ? p.campTimers : {},
     };
@@ -230,6 +256,9 @@ export const overlayActions = {
   },
   setMinimap(patch: Partial<MinimapSettings>) {
     commit({ ...current, minimap: cleanMinimap({ ...current.minimap, ...patch }) });
+  },
+  setHud(patch: Partial<HudSettings>) {
+    commit({ ...current, hud: cleanHud({ ...current.hud, ...patch }) });
   },
   setJungleStart(start: JungleStart) {
     commit({ ...current, jungleStart: start });

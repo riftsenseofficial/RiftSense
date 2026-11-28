@@ -25,7 +25,7 @@ export interface Camp {
   id: string;
   kind: CampKind;
   side: Side;
-  /** Summoner's Rift map units (0 - 14 870, origin bottom-left = blue base). */
+  /** Summoner's Rift map units (about 0 - 14 870, origin bottom-left = blue base). */
   x: number;
   y: number;
 }
@@ -45,24 +45,26 @@ export const CAMP_SHORT: Record<CampKind, string> = { blue: 'B', gromp: 'G', wol
 export const DEFAULT_TIMERS: Record<CampKind, { first: number; respawn: number }> = {
   blue: { first: 90, respawn: 300 },
   red: { first: 90, respawn: 300 },
-  gromp: { first: 90, respawn: 135 },
+  gromp: { first: 102, respawn: 135 },
   wolves: { first: 90, respawn: 135 },
   raptors: { first: 90, respawn: 135 },
-  krugs: { first: 90, respawn: 135 },
+  krugs: { first: 102, respawn: 135 },
   scuttle: { first: 210, respawn: 150 },
 };
 
-export const MAP_SIZE = 14870;
+/** Playable area shown on the minimap (Summoner's Rift map units). */
+export const MAP_W = 14820;
+export const MAP_H = 14881;
 
 /** Camp spawn points (Summoner's Rift map coordinates; the two jungles mirror each other). */
 export const CAMPS: Camp[] = [
-  { id: 'order-blue', kind: 'blue', side: 'ORDER', x: 3821, y: 8101 },
+  { id: 'order-blue', kind: 'blue', side: 'ORDER', x: 3871, y: 7901 },
   { id: 'order-gromp', kind: 'gromp', side: 'ORDER', x: 2090, y: 8427 },
-  { id: 'order-wolves', kind: 'wolves', side: 'ORDER', x: 3800, y: 6500 },
+  { id: 'order-wolves', kind: 'wolves', side: 'ORDER', x: 3780, y: 6443 },
   { id: 'order-raptors', kind: 'raptors', side: 'ORDER', x: 6943, y: 5422 },
   { id: 'order-red', kind: 'red', side: 'ORDER', x: 7765, y: 4020 },
   { id: 'order-krugs', kind: 'krugs', side: 'ORDER', x: 8482, y: 2705 },
-  { id: 'chaos-blue', kind: 'blue', side: 'CHAOS', x: 11032, y: 6990 },
+  { id: 'chaos-blue', kind: 'blue', side: 'CHAOS', x: 10984, y: 6960 },
   { id: 'chaos-gromp', kind: 'gromp', side: 'CHAOS', x: 12703, y: 6443 },
   { id: 'chaos-wolves', kind: 'wolves', side: 'CHAOS', x: 11008, y: 8387 },
   { id: 'chaos-raptors', kind: 'raptors', side: 'CHAOS', x: 7852, y: 9471 },
@@ -144,8 +146,15 @@ export function minimapRect(m: MinimapSettings, viewW: number, viewH: number): M
   return { left, top, size };
 }
 
-/** Map coordinates -> pixel inside the minimap square (y is flipped: blue base bottom-left). */
-export const toMinimap = (x: number, y: number, size: number) => ({ px: (x / MAP_SIZE) * size, py: (1 - y / MAP_SIZE) * size });
+/**
+ * Map coordinates -> pixel inside the minimap square (y is flipped: blue base bottom-left).
+ * `inset` (% of the square) is the frame League draws around the map picture.
+ */
+export const toMinimap = (x: number, y: number, size: number, inset = 0) => {
+  const pad = (size * inset) / 100;
+  const inner = size - pad * 2;
+  return { px: pad + (x / MAP_W) * inner, py: pad + (1 - y / MAP_H) * inner };
+};
 
 // ------------------------------------------------------------------ tracker (overlay window)
 

@@ -7,3 +7,24 @@ html, body, #root {
   user-select: none;
 }
 body { background-image: none !important; }
+
+/* Pop-up cards: fade + slide in, stay, fade out at the end of their time (duration set inline). */
+@keyframes rs-popup {
+  0% { opacity: 0; transform: translateY(-8px); }
+  6% { opacity: 1; transform: translateY(0); }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.rs-popup { animation-name: rs-popup; animation-timing-function: ease-out; animation-fill-mode: both; }
+
+/* Skill level-up highlight over the game's Q/W/E/R icons. */
+@keyframes rs-skill {
+  0%, 100% { box-shadow: 0 0 0 2px #F5C451, 0 0 14px 2px rgba(245, 196, 81, 0.55); }
+  50% { box-shadow: 0 0 0 3px #FFD978, 0 0 22px 6px rgba(245, 196, 81, 0.8); }
+}
+@keyframes rs-arrow {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 5px); }
+}
+.rs-skill-frame { animation: rs-skill 1.1s ease-in-out infinite; }
+.rs-skill-arrow { animation: rs-arrow 0.9s ease-in-out infinite; }

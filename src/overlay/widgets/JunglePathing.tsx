@@ -52,7 +52,8 @@ export default function JunglePathing({ game, preview }: { game: LiveGame; previ
   const cleared = preview ? previewCleared(route, now) : tracked;
   const statuses = new Map<string, CampStatus>();
   for (const c of CAMPS) {
-    if (c.side !== team && c.side !== 'RIVER') continue; // enemy camps: no data to time them
+    // Enemy camps: no data to time them. Test mode shows all 12 + Scuttles to line up the minimap.
+    if (!preview && c.side !== team && c.side !== 'RIVER') continue;
     statuses.set(c.id, campStatus(c, now, cleared[c.id], settings.campTimers));
   }
   const next = isJungler ? nextOnRoute(route, statuses) : null;
@@ -62,7 +63,7 @@ export default function JunglePathing({ game, preview }: { game: LiveGame; previ
   const rect = minimapRect(settings.minimap, view.w, view.h);
   const pt = (id: string) => {
     const c = CAMPS.find((x) => x.id === id)!;
-    return toMinimap(c.x, c.y, rect.size);
+    return toMinimap(c.x, c.y, rect.size, settings.minimap.inset);
   };
   // Numbers = position in the full clear; the line runs from the next camp to the end of the clear.
   const ordered = isJungler ? route : [];
@@ -101,7 +102,7 @@ export default function JunglePathing({ game, preview }: { game: LiveGame; previ
       </svg>
 
       {[...statuses.values()].map((s) => {
-        const { px, py } = toMinimap(s.camp.x, s.camp.y, rect.size);
+        const { px, py } = toMinimap(s.camp.x, s.camp.y, rect.size, settings.minimap.inset);
         const order = ordered.indexOf(s.camp.id);
         const isNext = s.camp.id === next;
         return (

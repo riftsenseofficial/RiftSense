@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Coins, Compass, Eye, Gauge, Map as MapIcon
 import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
+import SkillHudSettings from '../components/overlay/SkillHudSettings';
 import ModuleCard from '../components/overlay/ModuleCard';
 import OverlayModuleRow from '../components/overlay/OverlayModuleRow';
 import { usePerfStats } from '../hooks/usePerfStats';
@@ -210,9 +211,10 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               testing={info.previewModule === m.id}
               onTest={() => testModule(m.id)}
               guardEnable={m.id === 'ai-coach' ? (go) => void requireCoachAccess(go, 'overlay', 'basic') : undefined}
-              hidePosition={m.id === 'jungle-pathing'}
+              hidePosition={m.id === 'jungle-pathing' || m.id === 'skill-order'}
             >
               {m.id === 'jungle-pathing' && <JungleSettings hotkeyErrors={hotkeyErrors} />}
+              {m.id === 'skill-order' && <SkillHudSettings />}
             </OverlayModuleRow>
           ))}
         </div>
