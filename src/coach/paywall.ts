@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from '../lib/tauri';
 import { CoachApiError, getMe, type Tier } from './api';
 import { coachConfigured } from './config';
+import { clearProfileCache } from './profile';
 import { getAccessToken } from './supabase';
 
 /** The paywall is its own small window (label "paywall"), opened on demand from the main window. */
@@ -99,6 +100,9 @@ export function emitAccessChanged(): void {
   if (isTauri()) void emit(ACCESS_EVENT).catch(() => {});
   channel?.postMessage(1);
 }
+
+// Every window drops its cached profile (package / is_admin) on login, logout or purchase.
+if (typeof window !== 'undefined') queueMicrotask(() => onAccessChanged(clearProfileCache));
 
 export function onAccessChanged(cb: () => void): () => void {
   const onMsg = () => cb();

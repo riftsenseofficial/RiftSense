@@ -1,4 +1,6 @@
 import { COACH_API_URL } from './config';
+import { PLAN_COPY, PLAN_ORDER } from '../paywall/plans';
+import { ProfileError, effectiveTier, getProfile, isActive, saveRiotId, type Profile } from './profile';
 import { getAccessToken } from './supabase';
 
 /** RiftSense Coach backend (backend/). Every call carries the Supabase access token. */
@@ -12,6 +14,8 @@ export interface CoachUser {
   subscription_tier: Tier;
   subscription_expires_at: string | null;
   has_active_subscription: boolean;
+  /** Supabase profiles.is_admin: every package unlocked. */
+  is_admin?: boolean;
 }
 
 export interface Plan {
@@ -78,15 +82,75 @@ async function request<T>(path: string, init: { method?: string; body?: unknown;
   return json as T;
 }
 
-export const getMe = () => request<CoachUser>('/api/v1/users/me');
-
-export const registerMe = (riotId: string, platform?: string | null) =>
+const backendMe = () => request<CoachUser>('/api/v1/users/me');
+const backendRegister = (riotId: string, platform?: string | null) =>
   request<CoachUser>('/api/v1/users/me', { method: 'POST', body: platform ? { riot_id: riotId, platform } : { riot_id: riotId } });
+
+function fromProfile(p: Profile): CoachUser {
+  return {
+    user_id: p.id,
+    riot_id: p.riot_id ?? '',
+    riot_platform: p.riot_platform,
+    subscription_tier: effectiveTier(p),
+    subscription_expires_at: p.subscription_expires_at,
+    has_active_subscription: isActive(p),
+    is_admin: p.is_admin,
+  };
+}
+
+/**
+ * The signed-in player: package + is_admin straight from Supabase `profiles` (works on every PC,
+ * no local server). 401 = signed out, 404 = no Riot ID linked yet. Only when the profiles table
+ * doesn't exist yet does it ask the RiftSense server, as before.
+ */
+export async function getMe(): Promise<CoachUser> {
+  try {
+    const p = await getProfile();
+    if (!p.riot_id) throw new CoachApiError(404, 'user_not_registered');
+    return fromProfile(p);
+  } catch (e) {
+    if (e instanceof CoachApiError) throw e;
+    if (e instanceof ProfileError) {
+      if (e.code === 'signed_out') throw new CoachApiError(401, 'missing_token');
+      if (e.code === 'table_missing') {
+        try {
+          return await backendMe();
+        } catch (b) {
+          if (b instanceof CoachApiError && b.status === 0) throw new CoachApiError(503, 'profiles_table_missing');
+          throw b;
+        }
+      }
+      throw new CoachApiError(500, e.message);
+    }
+    throw e;
+  }
+}
+
+/** Link the Riot ID: saved in Supabase `profiles`; the RiftSense server is told too when it runs. */
+export async function registerMe(riotId: string, platform?: string | null): Promise<CoachUser> {
+  try {
+    const p = await saveRiotId(riotId, platform ?? null);
+    void backendRegister(riotId, platform).catch(() => undefined);
+    return fromProfile(p);
+  } catch (e) {
+    if (e instanceof ProfileError && e.code === 'table_missing') return backendRegister(riotId, platform);
+    if (e instanceof ProfileError) throw new CoachApiError(e.code === 'signed_out' ? 401 : 500, e.code === 'signed_out' ? 'missing_token' : e.message);
+    throw e;
+  }
+}
 
 export const updateMe = (body: { riot_id?: string; platform?: string }) =>
   request<CoachUser>('/api/v1/users/me', { method: 'PATCH', body });
 
-export const getPlans = () => request<Plan[]>('/api/v1/billing/plans', { auth: false });
+/** Packages with live prices from the server; without it, the packages from the app's own copy (buying needs the server). */
+export async function getPlans(): Promise<Plan[]> {
+  try {
+    return await request<Plan[]>('/api/v1/billing/plans', { auth: false });
+  } catch (e) {
+    if (!(e instanceof CoachApiError) || e.status !== 0) throw e;
+    return PLAN_ORDER.map((tier) => ({ tier, name: PLAN_COPY[tier].name, price_label: null, features: [], available: false }));
+  }
+}
 
 export const checkout = (tier: Plan['tier']) =>
   request<{ checkout_url: string }>('/api/v1/billing/checkout', { method: 'POST', body: { tier } });

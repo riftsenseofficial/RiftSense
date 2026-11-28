@@ -7,6 +7,7 @@ import { RsEmblem } from '../components/brand/RsEmblem';
 import { CoachApiError, checkout, getMe, getPlans, registerMe, type CoachUser, type Plan } from '../coach/api';
 import { PLATFORMS, coachConfigured } from '../coach/config';
 import { emitAccessChanged } from '../coach/paywall';
+import { clearProfileCache } from '../coach/profile';
 import { getSession, onAuthChange, supabase } from '../coach/supabase';
 import { cx } from '../lib/cx';
 import PlanPicker from './PlanPicker';
@@ -31,6 +32,7 @@ function message(e: unknown): string {
     case 'paddle_error': return 'Paddle trenutno ne odgovara, pokušaj ponovo.';
     case 'paddle_unreachable': return 'Nema veze sa Paddle-om, provjeri internet i pokušaj ponovo.';
     case 'paddle_no_checkout_url': return 'Paddle nije vratio link za plaćanje. U Paddle-u postavi Default payment link.';
+    case 'profiles_table_missing': return 'Prijava je uspjela, ali tabela profiles još ne postoji u Supabase-u. Pokreni supabase/migrations/20261128_profiles.sql u Supabase SQL editoru.';
     case 'missing_token':
     case 'invalid_token': return 'Prijava je istekla. Prijavi se ponovo.';
     // Unknown backend code (snake_case) -> generic text; real sentences (e.g. from Supabase) stay as they are.
@@ -83,6 +85,7 @@ export default function PaywallApp() {
 
   const signOut = async () => {
     await supabase()?.auth.signOut().catch(() => {});
+    clearProfileCache();
     emitAccessChanged();
     setUser(null);
     setStep('login');
@@ -154,19 +157,38 @@ export default function PaywallApp() {
 const AUTH_ERRORS: Record<string, string> = {
   invalid_credentials: 'Pogrešan email ili lozinka.',
   email_not_confirmed: 'Email još nije potvrđen. Otvori link koji ti je stigao, pa se prijavi.',
-  user_already_exists: 'Nalog već postoji, prijavi se.',
-  weak_password: 'Lozinka mora imati bar 6 karaktera.',
+  user_already_exists: 'Nalog sa ovim emailom već postoji, prijavi se.',
+  email_exists: 'Nalog sa ovim emailom već postoji, prijavi se.',
+  weak_password: 'Lozinka je preslaba: mora imati bar 6 karaktera.',
+  email_address_invalid: 'Email adresa nije ispravna.',
+  validation_failed: 'Email ili lozinka nisu ispravni.',
+  over_email_send_rate_limit: 'Previše pokušaja slanja emaila. Sačekaj par minuta pa pokušaj ponovo.',
+  over_request_rate_limit: 'Previše pokušaja. Sačekaj minut pa pokušaj ponovo.',
+  signup_disabled: 'Registracija novih naloga je trenutno isključena.',
+  email_provider_disabled: 'Prijava emailom je trenutno isključena.',
 };
 
-function authMessage(err: { code?: string; message?: string }): string {
+/**
+ * Supabase Auth error -> text for the player: a clear Serbian sentence for the known codes, and
+ * for everything else Supabase's own message (never a vague "try again"), so a real problem is
+ * visible. A network failure says so.
+ */
+function authMessage(err: { code?: string; message?: string; name?: string; status?: number }): string {
   if (err.code && AUTH_ERRORS[err.code]) return AUTH_ERRORS[err.code];
-  const m = (err.message || '').toLowerCase();
+  const raw = err.message || '';
+  const m = raw.toLowerCase();
   if (m.includes('invalid login credentials')) return AUTH_ERRORS.invalid_credentials;
   if (m.includes('email not confirmed')) return AUTH_ERRORS.email_not_confirmed;
   if (m.includes('already registered')) return AUTH_ERRORS.user_already_exists;
   if (m.includes('password should be at least')) return AUTH_ERRORS.weak_password;
-  return 'Prijava nije uspjela, pokušaj ponovo.';
+  if (m.includes('invalid format') || m.includes('is invalid')) return `${AUTH_ERRORS.email_address_invalid} (${raw})`;
+  if (err.name === 'AuthRetryableFetchError' || m.includes('failed to fetch') || m.includes('network')) {
+    return 'Nema veze sa serverom za prijavu (Supabase). Provjeri internet i pokušaj ponovo.';
+  }
+  return raw ? `Prijava nije uspjela: ${raw}` : 'Prijava nije uspjela, pokušaj ponovo.';
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: string) => void; onDone: () => void }) {
   const [password, setPassword] = useState('');
@@ -179,10 +201,14 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
   const signIn = async () => {
     const sb = supabase();
     if (!sb || !ready || busy) return;
+    if (!EMAIL_RE.test(email.trim())) {
+      setError(AUTH_ERRORS.email_address_invalid);
+      return;
+    }
     setBusy('in');
     setError(null);
     setInfo(null);
-    const { error: err } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    const { error: err } = await sb.auth.signInWithPassword({ email: email.trim(), password }).catch((e: Error) => ({ error: e }));
     setBusy(null);
     if (err) setError(authMessage(err));
     else {
@@ -194,6 +220,10 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
   const signUp = async () => {
     const sb = supabase();
     if (!sb || !ready || busy) return;
+    if (!EMAIL_RE.test(email.trim())) {
+      setError(AUTH_ERRORS.email_address_invalid);
+      return;
+    }
     if (password.length < 6) {
       setError(AUTH_ERRORS.weak_password);
       return;
@@ -201,7 +231,9 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
     setBusy('up');
     setError(null);
     setInfo(null);
-    const { data, error: err } = await sb.auth.signUp({ email: email.trim(), password });
+    const { data, error: err } = await sb.auth
+      .signUp({ email: email.trim(), password })
+      .catch((e: Error) => ({ data: { user: null, session: null }, error: e }));
     setBusy(null);
     if (err) {
       setError(authMessage(err));
@@ -313,6 +345,7 @@ function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: 
   }, []);
 
   const check = useCallback(async (manual: boolean) => {
+    clearProfileCache(); // the package may have just changed (Paddle webhook)
     try {
       const me = await getMe();
       if (me.has_active_subscription && (me.subscription_tier !== user?.subscription_tier || !user?.has_active_subscription || manual)) {

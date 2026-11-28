@@ -10,6 +10,17 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // ------------------------------------------------------------ v1.0.5: login / sign-up straight to Supabase
+  ['An account with this email already exists, sign in.', 'Nalog sa ovim emailom već postoji, prijavi se.'],
+  ['Password is too weak: it needs at least 6 characters.', 'Lozinka je preslaba: mora imati bar 6 karaktera.'],
+  ['The email address is not valid.', 'Email adresa nije ispravna.'],
+  ['Email or password is not valid.', 'Email ili lozinka nisu ispravni.'],
+  ['Too many emails sent. Wait a few minutes and try again.', 'Previše pokušaja slanja emaila. Sačekaj par minuta pa pokušaj ponovo.'],
+  ['Too many attempts. Wait a minute and try again.', 'Previše pokušaja. Sačekaj minut pa pokušaj ponovo.'],
+  ['New sign-ups are turned off right now.', 'Registracija novih naloga je trenutno isključena.'],
+  ['Email sign-in is turned off right now.', 'Prijava emailom je trenutno isključena.'],
+  ['No connection to the sign-in server (Supabase). Check your internet and try again.', 'Nema veze sa serverom za prijavu (Supabase). Provjeri internet i pokušaj ponovo.'],
+  ['Signed in, but the profiles table does not exist in Supabase yet. Run supabase/migrations/20261128_profiles.sql in the Supabase SQL editor.', 'Prijava je uspjela, ali tabela profiles još ne postoji u Supabase-u. Pokreni supabase/migrations/20261128_profiles.sql u Supabase SQL editoru.'],
   // ------------------------------------------------------------ v1.0.5: Live Dynamic Build
   ['Live Dynamic Build', 'Live Dinamički Build'],
   ['What to buy next, re-ranked live from your runes and what the 5 enemies build (armor, magic resist, healing, shields, crit, fed carries), each with the reason from this game and 2 alternatives. Alt+B to open, and a short pop-up when you have the gold. Keeps a RiftSense item set in the client up to date.', 'Šta da kupiš sledeće, preračunato uživo prema tvojim runama i onome što gradi 5 protivnika (armor, magic resist, healing, shield-ovi, crit, nahranjeni carry-ji), uz razlog iz ove partije i 2 alternative. Alt+B za otvaranje i kratak pop-up kad imaš zlato. Drži RiftSense item set u klijentu ažurnim.'],
@@ -1063,6 +1074,7 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  */
 export const PATTERNS: [en: string, sr: string][] = [
   ['Live stats · {} average', 'Statistika uživo · prosjek $1'],
+  ['Sign-in failed: {}', 'Prijava nije uspjela: $1'],
   ['{} heal a lot (champions / items): Grievous Wounds cuts it by 40%.', '$1 imaju jak heal (šampioni / itemi): Grievous Wounds ga smanjuje za 40%.'],
   ['{} is fed ({}/{}/{}) and deals magic damage: magic resist keeps you alive.', '$1 je nahranjen ($2/$3/$4) i nanosi magijsku štetu: magic resist te drži u životu.'],
   ['{} is fed ({}/{}/{}) and deals physical damage: armor keeps you alive.', '$1 je nahranjen ($2/$3/$4) i nanosi fizičku štetu: armor te drži u životu.'],
