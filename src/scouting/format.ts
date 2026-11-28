@@ -14,7 +14,11 @@ export function rankLabel(p: PlayerScout): string {
 
 export const pct = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v * 100)}%`);
 
-export const playerName = (p: PlayerScout) => (p.riot_id ? p.riot_id.split('#')[0] : p.is_me ? 'Ti' : 'Skriveno ime');
+/** Real name; until the client gives it (champion select hides enemies) the champion, never a placeholder. */
+export const playerName = (p: PlayerScout) => (p.riot_id ? p.riot_id.split('#')[0] : p.is_me ? 'Ti' : (p.champion ?? 'Skriveno ime'));
+
+/** "Premade Duo / Trio" badge: same style for both teams, it is a fact, not good or bad news. */
+export const PREMADE_CLS = 'border-[#A78BFA]/50 bg-[#A78BFA]/15 text-[#C4B5FD]';
 
 export const gamesLabel = (p: PlayerScout) => (p.wins != null && p.losses != null ? `${p.wins + p.losses} partija` : '');
 

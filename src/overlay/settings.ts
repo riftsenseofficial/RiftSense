@@ -10,7 +10,16 @@ export type ModuleId =
   | 'shop-overlay'
   | 'tft-pivot'
   | 'tft-economy'
-  | 'ai-coach';
+  | 'ai-coach'
+  | 'jungle-timers'
+  | 'inhib-timers'
+  | 'live-stats'
+  | 'gold-diff'
+  | 'heal-tracker'
+  | 'aram-relics';
+
+/** Queue types a LoL module is meant for (the "Ranked / ARAM" tags on its card). */
+export type ModuleMode = 'ranked' | 'aram';
 
 export type Anchor = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center-top' | 'center-bottom' | 'left-center' | 'right-center';
 export type Preset = 'minimal' | 'balanced' | 'full' | 'custom';
@@ -25,23 +34,56 @@ export interface ModuleDef {
   /** false = shown in the Control Center as "Soon"; can't be enabled yet. */
   available: boolean;
   defaultAnchor: Anchor;
+  /** LoL only: Summoner's Rift (Ranked / Normal) and / or ARAM. */
+  modes?: ModuleMode[];
 }
 
+const RANKED: ModuleMode[] = ['ranked'];
+const BOTH: ModuleMode[] = ['ranked', 'aram'];
+const ARAM: ModuleMode[] = ['aram'];
+
 export const MODULES: ModuleDef[] = [
-  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + lane/jungle advice. Opens by itself on the loading screen.', available: true, defaultAnchor: 'center-top' },
-  { id: 'minimap-objectives', game: 'lol', title: 'Gold/CS & Objective Pop-Ups', blurb: 'Small gold / CS strip, and a 4-5 s pop-up exactly 1 minute before the objective that matters most right now (Dragon, Herald, Grubs or Baron).', available: true, defaultAnchor: 'top-right' },
-  { id: 'skill-order', game: 'lol', title: 'Skill Level-Up Highlight', blurb: 'Gold frame and ▼ arrow right over the Q/W/E/R icon of your HUD while you have a skill point to spend; gone the moment you level it. Calibrate it to your HUD below.', available: true, defaultAnchor: 'center-bottom' },
-  { id: 'jungle-pathing', game: 'lol', title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
-  { id: 'trinket-alert', game: 'lol', title: 'Trinket Swap Pop-Up', blurb: 'At level 9 / 10 a 4-5 s pop-up high on the screen reminds you to swap the Stealth Ward trinket, then hides.', available: true, defaultAnchor: 'center-top' },
-  { id: 'ult-tracker', game: 'lol', title: 'Teamfight Ultimate & Spell Tracker', blurb: 'Enemy ultimate and summoner cooldowns.', available: false, defaultAnchor: 'top-left' },
-  { id: 'shop-overlay', game: 'lol', title: 'Runes, Shop & Recall Pop-Ups', blurb: 'Your runes once at the start, the next item in order (Starter → Boots → 1st core → 2nd core → situational) when you have the gold, and a recall pop-up at the right moment for an item spike.', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'tactical-loading', game: 'lol', modes: BOTH, title: 'Pre-Game Scouting', blurb: 'Real names, rank, winrate, champion KDA, Premade Duo / Trio badges and the AD / AP split of both teams. Only on the loading screen: it hides the moment the match starts (hotkey for a quick look).', available: true, defaultAnchor: 'center-top' },
+  { id: 'minimap-objectives', game: 'lol', modes: RANKED, title: 'Gold/CS & Objective Pop-Ups', blurb: 'Small gold / CS strip, and a 4-5 s pop-up exactly 1 minute before the objective that matters most right now (Dragon, Herald, Grubs or Baron).', available: true, defaultAnchor: 'top-right' },
+  { id: 'skill-order', game: 'lol', modes: BOTH, title: 'Skill Recommendations', blurb: 'Gold frame and ▼ arrow right over the level-up button of Q/W/E/R while you have a skill point to spend; gone the moment you level it. HUD Scale is read from game.cfg, X / Y fine tuning below.', available: true, defaultAnchor: 'center-bottom' },
+  { id: 'jungle-pathing', game: 'lol', modes: RANKED, title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'jungle-timers', game: 'lol', modes: RANKED, title: 'Jungle Timers', blurb: 'Spawn and respawn timers of every camp and both Scuttlers right on the minimap, for any role. First spawns are exact; a respawn starts when the camp is marked cleared (hotkey, or a click in Alt+O mode).', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'inhib-timers', game: 'lol', modes: BOTH, title: 'Inhibitor Timers', blurb: 'Respawn countdown of every destroyed inhibitor, for both teams, straight from the game’s own events.', available: true, defaultAnchor: 'right-center' },
+  { id: 'ult-tracker', game: 'lol', modes: BOTH, title: 'Spell Tracker', blurb: 'Enemy Summoner Spells and Ultimates in a small panel. Alt+O, then click a spell when it is used: its cooldown counts down (summoner haste from boots included).', available: true, defaultAnchor: 'left-center' },
+  { id: 'live-stats', game: 'lol', modes: RANKED, title: 'Real-Time Stats', blurb: 'Your CS/min and Gold/min live, next to the average of your rank in your role.', available: true, defaultAnchor: 'top-left' },
+  { id: 'gold-diff', game: 'lol', modes: BOTH, title: 'Gold & Item Comparison', blurb: 'Total item value of both teams side by side, and the difference, updated every second.', available: true, defaultAnchor: 'center-top' },
+  { id: 'heal-tracker', game: 'lol', modes: BOTH, title: 'Healing Item Tracker', blurb: 'How many enemy champions and items heal, and who on your team already has Grievous Wounds (anti-heal).', available: true, defaultAnchor: 'right-center' },
+  { id: 'aram-relics', game: 'lol', modes: ARAM, title: 'ARAM Health Timers', blurb: 'Health Relic timers on Howling Abyss: first spawn exact, respawn after you mark a relic taken (click in Alt+O mode).', available: true, defaultAnchor: 'center-bottom' },
+  { id: 'trinket-alert', game: 'lol', modes: RANKED, title: 'Trinket Swap Pop-Up', blurb: 'At level 9 / 10 a 4-5 s pop-up high on the screen reminds you to swap the Stealth Ward trinket, then hides.', available: true, defaultAnchor: 'center-top' },
+  { id: 'shop-overlay', game: 'lol', modes: BOTH, title: 'Runes, Shop & Recall Pop-Ups', blurb: 'Your runes once at the start, the next item in order (Starter → Boots → 1st core → 2nd core → situational) when you have the gold, and a recall pop-up at the right moment for an item spike.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'tft-pivot', game: 'tft', title: 'Auto-Pivot & Hex Copilot', blurb: 'Top pivots from your board and components, plus hex positioning.', available: true, defaultAnchor: 'top-right' },
   { id: 'tft-economy', game: 'tft', title: 'Economy & Leveling Advisor', blurb: 'Level / roll / save advice and your next opponent.', available: true, defaultAnchor: 'bottom-right' },
-  { id: 'ai-coach', game: 'lol', title: 'Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
+  { id: 'ai-coach', game: 'lol', modes: BOTH, title: 'Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
 ];
 
-/** The four main LoL modules, in the order the In-Game Overlays tab lists them. */
-export const PRIMARY_MODULES: ModuleId[] = ['tactical-loading', 'ai-coach', 'minimap-objectives', 'shop-overlay', 'skill-order', 'jungle-pathing'];
+/** LoL modules in the order the In-Game Overlays tab shows their cards. */
+export const PRIMARY_MODULES: ModuleId[] = [
+  'tactical-loading',
+  'ai-coach',
+  'skill-order',
+  'jungle-timers',
+  'inhib-timers',
+  'ult-tracker',
+  'live-stats',
+  'gold-diff',
+  'heal-tracker',
+  'aram-relics',
+  'minimap-objectives',
+  'shop-overlay',
+  'jungle-pathing',
+  'trinket-alert',
+];
+
+/** Summoner's Rift vs Howling Abyss: ARAM-only modules stay off the Rift and vice versa. */
+export const moduleFitsMap = (m: ModuleDef, mapNumber: number | undefined): boolean => {
+  if (!m.modes || !mapNumber) return true;
+  return mapNumber === 12 ? m.modes.includes('aram') : m.modes.includes('ranked');
+};
 
 /** Default per-module toggle hotkeys (Alt+Shift+1..4: unused by League's default keybinds). */
 export const DEFAULT_HOTKEYS: Partial<Record<ModuleId, string>> = {
@@ -54,12 +96,13 @@ export const DEFAULT_HOTKEYS: Partial<Record<ModuleId, string>> = {
 };
 
 /** In-game actions that are not module on/off switches (sent to Rust with the module hotkeys). */
-export type ActionId = 'jungle:clear' | 'jungle:undo';
-export const ACTIONS: { id: ActionId; label: string; hint: string }[] = [
-  { id: 'jungle:clear', label: 'Camp cleared', hint: 'Marks the highlighted camp of your route as cleared and starts its respawn timer.' },
-  { id: 'jungle:undo', label: 'Undo last camp', hint: 'Takes back the last "camp cleared".' },
+export type ActionId = 'jungle:clear' | 'jungle:undo' | 'scouting:peek';
+export const ACTIONS: { id: ActionId; label: string; hint: string; group: 'jungle' | 'scouting' }[] = [
+  { id: 'jungle:clear', group: 'jungle', label: 'Camp cleared', hint: 'Marks the highlighted camp of your route as cleared and starts its respawn timer.' },
+  { id: 'jungle:undo', group: 'jungle', label: 'Undo last camp', hint: 'Takes back the last "camp cleared".' },
+  { id: 'scouting:peek', group: 'scouting', label: 'Quick look at scouting', hint: 'In game: shows Pre-Game Scouting for 10 s (press again to hide it).' },
 ];
-export const DEFAULT_ACTION_HOTKEYS: Record<ActionId, string> = { 'jungle:clear': 'Alt+Shift+7', 'jungle:undo': 'Alt+Shift+8' };
+export const DEFAULT_ACTION_HOTKEYS: Record<ActionId, string> = { 'jungle:clear': 'Alt+Shift+7', 'jungle:undo': 'Alt+Shift+8', 'scouting:peek': 'Alt+Shift+9' };
 export const isActionId = (id: string): id is ActionId => ACTIONS.some((a) => a.id === id);
 
 /** Where the in-game minimap sits, so the Jungle Pathing module lines up with it. */
@@ -80,12 +123,18 @@ export const DEFAULT_MINIMAP: MinimapSettings = { scale: 33, side: 'right', offs
 export interface HudSettings {
   /** Same 0-100 value as League's Settings > Interface > HUD Scale. */
   scale: number;
+  /** Take `scale` from League's Config\game.cfg ([HUD] GlobalScale) automatically. */
+  auto: boolean;
   offsetX: number;
   offsetY: number;
   /** Fine tuning of icon size + spacing, percent. */
   sizeAdjust: number;
 }
-export const DEFAULT_HUD: HudSettings = { scale: 100, offsetX: 0, offsetY: 0, sizeAdjust: 0 };
+export const DEFAULT_HUD: HudSettings = { scale: 100, auto: true, offsetX: 0, offsetY: 0, sizeAdjust: 0 };
+
+/** ARAM Health Relics (Howling Abyss), game seconds. Editable: Riot retimes them now and then. */
+export interface RelicTimers { first: number; respawn: number }
+export const DEFAULT_RELICS: RelicTimers = { first: 180, respawn: 40 };
 
 export type JungleStart = 'auto' | 'red' | 'blue';
 /** Per-camp timer overrides in seconds (first spawn / respawn), when Riot retimes a camp. */
@@ -111,12 +160,16 @@ export interface OverlaySettings {
   hud: HudSettings;
   jungleStart: JungleStart;
   campTimers: CampTimers;
+  relics: RelicTimers;
 }
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
-  minimal: ['minimap-objectives'],
-  balanced: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order'],
-  full: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order'],
+  minimal: ['minimap-objectives', 'inhib-timers'],
+  balanced: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics'],
+  full: [
+    'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics',
+    'jungle-timers', 'live-stats', 'gold-diff', 'heal-tracker',
+  ],
 };
 
 const KEY = 'overlaySettings';
@@ -142,6 +195,7 @@ const defaults = (): OverlaySettings => ({
   hud: { ...DEFAULT_HUD },
   jungleStart: 'auto',
   campTimers: {},
+  relics: { ...DEFAULT_RELICS },
 });
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -160,6 +214,7 @@ function cleanHud(h: Partial<HudSettings> | undefined): HudSettings {
   const d = DEFAULT_HUD;
   return {
     scale: clamp(h?.scale, 0, 100, d.scale),
+    auto: typeof h?.auto === 'boolean' ? h.auto : d.auto,
     offsetX: clamp(h?.offsetX, -600, 600, d.offsetX),
     offsetY: clamp(h?.offsetY, -400, 400, d.offsetY),
     sizeAdjust: clamp(h?.sizeAdjust, -40, 40, d.sizeAdjust),
@@ -192,6 +247,7 @@ function load(): OverlaySettings {
       hud: cleanHud(p.hud),
       jungleStart: p.jungleStart === 'red' || p.jungleStart === 'blue' ? p.jungleStart : 'auto',
       campTimers: p.campTimers && typeof p.campTimers === 'object' ? p.campTimers : {},
+      relics: { first: clamp(p.relics?.first, 0, 900, DEFAULT_RELICS.first), respawn: clamp(p.relics?.respawn, 5, 600, DEFAULT_RELICS.respawn) },
     };
   } catch {
     return d;
@@ -275,6 +331,10 @@ export const overlayActions = {
   },
   resetCampTimers() {
     commit({ ...current, campTimers: {} });
+  },
+  setRelics(patch: Partial<RelicTimers>) {
+    const r = { ...current.relics, ...patch };
+    commit({ ...current, relics: { first: clamp(r.first, 0, 900, DEFAULT_RELICS.first), respawn: clamp(r.respawn, 5, 600, DEFAULT_RELICS.respawn) } });
   },
   /** Module hotkey pressed (Rust `overlay:module-hotkey`): flip that module. Returns the new state. */
   toggle(id: ModuleId): boolean {

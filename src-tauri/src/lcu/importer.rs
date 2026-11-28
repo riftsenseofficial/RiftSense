@@ -197,16 +197,24 @@ pub async fn lcu_shard_options(state: State<'_, Arc<LcuState>>) -> Result<Vec<Ve
     Ok(rows)
 }
 
-/// Ban a champion during YOUR ban turn: finds your in-progress ban action in the champ-select
-/// session and PATCHes /lol-champ-select/v1/session/actions/{id} with the champion + completed.
-/// If the client refuses the one-shot PATCH, it falls back to hover (PATCH championId) followed by
-/// POST .../actions/{id}/complete. Fails with a readable message when it is not your turn, the
-/// champion is already banned, etc., so the UI can toast it.
+/// What `lcu_ban_champion` did: `locked` = ban locked in, false = only hovered on your next ban.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BanOutcome {
+    pub locked: bool,
+}
+
+/// Ban a champion: finds YOUR ban action in /lol-champ-select/v1/session (`actorCellId ==
+/// localPlayerCellId` and `isInProgress`, else your next not completed ban) and PATCHes
+/// /lol-champ-select/v1/session/actions/{id} with `{ championId, completed: true }` during your
+/// ban turn (`completed: false` = hover only, before your turn). If the client refuses the
+/// one-shot PATCH, it falls back to hover followed by POST .../actions/{id}/complete. Fails with
+/// a readable message when the champion is already banned etc., so the UI can toast it.
 #[tauri::command]
 pub async fn lcu_ban_champion(
     state: State<'_, Arc<LcuState>>,
     champion_id: i32,
-) -> Result<(), String> {
+) -> Result<BanOutcome, String> {
     if champion_id <= 0 {
         return Err("No champion selected".into());
     }
@@ -217,28 +225,34 @@ pub async fn lcu_ban_champion(
         .map_err(|e| format!("Could not read champion select: {e}"))?
         .ok_or_else(|| "Not in champion select".to_string())?;
 
-    let id = super::parse::find_ban_action(&session, champion_id)?;
+    let action = super::parse::find_ban_action(&session, champion_id)?;
+    let id = action.id;
     let path = format!("/lol-champ-select/v1/session/actions/{id}");
 
+    // Not your ban turn yet: hover the champion on your ban slot so it is ready for your turn.
+    if !action.in_progress {
+        client
+            .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id, "completed": false })))
+            .await
+            .map_err(|e| format!("It's not your turn to ban yet ({e})"))?;
+        return Ok(BanOutcome { locked: false });
+    }
+
     let one_shot = client
-        .send(
-            Method::PATCH,
-            &path,
-            Some(&json!({ "championId": champion_id, "completed": true })),
-        )
+        .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id, "completed": true })))
         .await;
 
     if let Err(first) = one_shot {
         // Two-step fallback: hover the champion, then lock the ban.
         client
-            .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id })))
+            .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id, "completed": false })))
             .await
             .map_err(|e| format!("Ban was rejected: {e} (first try: {first})"))?;
         client
             .send(Method::POST, &format!("{path}/complete"), None)
             .await
             .map_err(|e| format!("Ban was rejected: {e}"))?;
-        return Ok(());
+        return Ok(BanOutcome { locked: true });
     }
 
     // Some client builds accept the PATCH but only hover. Make sure the ban is actually locked.
@@ -262,7 +276,7 @@ pub async fn lcu_ban_champion(
                 .map_err(|e| format!("Champion hovered, but locking the ban failed: {e}"))?;
         }
     }
-    Ok(())
+    Ok(BanOutcome { locked: true })
 }
 
 /// What `lcu_pick_champion` did, so the UI can say "hovered" or "locked in".
@@ -273,8 +287,10 @@ pub struct PickOutcome {
 }
 
 /// Pick a champion in the real client: PATCH /lol-champ-select/v1/session/actions/{id} on YOUR
-/// pick action with the champion (= hover / pick intent, allowed at any point of the draft). When
-/// it is your pick turn and `lock` is true, the pick is also locked in (POST .../complete).
+/// pick action (the in-progress one, else your next not completed pick) with
+/// `{ championId, completed: false }`: the champion is selected (hovered) in the client right
+/// away, at any point of the draft. Only when `lock` is true AND it is your pick turn is the pick
+/// also locked in (POST .../complete). The Live Draft sends `lock: false`.
 #[tauri::command]
 pub async fn lcu_pick_champion(
     state: State<'_, Arc<LcuState>>,
@@ -294,7 +310,7 @@ pub async fn lcu_pick_champion(
     let action = super::parse::find_pick_action(&session, champion_id)?;
     let path = format!("/lol-champ-select/v1/session/actions/{}", action.id);
     client
-        .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id })))
+        .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id, "completed": false })))
         .await
         .map_err(|e| format!("The client refused the pick: {e}"))?;
 
@@ -309,7 +325,9 @@ pub async fn lcu_pick_champion(
 }
 
 /// Read-only LCU endpoints the UI may ask for (loading-screen scouting of all 10 players).
-const READ_PREFIXES: [&str; 6] = [
+const READ_PREFIXES: [&str; 7] = [
+    // Riot id -> puuid of an in-game player (Live Client list), for loading-screen scouting.
+    "/lol-summoner/v1/alias/lookup?",
     "/lol-gameflow/v1/session",
     "/lol-ranked/v1/ranked-stats/",
     "/lol-match-history/v1/products/lol/",
@@ -347,6 +365,8 @@ mod read_tests {
         assert!(read_allowed("/lol-gameflow/v1/session"));
         assert!(read_allowed("/lol-ranked/v1/ranked-stats/abc-123"));
         assert!(read_allowed("/lol-match-history/v1/products/lol/abc/matches?begIndex=0&endIndex=19"));
+        assert!(read_allowed("/lol-summoner/v1/alias/lookup?gameName=Faker%20Jr&tagLine=KR1"));
+        assert!(!read_allowed("/lol-summoner/v1/alias/other"));
         assert!(!read_allowed("/lol-login/v1/session"));
         assert!(!read_allowed("/lol-ranked/v1/ranked-stats/../../lol-login"));
         assert!(!read_allowed("/riotclient/auth-token"));

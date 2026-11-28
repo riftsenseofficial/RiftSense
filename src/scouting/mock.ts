@@ -32,8 +32,10 @@ export const MOCK_SCOUTING: ScoutingReport = {
       gank_profile: { games: 4, top: 2, mid: 1, bot: 7, favorite: 'bot', favorite_pct: 70, first_gank_seconds: 200, early_per_game: 2.5 } }),
     base({ riot_id: 'Shadow#EUW', champion: 'Zed', champion_id: 238, position: 'MIDDLE', tier: 'DIAMOND', division: 'II', lp: 54, wins: 80, losses: 50, winrate: 0.615, champion_games: 10, champion_wins: 7, champion_winrate: 0.7, champion_kda: 6.0, mastery_points: 512_000, streak: 4, threat: 92,
       badges: [{ id: 'otp', label: 'OTP Zed', tone: 'threat' }, { id: 'win_streak', label: '4 pobjede zaredom', tone: 'threat' }, { id: 'carry', label: 'Carry · KDA 6.0', tone: 'threat' }] }),
-    base({ riot_id: 'Blue#EUW', champion: 'Ezreal', champion_id: 81, position: 'BOTTOM', tier: 'EMERALD', division: 'I', lp: 88, wins: 101, losses: 92, winrate: 0.523, champion_games: 2, champion_wins: 1, champion_winrate: 0.5, champion_kda: 2.4, threat: 49 }),
-    base({ riot_id: 'Light#EUW', champion: 'Lux', champion_id: 99, position: 'UTILITY', tier: 'PLATINUM', division: 'I', lp: 70, wins: 45, losses: 40, winrate: 0.529, champion_games: 3, champion_wins: 2, champion_winrate: 0.667, champion_kda: 3.3, threat: 50 }),
+    base({ riot_id: 'Blue#EUW', champion: 'Ezreal', champion_id: 81, position: 'BOTTOM', tier: 'EMERALD', division: 'I', lp: 88, wins: 101, losses: 92, winrate: 0.523, champion_games: 2, champion_wins: 1, champion_winrate: 0.5, champion_kda: 2.4, threat: 49,
+      badges: [{ id: 'premade', label: 'Premade Duo', tone: 'info' }] }),
+    base({ riot_id: 'Light#EUW', champion: 'Lux', champion_id: 99, position: 'UTILITY', tier: 'PLATINUM', division: 'I', lp: 70, wins: 45, losses: 40, winrate: 0.529, champion_games: 3, champion_wins: 2, champion_winrate: 0.667, champion_kda: 3.3, threat: 50,
+      badges: [{ id: 'premade', label: 'Premade Duo', tone: 'info' }] }),
   ],
   advice: [
     { kind: 'lane', title: 'Tvoj lane: Zed', text: 'Shadow (Zed) je OTP (10/10 zadnjih partija). Ne forsiraj rane trejdove, igraj na farmu i čekaj pomoć junglera.', target: 'Shadow' },

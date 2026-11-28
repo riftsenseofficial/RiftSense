@@ -192,11 +192,20 @@ export function makePresets(
     return page ? { ...b, runes: page.runes, note: b.note ? `${b.note} · ${page.note}` : page.note } : b;
   };
 
-  if (adaptive) push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: withReal(adaptive, focusFor(analysisOf)) });
-
   const base = neutralAnalysis(role);
   const standard = generateAdaptiveBuild(championId, base, dd, { shardSlots });
   const real = realBuild(championId, role, stats, standard, dd);
+
+  // "Vs this enemy team": the real meta starter / boots / core path of this champion + role
+  // (OP.GG), with the generator's situational blocks named after the real enemy picks. The
+  // generator alone only knows archetypes, so its items are used only when there is no meta data.
+  if (adaptive) {
+    const meta = real && isOpggBuild(stats) ? real.build : null;
+    const vsTeam: Build = meta
+      ? { ...adaptive, spells: meta.spells, items: { ...adaptive.items, starter: meta.items.starter, core: meta.items.core } }
+      : adaptive;
+    push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: withReal(vsTeam, focusFor(analysisOf)) });
+  }
   if (real) push(real);
 
   for (const v of VARIANTS) {

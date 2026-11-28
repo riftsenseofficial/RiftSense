@@ -59,6 +59,8 @@ export interface ActivePlayer {
 export interface GameEvent {
   name: string;
   time: number;
+  /** InhibKilled / InhibRespawned / TurretKilled: which structure, e.g. "Barracks_T1_L1". */
+  target?: string;
 }
 
 export interface KillEvent {

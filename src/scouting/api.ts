@@ -7,7 +7,7 @@ import { getAccessToken } from '../coach/supabase';
 export type Position = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY';
 
 export interface ScoutBadge {
-  id: 'otp' | 'win_streak' | 'tilt' | 'autofill' | 'carry' | 'first_time';
+  id: 'otp' | 'win_streak' | 'tilt' | 'autofill' | 'carry' | 'first_time' | 'premade';
   label: string;
   /** threat = dangerous player, weak = exploitable, info = neutral */
   tone: 'threat' | 'weak' | 'info';

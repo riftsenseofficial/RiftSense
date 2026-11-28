@@ -217,9 +217,19 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
     }
 }
 
+/// Your ban action for a click on a suggested ban.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BanAction {
+    pub id: i64,
+    /// True during YOUR ban turn: the ban is locked right away (`completed: true`). False = your
+    /// next ban slot: the champion is only hovered on it (`completed: false`) until your turn.
+    pub in_progress: bool,
+}
+
 /// Which champ-select action a ban of `champion_id` should go to, from a raw
-/// GET /lol-champ-select/v1/session payload. Errors are user-facing (the UI toasts them).
-pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
+/// GET /lol-champ-select/v1/session payload: the action with `actorCellId == localPlayerCellId`
+/// that `isInProgress`, else your next not completed ban. Errors are user-facing (toasts).
+pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<BanAction, String> {
     let local = v
         .get("localPlayerCellId")
         .and_then(Value::as_i64)
@@ -233,7 +243,8 @@ pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
         return Err("Bans haven't started yet (planning phase)".into());
     }
 
-    let mut target: Option<i64> = None;
+    let mut target: Option<BanAction> = None;
+    let mut next_mine: Option<BanAction> = None;
     let mut already_banned_by_me = false;
     let mut taken = false;
     if let Some(rounds) = v.get("actions").and_then(Value::as_array) {
@@ -249,8 +260,14 @@ pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
             if mine && done {
                 already_banned_by_me = true;
             }
-            if mine && !done && bool_of(a, "isInProgress") {
-                target = a.get("id").and_then(Value::as_i64);
+            if mine && !done {
+                if let Some(id) = a.get("id").and_then(Value::as_i64) {
+                    if bool_of(a, "isInProgress") {
+                        target = Some(BanAction { id, in_progress: true });
+                    } else if next_mine.is_none() {
+                        next_mine = Some(BanAction { id, in_progress: false });
+                    }
+                }
             }
         }
     }
@@ -264,8 +281,8 @@ pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
     if taken {
         return Err("That champion is already banned".into());
     }
-    match target {
-        Some(id) => Ok(id),
+    match target.or(next_mine) {
+        Some(a) => Ok(a),
         None if already_banned_by_me => Err("You've already banned this draft".into()),
         None => Err("It's not your turn to ban yet".into()),
     }
@@ -311,9 +328,13 @@ pub fn find_pick_action(v: &Value, champion_id: i32) -> Result<PickAction, Strin
             if is_me && done {
                 locked_by_me = true;
             }
-            if is_me && !done && mine.is_none() {
+            // The in-progress action wins; otherwise your next not completed pick.
+            if is_me && !done && !mine.is_some_and(|m| m.in_progress) {
                 if let Some(id) = a.get("id").and_then(Value::as_i64) {
-                    mine = Some(PickAction { id, in_progress: bool_of(a, "isInProgress") });
+                    let in_progress = bool_of(a, "isInProgress");
+                    if in_progress || mine.is_none() {
+                        mine = Some(PickAction { id, in_progress });
+                    }
                 }
             }
         }
@@ -377,7 +398,7 @@ mod ban_tests {
         let s = sess(json!([[{"id":1,"actorCellId":0,"type":"ban","championId":103,"completed":true,"isInProgress":false},
                              {"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":true},
                              {"id":7,"actorCellId":5,"type":"ban","championId":238,"completed":true,"isInProgress":false}]]),"BAN_PICK");
-        assert_eq!(find_ban_action(&s, 266), Ok(3));
+        assert_eq!(find_ban_action(&s, 266), Ok(BanAction { id: 3, in_progress: true }));
         assert!(find_ban_action(&s, 103).unwrap_err().contains("already banned"));
         let cs = parse_champ_select(&s, 0);
         assert!(cs.my_ban_turn);
@@ -385,7 +406,10 @@ mod ban_tests {
         assert_eq!(cs.bans.their_team, vec![238]);
     }
     #[test] fn not_turn() {
+        // Your ban slot exists but it isn't your turn yet: the champion is hovered on it.
         let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":false}]]),"BAN_PICK");
+        assert_eq!(find_ban_action(&s, 266), Ok(BanAction { id: 3, in_progress: false }));
+        let s = sess(json!([[{"id":4,"actorCellId":0,"type":"ban","championId":0,"completed":false,"isInProgress":true}]]),"BAN_PICK");
         assert!(find_ban_action(&s, 266).unwrap_err().contains("not your turn"));
         assert!(!parse_champ_select(&s,0).my_ban_turn);
         let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":true}]]),"PLANNING");

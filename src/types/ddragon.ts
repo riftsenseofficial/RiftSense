@@ -86,6 +86,8 @@ export interface DdAbility {
   icon: string;
   /** Data Dragon `maxrank` (5 for basic skills, 3 for most ultimates; 4/6 for Jayce, Udyr...). */
   maxRank?: number;
+  /** Data Dragon base cooldown per rank, in seconds (no ability haste). */
+  cooldown?: number[];
 }
 export interface DdChampionDetail {
   slug: string;

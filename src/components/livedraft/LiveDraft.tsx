@@ -17,6 +17,9 @@ import { useDDragon } from '../../hooks/useDDragon';
 import { useAdaptiveBuild, useDraftAnalysis } from '../../hooks/useDraftAnalysis';
 import { useLcuImport } from '../../hooks/useLcuImport';
 import { useLiveDraftPrefs } from '../../hooks/useLiveDraftPrefs';
+import { useLiveGame } from '../../hooks/useLiveGame';
+import type { ChampSelectSession, CsPlayer } from '../../types/lcu';
+import type { LiveGame, LivePlayer } from '../../types/live';
 import { useShardOptions } from '../../hooks/useShardOptions';
 import { saveCurrentBuild } from '../../overlay/buildStore';
 import { popularSpells, vsEnemySpells, type SpellMode } from '../../engine/spells';
@@ -50,6 +53,26 @@ function readCustom(): [number, number] {
   return [4, 12];
 }
 
+/** Last real champion select, kept for the loading screen and the game (module level: survives tab switches). */
+let lastChampSelect: ChampSelectSession | null = null;
+
+/** Champion select stand-in built from the Live Client player list (app started mid game). */
+function sessionFromLive(game: LiveGame, dd: ReturnType<typeof useDDragon>): ChampSelectSession | null {
+  const me = game.players.find((p) => p.isActive);
+  if (!me) return null;
+  const idOf = (name: string) => dd.allChampions().find((c) => c.name.toLowerCase() === name.toLowerCase())?.key ?? 0;
+  const pos = (p: string): CsPlayer['assignedPosition'] => (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(p) ? (p as CsPlayer['assignedPosition']) : '');
+  const seat = (p: LivePlayer, i: number): CsPlayer => {
+    const [gameName = '', tagLine = ''] = (p.riotId || '').split('#');
+    const id = idOf(p.championName);
+    return { cellId: i, championId: id, hoveredChampionId: 0, locked: true, assignedPosition: pos(p.position), puuid: '', gameName, tagLine, spell1Id: 0, spell2Id: 0, isLocal: p.isActive };
+  };
+  const all = game.players.map(seat);
+  const myTeam = all.filter((_, i) => game.players[i]!.team === me.team);
+  const theirTeam = all.filter((_, i) => game.players[i]!.team !== me.team);
+  return { phase: 'GAME', timerEndsAtMs: null, isInfinite: true, localPlayerCellId: all.find((p) => p.isLocal)?.cellId ?? 0, myTeam, theirTeam, bans: { myTeam: [], theirTeam: [] }, isCustomGame: false, myBanTurn: false };
+}
+
 const isRole = (v: string | undefined): v is Role => Boolean(v) && (ROLES as string[]).includes(v as string);
 const QUEUES = [
   { id: 'ranked-solo', label: 'Ranked Solo' },
@@ -78,7 +101,14 @@ export default function LiveDraft() {
 
   const live = lcu.status === 'connected' && lcu.gameflow === 'ChampSelect' && lcu.champSelect !== null;
   const inGame = lcu.status === 'connected' && ['GameStart', 'InProgress', 'Reconnect'].includes(lcu.gameflow);
-  const session = live ? lcu.champSelect : null;
+  // The last champion select stays available on the loading screen and in game, so Builds (items,
+  // runes, skills of YOUR champion) can be opened at any time and nothing is stuck on Scouting.
+  if (live && lcu.champSelect) lastChampSelect = lcu.champSelect;
+  else if (!inGame) lastChampSelect = null;
+  // App opened mid game (no champion select seen): both teams from the Live Client API.
+  const liveGame = useLiveGame().game;
+  const fromLive = useMemo(() => (inGame && !lastChampSelect && liveGame && dd.ready ? sessionFromLive(liveGame, dd) : null), [inGame, liveGame?.players.length, liveGame?.active?.championName, dd.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const session = live ? lcu.champSelect : inGame ? (lastChampSelect ?? fromLive) : null;
   const me = session?.myTeam.find((p) => p.isLocal);
   const lane = me?.assignedPosition;
   const role: Role = isRole(lane) ? lane : roleFallback;
@@ -149,6 +179,11 @@ export default function LiveDraft() {
   // Live Sync == Auto-Import on Lock-In (same persisted setting as before).
   const { enabled: liveSync, setEnabled: setLiveSync } = useAutoImport(build);
 
+  // Loading screen / game start: open Builds of your champion (both tabs stay clickable).
+  useEffect(() => {
+    if (inGame) setView('builds');
+  }, [inGame]);
+
   // Locking in your champion jumps from Suggestions to Builds.
   const prevLocked = useRef(0);
   useEffect(() => {
@@ -164,8 +199,9 @@ export default function LiveDraft() {
     if (live && !lockedId) await pick(id, dd.championName(id));
     setView('builds');
   };
-  // Only during your own ban action (the client refuses bans at any other moment).
-  const canBan = live && lcu.champSelect?.myBanTurn !== false;
+  // Your ban turn locks the ban; before it the champion is hovered on your ban slot (Rust decides,
+  // straight from the client's session, so a slow poll can never grey the button out).
+  const canBan = live;
   const bannedIds = useMemo(() => new Set(session ? [...session.bans.myTeam, ...session.bans.theirTeam].filter((id) => id > 0) : []), [session]);
   const balance =
     session && dd.ready

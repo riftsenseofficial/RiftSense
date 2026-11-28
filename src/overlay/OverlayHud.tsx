@@ -5,13 +5,15 @@ import { useTftAdvice, type TftAdvice } from '../hooks/useTftAdvice';
 import { cx } from '../lib/cx';
 import type { LiveGame } from '../types/live';
 import { loadCurrentBuild } from './buildStore';
-import { MODULES, useOverlaySettings, type Anchor, type GameKind, type ModuleId } from './settings';
+import { MODULES, moduleFitsMap, useOverlaySettings, type Anchor, type GameKind, type ModuleId } from './settings';
 import { useOverlayMode, useTftState, type TftState } from './tftState';
 import { useOverlayFeed, useOverlayInfo } from './useOverlayFeed';
 import { useCoachLive, type CoachCard } from './useCoachLive';
 import CoachCards from './widgets/CoachCards';
 import GoldCsStrip from './widgets/GoldCsStrip';
 import JunglePathing from './widgets/JunglePathing';
+import JungleTimers from './widgets/JungleTimers';
+import { AramRelics, GoldItemComparison, HealingTracker, InhibitorTimers, RealTimeStats, SpellTracker } from './widgets/InGameModules';
 import PopupStack from './widgets/PopupStack';
 import PreGameScoutingWidget from './widgets/PreGameScouting';
 import SkillLevelUp from './widgets/SkillLevelUp';
@@ -48,11 +50,19 @@ const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   // Only the small gold / CS strip stays on screen; objectives are pop-ups (overlay/popups.ts).
   'minimap-objectives': (c) => (c.game ? <GoldCsStrip game={c.game} /> : null),
   // Runes, shop, recall and trinket are pop-ups only (no permanent boxes).
+  // v1.0.4 modules: all read the same 1 s Live Client sample (no polling of their own).
+  'inhib-timers': (c) => (c.game ? <InhibitorTimers game={c.game} preview={c.preview} /> : null),
+  'ult-tracker': (c) => (c.game ? <SpellTracker game={c.game} preview={c.preview} /> : null),
+  'live-stats': (c) => (c.game ? <RealTimeStats game={c.game} preview={c.preview} /> : null),
+  'gold-diff': (c) => (c.game ? <GoldItemComparison game={c.game} preview={c.preview} /> : null),
+  'heal-tracker': (c) => (c.game ? <HealingTracker game={c.game} preview={c.preview} /> : null),
+  'aram-relics': (c) => (c.game ? <AramRelics game={c.game} preview={c.preview} /> : null),
 };
 
 /** Modules drawn at a fixed spot of the screen (not in an anchor corner): minimap and HUD ones. */
 const SCREEN_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'jungle-pathing': (c) => (c.game ? <JunglePathing game={c.game} preview={c.preview} /> : null),
+  'jungle-timers': (c) => (c.game ? <JungleTimers game={c.game} preview={c.preview} /> : null),
   // Gold frame + arrow over the game's own Q/W/E/R icon while a skill point is unspent.
   'skill-order': (c) => (c.game?.active ? <SkillLevelUp game={c.game} preview={c.preview} /> : null),
 };
@@ -130,6 +140,8 @@ export default function OverlayHud() {
   for (const m of MODULES) {
     if (m.game !== mode || !m.available) continue;
     if (testDef ? m.id !== testDef.id : !settings.enabled[m.id]) continue;
+    // ARAM-only modules stay off Summoner's Rift and Rift-only ones off Howling Abyss.
+    if (!testDef && !info.preview && game && !moduleFitsMap(m, game.mapNumber)) continue;
     if (mode === 'tft') add(m.id, TFT_RENDERERS[m.id]?.({ advice: tftAdvice, state: tftState }));
     else if (m.id === 'ai-coach') add(m.id, coachCards.length ? <CoachCards cards={coachCards} /> : null);
     else if (SCREEN_RENDERERS[m.id]) {
