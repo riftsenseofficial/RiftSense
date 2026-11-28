@@ -132,7 +132,7 @@ function kindOf(icon?: string): EntryKind {
 
 /** Attributes where a smaller number is better for the champion / item owner. */
 const LOWER_IS_BETTER =
-  /cooldown|\bcost\b|mana cost|energy cost|health cost|cast time|windup|wind-up|delay|recharge|lockout|damage taken|channel time|arming time|reduced healing taken|refund threshold|ammo recharge/i;
+  /cooldown|\bcost\b|mana cost|energy cost|health cost|cast time|windup|wind-up|delay|recharge|lockout|damage taken|channel time|arming time|reduced healing taken|refund threshold|threshold|ammo recharge/i;
 const PAREN = /\(([^()]*)\)/g;
 
 /** Numbers outside parentheses ("1150 - 3500 (+50% AP)" -> [1150, 3500]); all numbers as fallback. */
@@ -364,6 +364,88 @@ function parseEntry(block: Element, sectionId: string, idx: number): PatchEntry 
   };
 }
 
+/**
+ * TFT patch notes have no per-change blocks: an h4 category ("UNITS: TIER 1", "TRAITS",
+ * "AUGMENTS"), an optional blockquote with one "Name: reason" paragraph per change, then a list
+ * where each item is a name followed by its own list of "Attr: old ⇒ new" lines.
+ */
+function parseTftEntries(root: Element, sectionId: string): PatchEntry[] {
+  const out: PatchEntry[] = [];
+  let category = '';
+  let reasons = new Map<string, string>();
+  const nkey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const readReasons = (bq: Element) => {
+    const parts: string[] = [];
+    let buf = '';
+    const flush = () => {
+      if (clean(buf)) parts.push(clean(buf));
+      buf = '';
+    };
+    const walkText = (n: Node) => {
+      for (const c of Array.from(n.childNodes)) {
+        if (c.nodeName === 'BR' || c.nodeName === 'P') {
+          flush();
+          if (c.nodeName === 'P') walkText(c), flush();
+        } else if (c.nodeType === Node.TEXT_NODE) buf += c.textContent ?? '';
+        else walkText(c);
+      }
+    };
+    walkText(bq);
+    flush();
+    for (const part of parts) {
+      const m = /^([^:]{1,60}):\s*(.+)$/.exec(part);
+      if (!m) continue;
+      for (const name of m[1].split(/,|\band\b|&/)) if (clean(name)) reasons.set(nkey(name), clean(m[2]));
+    }
+  };
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      const tag = child.tagName;
+      if (tag === 'H4' || tag === 'H3' || tag === 'H5') {
+        category = clean(child.textContent);
+        reasons = new Map();
+      } else if (tag === 'BLOCKQUOTE') {
+        readReasons(child);
+      } else if (tag === 'UL' || tag === 'OL') {
+        for (const li of Array.from(child.children)) {
+          if (li.tagName !== 'LI') continue;
+          const sub = Array.from(li.children).find((c) => c.tagName === 'UL' || c.tagName === 'OL');
+          if (!sub) continue;
+          const name = clean(
+            Array.from(li.childNodes)
+              .filter((n) => n !== sub)
+              .map((n) => n.textContent ?? '')
+              .join(' '),
+          );
+          if (!name || name.length > 60) continue;
+          const lines = Array.from(sub.children)
+            .filter((c) => c.tagName === 'LI')
+            .map((c) => parseLine(c));
+          const buffs = lines.filter((l) => l.verdict === 'buff').length;
+          const nerfs = lines.filter((l) => l.verdict === 'nerf').length;
+          const kind: EntryKind = /^units?\b/i.test(category) ? 'champion' : /item|artifact|emblem|radiant/i.test(category) ? 'item' : 'other';
+          out.push({
+            id: `${sectionId}-${slugify(category)}-${slugify(name) || out.length}`,
+            name,
+            kind,
+            icon: undefined,
+            context: reasons.get(nkey(name)),
+            summary: undefined,
+            groups: [{ title: category, lines, notes: [] }],
+            tag: tagFor(buffs, nerfs, /^new\b/i.test(category)),
+            buffs,
+            nerfs,
+          });
+        }
+      } else if (tag === 'DIV' || tag === 'SECTION') {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
 function parseRich(root: Element): RichNode[] {
   const out: RichNode[] = [];
   const walk = (el: Element) => {
@@ -435,6 +517,7 @@ export function parsePatchNotes(html: string, patch: string, url: string, game: 
   const designers: string[] = [];
   const sections: PatchSection[] = [];
   let section: PatchSection | null = null;
+  let tftEntries: PatchEntry[] = [];
 
   for (const child of Array.from(container.children)) {
     if (child.tagName === 'HEADER' || child.classList.contains('header-primary')) {
@@ -455,6 +538,8 @@ export function parsePatchNotes(html: string, patch: string, url: string, game: 
     const changeBlocks = Array.from(child.querySelectorAll('.patch-change-block'));
     if (changeBlocks.length) {
       changeBlocks.forEach((b, i) => section!.blocks.push({ kind: 'entry', entry: parseEntry(b, section!.id, i) }));
+    } else if (game === 'tft' && (tftEntries = parseTftEntries(child, section.id)).length) {
+      tftEntries.forEach((entry) => section!.blocks.push({ kind: 'entry', entry }));
     } else {
       const nodes = parseRich(child);
       if (nodes.length) section.blocks.push({ kind: 'rich', id: `${section.id}-${section.blocks.length}`, nodes });

@@ -9,11 +9,13 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-/// (site, listing page, slug prefix) per game. Articles live under <site>/en-us/news/game-updates/<slug>/.
-fn source(game: &str) -> (&'static str, &'static str, &'static str) {
+/// (site, listing page, slug prefix, slug suffix) per game. Articles live under
+/// <site>/en-us/news/game-updates/<slug>/. LoL slugs end in "-notes", TFT ones don't
+/// ("teamfight-tactics-patch-18-7").
+fn source(game: &str) -> (&'static str, &'static str, &'static str, &'static str) {
     match game {
-        "tft" => ("https://teamfighttactics.leagueoflegends.com", "/en-us/news/game-updates/", "teamfight-tactics-patch-"),
-        _ => ("https://www.leagueoflegends.com", "/en-us/news/tags/patch-notes/", "league-of-legends-patch-"),
+        "tft" => ("https://teamfighttactics.leagueoflegends.com", "/en-us/news/game-updates/", "teamfight-tactics-patch-", ""),
+        _ => ("https://www.leagueoflegends.com", "/en-us/news/tags/patch-notes/", "league-of-legends-patch-", "notes"),
     }
 }
 const ARTICLE_DIR: &str = "/en-us/news/game-updates/";
@@ -28,8 +30,8 @@ pub struct PatchNotesPage {
     html: String,
 }
 
-/// Every "<prefix><major>-<minor>-notes" slug on the listing page, newest first.
-fn find_slugs(html: &str, prefix: &str) -> Vec<(u32, u32, String)> {
+/// Every "<prefix><major>-<minor>[-<suffix>]" slug on the listing page, newest first.
+fn find_slugs(html: &str, prefix: &str, suffix: &str) -> Vec<(u32, u32, String)> {
     let mut found: Vec<(u32, u32, String)> = Vec::new();
     let mut from = 0;
     while let Some(pos) = html[from..].find(prefix) {
@@ -37,14 +39,25 @@ fn find_slugs(html: &str, prefix: &str) -> Vec<(u32, u32, String)> {
         from = start;
         let rest = &html[start..];
         let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '-')).unwrap_or(rest.len());
-        if !rest[end..].starts_with("notes") {
+        let tail = &rest[end..];
+        let ok = if suffix.is_empty() {
+            // The slug must end here: "18-7" then a quote, slash, '?' or '#', not "18-7-recap".
+            !rest[..end].ends_with('-') && tail.starts_with(|c: char| matches!(c, '"' | '\'' | '/' | '?' | '#' | '<' | ' '))
+        } else {
+            tail.starts_with(suffix)
+        };
+        if !ok {
             continue;
         }
         let nums: Vec<u32> = rest[..end].split('-').filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
         if nums.len() != 2 {
             continue;
         }
-        let slug = format!("{prefix}{}-{}-notes", nums[0], nums[1]);
+        let slug = if suffix.is_empty() {
+            format!("{prefix}{}-{}", nums[0], nums[1])
+        } else {
+            format!("{prefix}{}-{}-{suffix}", nums[0], nums[1])
+        };
         if !found.iter().any(|f| f.2 == slug) {
             found.push((nums[0], nums[1], slug));
         }
@@ -65,7 +78,7 @@ async fn get_text(http: &reqwest::Client, url: &str) -> Result<String, String> {
 /// Download the newest patch notes of `game` ("lol" | "tft").
 #[tauri::command]
 pub async fn patch_notes(game: Option<String>) -> Result<PatchNotesPage, String> {
-    let (base, listing_path, prefix) = source(game.as_deref().unwrap_or("lol"));
+    let (base, listing_path, prefix, suffix) = source(game.as_deref().unwrap_or("lol"));
     let http = reqwest::Client::builder()
         .timeout(TIMEOUT)
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) RiftSense/0.1")
@@ -73,7 +86,7 @@ pub async fn patch_notes(game: Option<String>) -> Result<PatchNotesPage, String>
         .map_err(|e| format!("network: {e}"))?;
 
     let listing = get_text(&http, &format!("{base}{listing_path}")).await?;
-    let (major, minor, slug) = find_slugs(&listing, prefix).into_iter().next().ok_or_else(|| "not_found".to_string())?;
+    let (major, minor, slug) = find_slugs(&listing, prefix, suffix).into_iter().next().ok_or_else(|| "not_found".to_string())?;
     let patch = format!("{major}.{minor}");
 
     let url = format!("{base}{ARTICLE_DIR}{slug}/");
@@ -90,11 +103,14 @@ mod tests {
         let html = r#"<a href="/en-us/news/game-updates/league-of-legends-patch-26-9-notes">
             <a href="/en-us/news/game-updates/league-of-legends-patch-26-23-notes/">
             <a href="/en-us/news/game-updates/league-of-legends-patch-26-22-notes">
-            <a href="/en-us/news/game-updates/teamfight-tactics-patch-16-1-notes">"#;
-        let s = find_slugs(html, "league-of-legends-patch-");
+            <a href="/en-us/news/game-updates/teamfight-tactics-patch-18-6">
+            <a href="/en-us/news/game-updates/teamfight-tactics-patch-18-7/">
+            <a href="/en-us/news/game-updates/teamfight-tactics-patch-18-8-recap">"#;
+        let s = find_slugs(html, "league-of-legends-patch-", "notes");
         assert_eq!(s[0].2, "league-of-legends-patch-26-23-notes");
         assert_eq!(s.len(), 3);
-        let t = find_slugs(html, "teamfight-tactics-patch-");
-        assert_eq!(t[0].2, "teamfight-tactics-patch-16-1-notes");
+        let t = find_slugs(html, "teamfight-tactics-patch-", "");
+        assert_eq!(t[0].2, "teamfight-tactics-patch-18-7");
+        assert_eq!(t.len(), 2);
     }
 }
