@@ -99,6 +99,17 @@ class RiotClient:
     async def timeline(self, platform: str, match_id: str) -> dict:
         return await self._get(regional_for(platform), f"/lol/match/v5/matches/{match_id}/timeline")
 
+    async def apex_league(self, platform: str, tier: str, queue: str = "RANKED_SOLO_5x5") -> dict:
+        """tier: challenger | grandmaster | master. Entries carry `puuid`."""
+        return await self._get(platform, f"/lol/league/v4/{tier}leagues/by-queue/{queue}")
+
+    async def match_ids(self, platform: str, puuid: str, *, queue: int = 420, count: int = 20,
+                        start_time: int | None = None) -> list[str]:
+        params: dict = {"queue": queue, "type": "ranked", "start": 0, "count": count}
+        if start_time is not None:
+            params["startTime"] = start_time
+        return await self._get(regional_for(platform), f"/lol/match/v5/matches/by-puuid/{quote(puuid)}/ids", params)
+
 
 @dataclass
 class StaticData:
