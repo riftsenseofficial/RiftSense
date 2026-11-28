@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, Timer, TrendingUp, Wand2 } from 'lucide-react';
+import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, Hammer, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, Timer, TrendingUp, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
@@ -33,6 +33,7 @@ const ICONS: Record<ModuleId, ReactNode> = {
   'gold-diff': <Scale size={18} />,
   'heal-tracker': <HeartPulse size={18} />,
   'aram-relics': <Cross size={18} />,
+  'dynamic-build': <Hammer size={18} />,
 };
 
 /** ARAM Health Relic timers (Riot retimes them now and then). */
@@ -49,6 +50,36 @@ function RelicSettings() {
         Respawn (s)
         <input type="number" min={5} max={600} value={r.respawn} onChange={(e) => overlayActions.setRelics({ respawn: Number(e.target.value) })} className={num} />
       </label>
+    </div>
+  );
+}
+
+/** Live Dynamic Build: open hotkey + item set sync in the client. */
+function DynamicBuildSettings({ error }: { error?: string }) {
+  const s = useOverlaySettings();
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+      <div className="flex items-center justify-between gap-2" title="In game: shows the Live Dynamic Build panel (press again to hide it).">
+        <span>Open / close in game</span>
+        <HotkeyButton value={s.actionHotkeys['build:toggle'] ?? ''} onChange={(a) => overlayActions.setActionHotkey('build:toggle', a)} />
+      </div>
+      {error && <p className="text-[11px] text-status-danger-text">{error}</p>}
+      <label className="flex items-center justify-between gap-2">
+        <span>Update the RiftSense item set in the client</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.autoItemSet}
+          onClick={() => overlayActions.setAutoItemSet(!s.autoItemSet)}
+          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', s.autoItemSet ? 'bg-[#10B981] text-white' : 'bg-[#1E293B] text-ink-muted')}
+        >
+          {s.autoItemSet ? 'ON' : 'OFF'}
+        </button>
+      </label>
+      <p className="text-[11px] leading-snug">
+        Only your own runes are read: the game does not share the enemies’ runes. The item set is written to the League client; the in-game shop
+        may only pick up the new version after the game reloads it (reconnect or next game).
+      </p>
     </div>
   );
 }
@@ -260,6 +291,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               {(m.id === 'jungle-pathing' || m.id === 'jungle-timers') && <JungleSettings hotkeyErrors={hotkeyErrors} />}
               {m.id === 'skill-order' && <SkillHudSettings />}
               {m.id === 'aram-relics' && <RelicSettings />}
+              {m.id === 'dynamic-build' && <DynamicBuildSettings error={hotkeyErrors['build:toggle']} />}
               {m.id === 'tactical-loading' && <ScoutingPeekSettings error={hotkeyErrors['scouting:peek']} />}
             </OverlayModuleTile>
           ))}

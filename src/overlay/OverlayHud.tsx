@@ -13,6 +13,7 @@ import CoachCards from './widgets/CoachCards';
 import GoldCsStrip from './widgets/GoldCsStrip';
 import JunglePathing from './widgets/JunglePathing';
 import JungleTimers from './widgets/JungleTimers';
+import DynamicBuildWidget from './widgets/DynamicBuild';
 import { AramRelics, GoldItemComparison, HealingTracker, InhibitorTimers, RealTimeStats, SpellTracker } from './widgets/InGameModules';
 import PopupStack from './widgets/PopupStack';
 import PreGameScoutingWidget from './widgets/PreGameScouting';
@@ -57,6 +58,8 @@ const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'gold-diff': (c) => (c.game ? <GoldItemComparison game={c.game} preview={c.preview} /> : null),
   'heal-tracker': (c) => (c.game ? <HealingTracker game={c.game} preview={c.preview} /> : null),
   'aram-relics': (c) => (c.game ? <AramRelics game={c.game} preview={c.preview} /> : null),
+  // v1.0.5: Live Dynamic Build (Alt+B / pop-up when the gold is there).
+  'dynamic-build': (c) => (c.game ? <DynamicBuildWidget game={c.game} preview={c.preview} /> : null),
 };
 
 /** Modules drawn at a fixed spot of the screen (not in an anchor corner): minimap and HUD ones. */

@@ -53,6 +53,16 @@ export interface ActivePlayer {
   /** championStats (RiftSense Coach). Optional: older builds / mocks don't send them. */
   currentHealth?: number;
   maxHealth?: number;
+  /** Your rune page in this match (activePlayer.fullRunes). Enemies' runes are not in the API. */
+  runes?: ActiveRunes;
+}
+
+export interface ActiveRunes {
+  keystoneId: number;
+  keystone: string;
+  primaryTreeId: number;
+  secondaryTreeId: number;
+  runeIds: number[];
 }
 
 /** Raw Live Client event, e.g. { name: 'DragonKill', time: 612.3 } (RiftSense Coach). */

@@ -10,6 +10,22 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // ------------------------------------------------------------ v1.0.5: Live Dynamic Build
+  ['Live Dynamic Build', 'Live Dinamički Build'],
+  ['What to buy next, re-ranked live from your runes and what the 5 enemies build (armor, magic resist, healing, shields, crit, fed carries), each with the reason from this game and 2 alternatives. Alt+B to open, and a short pop-up when you have the gold. Keeps a RiftSense item set in the client up to date.', 'Šta da kupiš sledeće, preračunato uživo prema tvojim runama i onome što gradi 5 protivnika (armor, magic resist, healing, shield-ovi, crit, nahranjeni carry-ji), uz razlog iz ove partije i 2 alternative. Alt+B za otvaranje i kratak pop-up kad imaš zlato. Drži RiftSense item set u klijentu ažurnim.'],
+  ['Dynamic Build', 'Dinamički build'],
+  ['Gold ready: buy now', 'Zlato je tu: kupi sada'],
+  ['Ready to buy', 'Spremno za kupovinu'],
+  ['Next core item of your build (meta, Live Draft).', 'Sledeći core item tvog builda (meta, Live Draft).'],
+  ['Burst', 'Burst'],
+  ['Sustained fight', 'Duga borba'],
+  ['Poke', 'Poke'],
+  ['Tank / engage', 'Tank / engage'],
+  ['Open / close Dynamic Build', 'Otvori / zatvori Dinamički build'],
+  ['In game: shows the Live Dynamic Build panel (press again to hide it).', 'U igri: prikaže panel Live Dinamički Build (ponovni pritisak ga sakrije).'],
+  ['Open / close in game', 'Otvori / zatvori u igri'],
+  ['Update the RiftSense item set in the client', 'Ažuriraj RiftSense item set u klijentu'],
+  ['Only your own runes are read: the game does not share the enemies’ runes. The item set is written to the League client; the in-game shop may only pick up the new version after the game reloads it (reconnect or next game).', 'Čitaju se samo tvoje rune: igra ne dijeli rune protivnika. Item set se upisuje u League klijent; prodavnica u igri može da pokupi novu verziju tek kad je igra ponovo učita (reconnect ili sledeći meč).'],
   // ------------------------------------------------------------ v1.0.4: overlay modules, scouting, skill HUD
   ['Real names, rank, winrate, champion KDA, Premade Duo / Trio badges and the AD / AP split of both teams. Only on the loading screen: it hides the moment the match starts (hotkey for a quick look).', 'Prava imena, rank, winrate, KDA na šampionu, Premade Duo / Trio bedževi i odnos AD / AP štete oba tima. Samo na loading screen-u: sakrije se čim meč krene (prečica za brzi pregled).'],
   ['Skill Recommendations', 'Preporuke skillova'],
@@ -1047,6 +1063,20 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  */
 export const PATTERNS: [en: string, sr: string][] = [
   ['Live stats · {} average', 'Statistika uživo · prosjek $1'],
+  ['{} heal a lot (champions / items): Grievous Wounds cuts it by 40%.', '$1 imaju jak heal (šampioni / itemi): Grievous Wounds ga smanjuje za 40%.'],
+  ['{} is fed ({}/{}/{}) and deals magic damage: magic resist keeps you alive.', '$1 je nahranjen ($2/$3/$4) i nanosi magijsku štetu: magic resist te drži u životu.'],
+  ['{} is fed ({}/{}/{}) and deals physical damage: armor keeps you alive.', '$1 je nahranjen ($2/$3/$4) i nanosi fizičku štetu: armor te drži u životu.'],
+  ['{} stack armor ({} armor items / tanks): armor penetration.', '$1 slažu armor ($2 armor itema / tenkova): armor penetracija.'],
+  ['{} stack magic resist ({} MR items / tanks): magic penetration.', '$1 slažu magic resist ($2 MR itema / tenkova): magijska penetracija.'],
+  ['{} shield a lot: this item cuts shields.', '$1 imaju jake shield-ove: ovaj item ih slabi.'],
+  ['{} build crit ({} crit items): Randuin\'s Omen lowers critical damage.', '$1 grade crit ($2 crit itema): Randuin\'s Omen smanjuje kritičnu štetu.'],
+  ['Fits your {} (burst) runes.', 'Usklađeno sa tvojim $1 runama (burst).'],
+  ['Fits your {} (sustained fight) runes.', 'Usklađeno sa tvojim $1 runama (duga borba).'],
+  ['Fits your {} (poke) runes.', 'Usklađeno sa tvojim $1 runama (poke).'],
+  ['Fits your {} (tank / engage) runes.', 'Usklađeno sa tvojim $1 runama (tank / engage).'],
+  ['{}g missing', 'fali $1g'],
+  ['Alternatives: {}', 'Alternative: $1'],
+  ['{} to close · enemy runes are not shared by the game, only yours are used', '$1 za zatvaranje · igra ne dijeli rune protivnika, koriste se samo tvoje'],
   ['{} hovered for your ban (it locks on your ban turn)', '$1 označen za tvoj ban (zaključa se kad dođe tvoj red za ban)'],
   ['Locked in {}', 'Zaključan $1'],
   ['{} selected in the client (lock it in when it’s your turn)', '$1 izabran u klijentu (zaključaj ga kad dođe tvoj red)'],

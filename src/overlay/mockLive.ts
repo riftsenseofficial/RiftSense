@@ -27,6 +27,7 @@ export function mockGame(elapsedSec: number): LiveGame {
         { key: 'Q', name: '', level: 5 }, { key: 'W', name: '', level: 1 }, { key: 'E', name: '', level: 3 }, { key: 'R', name: '', level: 1 },
       ],
       kills: 2, deaths: 1, assists: 4, cs: 98,
+      runes: { keystoneId: 8112, keystone: 'Electrocute', primaryTreeId: 8100, secondaryTreeId: 8400, runeIds: [8112, 8139, 8138, 8106, 8444, 8451] },
     },
     players: [
       P('Galio', 'ORDER', { isActive: true, kills: 2, deaths: 1, assists: 4, spells: ['Flash', 'Teleport'], items: [item(1026), item(3340, 6), item(6653)] }),
