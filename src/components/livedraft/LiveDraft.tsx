@@ -12,6 +12,7 @@ import { computeTeamBalance, profileOf } from '../../engine/draftEngine';
 import { ROLES, type DraftAnalysis, type Role } from '../../engine/types';
 import { useAutoImport } from '../../hooks/useAutoImport';
 import { useBan } from '../../hooks/useBan';
+import { usePick } from '../../hooks/usePick';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useAdaptiveBuild, useDraftAnalysis } from '../../hooks/useDraftAnalysis';
 import { useLcuImport } from '../../hooks/useLcuImport';
@@ -76,6 +77,7 @@ export default function LiveDraft() {
   const [presetId, setPresetId] = useState('adaptive');
 
   const live = lcu.status === 'connected' && lcu.gameflow === 'ChampSelect' && lcu.champSelect !== null;
+  const inGame = lcu.status === 'connected' && ['GameStart', 'InProgress', 'Reconnect'].includes(lcu.gameflow);
   const session = live ? lcu.champSelect : null;
   const me = session?.myTeam.find((p) => p.isLocal);
   const lane = me?.assignedPosition;
@@ -106,8 +108,8 @@ export default function LiveDraft() {
   // Real high-elo spells / runes / items for this champion + role (null without the backend).
   const stats = useBuildStats(previewId || null, role);
   const presets = useMemo(
-    () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots, stats) : []),
-    [previewId, role, adaptive, dd, shardSlots, stats],
+    () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild) : []),
+    [previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild],
   );
   const activePreset = presets.find((p) => p.id === presetId) ?? presets[0] ?? null;
   const presetBuild = activePreset?.build ?? adaptive;
@@ -155,6 +157,13 @@ export default function LiveDraft() {
   }, [lockedId]);
 
   const { ban, busy: banBusy } = useBan(live);
+  const { pick, busy: pickBusy } = usePick(live);
+  // Suggested pick clicked: pick it in the League client first, then show its build and runes.
+  const onPick = async (id: number) => {
+    setPickedId(id);
+    if (live && !lockedId) await pick(id, dd.championName(id));
+    setView('builds');
+  };
   // Only during your own ban action (the client refuses bans at any other moment).
   const canBan = live && lcu.champSelect?.myBanTurn !== false;
   const bannedIds = useMemo(() => new Set(session ? [...session.bans.myTeam, ...session.bans.theirTeam].filter((id) => id > 0) : []), [session]);
@@ -245,9 +254,11 @@ export default function LiveDraft() {
       ) : !session || !analysis || !balance ? (
         <div className={cx('flex flex-col items-center gap-3 rounded-xl px-6 py-12 text-center', DT.card, DT.border)}>
           <Loader2 size={22} className="animate-spin text-[#10B981]" />
-          <p className="font-display text-[16px] font-semibold text-ink">Waiting for a real match</p>
+          <p className="font-display text-[16px] font-semibold text-ink">{inGame ? 'Game is loading' : 'Waiting for a real match'}</p>
           <p className="max-w-[520px] text-[13px] text-ink-muted">
-            {lcu.status !== 'connected'
+            {inGame
+              ? 'Pre-Game Scouting of all 10 players is above (and on the in-game overlay). Suggestions and Builds come back in your next champion select.'
+              : lcu.status !== 'connected'
               ? 'Start the League of Legends client. As soon as you enter champion select, Suggestions and Builds turn on by themselves.'
               : 'Queue up. As soon as you enter champion select, Suggestions and Builds read both teams’ real picks and bans live.'}
           </p>
@@ -260,7 +271,8 @@ export default function LiveDraft() {
           balance={balance}
           selectedId={selected?.championId ?? null}
           lockedId={lockedId}
-          onPickPreview={(id) => { setPickedId(id); setView('builds'); }}
+          onPickPreview={(id) => void onPick(id)}
+          pickBusy={pickBusy}
           bannedIds={bannedIds}
           favorites={prefs.favorites}
           onToggleFavorite={toggleFavorite}
@@ -284,6 +296,7 @@ export default function LiveDraft() {
           hasPopular={popular !== null}
           shardSlots={shardSlots}
           enemyIds={enemies}
+          stats={stats}
           sync={syncParts}
           onSync={setSync}
           onImport={() => void importBuild(build, syncParts)}

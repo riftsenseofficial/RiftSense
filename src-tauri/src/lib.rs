@@ -7,6 +7,7 @@ mod crash;
 mod gamecfg;
 mod lcu;
 mod live;
+mod meta;
 mod mic;
 mod overlay;
 mod patch;
@@ -68,6 +69,9 @@ pub fn run() {
             lcu::importer::import_build,
             lcu::importer::lcu_shard_options,
             lcu::importer::lcu_ban_champion,
+            lcu::importer::lcu_pick_champion,
+            lcu::importer::lcu_read,
+            meta::meta_fetch,
             lcu::history::get_recent_matches,
             lcu::history::get_match_detail,
             lcu::history::get_match_timeline,

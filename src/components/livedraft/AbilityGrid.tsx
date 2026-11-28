@@ -1,4 +1,5 @@
-import { skillPlan } from '../../engine/championGuide';
+import { realSkillPlan, skillPlan } from '../../engine/championGuide';
+import type { RealSkills } from '../../services/opgg';
 import { useChampionAbilities } from '../../hooks/useChampionAbilities';
 import { useDDragon } from '../../hooks/useDDragon';
 import DdIcon from '../DdIcon';
@@ -14,11 +15,12 @@ const CELL: Record<string, string> = {
 };
 
 /** Ability max priority (Q > W > E with spell icons) + full-width 1-18 level grid. */
-export default function AbilityGrid({ championId }: { championId: number }) {
+export default function AbilityGrid({ championId, real }: { championId: number; real?: RealSkills | null }) {
   const dd = useDDragon();
   const champ = dd.champion(championId);
   const abilities = useChampionAbilities(champ?.id);
-  const plan = champ ? skillPlan(dd, championId) : null;
+  const realPlan = realSkillPlan(real);
+  const plan = realPlan ?? (champ ? skillPlan(dd, championId) : null);
   if (!plan) return null;
 
   return (
@@ -27,7 +29,7 @@ export default function AbilityGrid({ championId }: { championId: number }) {
         <div className="flex items-center gap-2.5">
           <h3 className="font-display text-[15px] font-semibold">Ability Max Order</h3>
           <span className="rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">
-            {plan.curated ? 'Max priority' : 'Typical for archetype'}
+            {realPlan && real ? <span className="num">{`${Math.round(real.pickRate * 100)}% of games · ${(real.winRate * 100).toFixed(1)}% WR`}</span> : plan.curated ? 'Max priority' : 'Typical for archetype'}
           </span>
         </div>
 

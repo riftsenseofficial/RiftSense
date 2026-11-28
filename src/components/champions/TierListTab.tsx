@@ -83,7 +83,7 @@ export default function TierListTab() {
     tl.status === 'loading' || tl.status === 'idle'
       ? null
       : tl.status === 'offline'
-        ? 'The RiftSense server can’t be reached right now, so there is no tier list. It appears as soon as the server is back.'
+        ? 'The statistics source can’t be reached right now (no internet?), so there is no tier list yet. Press refresh to try again.'
         : unavailable
           ? 'Riot doesn’t publish a queue for this mode yet, so there are no games to rank. It turns on by itself once the queue exists.'
           : data && data.games === 0
@@ -123,11 +123,11 @@ export default function TierListTab() {
           {(tl.status === 'loading' || tl.status === 'idle') && <Loader2 size={11} className="animate-spin" />}
           {data && data.games > 0 ? (
             <>
-              Riot Match-V5 · Challenger + Grandmaster · <span className="num">{data.games.toLocaleString('en-US')}</span> games
+              {data.source || 'Riot Match-V5 · Challenger + Grandmaster'} · <span className="num">{data.games.toLocaleString('en-US')}</span> games
               {data.display_patch ? <> · Patch <span className="num">{data.display_patch}</span></> : null}
             </>
           ) : (
-            'Riot Match-V5'
+            data?.source || 'Statistics'
           )}
         </span>
         <button
@@ -166,8 +166,7 @@ export default function TierListTab() {
           <ul>
             {rows.map((r, i) => {
               const c = dd.championBySlug(r.slug)!;
-              const counters = weakAgainst(r.slug)
-                .map((s) => dd.championBySlug(s))
+              const counters = (r.counters?.length ? r.counters.map((id) => dd.champion(id)) : weakAgainst(r.slug).map((s) => dd.championBySlug(s)))
                 .filter((x): x is NonNullable<typeof x> => Boolean(x))
                 .slice(0, 3);
               const openRole: Role = r.role === 'ALL' ? 'MIDDLE' : r.role;
@@ -201,7 +200,9 @@ export default function TierListTab() {
         </div>
       )}
       <p className="text-[11px] text-ink-muted">
-        Tiers rank champions by the lower bound of their real win rate (so a few lucky games don’t top the list): S+ top 5 %, S 15 %, A 35 %, B 60 %, C 85 %, D the rest. Counter icons come from hand-curated matchups.
+        {data?.source?.startsWith('OP.GG')
+          ? 'Tiers follow the source’s own ranking of real games this patch (win rate, pick rate and ban rate): S+ is its top tier (in Ranked and ARAM the 3 best champions of tier 1), then S, A, B, C, D. Counter icons are the champions this one loses to most in that role.'
+          : 'Tiers rank champions by the lower bound of their real win rate (so a few lucky games don’t top the list): S+ top 5 %, S 15 %, A 35 %, B 60 %, C 85 %, D the rest. Counter icons come from hand-curated matchups.'}
       </p>
     </div>
   );

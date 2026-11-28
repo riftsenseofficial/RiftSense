@@ -51,7 +51,7 @@ export default function ProfileTab() {
   const selectedTp = tpId ?? analysis?.turningPoints[0]?.id ?? null;
 
   return (
-    <div className="grid grid-cols-[26fr_74fr] items-start gap-5">
+    <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[26fr_74fr]">
       <ProfileSidebar summoner={lcu.summoner} rank={lcu.ranked?.soloDuo ?? null} stats={stats} demo={false} />
 
       <div className="flex min-w-0 flex-col gap-4">

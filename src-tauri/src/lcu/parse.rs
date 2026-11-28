@@ -271,6 +271,99 @@ pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
     }
 }
 
+/// What a click on a suggested pick should do in the client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PickAction {
+    pub id: i64,
+    /// True while it is YOUR pick turn: the pick can be locked in right away.
+    pub in_progress: bool,
+}
+
+/// Your own, not yet completed pick action. Hovering (PATCH championId) is allowed on it at any
+/// time of the draft (planning phase = pick intent, other players' turns = hover); locking in only
+/// while it is in progress. Fails with a readable message when the champion is banned, already
+/// picked by someone else, or you've already locked in.
+pub fn find_pick_action(v: &Value, champion_id: i32) -> Result<PickAction, String> {
+    let local = v
+        .get("localPlayerCellId")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| "Could not tell which slot is yours".to_string())?;
+
+    let mut mine: Option<PickAction> = None;
+    let mut locked_by_me = false;
+    let mut banned = false;
+    let mut taken = false;
+    if let Some(rounds) = v.get("actions").and_then(Value::as_array) {
+        for a in rounds.iter().filter_map(Value::as_array).flatten() {
+            let kind = a.get("type").and_then(Value::as_str).unwrap_or("");
+            let is_me = a.get("actorCellId").and_then(Value::as_i64) == Some(local);
+            let done = bool_of(a, "completed");
+            let champ = i32_of(a, "championId");
+            if kind == "ban" && done && champ == champion_id {
+                banned = true;
+            }
+            if kind != "pick" {
+                continue;
+            }
+            if done && champ == champion_id && !is_me {
+                taken = true;
+            }
+            if is_me && done {
+                locked_by_me = true;
+            }
+            if is_me && !done && mine.is_none() {
+                if let Some(id) = a.get("id").and_then(Value::as_i64) {
+                    mine = Some(PickAction { id, in_progress: bool_of(a, "isInProgress") });
+                }
+            }
+        }
+    }
+    for key in ["myTeamBans", "theirTeamBans"] {
+        if let Some(list) = v.get("bans").and_then(|b| b.get(key)).and_then(Value::as_array) {
+            if list.iter().filter_map(Value::as_i64).any(|x| x == champion_id as i64) {
+                banned = true;
+            }
+        }
+    }
+    if banned {
+        return Err("That champion is banned".into());
+    }
+    if taken {
+        return Err("That champion is already picked".into());
+    }
+    match mine {
+        Some(a) => Ok(a),
+        None if locked_by_me => Err("You've already locked in your champion".into()),
+        None => Err("No pick slot found for you in this champion select".into()),
+    }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use super::*;
+    use serde_json::json;
+    fn sess(actions: serde_json::Value) -> serde_json::Value {
+        json!({"localPlayerCellId":2,"timer":{"phase":"BAN_PICK"},
+          "bans":{"myTeamBans":[],"theirTeamBans":[]},"actions":actions})
+    }
+    #[test] fn hover_before_turn_and_lock_on_turn() {
+        let s = sess(json!([[{"id":1,"actorCellId":2,"type":"ban","championId":0,"completed":true,"isInProgress":false}],
+                             [{"id":9,"actorCellId":0,"type":"pick","championId":32,"completed":true,"isInProgress":false},
+                              {"id":11,"actorCellId":2,"type":"pick","championId":0,"completed":false,"isInProgress":false}]]));
+        assert_eq!(find_pick_action(&s, 266), Ok(PickAction { id: 11, in_progress: false }));
+        assert!(find_pick_action(&s, 32).unwrap_err().contains("already picked"));
+        let s = sess(json!([[{"id":11,"actorCellId":2,"type":"pick","championId":0,"completed":false,"isInProgress":true}]]));
+        assert_eq!(find_pick_action(&s, 266), Ok(PickAction { id: 11, in_progress: true }));
+    }
+    #[test] fn refuses_banned_and_done() {
+        let s = sess(json!([[{"id":3,"actorCellId":5,"type":"ban","championId":266,"completed":true,"isInProgress":false},
+                             {"id":11,"actorCellId":2,"type":"pick","championId":0,"completed":false,"isInProgress":true}]]));
+        assert!(find_pick_action(&s, 266).unwrap_err().contains("banned"));
+        let s = sess(json!([[{"id":11,"actorCellId":2,"type":"pick","championId":64,"completed":true,"isInProgress":false}]]));
+        assert!(find_pick_action(&s, 266).unwrap_err().contains("already locked in"));
+    }
+}
+
 #[cfg(test)]
 mod ban_tests {
     use super::*;

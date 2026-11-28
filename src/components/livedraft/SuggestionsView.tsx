@@ -24,6 +24,8 @@ interface Props {
   selectedId: number | null;
   lockedId: number;
   onPickPreview: (championId: number) => void;
+  /** Champion being picked in the client right now (the click waits for the client). */
+  pickBusy?: number | null;
   bannedIds: Set<number>;
   favorites: number[];
   onToggleFavorite: (championId: number) => void;
@@ -69,7 +71,7 @@ export default function SuggestionsView(p: Props) {
   const bans = p.analysis.bans;
 
   return (
-    <div className="grid grid-cols-[28fr_72fr] items-start gap-5">
+    <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[28fr_72fr]">
       {/* Left 28% */}
       <div className="sticky top-0 flex max-h-[calc(100vh-230px)] min-h-[420px] flex-col gap-3">
         <label className={cx('flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 focus-within:border-[#10B981]', DT.card, DT.border)}>
@@ -198,7 +200,7 @@ export default function SuggestionsView(p: Props) {
           <div className="mb-1 flex items-center gap-2.5">
             <h2 className="font-display text-[22px] font-bold">Recommended Picks</h2>
           </div>
-          <p className="mb-4 text-[13px] text-ink-muted">Picks that answer both teams’ real picks and bans so far. Click one to preview it and open its full build.</p>
+          <p className="mb-4 text-[13px] text-ink-muted">Picks that answer both teams’ real picks and bans so far. Click one to pick it in the League client and open its full build and runes.</p>
           {p.recommendations.length === 0 ? (
             <p className={cx('rounded-xl p-4 text-sm text-ink-muted', DT.card, DT.border)}>No recommendations for this role yet.</p>
           ) : (
@@ -210,7 +212,8 @@ export default function SuggestionsView(p: Props) {
                     <button
                       type="button"
                       aria-pressed={active}
-                      disabled={p.lockedId > 0 && r.championId !== p.lockedId}
+                      disabled={(p.lockedId > 0 && r.championId !== p.lockedId) || (p.pickBusy != null && p.pickBusy !== r.championId)}
+                      aria-busy={p.pickBusy === r.championId}
                       onClick={() => p.onPickPreview(r.championId)}
                       className={cx(
                         'flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981] disabled:opacity-50',
