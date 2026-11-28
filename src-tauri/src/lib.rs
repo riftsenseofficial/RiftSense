@@ -7,6 +7,7 @@ mod lcu;
 mod live;
 mod mic;
 mod overlay;
+mod patch;
 mod perf;
 mod riot;
 
@@ -68,6 +69,7 @@ pub fn run() {
             overlay::overlay_set_click_through,
             overlay::overlay_set_preview,
             overlay::overlay_state,
+            patch::patch_notes,
             riot::riot_player_lookup,
             riot::riot_match_timeline
         ])

@@ -74,7 +74,10 @@ export interface PatchSection {
   blocks: PatchBlock[];
 }
 
+export type PatchGame = 'lol' | 'tft';
+
 export interface PatchNotes {
+  game: PatchGame;
   /** "26.23" */
   patch: string;
   title: string;
@@ -120,8 +123,8 @@ export function unwrapImage(src: string | null | undefined): string | undefined 
 
 function kindOf(icon?: string): EntryKind {
   if (!icon) return 'other';
-  if (icon.includes('/img/champion/')) return 'champion';
-  if (icon.includes('/img/item/')) return 'item';
+  if (/\/img\/(tft-)?champion\//.test(icon)) return 'champion';
+  if (/\/img\/(tft-)?item\//.test(icon)) return 'item';
   return 'other';
 }
 
@@ -418,9 +421,9 @@ function parseRich(root: Element): RichNode[] {
   return out;
 }
 
-export function parsePatchNotes(html: string, patch: string, url: string): PatchNotes {
+export function parsePatchNotes(html: string, patch: string, url: string, game: PatchGame = 'lol'): PatchNotes {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const container = doc.getElementById('patch-notes-container');
+  const container = doc.getElementById('patch-notes-container') ?? doc.querySelector('[class*="patch-notes"], article');
   if (!container) throw new Error('parse: patch notes layout not recognised');
 
   const title = clean(doc.querySelector('h1')?.textContent) || `Patch ${patch} Notes`;
@@ -470,85 +473,88 @@ export function parsePatchNotes(html: string, patch: string, url: string): Patch
       }
 
   const entries = sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === 'entry' ? [b.entry] : [])));
-  return { patch, title, url, published, intro, designers, banner, sections, entries, fetchedAt: Date.now() };
+  return { game, patch, title, url, published, intro, designers, banner, sections, entries, fetchedAt: Date.now() };
 }
 
 // --------------------------------------------------------------------------------- store + hook
 
-const CACHE_KEY = 'riftsense:patch-notes:v1';
+const CACHE_KEY = (game: PatchGame) => `riftsense:patch-notes:v2:${game}`;
 const REFRESH_MS = 3 * 60 * 60 * 1000;
 
-function readCache(): PatchNotes | null {
+function readCache(game: PatchGame): PatchNotes | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(CACHE_KEY(game));
     if (!raw) return null;
     const p = JSON.parse(raw) as PatchNotes;
-    return p && typeof p.patch === 'string' && Array.isArray(p.sections) && Array.isArray(p.entries) ? p : null;
+    return p && p.game === game && typeof p.patch === 'string' && Array.isArray(p.sections) && Array.isArray(p.entries) ? p : null;
   } catch {
     return null;
   }
 }
 
-let state: PatchNotesState = (() => {
-  const cached = readCache();
+const initial = (game: PatchGame): PatchNotesState => {
+  const cached = readCache(game);
   return { status: cached ? 'ready' : 'idle', notes: cached, error: null };
-})();
+};
+const states: Record<PatchGame, PatchNotesState> = { lol: initial('lol'), tft: initial('tft') };
 const listeners = new Set<() => void>();
-const set = (next: Partial<PatchNotesState>) => {
-  state = { ...state, ...next };
+const set = (game: PatchGame, next: Partial<PatchNotesState>) => {
+  states[game] = { ...states[game], ...next };
   listeners.forEach((l) => l());
 };
-let inflight: Promise<void> | null = null;
+const inflight: Partial<Record<PatchGame, Promise<void>>> = {};
 
-async function fetchPage(): Promise<{ patch: string; url: string; html: string }> {
+async function fetchPage(game: PatchGame): Promise<{ patch: string; url: string; html: string }> {
   if (!isTauri()) throw new Error('offline: patch notes need the desktop app');
   const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<{ patch: string; url: string; html: string }>('patch_notes', { patch: null });
+  return invoke<{ patch: string; url: string; html: string }>('patch_notes', { game });
 }
 
-/** Refresh in the background. `force` skips the 3 h freshness window. */
-export function loadPatchNotes(force = false): Promise<void> {
-  if (inflight) return inflight;
-  if (!force && state.notes && Date.now() - state.notes.fetchedAt < REFRESH_MS) return Promise.resolve();
-  if (!state.notes) set({ status: 'loading', error: null });
-  inflight = (async () => {
+/** Refresh one game's notes in the background. `force` skips the 3 h freshness window. */
+export function loadPatchNotes(game: PatchGame = 'lol', force = false): Promise<void> {
+  const running = inflight[game];
+  if (running) return running;
+  const cur = states[game];
+  if (!force && cur.notes && Date.now() - cur.notes.fetchedAt < REFRESH_MS) return Promise.resolve();
+  if (!cur.notes) set(game, { status: 'loading', error: null });
+  const job = (async () => {
     try {
-      const page = await fetchPage();
-      const notes = parsePatchNotes(page.html, page.patch, page.url);
+      const page = await fetchPage(game);
+      const notes = parsePatchNotes(page.html, page.patch, page.url, game);
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(notes));
+        localStorage.setItem(CACHE_KEY(game), JSON.stringify(notes));
       } catch {
         /* quota: keep in memory only */
       }
-      set({ status: 'ready', notes, error: null });
+      set(game, { status: 'ready', notes, error: null });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // Keep showing the cached patch when the refresh fails.
-      set(state.notes ? { status: 'ready', error: msg } : { status: 'error', error: msg });
+      set(game, states[game].notes ? { status: 'ready', error: msg } : { status: 'error', error: msg });
     } finally {
-      inflight = null;
+      delete inflight[game];
     }
   })();
-  return inflight;
+  inflight[game] = job;
+  return job;
 }
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const getState = () => state;
 
-export function usePatchNotes(): PatchNotesState & { reload: () => void } {
-  const s = useSyncExternalStore(subscribe, getState, getState);
+export function usePatchNotes(game: PatchGame = 'lol'): PatchNotesState & { reload: () => void } {
+  const s = useSyncExternalStore(subscribe, () => states[game], () => states[game]);
   useEffect(() => {
-    void loadPatchNotes();
-  }, []);
-  return { ...s, reload: () => void loadPatchNotes(true) };
+    void loadPatchNotes(game);
+  }, [game]);
+  return { ...s, reload: () => void loadPatchNotes(game, true) };
 }
 
 /** Home card: up to `n` champion / item changes with a mix of buffs, nerfs and items. */
 export function highlightEntries(notes: PatchNotes, n = 3): PatchEntry[] {
-  const pool = notes.entries.filter((e) => e.kind !== 'other' && e.icon);
+  const pool = notes.entries.filter((e) => e.kind !== 'other' || notes.game === 'tft');
   const picked: PatchEntry[] = [];
   const take = (pred: (e: PatchEntry) => boolean) => {
     const e = pool.find((x) => pred(x) && !picked.includes(x));
