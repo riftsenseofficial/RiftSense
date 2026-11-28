@@ -97,3 +97,34 @@ class MatchSummary(Base):
     gold_earned: Mapped[int | None] = mapped_column(Integer)
     played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MetaGame(Base):
+    """One high-elo ranked game sampled from the Riot API for the public tier list (not tied to a user)."""
+
+    __tablename__ = "meta_games"
+    __table_args__ = (Index("ix_meta_games_patch_played", "patch", "played_at"),)
+
+    match_id: Mapped[str] = mapped_column(String(32), primary_key=True)  # "EUW1_7123456789"
+    platform: Mapped[str] = mapped_column(String(8))
+    patch: Mapped[str] = mapped_column(String(16))  # "16.23" (Riot gameVersion major.minor)
+    queue_id: Mapped[int] = mapped_column(Integer)
+    duration_seconds: Mapped[int] = mapped_column(Integer)
+    # Champion keys banned in this game (both teams, -1 = no ban removed).
+    bans: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MetaPick(Base):
+    """One of the 10 players of a MetaGame: which champion, in which role, and whether it won."""
+
+    __tablename__ = "meta_picks"
+    __table_args__ = (Index("ix_meta_picks_role_champion", "role", "champion"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    match_id: Mapped[str] = mapped_column(String(32), ForeignKey("meta_games.match_id", ondelete="CASCADE"), index=True)
+    champion: Mapped[str] = mapped_column(String(32))  # Data Dragon id, e.g. "MissFortune"
+    champion_key: Mapped[int] = mapped_column(Integer)  # numeric key, e.g. 21
+    role: Mapped[str] = mapped_column(String(16))  # TOP | JUNGLE | MIDDLE | BOTTOM | UTILITY
+    win: Mapped[bool] = mapped_column(Boolean)

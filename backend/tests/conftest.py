@@ -37,6 +37,7 @@ def settings() -> Settings:
         paddle_price_labels={"basic": "4,99 € / mjesec"},
         gemini_api_key=None,  # tests never call the real Gemini, even with a key in a local .env
         elevenlabs_api_key=None,
+        meta_collector_enabled=False,  # tests drive the collector by hand
     )
 
 
@@ -73,7 +74,7 @@ async def app(settings, http_client):
     )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
-            await conn.execute(text("TRUNCATE match_summaries, users RESTART IDENTITY CASCADE"))
+            await conn.execute(text("TRUNCATE match_summaries, users, meta_picks, meta_games RESTART IDENTITY CASCADE"))
         yield application
 
 

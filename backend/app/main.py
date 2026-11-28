@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 
 import httpx
@@ -11,8 +13,9 @@ from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import billing, coach, live, matches, postgame, scouting, users, webhooks
+from app.routers import billing, coach, live, matches, meta_public, postgame, scouting, users, webhooks
 from app.services.llm import GeminiClient
+from app.services.meta_collector import MetaCollector
 from app.services.memory import HashingEmbedder, PlayerMemoryStore
 from app.services.tts import ElevenLabsTTS, NullTTS
 
@@ -56,9 +59,18 @@ def create_app(
             if settings.gemini_api_key
             else None
         )
+        collector_task = None
+        if settings.meta_collector_enabled and settings.riot_api_key:
+            app.state.meta_collector = MetaCollector(settings, app.state.riot, app.state.ddragon, r,
+                                                     app.state.sessionmaker)
+            collector_task = asyncio.create_task(app.state.meta_collector.run_forever())
         try:
             yield
         finally:
+            if collector_task is not None:
+                collector_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await collector_task
             await engine.dispose()
             if http is None:
                 await h.aclose()
@@ -81,6 +93,7 @@ def create_app(
     app.include_router(live.router)
     app.include_router(webhooks.router)
     app.include_router(billing.router)
+    app.include_router(meta_public.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:
