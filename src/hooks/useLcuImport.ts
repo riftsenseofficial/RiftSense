@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { useLcu } from '../context/LcuContext';
 import { useToast } from '../context/ToastContext';
 import { isTauri } from '../lib/tauri';
-import { summarizeReport, toImportInput } from '../lib/buildImport';
+import { fitRunesToPatch, summarizeReport, toImportInput } from '../lib/buildImport';
+import { useDDragon } from './useDDragon';
 import type { Build, ImportReport } from '../types/build';
 
 /** Which parts of a build to push. Omitted / true = include. */
@@ -19,12 +20,20 @@ export interface ImportOutcome {
   at: number;
 }
 
+/** Signature of the last build that reached the client (any caller), so auto-import can skip repeats. */
+let lastImported: { key: string; at: number } | null = null;
+export const importKey = (b: Build, parts: ImportParts = {}) =>
+  JSON.stringify([b.championId, b.runes, b.spells, b.items, b.situationalOrder ?? null, parts.runes !== false, parts.spells !== false, parts.items !== false]);
+/** Key of the last successful import made at or after `since` (epoch ms), else null. */
+export const lastImportedKey = (since: number) => (lastImported && lastImported.at >= since ? lastImported.key : null);
+
 /**
  * Push a Build into the League client (runes + item set, plus spells during champ select).
  * Every call ends in a toast, so callers don't have to handle feedback themselves.
  */
 export function useLcuImport() {
   const { status, gameflow } = useLcu();
+  const dd = useDDragon();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<ImportOutcome | null>(null);
@@ -44,7 +53,9 @@ export function useLcuImport() {
 
       setBusy(true);
       try {
-        const input = toImportInput(build, { includeSpells: gameflow === 'ChampSelect' && parts.spells !== false });
+        // Re-check the rune page against this patch's trees first, so the client never rejects it.
+        const fitted = fitRunesToPatch(build, dd);
+        const input = toImportInput(fitted.build, { includeSpells: gameflow === 'ChampSelect' && parts.spells !== false });
         if (parts.runes === false) input.runes = undefined;
         if (parts.items === false) input.itemSet = undefined;
         if (!input.runes && !input.spells && !input.itemSet) return finish(false, 'Nothing selected to import (all Live Sync sections are off)');
@@ -62,14 +73,16 @@ export function useLcuImport() {
           };
         }
         const { ok, message } = summarizeReport(report);
-        return finish(ok, message);
+        if (ok) lastImported = { key: importKey(build, parts), at: Date.now() };
+        const adjusted = report.runes?.ok && fitted.fixes.length ? ` (runes fitted to this patch: ${fitted.fixes.slice(0, 2).join(', ')})` : '';
+        return finish(ok, message + adjusted);
       } catch (e) {
         return finish(false, `Import failed: ${typeof e === 'string' ? e : e instanceof Error ? e.message : 'unknown error'}`);
       } finally {
         setBusy(false);
       }
     },
-    [status, gameflow, toast],
+    [status, gameflow, toast, dd],
   );
 
   return { importBuild, busy, canImport, last };

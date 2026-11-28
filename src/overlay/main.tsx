@@ -4,15 +4,24 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '../index.css';
 import './overlay.css';
+import CrashGuard from '../components/CrashGuard';
+import { installGlobalErrorLogging, logError } from '../lib/crashLog';
 import OverlayHud from './OverlayHud';
+
+installGlobalErrorLogging();
 
 // Plain browser (npm run dev, no Tauri): give the page a backdrop so the HUD is visible.
 if (!('__TAURI_INTERNALS__' in window)) {
   document.documentElement.style.background = '#1a2233';
 }
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+// The overlay sits over the game: on an error draw nothing (stay transparent) and re-mount in 3 s.
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement, {
+  onUncaughtError: (error) => logError('react-uncaught:overlay', error),
+}).render(
   <React.StrictMode>
-    <OverlayHud />
+    <CrashGuard name="overlay" retryMs={3000}>
+      <OverlayHud />
+    </CrashGuard>
   </React.StrictMode>,
 );

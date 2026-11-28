@@ -18,8 +18,12 @@ export interface ProfileStats {
   top: ChampStat[];
 }
 
-/** Aggregate recent games into the sidebar numbers (record + top champions). */
-export function summarizeMatches(matches: MatchSummary[], topN = 3): ProfileStats {
+/**
+ * Aggregate recent games into the sidebar numbers (record + top champions).
+ * Remakes are not real wins or losses (the client doesn't count them either), so they are skipped.
+ */
+export function summarizeMatches(all: MatchSummary[], topN = 3): ProfileStats {
+  const matches = all.filter((m) => !m.remake);
   const wins = matches.filter((m) => m.win).length;
   const by = new Map<number, MatchSummary[]>();
   matches.forEach((m) => by.set(m.championId, [...(by.get(m.championId) ?? []), m]));

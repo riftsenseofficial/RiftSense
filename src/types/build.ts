@@ -31,7 +31,16 @@ export interface Build {
   };
   /** Optional one-liner explaining the adaptation (shown in the UI). */
   note?: string;
+  /**
+   * Which enemy champions each situational block answers (names), and the order the blocks go
+   * into the in-game shop (biggest threat first). Both optional: older builds just use the
+   * default order without names.
+   */
+  situationalVs?: Partial<Record<SituationalKey, string[]>>;
+  situationalOrder?: SituationalKey[];
 }
+
+export type SituationalKey = 'antiAD' | 'antiAP' | 'antiBurst' | 'antiHeal' | 'antiTank';
 
 /** Mirrors importer.rs input types (camelCase). */
 export interface RunePageInput {

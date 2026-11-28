@@ -389,7 +389,7 @@ const detailInflight = new Map<string, Promise<DdChampionDetail | null>>();
 interface RawChampionDetail {
   data: Record<
     string,
-    { id: string; passive: { name: string; image: { full: string } }; spells: { name: string; image: { full: string } }[] }
+    { id: string; passive: { name: string; image: { full: string } }; spells: { name: string; maxrank?: number; image: { full: string } }[] }
   >;
 }
 
@@ -405,6 +405,8 @@ export function getChampionDetail(slug: string): Promise<DdChampionDetail | null
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as DdChampionDetail;
+      // Entries cached before max ranks were stored are refetched once (skill-order overlay needs them).
+      if (parsed.abilities.some((a) => a.slot !== 'P' && a.maxRank === undefined)) throw new Error('old cache');
       detailMemo.set(key, parsed);
       return Promise.resolve(parsed);
     } catch {
@@ -423,7 +425,7 @@ export function getChampionDetail(slug: string): Promise<DdChampionDetail | null
           slug,
           abilities: [
             { slot: 'P', name: c.passive.name, icon: c.passive.image.full },
-            ...c.spells.slice(0, 4).map((s, i) => ({ slot: slots[i], name: s.name, icon: s.image.full })),
+            ...c.spells.slice(0, 4).map((s, i) => ({ slot: slots[i], name: s.name, icon: s.image.full, maxRank: s.maxrank })),
           ],
         };
         detailMemo.set(key, detail);

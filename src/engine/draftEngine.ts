@@ -14,7 +14,7 @@ import type {
   TeamBalance,
   TraitScore,
 } from './types';
-import { ROLE_LABEL } from './types';
+import { ROLE_LABEL, ROLES } from './types';
 
 /** Thresholds on the 1-5 team average. */
 const LOW_BELOW = 2.4;
@@ -87,12 +87,57 @@ function findLaneOpponent(
     .filter((x): x is { e: { id: number; position: string }; champ: NonNullable<typeof x.champ>; profile: TacticalProfile } =>
       Boolean(x.champ && x.profile),
     );
-  // Exact position when the client tells us (custom games / simulator), else best role guess.
-  const hit =
-    candidates.find((c) => c.e.position === role) ?? candidates.find((c) => c.profile.roles.includes(role));
+  // Exact position when the client tells us (custom games / simulator). Otherwise ranked hides
+  // enemy positions, and "first enemy who CAN play my role" picked e.g. a mid Yasuo as the top
+  // laner over a pure-top Malphite. Instead give every enemy a different role so the whole team
+  // fits best (exact position > main role > secondary role), then take whoever landed in mine.
+  const exact = candidates.find((c) => c.e.position === role);
+  const hit = exact ?? assignRoles(candidates).get(role);
   return hit
     ? { championId: hit.e.id, slug: hit.champ.id, name: hit.champ.name, profile: hit.profile }
     : null;
+}
+
+/** How well a champion fits a role: exact client position, then its curated role order. 0 = doesn't play it. */
+function roleFit(c: { e: { position: string }; profile: TacticalProfile }, r: Role): number {
+  if (c.e.position === r) return 100;
+  // No curated entry (roles unknown): only the archetypes that clearly belong to one lane count.
+  if (c.profile.roles.length === 0) {
+    const a = c.profile.arch;
+    return (a === 'marksman' && r === 'BOTTOM') || ((a === 'enchanter' || a === 'engageSupport') && r === 'UTILITY') ? 1 : 0;
+  }
+  const i = c.profile.roles.indexOf(r);
+  return i < 0 ? 0 : i === 0 ? 6 : i === 1 ? 4 : 2;
+}
+
+/** Best one-champion-per-role assignment (at most 5 enemies, so trying every order is cheap). */
+function assignRoles<T extends { e: { position: string }; profile: TacticalProfile }>(cands: T[]): Map<Role, T> {
+  const list = cands.slice(0, 5);
+  let best = new Map<Role, T>();
+  let bestScore = -1;
+  const used = new Set<Role>();
+  const current = new Map<Role, T>();
+  const walk = (i: number, score: number) => {
+    if (i === list.length) {
+      if (score > bestScore) {
+        bestScore = score;
+        best = new Map(current);
+      }
+      return;
+    }
+    const c = list[i]!;
+    for (const r of ROLES) {
+      if (used.has(r)) continue;
+      const fit = roleFit(c, r);
+      used.add(r);
+      if (fit > 0) current.set(r, c);
+      walk(i + 1, score + fit);
+      if (fit > 0) current.delete(r);
+      used.delete(r);
+    }
+  };
+  walk(0, 0);
+  return best;
 }
 
 // ---------------------------------------------------------------- recommendations
@@ -261,10 +306,11 @@ export function analyzeDraft(session: DraftSession, dd: DraftDD, userRole: Role)
   const teamWithoutUser = computeTeamBalance(allyIds, dd);
   const enemyBalance = computeTeamBalance(enemyRaw.map((e) => e.id), dd);
 
-  const enemies = enemyRaw
-    .map((e) => ({ champ: dd.champion(e.id), profile: profileOf(dd, e.id) }))
-    .filter((x): x is { champ: NonNullable<typeof x.champ>; profile: TacticalProfile } => Boolean(x.champ && x.profile))
-    .map((x) => ({ slug: x.champ.id, name: x.champ.name, profile: x.profile }));
+  const enemyPicks: LaneOpponent[] = enemyRaw
+    .map((e) => ({ id: e.id, champ: dd.champion(e.id), profile: profileOf(dd, e.id) }))
+    .filter((x): x is { id: number; champ: NonNullable<typeof x.champ>; profile: TacticalProfile } => Boolean(x.champ && x.profile))
+    .map((x) => ({ championId: x.id, slug: x.champ.id, name: x.champ.name, profile: x.profile }));
+  const enemies = enemyPicks.map((x) => ({ slug: x.slug, name: x.name, profile: x.profile }));
 
   const traits = enemyTraits(enemies.map((e) => e.profile), enemyBalance);
   const lane = findLaneOpponent(enemyRaw, dd, userRole);
@@ -292,6 +338,6 @@ export function analyzeDraft(session: DraftSession, dd: DraftDD, userRole: Role)
   const myChamp = myShown ? dd.champion(myShown) : undefined;
   const bans = suggestBans(ctx, excluded, recommendations, myChamp ? { slug: myChamp.id, name: myChamp.name } : null);
 
-  const matchup: MatchupContext = { laneOpponent: lane, enemy: traits, enemyBalance };
+  const matchup: MatchupContext = { laneOpponent: lane, enemies: enemyPicks, enemy: traits, enemyBalance };
   return { userRole, teamWithoutUser, needs: needLabels(needs), matchup, recommendations, bans };
 }

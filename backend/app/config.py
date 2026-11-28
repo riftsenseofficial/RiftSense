@@ -76,8 +76,37 @@ class Settings(BaseSettings):
     gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
     gemini_question_timeout: float = 8.0  # odgovor na pitanje igrača (glas/tekst)
 
+    # Pre-game scouting (all 10 players): ranked games read per player, enemy jungler timelines,
+    # parallel Riot requests. A dev key (100 req / 2 min) runs out fast: lower scout_recent_matches.
+    scout_recent_matches: int = 10
+    scout_jungle_timelines: int = 4
+    scout_concurrency: int = 10
+
     # Post-game benchmarks need at least this many winning games of the champion
     postgame_min_games: int = 20
+
+    # Public tier list (Live Meta & Patch Highlights): ranked solo games of Challenger / Grandmaster
+    # players, sampled in the background with the server's Riot key. The development key allows
+    # 100 requests / 2 min for everything, so the collector stays well under that (one request
+    # every `meta_request_interval` seconds) and leaves room for scouting and the live coach.
+    meta_collector_enabled: bool = True
+    meta_platforms: list[str] = ["euw1", "eun1"]
+    meta_apex_tiers: list[str] = ["challenger", "grandmaster"]
+    meta_request_interval: float = 3.0
+    meta_players_per_cycle: int = 8
+    meta_matches_per_player: int = 10
+    meta_lookback_days: int = 4
+    meta_retention_days: int = 30
+    meta_cycle_pause: float = 20.0
+    # A champion needs this many games in a role to get a tier; below `meta_sample_ok` games in the
+    # patch the response says the sample is still small.
+    meta_tier_min_games: int = 20
+    meta_role_share: float = 0.15
+    meta_sample_ok: int = 1500
+    meta_tierlist_cache_ttl: int = 600
+    # Short AI tips for patch changes (Gemini, cached per change); hard daily cap on Gemini calls.
+    meta_tip_cache_days: int = 14
+    meta_tip_daily_limit: int = 400
 
 
 @lru_cache

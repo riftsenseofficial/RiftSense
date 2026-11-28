@@ -329,9 +329,14 @@ function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: 
   // After opening checkout: look for the Paddle webhook every 5 s for up to 10 minutes.
   useEffect(() => {
     if (!waiting) return;
+    let inFlight = false; // a slow check (or a wake-up from sleep) must not stack requests
     const id = window.setInterval(() => {
       if (Date.now() > until.current) { setWaiting(false); return; }
-      void check(false).then((ok) => ok && setWaiting(false));
+      if (inFlight) return;
+      inFlight = true;
+      void check(false)
+        .then((ok) => ok && setWaiting(false))
+        .finally(() => { inFlight = false; });
     }, 5000);
     return () => window.clearInterval(id);
   }, [waiting, check]);

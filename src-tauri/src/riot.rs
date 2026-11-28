@@ -21,6 +21,9 @@ const MATCH_COUNT: usize = 20;
 /// Match details are fetched this many at a time, a second apart (dev keys allow 20 requests / s).
 const MATCH_BATCH: usize = 10;
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// Retries after a 429 / 5xx before giving up on one request.
+const RETRIES: u32 = 2;
+const MAX_RETRY_WAIT_SECS: u64 = 10;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,7 +78,7 @@ pub struct PlayerMatch {
     summary: MatchSummary,
     match_id: String,
     game_end: i64,
-    remake: bool,
+    // "remake" is serialized by the flattened summary (MatchSummary::remake).
     players: Vec<ScoreRow>,
 }
 
@@ -151,20 +154,39 @@ impl Riot {
     async fn get(&self, host: &str, segments: &[&str], query: &[(&str, String)]) -> Result<Value, String> {
         let mut url = reqwest::Url::parse(&format!("https://{host}.api.riotgames.com")).map_err(|e| format!("network: {e}"))?;
         url.path_segments_mut().map_err(|_| err("network: bad url"))?.extend(segments);
-        let res = self
-            .http
-            .get(url)
-            .header("X-Riot-Token", &self.key)
-            .query(query)
-            .send()
-            .await
-            .map_err(|e| format!("network: {e}"))?;
-        match res.status().as_u16() {
-            200 => res.json::<Value>().await.map_err(|e| format!("network: {e}")),
-            401 | 403 => Err(err("invalid_key")),
-            404 => Err(err("not_found")),
-            429 => Err(err("rate_limited")),
-            s => Err(format!("network: Riot API answered {s}")),
+        // A 429 (or a 5xx hiccup) used to silently drop that match from the history. Wait as long as
+        // Riot asks (Retry-After, capped) and try again, so the list is complete.
+        let mut attempt = 0;
+        loop {
+            attempt += 1;
+            let res = self
+                .http
+                .get(url.clone())
+                .header("X-Riot-Token", &self.key)
+                .query(query)
+                .send()
+                .await
+                .map_err(|e| format!("network: {e}"))?;
+            let status = res.status().as_u16();
+            let retryable = status == 429 || (500..=504).contains(&status);
+            if retryable && attempt <= RETRIES {
+                let wait = res
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.trim().parse::<u64>().ok())
+                    .unwrap_or(attempt as u64)
+                    .clamp(1, MAX_RETRY_WAIT_SECS);
+                tokio::time::sleep(Duration::from_secs(wait)).await;
+                continue;
+            }
+            return match status {
+                200 => res.json::<Value>().await.map_err(|e| format!("network: {e}")),
+                401 | 403 => Err(err("invalid_key")),
+                404 => Err(err("not_found")),
+                429 => Err(err("rate_limited")),
+                s => Err(format!("network: Riot API answered {s}")),
+            };
         }
     }
 }
@@ -281,6 +303,7 @@ fn parse_match(m: &Value, puuid: &str) -> Option<PlayerMatch> {
         queue_id: n(info, "queueId") as i32,
         game_mode: s(info, "gameMode"),
         win: me.get("win").and_then(Value::as_bool).unwrap_or(false),
+        remake: me.get("gameEndedInEarlySurrender").and_then(Value::as_bool).unwrap_or(false),
         participant_id: my_pid as i32,
         team_id: n(me, "teamId") as i32,
         champion_id: n(me, "championId") as i32,
@@ -306,7 +329,6 @@ fn parse_match(m: &Value, puuid: &str) -> Option<PlayerMatch> {
         summary,
         match_id: m.pointer("/metadata/matchId").and_then(Value::as_str).unwrap_or_default().to_string(),
         game_end,
-        remake: me.get("gameEndedInEarlySurrender").and_then(Value::as_bool).unwrap_or(false),
         players,
     })
 }
@@ -359,17 +381,34 @@ async fn lookup(riot: Riot, game_name: String, tag_line: String, platform: Optio
         Err(_) => String::new(),
     };
     let hint = platform.unwrap_or_default().to_lowercase();
-    let platform = [detected, hint]
-        .into_iter()
-        .find(|p| PLATFORMS.contains(&p.as_str()))
-        .unwrap_or_else(|| "euw1".to_string());
+    let known = [detected, hint].into_iter().find(|p| PLATFORMS.contains(&p.as_str()));
 
-    let summoner = riot.get(&platform, &["lol", "summoner", "v4", "summoners", "by-puuid", &puuid], &[]).await;
-    let summoner = match summoner {
-        Ok(v) => v,
-        // Riot ID exists but never played LoL on that server.
-        Err(e) if e == "not_found" => Value::Null,
-        Err(e) => return Err(e),
+    let (platform, summoner) = match known {
+        Some(platform) => {
+            let summoner = match riot.get(&platform, &["lol", "summoner", "v4", "summoners", "by-puuid", &puuid], &[]).await {
+                Ok(v) => v,
+                // Riot ID exists but never played LoL on that server.
+                Err(e) if e == "not_found" => Value::Null,
+                Err(e) => return Err(e),
+            };
+            (platform, summoner)
+        }
+        // Region lookup failed and there is no hint: guessing EUW showed an empty profile for
+        // everyone else. Ask each server for the summoner instead; the first one that knows it wins.
+        None => {
+            let mut found = None;
+            for p in PLATFORMS {
+                match riot.get(p, &["lol", "summoner", "v4", "summoners", "by-puuid", &puuid], &[]).await {
+                    Ok(v) => {
+                        found = Some((p.to_string(), v));
+                        break;
+                    }
+                    Err(e) if e == "invalid_key" || e == "rate_limited" => return Err(e),
+                    Err(_) => {}
+                }
+            }
+            found.unwrap_or_else(|| ("euw1".to_string(), Value::Null))
+        }
     };
 
     let ranked = riot

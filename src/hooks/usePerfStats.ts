@@ -13,13 +13,19 @@ export function usePerfStats(intervalMs = 2000) {
   useEffect(() => {
     if (!isTauri()) return;
     let alive = true;
+    let inFlight = false;
 
     const tick = async () => {
+      // Never stack calls (slow PC, just woke from sleep) and skip work while minimized / hidden.
+      if (inFlight || document.hidden) return;
+      inFlight = true;
       try {
         const mb = await invoke<number>('get_app_memory_mb');
         if (alive) setRamMb(Math.round(mb));
       } catch {
         /* command not registered yet: keep the current value */
+      } finally {
+        inFlight = false;
       }
     };
 

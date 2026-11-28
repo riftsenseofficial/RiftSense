@@ -42,6 +42,8 @@ export interface MatchSummary {
   queueId: number;
   gameMode: string;
   win: boolean;
+  /** Remake (early surrender): shown in the list, left out of win rates. Missing = not a remake. */
+  remake?: boolean;
   participantId: number;
   teamId: number;
   championId: number;

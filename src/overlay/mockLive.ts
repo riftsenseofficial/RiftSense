@@ -21,7 +21,12 @@ export function mockGame(elapsedSec: number): LiveGame {
     mapNumber: 11,
     active: {
       riotId: 'Galio', summonerName: 'Galio', championName: "Galio", team: 'ORDER', level: 11,
-      currentGold: Math.min(1700, 1250 + elapsedSec * 12), abilities: [], kills: 2, deaths: 1, assists: 4, cs: 98,
+      currentGold: Math.min(1700, 1250 + elapsedSec * 12),
+      // 10 of 11 points spent: the Skill Order preview shows a pending level-up.
+      abilities: [
+        { key: 'Q', name: '', level: 5 }, { key: 'W', name: '', level: 1 }, { key: 'E', name: '', level: 3 }, { key: 'R', name: '', level: 1 },
+      ],
+      kills: 2, deaths: 1, assists: 4, cs: 98,
     },
     players: [
       P('Galio', 'ORDER', { isActive: true, kills: 2, deaths: 1, assists: 4, items: [item(1026), item(3340, 6)] }),

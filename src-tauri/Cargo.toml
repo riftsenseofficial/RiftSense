@@ -43,5 +43,7 @@ windows-core = "0.62"
 opt-level = "s"
 lto = true
 codegen-units = 1
-panic = "abort"
+# "unwind" (not "abort"): a panic in a background task ends only that task, which
+# crash::supervise restarts, instead of closing the whole app. Logged to %APPDATA%\RiftSense\crash.log.
+panic = "unwind"
 strip = true

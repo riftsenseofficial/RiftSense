@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Lightbulb, Wrench } from 'lucide-react';
 import SimulatorPanel from '../draft/SimulatorPanel';
+import ScoutingPanel from '../scouting/ScoutingPanel';
 import DdIcon from '../DdIcon';
 import BuildsView from './BuildsView';
 import SuggestionsView from './SuggestionsView';
@@ -103,6 +104,8 @@ export default function LiveDraft() {
   }, [lockedId]);
 
   const { ban, busy: banBusy } = useBan(live);
+  // Live: only during your own ban action. Simulator: always (clicks are only acknowledged).
+  const canBan = live ? lcu.champSelect?.myBanTurn !== false : true;
   const bannedIds = useMemo(() => new Set(session ? [...session.bans.myTeam, ...session.bans.theirTeam].filter((id) => id > 0) : []), [session]);
   const balance =
     session && dd.ready
@@ -195,6 +198,9 @@ export default function LiveDraft() {
         </div>
       </div>
 
+      {/* Pre-Game Scouting: all 10 players (champion select and loading screen; renders nothing otherwise) */}
+      <ScoutingPanel />
+
       {/* Body */}
       {dd.status === 'error' ? (
         <div className={cx('rounded-xl p-6 text-sm', DT.card, DT.border)}>
@@ -225,6 +231,7 @@ export default function LiveDraft() {
           onToggleFavorite={toggleFavorite}
           onBan={(id, name) => void ban(id, name)}
           banBusy={banBusy}
+          canBan={canBan}
         />
       ) : build && previewId ? (
         <BuildsView

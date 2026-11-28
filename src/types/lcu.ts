@@ -77,6 +77,8 @@ export interface ChampSelectSession {
   theirTeam: CsPlayer[];
   bans: CsBans;
   isCustomGame: boolean;
+  /** True while YOUR ban action is in progress (the only time a ban is accepted). Optional for older backends. */
+  myBanTurn?: boolean;
 }
 
 /** Return type of `lcu_snapshot` (Rust). */

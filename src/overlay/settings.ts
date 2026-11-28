@@ -4,6 +4,7 @@ export type ModuleId =
   | 'tactical-loading'
   | 'minimap-objectives'
   | 'skill-order'
+  | 'jungle-pathing'
   | 'trinket-alert'
   | 'ult-tracker'
   | 'shop-overlay'
@@ -11,7 +12,7 @@ export type ModuleId =
   | 'tft-economy'
   | 'ai-coach';
 
-export type Anchor = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center-top';
+export type Anchor = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center-top' | 'center-bottom' | 'left-center' | 'right-center';
 export type Preset = 'minimal' | 'balanced' | 'full' | 'custom';
 
 export type GameKind = 'lol' | 'tft';
@@ -27,32 +28,81 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { id: 'tactical-loading', game: 'lol', title: 'Tactical Loading Screen', blurb: 'Matchup intel while the game loads.', available: false, defaultAnchor: 'center-top' },
-  { id: 'minimap-objectives', game: 'lol', title: 'Smart Minimap & Objective Radar', blurb: 'Dragon, Herald, Grubs and Baron timers with a 15 s pre-spawn alert.', available: true, defaultAnchor: 'top-right' },
-  { id: 'skill-order', game: 'lol', title: 'Adaptive Skill Order', blurb: 'Next skill point suggestion from your build.', available: false, defaultAnchor: 'bottom-left' },
+  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + AI lane/jungle advice. Standard+', available: true, defaultAnchor: 'center-top' },
+  { id: 'minimap-objectives', game: 'lol', title: 'Gold/CS & Jungle Timers', blurb: 'Your gold, CS and CS/min plus Dragon, Herald, Grubs and Baron timers with a 15 s pre-spawn alert.', available: true, defaultAnchor: 'top-right' },
+  { id: 'skill-order', game: 'lol', title: 'Recommended Skill Order', blurb: 'Reads your level and the skills you already took from the Live Client API and highlights the next one (Q/W/E/R).', available: true, defaultAnchor: 'center-bottom' },
+  { id: 'jungle-pathing', game: 'lol', title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'trinket-alert', game: 'lol', title: 'Context-Aware Trinket Alert', blurb: 'Control Ward and trinket swap reminders when vision matters.', available: true, defaultAnchor: 'center-top' },
   { id: 'ult-tracker', game: 'lol', title: 'Teamfight Ultimate & Spell Tracker', blurb: 'Enemy ultimate and summoner cooldowns.', available: false, defaultAnchor: 'top-left' },
-  { id: 'shop-overlay', game: 'lol', title: 'Live Adaptive Shop Overlay', blurb: 'Counter-item picks and the gold power-spike recall bar.', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'shop-overlay', game: 'lol', title: 'Live Build & Runes', blurb: 'Your runes, counter-item picks and the gold power-spike recall bar for the next item.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'tft-pivot', game: 'tft', title: 'Auto-Pivot & Hex Copilot', blurb: 'Top pivots from your board and components, plus hex positioning.', available: true, defaultAnchor: 'top-right' },
   { id: 'tft-economy', game: 'tft', title: 'Economy & Leveling Advisor', blurb: 'Level / roll / save advice and your next opponent.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'ai-coach', game: 'lol', title: 'AI Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense AI Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
 ];
 
+/** The four main LoL modules, in the order the In-Game Overlays tab lists them. */
+export const PRIMARY_MODULES: ModuleId[] = ['tactical-loading', 'ai-coach', 'minimap-objectives', 'shop-overlay', 'skill-order', 'jungle-pathing'];
+
+/** Default per-module toggle hotkeys (Alt+Shift+1..4: unused by League's default keybinds). */
+export const DEFAULT_HOTKEYS: Partial<Record<ModuleId, string>> = {
+  'tactical-loading': 'Alt+Shift+1',
+  'ai-coach': 'Alt+Shift+2',
+  'minimap-objectives': 'Alt+Shift+3',
+  'shop-overlay': 'Alt+Shift+4',
+  'skill-order': 'Alt+Shift+5',
+  'jungle-pathing': 'Alt+Shift+6',
+};
+
+/** In-game actions that are not module on/off switches (sent to Rust with the module hotkeys). */
+export type ActionId = 'jungle:clear' | 'jungle:undo';
+export const ACTIONS: { id: ActionId; label: string; hint: string }[] = [
+  { id: 'jungle:clear', label: 'Camp cleared', hint: 'Marks the highlighted camp of your route as cleared and starts its respawn timer.' },
+  { id: 'jungle:undo', label: 'Undo last camp', hint: 'Takes back the last "camp cleared".' },
+];
+export const DEFAULT_ACTION_HOTKEYS: Record<ActionId, string> = { 'jungle:clear': 'Alt+Shift+7', 'jungle:undo': 'Alt+Shift+8' };
+export const isActionId = (id: string): id is ActionId => ACTIONS.some((a) => a.id === id);
+
+/** Where the in-game minimap sits, so the Jungle Pathing module lines up with it. */
+export interface MinimapSettings {
+  /** Same 0-100 value as League's Settings > Interface > Minimap Scale. */
+  scale: number;
+  side: 'right' | 'left';
+  /** Fine tuning in screen pixels / percent, for a pixel-exact fit. */
+  offsetX: number;
+  offsetY: number;
+  sizeAdjust: number;
+}
+export const DEFAULT_MINIMAP: MinimapSettings = { scale: 33, side: 'right', offsetX: 0, offsetY: 0, sizeAdjust: 0 };
+
+export type JungleStart = 'auto' | 'red' | 'blue';
+/** Per-camp timer overrides in seconds (first spawn / respawn), when Riot retimes a camp. */
+export type CampTimers = Record<string, { first?: number; respawn?: number }>;
+
 /** Modules the presets leave alone (keep their own switch, on by default), like the TFT ones. */
-const PRESET_FREE: ReadonlySet<ModuleId> = new Set<ModuleId>(['ai-coach']);
+const PRESET_FREE: ReadonlySet<ModuleId> = new Set<ModuleId>(['ai-coach', 'tactical-loading']);
 
 export interface OverlaySettings {
   preset: Preset;
   enabled: Record<ModuleId, boolean>;
   anchors: Record<ModuleId, Anchor>;
-  /** 0.5 - 1 */
+  /** 0.5 - 1, the whole HUD */
   opacity: number;
+  /** 0.2 - 1 per module (multiplied with `opacity`) */
+  moduleOpacity: Record<ModuleId, number>;
+  /** Toggle hotkey per module ("Alt+Shift+1"), '' = none */
+  hotkeys: Record<ModuleId, string>;
+  /** Switch the game to Borderless automatically when it is set to exclusive Fullscreen. */
+  autoBorderless: boolean;
+  actionHotkeys: Record<ActionId, string>;
+  minimap: MinimapSettings;
+  jungleStart: JungleStart;
+  campTimers: CampTimers;
 }
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
   minimal: ['minimap-objectives'],
   balanced: ['minimap-objectives', 'shop-overlay'],
-  full: ['minimap-objectives', 'shop-overlay', 'trinket-alert'],
+  full: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order'],
 };
 
 const KEY = 'overlaySettings';
@@ -70,7 +120,28 @@ const defaults = (): OverlaySettings => ({
   enabled: fromPreset('balanced'),
   anchors: Object.fromEntries(MODULES.map((m) => [m.id, m.defaultAnchor])) as Record<ModuleId, Anchor>,
   opacity: 1,
+  moduleOpacity: Object.fromEntries(MODULES.map((m) => [m.id, 1])) as Record<ModuleId, number>,
+  hotkeys: Object.fromEntries(MODULES.map((m) => [m.id, DEFAULT_HOTKEYS[m.id] ?? ''])) as Record<ModuleId, string>,
+  autoBorderless: true,
+  actionHotkeys: { ...DEFAULT_ACTION_HOTKEYS },
+  minimap: { ...DEFAULT_MINIMAP },
+  jungleStart: 'auto',
+  campTimers: {},
 });
+
+const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+function cleanMinimap(m: Partial<MinimapSettings> | undefined): MinimapSettings {
+  const d = DEFAULT_MINIMAP;
+  return {
+    scale: clamp(m?.scale, 0, 100, d.scale),
+    side: m?.side === 'left' ? 'left' : 'right',
+    offsetX: clamp(m?.offsetX, -400, 400, d.offsetX),
+    offsetY: clamp(m?.offsetY, -400, 400, d.offsetY),
+    sizeAdjust: clamp(m?.sizeAdjust, -30, 30, d.sizeAdjust),
+  };
+}
+
+const clampModuleOpacity = (v: number) => Math.min(1, Math.max(0.2, v));
 
 function load(): OverlaySettings {
   const d = defaults();
@@ -83,6 +154,18 @@ function load(): OverlaySettings {
       enabled: { ...d.enabled, ...p.enabled },
       anchors: { ...d.anchors, ...p.anchors },
       opacity: typeof p.opacity === 'number' ? Math.min(1, Math.max(0.5, p.opacity)) : d.opacity,
+      moduleOpacity: Object.fromEntries(
+        MODULES.map((m) => {
+          const v = p.moduleOpacity?.[m.id];
+          return [m.id, typeof v === 'number' ? clampModuleOpacity(v) : d.moduleOpacity[m.id]];
+        }),
+      ) as Record<ModuleId, number>,
+      hotkeys: { ...d.hotkeys, ...p.hotkeys },
+      autoBorderless: typeof p.autoBorderless === 'boolean' ? p.autoBorderless : d.autoBorderless,
+      actionHotkeys: { ...d.actionHotkeys, ...p.actionHotkeys },
+      minimap: cleanMinimap(p.minimap),
+      jungleStart: p.jungleStart === 'red' || p.jungleStart === 'blue' ? p.jungleStart : 'auto',
+      campTimers: p.campTimers && typeof p.campTimers === 'object' ? p.campTimers : {},
     };
   } catch {
     return d;
@@ -132,6 +215,40 @@ export const overlayActions = {
   },
   setOpacity(opacity: number) {
     commit({ ...current, opacity: Math.min(1, Math.max(0.5, opacity)) });
+  },
+  setModuleOpacity(id: ModuleId, opacity: number) {
+    commit({ ...current, moduleOpacity: { ...current.moduleOpacity, [id]: clampModuleOpacity(opacity) } });
+  },
+  setAutoBorderless(on: boolean) {
+    commit({ ...current, autoBorderless: on });
+  },
+  setHotkey(id: ModuleId, accel: string) {
+    commit({ ...current, hotkeys: { ...current.hotkeys, [id]: accel } });
+  },
+  setActionHotkey(id: ActionId, accel: string) {
+    commit({ ...current, actionHotkeys: { ...current.actionHotkeys, [id]: accel } });
+  },
+  setMinimap(patch: Partial<MinimapSettings>) {
+    commit({ ...current, minimap: cleanMinimap({ ...current.minimap, ...patch }) });
+  },
+  setJungleStart(start: JungleStart) {
+    commit({ ...current, jungleStart: start });
+  },
+  /** seconds, or undefined to go back to the default. */
+  setCampTimer(campKind: string, field: 'first' | 'respawn', seconds: number | undefined) {
+    const prev = current.campTimers[campKind] ?? {};
+    const next = { ...prev, [field]: seconds };
+    if (seconds === undefined) delete next[field];
+    commit({ ...current, campTimers: { ...current.campTimers, [campKind]: next } });
+  },
+  resetCampTimers() {
+    commit({ ...current, campTimers: {} });
+  },
+  /** Module hotkey pressed (Rust `overlay:module-hotkey`): flip that module. Returns the new state. */
+  toggle(id: ModuleId): boolean {
+    const next = !current.enabled[id];
+    overlayActions.setEnabled(id, next);
+    return current.enabled[id] ?? next;
   },
   applyPreset(p: Exclude<Preset, 'custom'>) {
     commit({ ...current, preset: p, enabled: fromPreset(p, current.enabled) });

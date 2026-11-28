@@ -50,9 +50,21 @@ export function useUpdateState(): UpdateState {
 
 const busy = () => state.status === 'checking' || state.status === 'downloading' || state.status === 'restarting';
 
+/** An automatic check is running (it doesn't show 'checking'): never start a second one on top. */
+let autoInFlight = false;
+
 /** `manual`: started by the user, so "no update" and errors are shown too. Automatic checks stay silent. */
 export async function checkForUpdates(manual = false): Promise<void> {
-  if (busy()) return;
+  if (busy() || autoInFlight) return;
+  if (!manual) autoInFlight = true;
+  try {
+    await runCheck(manual);
+  } finally {
+    if (!manual) autoInFlight = false;
+  }
+}
+
+async function runCheck(manual: boolean): Promise<void> {
   if (!isTauri()) {
     if (manual) set({ status: 'error', message: 'Ažuriranja rade samo u instaliranoj aplikaciji.', canRetryInstall: false });
     return;

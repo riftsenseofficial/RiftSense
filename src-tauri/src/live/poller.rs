@@ -13,20 +13,32 @@ use crate::lcu::LcuState;
 
 const URL: &str = "https://127.0.0.1:2999/liveclientdata/allgamedata";
 
+fn http_client() -> Option<reqwest::Client> {
+    reqwest::Client::builder()
+        // Riot's local certificate is not trusted by Windows; we only ever call 127.0.0.1.
+        .danger_accept_invalid_certs(true)
+        .no_proxy()
+        .timeout(Duration::from_millis(900))
+        .connect_timeout(Duration::from_millis(500))
+        .pool_max_idle_per_host(1)
+        .build()
+        .ok()
+}
+
 pub fn spawn(app: AppHandle, lcu: Arc<LcuState>, live: Arc<LiveState>) {
-    tauri::async_runtime::spawn(async move {
-        let http = match reqwest::Client::builder()
-            // Riot's local certificate is not trusted by Windows; we only ever call 127.0.0.1.
-            .danger_accept_invalid_certs(true)
-            .no_proxy()
-            .timeout(Duration::from_millis(900))
-            .connect_timeout(Duration::from_millis(500))
-            .build()
-        {
-            Ok(c) => c,
-            Err(_) => return,
-        };
-        Poller { app, lcu, live, http, status: "", last_time: -1.0, had_data: false }.run().await;
+    // Supervised: a panic (or a failed client build) restarts the poller instead of ending it.
+    crate::crash::supervise("live-poller", move || {
+        let (app, lcu, live) = (app.clone(), lcu.clone(), live.clone());
+        async move {
+            let Some(http) = http_client() else {
+                crate::crash::log("live-poller", "could not build the HTTP client");
+                return;
+            };
+            let resume_epoch = crate::crash::resume_epoch();
+            Poller { app, lcu, live, http, status: "", last_time: -1.0, had_data: false, resume_epoch }
+                .run()
+                .await;
+        }
     });
 }
 
@@ -38,6 +50,7 @@ struct Poller {
     status: &'static str,
     last_time: f64,
     had_data: bool,
+    resume_epoch: u64,
 }
 
 impl Poller {
@@ -46,6 +59,16 @@ impl Poller {
         timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             timer.tick().await;
+            // Woke up from sleep: drop pooled (dead) connections and start the game state fresh.
+            let epoch = crate::crash::resume_epoch();
+            if epoch != self.resume_epoch {
+                self.resume_epoch = epoch;
+                if let Some(http) = http_client() {
+                    self.http = http;
+                }
+                self.last_time = -1.0;
+                timer.reset();
+            }
             self.step().await;
         }
     }

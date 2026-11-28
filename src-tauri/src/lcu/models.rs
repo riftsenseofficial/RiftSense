@@ -95,6 +95,8 @@ pub struct ChampSelectSession {
     pub their_team: Vec<CsPlayer>,
     pub bans: CsBans,
     pub is_custom_game: bool,
+    /// True while YOUR ban action is in progress (the only moment the client accepts a ban).
+    pub my_ban_turn: bool,
 }
 
 impl ChampSelectSession {
@@ -107,6 +109,7 @@ impl ChampSelectSession {
             && self.their_team == other.their_team
             && self.bans == other.bans
             && self.is_custom_game == other.is_custom_game
+            && self.my_ban_turn == other.my_ban_turn
     }
 }
 

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { logError } from '../lib/crashLog';
 
 interface Props {
   /** Change it (e.g. the current view) to reset the boundary after navigating away. */
@@ -23,8 +24,26 @@ export default class PageErrorBoundary extends Component<Props, State> {
     return props.resetKey !== state.key ? { error: null, key: props.resetKey } : null;
   }
 
-  componentDidCatch(error: Error) {
+  /** One silent automatic retry per page; if it crashes again the message below stays. */
+  private autoRetried = false;
+  private retryTimer: number | undefined;
+
+  componentDidUpdate(prev: Props) {
+    if (prev.resetKey !== this.props.resetKey) this.autoRetried = false;
+  }
+
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     console.error('Page crashed:', error);
+    logError(`react:page:${this.props.resetKey}`, error, info.componentStack?.trim().split('\n')[0]);
+    if (!this.autoRetried) {
+      this.autoRetried = true;
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = window.setTimeout(() => this.setState({ error: null }), 1500);
+    }
+  }
+
+  componentWillUnmount() {
+    window.clearTimeout(this.retryTimer);
   }
 
   render() {

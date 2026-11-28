@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getMe } from '../coach/api';
 import { COACH_WS_URL, coachConfigured } from '../coach/config';
 import { getAccessToken } from '../coach/supabase';
+import { onSystemResume } from '../lib/resume';
 import { isTauri } from '../lib/tauri';
 import type { LiveGame, LivePlayer } from '../types/live';
 
@@ -138,6 +139,8 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
     let thinkingTimer: number | undefined;
     let backoff = 5000;
     let nextId = 1;
+    /** Bumped by every connect(): an older connect() that is still awaiting the token gives up. */
+    let generation = 0;
     let premium = false;
 
     // push-to-talk recording state
@@ -156,11 +159,17 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
       const g = gameRef.current;
       if (preview || !g || !ws || ws.readyState !== WebSocket.OPEN) return;
       const data = toSnapshot(g);
-      if (data) ws.send(JSON.stringify({ type: 'snapshot', data }));
+      if (!data) return;
+      try {
+        ws.send(JSON.stringify({ type: 'snapshot', data }));
+      } catch {
+        /* socket closing: onclose handles the reconnect */
+      }
     };
 
     const retry = () => {
       if (stopped) return;
+      window.clearTimeout(retryTimer);
       retryTimer = window.setTimeout(() => void connect(), backoff);
       backoff = Math.min(backoff * 2, 60_000);
     };
@@ -171,8 +180,9 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
     };
 
     const connect = async () => {
-      const token = await getAccessToken();
-      if (stopped) return;
+      const mine = ++generation;
+      const token = await getAccessToken().catch(() => null);
+      if (stopped || mine !== generation) return;
       if (!token) return; // not logged in: nothing to show
       // Push-to-talk is Premium only; the server checks it too (voice_requires_premium).
       try {
@@ -181,7 +191,7 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
       } catch {
         premium = false;
       }
-      if (stopped) return;
+      if (stopped || mine !== generation) return;
       try {
         ws = new WebSocket(`${COACH_WS_URL}/api/v1/coach/live?token=${encodeURIComponent(token)}`);
       } catch {
@@ -293,9 +303,32 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
       }).then((u) => { if (stopped) u(); else unlisten = u; });
     }
 
+    // PC woke up from sleep: the old socket is usually half-open (no onclose for minutes) and the
+    // token may have expired. Drop it without waiting and connect fresh, once.
+    const reconnectNow = () => {
+      if (stopped) return;
+      window.clearInterval(sendTimer);
+      window.clearTimeout(retryTimer);
+      if (ws) {
+        ws.onopen = ws.onmessage = ws.onclose = null;
+        try {
+          ws.close();
+        } catch {
+          /* already closed */
+        }
+        ws = null;
+      }
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      stopThinking();
+      backoff = 5000;
+      void connect();
+    };
+    const offResume = onSystemResume(reconnectNow);
+
     void connect();
     return () => {
       stopped = true;
+      offResume();
       unlisten?.();
       window.clearInterval(sendTimer);
       window.clearTimeout(retryTimer);

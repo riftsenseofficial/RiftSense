@@ -74,7 +74,10 @@ export interface PatchSection {
   blocks: PatchBlock[];
 }
 
+export type PatchGame = 'lol' | 'tft';
+
 export interface PatchNotes {
+  game: PatchGame;
   /** "26.23" */
   patch: string;
   title: string;
@@ -120,8 +123,8 @@ export function unwrapImage(src: string | null | undefined): string | undefined 
 
 function kindOf(icon?: string): EntryKind {
   if (!icon) return 'other';
-  if (icon.includes('/img/champion/')) return 'champion';
-  if (icon.includes('/img/item/')) return 'item';
+  if (/\/img\/(tft-)?champion\//.test(icon)) return 'champion';
+  if (/\/img\/(tft-)?item\//.test(icon)) return 'item';
   return 'other';
 }
 
@@ -129,7 +132,7 @@ function kindOf(icon?: string): EntryKind {
 
 /** Attributes where a smaller number is better for the champion / item owner. */
 const LOWER_IS_BETTER =
-  /cooldown|\bcost\b|mana cost|energy cost|health cost|cast time|windup|wind-up|delay|recharge|lockout|damage taken|channel time|arming time|reduced healing taken|refund threshold|ammo recharge/i;
+  /cooldown|\bcost\b|mana cost|energy cost|health cost|cast time|windup|wind-up|delay|recharge|lockout|damage taken|channel time|arming time|reduced healing taken|refund threshold|threshold|ammo recharge/i;
 const PAREN = /\(([^()]*)\)/g;
 
 /** Numbers outside parentheses ("1150 - 3500 (+50% AP)" -> [1150, 3500]); all numbers as fallback. */
@@ -361,6 +364,88 @@ function parseEntry(block: Element, sectionId: string, idx: number): PatchEntry 
   };
 }
 
+/**
+ * TFT patch notes have no per-change blocks: an h4 category ("UNITS: TIER 1", "TRAITS",
+ * "AUGMENTS"), an optional blockquote with one "Name: reason" paragraph per change, then a list
+ * where each item is a name followed by its own list of "Attr: old ⇒ new" lines.
+ */
+function parseTftEntries(root: Element, sectionId: string): PatchEntry[] {
+  const out: PatchEntry[] = [];
+  let category = '';
+  let reasons = new Map<string, string>();
+  const nkey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const readReasons = (bq: Element) => {
+    const parts: string[] = [];
+    let buf = '';
+    const flush = () => {
+      if (clean(buf)) parts.push(clean(buf));
+      buf = '';
+    };
+    const walkText = (n: Node) => {
+      for (const c of Array.from(n.childNodes)) {
+        if (c.nodeName === 'BR' || c.nodeName === 'P') {
+          flush();
+          if (c.nodeName === 'P') walkText(c), flush();
+        } else if (c.nodeType === Node.TEXT_NODE) buf += c.textContent ?? '';
+        else walkText(c);
+      }
+    };
+    walkText(bq);
+    flush();
+    for (const part of parts) {
+      const m = /^([^:]{1,60}):\s*(.+)$/.exec(part);
+      if (!m) continue;
+      for (const name of m[1].split(/,|\band\b|&/)) if (clean(name)) reasons.set(nkey(name), clean(m[2]));
+    }
+  };
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      const tag = child.tagName;
+      if (tag === 'H4' || tag === 'H3' || tag === 'H5') {
+        category = clean(child.textContent);
+        reasons = new Map();
+      } else if (tag === 'BLOCKQUOTE') {
+        readReasons(child);
+      } else if (tag === 'UL' || tag === 'OL') {
+        for (const li of Array.from(child.children)) {
+          if (li.tagName !== 'LI') continue;
+          const sub = Array.from(li.children).find((c) => c.tagName === 'UL' || c.tagName === 'OL');
+          if (!sub) continue;
+          const name = clean(
+            Array.from(li.childNodes)
+              .filter((n) => n !== sub)
+              .map((n) => n.textContent ?? '')
+              .join(' '),
+          );
+          if (!name || name.length > 60) continue;
+          const lines = Array.from(sub.children)
+            .filter((c) => c.tagName === 'LI')
+            .map((c) => parseLine(c));
+          const buffs = lines.filter((l) => l.verdict === 'buff').length;
+          const nerfs = lines.filter((l) => l.verdict === 'nerf').length;
+          const kind: EntryKind = /^units?\b/i.test(category) ? 'champion' : /item|artifact|emblem|radiant/i.test(category) ? 'item' : 'other';
+          out.push({
+            id: `${sectionId}-${slugify(category)}-${slugify(name) || out.length}`,
+            name,
+            kind,
+            icon: undefined,
+            context: reasons.get(nkey(name)),
+            summary: undefined,
+            groups: [{ title: category, lines, notes: [] }],
+            tag: tagFor(buffs, nerfs, /^new\b/i.test(category)),
+            buffs,
+            nerfs,
+          });
+        }
+      } else if (tag === 'DIV' || tag === 'SECTION') {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
 function parseRich(root: Element): RichNode[] {
   const out: RichNode[] = [];
   const walk = (el: Element) => {
@@ -418,9 +503,9 @@ function parseRich(root: Element): RichNode[] {
   return out;
 }
 
-export function parsePatchNotes(html: string, patch: string, url: string): PatchNotes {
+export function parsePatchNotes(html: string, patch: string, url: string, game: PatchGame = 'lol'): PatchNotes {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const container = doc.getElementById('patch-notes-container');
+  const container = doc.getElementById('patch-notes-container') ?? doc.querySelector('[class*="patch-notes"], article');
   if (!container) throw new Error('parse: patch notes layout not recognised');
 
   const title = clean(doc.querySelector('h1')?.textContent) || `Patch ${patch} Notes`;
@@ -432,6 +517,7 @@ export function parsePatchNotes(html: string, patch: string, url: string): Patch
   const designers: string[] = [];
   const sections: PatchSection[] = [];
   let section: PatchSection | null = null;
+  let tftEntries: PatchEntry[] = [];
 
   for (const child of Array.from(container.children)) {
     if (child.tagName === 'HEADER' || child.classList.contains('header-primary')) {
@@ -452,6 +538,8 @@ export function parsePatchNotes(html: string, patch: string, url: string): Patch
     const changeBlocks = Array.from(child.querySelectorAll('.patch-change-block'));
     if (changeBlocks.length) {
       changeBlocks.forEach((b, i) => section!.blocks.push({ kind: 'entry', entry: parseEntry(b, section!.id, i) }));
+    } else if (game === 'tft' && (tftEntries = parseTftEntries(child, section.id)).length) {
+      tftEntries.forEach((entry) => section!.blocks.push({ kind: 'entry', entry }));
     } else {
       const nodes = parseRich(child);
       if (nodes.length) section.blocks.push({ kind: 'rich', id: `${section.id}-${section.blocks.length}`, nodes });
@@ -470,85 +558,88 @@ export function parsePatchNotes(html: string, patch: string, url: string): Patch
       }
 
   const entries = sections.flatMap((s) => s.blocks.flatMap((b) => (b.kind === 'entry' ? [b.entry] : [])));
-  return { patch, title, url, published, intro, designers, banner, sections, entries, fetchedAt: Date.now() };
+  return { game, patch, title, url, published, intro, designers, banner, sections, entries, fetchedAt: Date.now() };
 }
 
 // --------------------------------------------------------------------------------- store + hook
 
-const CACHE_KEY = 'riftsense:patch-notes:v1';
+const CACHE_KEY = (game: PatchGame) => `riftsense:patch-notes:v2:${game}`;
 const REFRESH_MS = 3 * 60 * 60 * 1000;
 
-function readCache(): PatchNotes | null {
+function readCache(game: PatchGame): PatchNotes | null {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(CACHE_KEY(game));
     if (!raw) return null;
     const p = JSON.parse(raw) as PatchNotes;
-    return p && typeof p.patch === 'string' && Array.isArray(p.sections) && Array.isArray(p.entries) ? p : null;
+    return p && p.game === game && typeof p.patch === 'string' && Array.isArray(p.sections) && Array.isArray(p.entries) ? p : null;
   } catch {
     return null;
   }
 }
 
-let state: PatchNotesState = (() => {
-  const cached = readCache();
+const initial = (game: PatchGame): PatchNotesState => {
+  const cached = readCache(game);
   return { status: cached ? 'ready' : 'idle', notes: cached, error: null };
-})();
+};
+const states: Record<PatchGame, PatchNotesState> = { lol: initial('lol'), tft: initial('tft') };
 const listeners = new Set<() => void>();
-const set = (next: Partial<PatchNotesState>) => {
-  state = { ...state, ...next };
+const set = (game: PatchGame, next: Partial<PatchNotesState>) => {
+  states[game] = { ...states[game], ...next };
   listeners.forEach((l) => l());
 };
-let inflight: Promise<void> | null = null;
+const inflight: Partial<Record<PatchGame, Promise<void>>> = {};
 
-async function fetchPage(): Promise<{ patch: string; url: string; html: string }> {
+async function fetchPage(game: PatchGame): Promise<{ patch: string; url: string; html: string }> {
   if (!isTauri()) throw new Error('offline: patch notes need the desktop app');
   const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<{ patch: string; url: string; html: string }>('patch_notes', { patch: null });
+  return invoke<{ patch: string; url: string; html: string }>('patch_notes', { game });
 }
 
-/** Refresh in the background. `force` skips the 3 h freshness window. */
-export function loadPatchNotes(force = false): Promise<void> {
-  if (inflight) return inflight;
-  if (!force && state.notes && Date.now() - state.notes.fetchedAt < REFRESH_MS) return Promise.resolve();
-  if (!state.notes) set({ status: 'loading', error: null });
-  inflight = (async () => {
+/** Refresh one game's notes in the background. `force` skips the 3 h freshness window. */
+export function loadPatchNotes(game: PatchGame = 'lol', force = false): Promise<void> {
+  const running = inflight[game];
+  if (running) return running;
+  const cur = states[game];
+  if (!force && cur.notes && Date.now() - cur.notes.fetchedAt < REFRESH_MS) return Promise.resolve();
+  if (!cur.notes) set(game, { status: 'loading', error: null });
+  const job = (async () => {
     try {
-      const page = await fetchPage();
-      const notes = parsePatchNotes(page.html, page.patch, page.url);
+      const page = await fetchPage(game);
+      const notes = parsePatchNotes(page.html, page.patch, page.url, game);
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(notes));
+        localStorage.setItem(CACHE_KEY(game), JSON.stringify(notes));
       } catch {
         /* quota: keep in memory only */
       }
-      set({ status: 'ready', notes, error: null });
+      set(game, { status: 'ready', notes, error: null });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // Keep showing the cached patch when the refresh fails.
-      set(state.notes ? { status: 'ready', error: msg } : { status: 'error', error: msg });
+      set(game, states[game].notes ? { status: 'ready', error: msg } : { status: 'error', error: msg });
     } finally {
-      inflight = null;
+      delete inflight[game];
     }
   })();
-  return inflight;
+  inflight[game] = job;
+  return job;
 }
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const getState = () => state;
 
-export function usePatchNotes(): PatchNotesState & { reload: () => void } {
-  const s = useSyncExternalStore(subscribe, getState, getState);
+export function usePatchNotes(game: PatchGame = 'lol'): PatchNotesState & { reload: () => void } {
+  const s = useSyncExternalStore(subscribe, () => states[game], () => states[game]);
   useEffect(() => {
-    void loadPatchNotes();
-  }, []);
-  return { ...s, reload: () => void loadPatchNotes(true) };
+    void loadPatchNotes(game);
+  }, [game]);
+  return { ...s, reload: () => void loadPatchNotes(game, true) };
 }
 
 /** Home card: up to `n` champion / item changes with a mix of buffs, nerfs and items. */
 export function highlightEntries(notes: PatchNotes, n = 3): PatchEntry[] {
-  const pool = notes.entries.filter((e) => e.kind !== 'other' && e.icon);
+  const pool = notes.entries.filter((e) => e.kind !== 'other' || notes.game === 'tft');
   const picked: PatchEntry[] = [];
   const take = (pred: (e: PatchEntry) => boolean) => {
     const e = pool.find((x) => pred(x) && !picked.includes(x));

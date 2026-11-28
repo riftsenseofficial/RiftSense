@@ -69,6 +69,8 @@ pub struct MatchSummary {
     pub queue_id: i32,
     pub game_mode: String,
     pub win: bool,
+    /// Remake (early surrender before ~3:30): not a real win or loss, left out of win rates.
+    pub remake: bool,
     pub participant_id: i32,
     pub team_id: i32,
     pub champion_id: i32,
@@ -197,6 +199,21 @@ fn lane(timeline: &Value) -> String {
     out.to_string()
 }
 
+/// The LCU's legacy timeline lane/role is often "NONE" on current patches. Whoever carries Smite
+/// (spell id 11) is the jungler, so that wins; everything else falls back to the timeline guess.
+fn lane_with_smite(timeline: &Value, spell1: i64, spell2: i64) -> String {
+    if spell1 == 11 || spell2 == 11 {
+        return "JUNGLE".to_string();
+    }
+    let l = lane(timeline);
+    // Without Smite the timeline's "JUNGLE" is wrong (roams are logged as jungle); say unknown.
+    if l == "JUNGLE" {
+        String::new()
+    } else {
+        l
+    }
+}
+
 // ------------------------------------------------------------------ parsing
 
 /// Parse one game object. `my_puuid` / `my_name` identify the local player when the payload
@@ -302,12 +319,13 @@ pub fn parse_game(game: &Value, my_puuid: &str, my_name: &str) -> Option<MatchSu
         queue_id: i(game, "queueId") as i32,
         game_mode: s(game, "gameMode"),
         win: b(&stats, "win"),
+        remake: b(&stats, "gameEndedInEarlySurrender"),
         participant_id: my_pid,
         team_id: i(me, "teamId") as i32,
         champion_id: i(me, "championId") as i32,
         spell1_id: i(me, "spell1Id") as i32,
         spell2_id: i(me, "spell2Id") as i32,
-        lane: lane(&tl),
+        lane: lane_with_smite(&tl, i(me, "spell1Id"), i(me, "spell2Id")),
         level: i(&stats, "champLevel") as i32,
         kills: i(&stats, "kills") as i32,
         deaths: i(&stats, "deaths") as i32,

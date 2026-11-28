@@ -4,10 +4,18 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '../index.css';
 import './paywall.css';
+import CrashGuard from '../components/CrashGuard';
+import { installGlobalErrorLogging, logError } from '../lib/crashLog';
 import PaywallApp from './PaywallApp';
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+installGlobalErrorLogging();
+
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement, {
+  onUncaughtError: (error) => logError('react-uncaught:paywall', error),
+}).render(
   <React.StrictMode>
-    <PaywallApp />
+    <CrashGuard name="paywall" retryMs={1500}>
+      <PaywallApp />
+    </CrashGuard>
   </React.StrictMode>,
 );

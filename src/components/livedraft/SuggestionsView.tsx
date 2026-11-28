@@ -30,6 +30,8 @@ interface Props {
   onToggleFavorite: (championId: number) => void;
   onBan: (championId: number, name: string) => void;
   banBusy: number | null;
+  /** False in a live draft when it isn't your ban turn (buttons wait instead of erroring). */
+  canBan: boolean;
 }
 
 function TierShield({ tier }: { tier: TierId }) {
@@ -82,7 +84,7 @@ export default function SuggestionsView(p: Props) {
                   <DdIcon src={c.iconUrl} alt={c.name} size={40} className="rounded-lg" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13.5px] font-bold">{c.name}</span>
-                    <span className="num block text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">{Math.round(e.pickRate * 9800).toLocaleString('en-US')} games</span>
+                    <span className="num block text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">{e.banRate.toFixed(1)}% ban rate</span>
                   </span>
                   <span className="num text-[13px]"><span className="text-ink-muted">Game </span><span className="font-bold text-[#2DD4BF]">{e.winRate.toFixed(1)}%</span></span>
                   <button
@@ -127,8 +129,8 @@ export default function SuggestionsView(p: Props) {
                   {c ? (
                     <button
                       type="button"
-                      disabled={banned || p.banBusy !== null}
-                      title={banned ? `${c.name} is already banned` : `Ban ${c.name}`}
+                      disabled={banned || p.banBusy !== null || !p.canBan}
+                      title={banned ? `${c.name} is already banned` : p.canBan ? `Ban ${c.name}` : 'Wait for your ban turn'}
                       onClick={() => p.onBan(c.key, c.name)}
                       className={cx('relative block rounded-xl transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981] disabled:opacity-40', banned && 'grayscale')}
                     >
@@ -167,11 +169,12 @@ export default function SuggestionsView(p: Props) {
                     <p className="min-h-[32px] text-[11.5px] leading-snug text-ink-muted">{b.reason}</p>
                     <button
                       type="button"
-                      disabled={banned || p.banBusy !== null}
+                      disabled={banned || p.banBusy !== null || !p.canBan}
+                      title={banned ? `${b.name} is already banned` : p.canBan ? `Ban ${b.name}` : 'Wait for your ban turn'}
                       onClick={() => p.onBan(b.championId, b.name)}
                       className="mt-1 h-10 w-full rounded-lg bg-[#20242E] text-[14px] font-semibold text-ink transition hover:bg-[#7F1D1D] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]"
                     >
-                      {banned ? 'Banned' : p.banBusy === b.championId ? 'Banning…' : 'Ban'}
+                      {banned ? 'Banned' : p.banBusy === b.championId ? 'Banning…' : p.canBan ? 'Ban' : 'Wait for ban turn'}
                     </button>
                   </li>
                 );

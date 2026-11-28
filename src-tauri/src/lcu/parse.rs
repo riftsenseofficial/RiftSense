@@ -102,8 +102,25 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
     // Pick actions, keyed by the acting cell (cell ids are unique across both teams).
     let mut locked: HashMap<i32, i32> = HashMap::new();
     let mut hover: HashMap<i32, i32> = HashMap::new();
+    // Completed ban actions, keyed by actor cell. `bans.myTeamBans/theirTeamBans` are often empty
+    // until the whole ban phase is revealed, so these keep "already banned" accurate mid-phase.
+    let mut banned_by: Vec<(i32, i32)> = Vec::new();
+    let local_cell = v.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1) as i32;
+    let mut my_ban_turn = false;
     if let Some(rounds) = v.get("actions").and_then(Value::as_array) {
         for action in rounds.iter().filter_map(Value::as_array).flatten() {
+            if action.get("type").and_then(Value::as_str) == Some("ban") {
+                let cell = i32_of(action, "actorCellId");
+                let champ = i32_of(action, "championId");
+                let done = bool_of(action, "completed");
+                if done && champ > 0 {
+                    banned_by.push((cell, champ));
+                }
+                if cell == local_cell && !done && bool_of(action, "isInProgress") {
+                    my_ban_turn = true;
+                }
+                continue;
+            }
             if action.get("type").and_then(Value::as_str) != Some("pick") {
                 continue;
             }
@@ -119,7 +136,6 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
         }
     }
 
-    let local_cell = v.get("localPlayerCellId").and_then(Value::as_i64).unwrap_or(-1) as i32;
 
     let team = |key: &str| -> Vec<CsPlayer> {
         v.get(key)
@@ -167,6 +183,20 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
             .unwrap_or_default()
     };
 
+    let my_cells: Vec<i32> = v
+        .get("myTeam")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|p| i32_of(p, "cellId")).collect())
+        .unwrap_or_default();
+    let mut my_bans = ban_list("myTeamBans");
+    let mut their_bans = ban_list("theirTeamBans");
+    for (cell, champ) in banned_by {
+        let list = if my_cells.contains(&cell) { &mut my_bans } else { &mut their_bans };
+        if !list.contains(&champ) {
+            list.push(champ);
+        }
+    }
+
     let timer = v.get("timer");
     let is_infinite = timer.map(|t| bool_of(t, "isInfinite")).unwrap_or(false);
     let left = timer.map(|t| u64_of(t, "adjustedTimeLeftInPhase")).unwrap_or(0);
@@ -179,9 +209,95 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
         my_team: team("myTeam"),
         their_team: team("theirTeam"),
         bans: CsBans {
-            my_team: ban_list("myTeamBans"),
-            their_team: ban_list("theirTeamBans"),
+            my_team: my_bans,
+            their_team: their_bans,
         },
         is_custom_game: bool_of(v, "isCustomGame"),
+        my_ban_turn,
+    }
+}
+
+/// Which champ-select action a ban of `champion_id` should go to, from a raw
+/// GET /lol-champ-select/v1/session payload. Errors are user-facing (the UI toasts them).
+pub fn find_ban_action(v: &Value, champion_id: i32) -> Result<i64, String> {
+    let local = v
+        .get("localPlayerCellId")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| "Could not tell which slot is yours".to_string())?;
+
+    let phase = v
+        .get("timer")
+        .map(|t| str_of(t, "phase"))
+        .unwrap_or_default();
+    if phase == "PLANNING" {
+        return Err("Bans haven't started yet (planning phase)".into());
+    }
+
+    let mut target: Option<i64> = None;
+    let mut already_banned_by_me = false;
+    let mut taken = false;
+    if let Some(rounds) = v.get("actions").and_then(Value::as_array) {
+        for a in rounds.iter().filter_map(Value::as_array).flatten() {
+            if a.get("type").and_then(Value::as_str) != Some("ban") {
+                continue;
+            }
+            let mine = a.get("actorCellId").and_then(Value::as_i64) == Some(local);
+            let done = bool_of(a, "completed");
+            if done && i32_of(a, "championId") == champion_id {
+                taken = true;
+            }
+            if mine && done {
+                already_banned_by_me = true;
+            }
+            if mine && !done && bool_of(a, "isInProgress") {
+                target = a.get("id").and_then(Value::as_i64);
+            }
+        }
+    }
+    for key in ["myTeamBans", "theirTeamBans"] {
+        if let Some(list) = v.get("bans").and_then(|b| b.get(key)).and_then(Value::as_array) {
+            if list.iter().filter_map(Value::as_i64).any(|x| x == champion_id as i64) {
+                taken = true;
+            }
+        }
+    }
+    if taken {
+        return Err("That champion is already banned".into());
+    }
+    match target {
+        Some(id) => Ok(id),
+        None if already_banned_by_me => Err("You've already banned this draft".into()),
+        None => Err("It's not your turn to ban yet".into()),
+    }
+}
+
+#[cfg(test)]
+mod ban_tests {
+    use super::*;
+    use serde_json::json;
+    fn sess(actions: serde_json::Value, phase: &str) -> serde_json::Value {
+        json!({"localPlayerCellId":2,"timer":{"phase":phase,"adjustedTimeLeftInPhase":20000},
+          "myTeam":[{"cellId":0},{"cellId":1},{"cellId":2}],"theirTeam":[{"cellId":5},{"cellId":6}],
+          "bans":{"myTeamBans":[],"theirTeamBans":[]},"actions":actions})
+    }
+    #[test] fn my_turn() {
+        let s = sess(json!([[{"id":1,"actorCellId":0,"type":"ban","championId":103,"completed":true,"isInProgress":false},
+                             {"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":true},
+                             {"id":7,"actorCellId":5,"type":"ban","championId":238,"completed":true,"isInProgress":false}]]),"BAN_PICK");
+        assert_eq!(find_ban_action(&s, 266), Ok(3));
+        assert!(find_ban_action(&s, 103).unwrap_err().contains("already banned"));
+        let cs = parse_champ_select(&s, 0);
+        assert!(cs.my_ban_turn);
+        assert_eq!(cs.bans.my_team, vec![103]);
+        assert_eq!(cs.bans.their_team, vec![238]);
+    }
+    #[test] fn not_turn() {
+        let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":false}]]),"BAN_PICK");
+        assert!(find_ban_action(&s, 266).unwrap_err().contains("not your turn"));
+        assert!(!parse_champ_select(&s,0).my_ban_turn);
+        let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":0,"completed":false,"isInProgress":true}]]),"PLANNING");
+        assert!(find_ban_action(&s, 266).unwrap_err().contains("planning"));
+        let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":12,"completed":true,"isInProgress":false}]]),"BAN_PICK");
+        assert!(find_ban_action(&s, 266).unwrap_err().contains("already banned this draft"));
     }
 }

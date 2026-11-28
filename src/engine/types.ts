@@ -104,6 +104,8 @@ export interface LaneOpponent {
 
 export interface MatchupContext {
   laneOpponent: LaneOpponent | null;
+  /** Every enemy pick seen so far (lets the build name who each situational block is for). */
+  enemies?: LaneOpponent[];
   enemy: EnemyTraits;
   enemyBalance: TeamBalance;
 }

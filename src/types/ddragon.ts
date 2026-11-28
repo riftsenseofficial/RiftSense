@@ -84,6 +84,8 @@ export interface DdAbility {
   name: string;
   /** File name; passive icons live in /img/passive/, the others in /img/spell/. */
   icon: string;
+  /** Data Dragon `maxrank` (5 for basic skills, 3 for most ultimates; 4/6 for Jayce, Udyr...). */
+  maxRank?: number;
 }
 export interface DdChampionDetail {
   slug: string;

@@ -76,6 +76,16 @@ U `backend/.env` upiši `GEMINI_API_KEY=...` (opciono `GEMINI_MODEL`, podrazumij
 
 Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, vrati grešku (npr. kvota besplatnog ključa) ili loš JSON, coach radi na pravilima kao ranije. Testovi nikad ne zovu pravi Gemini.
 
+## Live Meta: tier lista i savjeti za patch (javno, bez logina)
+
+Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:
+
+- `GET /api/v1/meta/tierlist?role=MIDDLE` tier lista po ulozi (TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY): win rate, pick rate, ban rate i tier (S+, S, A, B) za posljednji patch.
+- `GET /api/v1/meta/status` koliko je mečeva prikupljeno po patchu.
+- `POST /api/v1/meta/patch-tip` kratak AI savjet za jednu promjenu iz patch notes-a (Gemini, keširano 14 dana po promjeni, najviše `META_TIP_DAILY_LIMIT` Gemini poziva dnevno; bez ključa savjet iz pravila, polje `source` kaže koji).
+
+Podaci su pravi: kad postoji `RIOT_API_KEY`, backend u pozadini uzima Challenger i Grandmaster igrače sa `META_PLATFORMS` (podrazumijevano euw1, eun1), njihove ranked solo mečeve iz posljednjih 4 dana i čuva samo patch, banove i 10 pickova (šampion, uloga, pobjeda). Ništa o igračima se ne čuva. Rangiranje koristi Wilsonovu donju granicu win rate-a. Dok je uzorak mali (`sample_ok: false`, ispod `META_SAMPLE_OK` mečeva), aplikacija to piše. Sa development ključem kolektor šalje jedan zahtjev na 3 sekunde (`META_REQUEST_INTERVAL`), da ostane mjesta za scouting i live coach; isključuje se sa `META_COLLECTOR_ENABLED=false`.
+
 ## Napomene
 
 - Riot API ključ živi samo na serveru (`RIOT_API_KEY`), nikad u `.exe`.

@@ -4,9 +4,11 @@
 //! them per matchup) and return `Result<(), String>` with a human-readable error the UI can toast.
 //!
 //! What we touch, and how we avoid trampling the player's own stuff:
-//!  * Rune pages: only pages whose name starts with "Companion" are ever deleted.
+//!  * Rune pages: only pages whose name starts with "RiftSense" (or the older "Companion") are
+//!                ever deleted.
 //!  * Item sets:  the endpoint REPLACES the whole list, so we GET the existing sets first and
-//!                write them back untouched, minus our own (uid starts with "companion-").
+//!                write them back untouched, minus our own (uid starts with "riftsense-" or the
+//!                older "companion-").
 
 use std::sync::Arc;
 
@@ -17,8 +19,11 @@ use tauri::State;
 
 use super::{connector::LcuClient, parse::parse_summoner, LcuState};
 
-const PAGE_PREFIX: &str = "Companion";
-const ITEM_SET_UID_PREFIX: &str = "companion-";
+const PAGE_PREFIX: &str = "RiftSense";
+const ITEM_SET_UID_PREFIX: &str = "riftsense-";
+/// Names used by earlier builds of the app: still ours, so still cleaned up (never left behind).
+const LEGACY_PAGE_PREFIX: &str = "Companion";
+const LEGACY_ITEM_SET_UID_PREFIX: &str = "companion-";
 /// The client truncates / rejects very long rune page names.
 const MAX_PAGE_NAME_CHARS: usize = 25;
 
@@ -27,7 +32,7 @@ const MAX_PAGE_NAME_CHARS: usize = 25;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunePageInput {
-    /// Shown as "Companion • <name>" in the client.
+    /// Shown as "RiftSense • <name>" in the client.
     pub name: String,
     pub primary_style_id: i32,
     pub sub_style_id: i32,
@@ -193,8 +198,10 @@ pub async fn lcu_shard_options(state: State<'_, Arc<LcuState>>) -> Result<Vec<Ve
 }
 
 /// Ban a champion during YOUR ban turn: finds your in-progress ban action in the champ-select
-/// session, sets the champion and completes it in one PATCH. Fails with a readable message when
-/// it is not your turn, so the UI can toast it.
+/// session and PATCHes /lol-champ-select/v1/session/actions/{id} with the champion + completed.
+/// If the client refuses the one-shot PATCH, it falls back to hover (PATCH championId) followed by
+/// POST .../actions/{id}/complete. Fails with a readable message when it is not your turn, the
+/// champion is already banned, etc., so the UI can toast it.
 #[tauri::command]
 pub async fn lcu_ban_champion(
     state: State<'_, Arc<LcuState>>,
@@ -210,39 +217,52 @@ pub async fn lcu_ban_champion(
         .map_err(|e| format!("Could not read champion select: {e}"))?
         .ok_or_else(|| "Not in champion select".to_string())?;
 
-    let local = session
-        .get("localPlayerCellId")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| "Could not tell which slot is yours".to_string())?;
+    let id = super::parse::find_ban_action(&session, champion_id)?;
+    let path = format!("/lol-champ-select/v1/session/actions/{id}");
 
-    let mut action_id: Option<i64> = None;
-    if let Some(groups) = session.get("actions").and_then(Value::as_array) {
-        for group in groups {
-            let Some(actions) = group.as_array() else {
-                continue;
-            };
-            for a in actions {
-                let mine = a.get("actorCellId").and_then(Value::as_i64) == Some(local);
-                let is_ban = a.get("type").and_then(Value::as_str) == Some("ban");
-                let live = a.get("isInProgress").and_then(Value::as_bool) == Some(true);
-                let done = a.get("completed").and_then(Value::as_bool) == Some(true);
-                if mine && is_ban && live && !done {
-                    action_id = a.get("id").and_then(Value::as_i64);
-                }
-            }
-        }
-    }
-    let id = action_id.ok_or_else(|| "It's not your turn to ban yet".to_string())?;
-
-    client
+    let one_shot = client
         .send(
             Method::PATCH,
-            &format!("/lol-champ-select/v1/session/actions/{id}"),
+            &path,
             Some(&json!({ "championId": champion_id, "completed": true })),
         )
-        .await
-        .map(|_| ())
-        .map_err(|e| format!("Ban was rejected: {e}"))
+        .await;
+
+    if let Err(first) = one_shot {
+        // Two-step fallback: hover the champion, then lock the ban.
+        client
+            .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id })))
+            .await
+            .map_err(|e| format!("Ban was rejected: {e} (first try: {first})"))?;
+        client
+            .send(Method::POST, &format!("{path}/complete"), None)
+            .await
+            .map_err(|e| format!("Ban was rejected: {e}"))?;
+        return Ok(());
+    }
+
+    // Some client builds accept the PATCH but only hover. Make sure the ban is actually locked.
+    if let Ok(Some(after)) = client.get("/lol-champ-select/v1/session").await {
+        let still_open = after
+            .get("actions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_array)
+            .flatten()
+            .any(|a| {
+                a.get("id").and_then(Value::as_i64) == Some(id)
+                    && a.get("completed").and_then(Value::as_bool) != Some(true)
+                    && a.get("isInProgress").and_then(Value::as_bool) == Some(true)
+            });
+        if still_open {
+            client
+                .send(Method::POST, &format!("{path}/complete"), None)
+                .await
+                .map_err(|e| format!("Champion hovered, but locking the ban failed: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------------ implementation
@@ -276,7 +296,7 @@ async fn do_import_runes(client: &LcuClient, input: &RunePageInput) -> Result<()
             let ours = page
                 .get("name")
                 .and_then(Value::as_str)
-                .is_some_and(|n| n.starts_with(PAGE_PREFIX));
+                .is_some_and(|n| n.starts_with(PAGE_PREFIX) || n.starts_with(LEGACY_PAGE_PREFIX));
             let deletable = page
                 .get("isDeletable")
                 .and_then(Value::as_bool)
@@ -405,7 +425,7 @@ async fn do_import_item_set(client: &LcuClient, input: &ItemSetInput) -> Result<
     sets.retain(|s| {
         !s.get("uid")
             .and_then(Value::as_str)
-            .is_some_and(|u| u.starts_with(ITEM_SET_UID_PREFIX))
+            .is_some_and(|u| u.starts_with(ITEM_SET_UID_PREFIX) || u.starts_with(LEGACY_ITEM_SET_UID_PREFIX))
     });
 
     let champ = input.champion_id.filter(|c| *c > 0);

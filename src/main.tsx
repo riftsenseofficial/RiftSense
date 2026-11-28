@@ -7,18 +7,14 @@ import App from './App';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { LcuProvider } from './context/LcuContext';
 import { ToastProvider } from './context/ToastContext';
+import { installGlobalErrorLogging, logError } from './lib/crashLog';
 
-/** Last crash, kept so it can be read after a restart (localStorage 'riftsense:last-crash'). */
-function rememberCrash(error: unknown, where: string) {
-  try {
-    const e = error instanceof Error ? error : new Error(String(error));
-    localStorage.setItem('riftsense:last-crash', JSON.stringify({ at: new Date().toISOString(), where, message: e.message, stack: e.stack?.slice(0, 4000) }));
-  } catch {
-    /* ignore */
-  }
-}
-window.addEventListener('error', (e) => rememberCrash(e.error ?? e.message, 'window.onerror'));
-window.addEventListener('unhandledrejection', (e) => rememberCrash(e.reason, 'unhandledrejection'));
+/**
+ * Every error goes to %APPDATA%\RiftSense\crash.log (via Rust) and the last one to
+ * localStorage 'riftsense:last-crash', so the cause is always visible after a restart.
+ */
+const rememberCrash = (error: unknown, where: string) => logError(where, error);
+installGlobalErrorLogging();
 
 // The window itself never scrolls (each page scrolls inside <main>). If something scrolls it anyway
 // (scrollIntoView, focus), snap back so the title bar can't slide out of view.

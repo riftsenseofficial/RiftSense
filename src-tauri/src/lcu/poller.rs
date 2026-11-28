@@ -36,8 +36,10 @@ const PROFILE_RETRY: Duration = Duration::from_millis(4500);
 const EOG_ATTEMPTS: u8 = 10;
 
 pub fn spawn(app: AppHandle, state: Arc<LcuState>) {
-    tauri::async_runtime::spawn(async move {
-        Poller::new(app, state).run().await;
+    // Supervised: if anything in a tick ever panics, a fresh poller starts again 2 s later.
+    crate::crash::supervise("lcu-poller", move || {
+        let (app, state) = (app.clone(), state.clone());
+        async move { Poller::new(app, state).run().await }
     });
 }
 
@@ -59,6 +61,8 @@ struct Poller {
     last_profile: Option<Instant>,
     /// Tries left to read the end-of-game block (0 = nothing pending).
     eog_attempts: u8,
+    /// Last seen `crash::resume_epoch()`: changes when the PC woke up from sleep.
+    resume_epoch: u64,
 }
 
 impl Poller {
@@ -78,6 +82,7 @@ impl Poller {
             champ: None,
             last_profile: None,
             eog_attempts: 0,
+            resume_epoch: crate::crash::resume_epoch(),
         }
     }
 
@@ -87,6 +92,16 @@ impl Poller {
         timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             timer.tick().await;
+            // Woke up from sleep: the client may have restarted (new port / password) and pooled
+            // connections are dead. Start from a clean state instead of piling requests on them.
+            let epoch = crate::crash::resume_epoch();
+            if epoch != self.resume_epoch {
+                self.resume_epoch = epoch;
+                self.reset_data();
+                self.set_status(ClientStatus::Searching);
+                timer.reset();
+                continue;
+            }
             self.step().await;
         }
     }

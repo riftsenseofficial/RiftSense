@@ -2,15 +2,22 @@ import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
+import { useOverlayHotkeySync } from './overlay/hotkeys';
+import { useAutoBorderless } from './overlay/windowMode';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
 import PlayerPage from './pages/PlayerPage';
+import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
 import UpdateBanner from './updater/UpdateBanner';
 
 export default function App() {
   const nav = useNavigation('home');
+  // Per-module overlay hotkeys (Alt+Shift+1..4 by default) work in game, even when this tab is closed.
+  useOverlayHotkeySync();
+  // League in exclusive Fullscreen hides every overlay: switch it to Borderless (setting, on by default).
+  useAutoBorderless();
   const goHome = () => nav.navigate('home');
 
   // Title bar search: hand the pick to the page that shows it, then switch to that page.
@@ -45,6 +52,7 @@ export default function App() {
       </main>
       <MatchEndedToast onOpen={() => nav.navigate('lol')} />
       <UpdateBanner auto />
+      <ScoutingWatcher />
     </div>
   );
 }

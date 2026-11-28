@@ -19,7 +19,10 @@ export function useChampionAbilities(slug: string | undefined) {
 
   const find = (slot: string) => detail?.abilities.find((a) => a.slot === slot);
   return {
+    loaded: detail !== null,
     name: (slot: string) => find(slot)?.name,
+    /** Data Dragon max rank of Q/W/E/R; undefined until loaded. */
+    maxRank: (slot: string) => find(slot)?.maxRank,
     icon: (slot: string) => {
       const a = find(slot);
       if (!a || !dd.version) return undefined;

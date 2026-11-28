@@ -13,13 +13,18 @@ export interface OverlayInfo {
   visible: boolean;
   clickThrough: boolean;
   preview: boolean;
+  /** Module under "Test live on screen" (only that module is drawn), null otherwise. */
+  previewModule: string | null;
 }
 
-const BROWSER_PREVIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).has('preview');
+const PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const BROWSER_PREVIEW = PARAMS.has('preview') || PARAMS.has('test');
+/** Plain-browser equivalent of the per-module test: /overlay.html?test=<module id> */
+const BROWSER_TEST = PARAMS.get('test');
 
 /** Overlay window state pushed from Rust (`overlay:state`). */
 export function useOverlayInfo(): OverlayInfo {
-  const [info, setInfo] = useState<OverlayInfo>({ visible: false, clickThrough: true, preview: BROWSER_PREVIEW });
+  const [info, setInfo] = useState<OverlayInfo>({ visible: false, clickThrough: true, preview: BROWSER_PREVIEW, previewModule: BROWSER_TEST });
   useEffect(() => {
     if (!isTauri()) return;
     let alive = true;

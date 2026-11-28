@@ -1,18 +1,24 @@
 import { invoke } from '@tauri-apps/api/core';
-import { Coins, Compass, Eye, Gauge, Map as MapIcon, MousePointerClick, Play, ShoppingBag, Sparkles, Swords, Timer, Wand2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Coins, Compass, Eye, Gauge, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, ShoppingBag, Sparkles, Swords, Timer, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { requireCoachAccess } from '../coach/paywall';
+import JungleSettings from '../components/overlay/JungleSettings';
 import ModuleCard from '../components/overlay/ModuleCard';
+import OverlayModuleRow from '../components/overlay/OverlayModuleRow';
 import { usePerfStats } from '../hooks/usePerfStats';
 import { cx } from '../lib/cx';
 import { isTauri } from '../lib/tauri';
-import { MODULES, activeCount, overlayActions, useOverlaySettings, type GameKind, type ModuleId, type Preset } from '../overlay/settings';
+import { useHotkeyErrors } from '../overlay/hotkeys';
+import { MODULES, PRIMARY_MODULES, activeCount, overlayActions, useOverlaySettings, type GameKind, type ModuleId, type Preset } from '../overlay/settings';
 import { setOverlayMode } from '../overlay/tftState';
 import { useOverlayInfo } from '../overlay/useOverlayFeed';
+import { useLastAutoSwitch, useWindowMode } from '../overlay/windowMode';
 
 const ICONS: Record<ModuleId, ReactNode> = {
   'tactical-loading': <Swords size={18} />,
   'minimap-objectives': <MapIcon size={18} />,
   'skill-order': <Wand2 size={18} />,
+  'jungle-pathing': <Route size={18} />,
   'trinket-alert': <Eye size={18} />,
   'ult-tracker': <Timer size={18} />,
   'shop-overlay': <ShoppingBag size={18} />,
@@ -36,10 +42,87 @@ async function call(cmd: string, args?: Record<string, unknown>): Promise<string
   }
 }
 
-/** Screen 4: Overlays Control Center. Rendered as a tab inside LolPage. */
+const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** League's window mode: Fullscreen warning with a one-click Borderless fix, and the auto switch. */
+function WindowModePanel({ game }: { game: GameKind }) {
+  const settings = useOverlaySettings();
+  const { info, error, fix } = useWindowMode(game);
+  const lastAuto = useLastAutoSwitch();
+  const [busy, setBusy] = useState(false);
+  if (!isTauri()) return null;
+
+  const fullscreen = info?.mode === 'fullscreen';
+  const ok = info?.mode === 'borderless' || info?.mode === 'windowed';
+
+  return (
+    <div
+      className={cx(
+        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-obsidian-card px-4 py-3 text-[12px]',
+        fullscreen ? 'border-status-danger/60' : 'border-line',
+      )}
+    >
+      {fullscreen ? (
+        <span className="flex min-w-0 flex-1 items-start gap-2 text-status-danger-text">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>
+            <b>League of Legends is set to Fullscreen.</b> Overlays cannot draw over exclusive fullscreen.
+            Switch to Borderless: it looks exactly the same (full screen) but the overlays show.
+            {info?.gameRunning && ' The change applies from your next game.'}
+          </span>
+        </span>
+      ) : ok ? (
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-ink-body">
+          <CheckCircle2 size={15} className="shrink-0 text-status-success-text" />
+          League window mode: <b className="text-ink">{info?.mode === 'borderless' ? 'Borderless' : 'Windowed'}</b>. Overlays can draw on top of the game.
+          {lastAuto && <span className="text-ink-muted">(switched automatically at {fmtTime(lastAuto.at)})</span>}
+        </span>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-ink-muted">
+          <MonitorCheck size={15} className="shrink-0" />
+          {info?.configPath ? 'League window mode could not be read.' : 'League of Legends install not found yet (start the client once).'} Use
+          Borderless in League: Settings &gt; Video &gt; Window Mode.
+        </span>
+      )}
+
+      {fullscreen && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await fix();
+            setBusy(false);
+          }}
+          className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+        >
+          {busy ? 'Switching…' : 'Switch to Borderless (1 click)'}
+        </button>
+      )}
+
+      <label className="ml-auto flex items-center gap-2 text-ink-muted" title="Like Blitz / Porofessor: RiftSense sets League's game.cfg to Borderless (a backup is kept next to it).">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.autoBorderless}
+          onClick={() => overlayActions.setAutoBorderless(!settings.autoBorderless)}
+          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', settings.autoBorderless ? 'bg-[#10B981] text-white' : 'bg-[#1E293B] text-ink-muted')}
+        >
+          {settings.autoBorderless ? 'ON' : 'OFF'}
+        </button>
+        Auto Borderless
+      </label>
+
+      {error && <p className="w-full text-status-danger-text">{error}</p>}
+    </div>
+  );
+}
+
+/** Screen 4: Overlays Control Center. Rendered as a tab inside LolPage / TftPage. */
 export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
   const settings = useOverlaySettings();
   const info = useOverlayInfo();
+  const hotkeyErrors = useHotkeyErrors();
   const { ramMb } = usePerfStats();
   const [error, setError] = useState<string | null>(null);
   const active = activeCount(settings, game);
@@ -52,8 +135,22 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
       window.open('/overlay.html?preview=1', '_blank', 'width=1280,height=720');
       return;
     }
-    void run('overlay_set_preview', { enabled: !info.preview });
+    void run('overlay_set_preview', { enabled: !(info.preview && !info.previewModule) });
   };
+
+  const testModule = (id: ModuleId) => {
+    const def = MODULES.find((m) => m.id === id);
+    if (def) setOverlayMode(def.game);
+    if (!isTauri()) {
+      window.open(`/overlay.html?test=${id}`, '_blank', 'width=1280,height=720');
+      return;
+    }
+    void run('overlay_test_module', { module: info.previewModule === id ? null : id });
+  };
+
+  const primary = game === 'lol' ? PRIMARY_MODULES.map((id) => MODULES.find((m) => m.id === id)!).filter(Boolean) : [];
+  const others = MODULES.filter((m) => m.game === game && !primary.some((p) => p.id === m.id));
+  const fullPreview = info.preview && !info.previewModule;
 
   return (
     <div className="flex flex-col gap-5">
@@ -88,16 +185,45 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
             onClick={togglePreview}
             className="flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-110"
           >
-            <Play size={14} /> {info.preview ? 'Stop Preview' : game === 'tft' ? 'Preview TFT Overlay HUD' : 'Preview Overlay HUD'}
+            <Play size={14} /> {fullPreview ? 'Stop Preview' : game === 'tft' ? 'Preview TFT Overlay HUD' : 'Preview Overlay HUD'}
           </button>
         </div>
       </div>
 
+      <WindowModePanel game={game} />
+
       {error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
 
-      {/* 3 x 2 module grid */}
+      {/* Main modules: switch, live test, position, opacity, hotkey */}
+      {primary.length > 0 && (
+        <div className="grid grid-cols-2 gap-4">
+          {primary.map((m) => (
+            <OverlayModuleRow
+              key={m.id}
+              module={m}
+              icon={ICONS[m.id]}
+              enabled={settings.enabled[m.id]}
+              anchor={settings.anchors[m.id]}
+              opacity={settings.moduleOpacity[m.id] ?? 1}
+              hotkey={settings.hotkeys[m.id] ?? ''}
+              hotkeyError={hotkeyErrors[m.id]}
+              testing={info.previewModule === m.id}
+              onTest={() => testModule(m.id)}
+              guardEnable={m.id === 'ai-coach' ? (go) => void requireCoachAccess(go, 'overlay', 'basic') : undefined}
+              hidePosition={m.id === 'jungle-pathing'}
+            >
+              {m.id === 'jungle-pathing' && <JungleSettings hotkeyErrors={hotkeyErrors} />}
+            </OverlayModuleRow>
+          ))}
+        </div>
+      )}
+
+      {/* Other modules */}
+      {primary.length > 0 && others.length > 0 && (
+        <h2 className="-mb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">More modules</h2>
+      )}
       <div className="grid grid-cols-3 gap-4">
-        {MODULES.filter((m) => m.game === game).map((m) => (
+        {others.map((m) => (
           <ModuleCard key={m.id} module={m} enabled={settings.enabled[m.id]} anchor={settings.anchors[m.id]} icon={ICONS[m.id]} />
         ))}
       </div>
@@ -105,7 +231,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
       {/* Window controls */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[12px] text-ink-muted">
         <label className="flex items-center gap-2">
-          Opacity
+          HUD opacity
           <input
             type="range"
             min={50}
@@ -134,13 +260,19 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
         </button>
 
         <span className="ml-auto">
-          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+O</kbd> click-through ·{' '}
-          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+Shift+O</kbd> show / hide
+          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+Shift+O</kbd> show / hide ·{' '}
+          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+O</kbd> click-through
+          {game === 'lol' && (
+            <>
+              {' '}· <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+V</kbd> AI voice (hold)
+            </>
+          )}
         </span>
       </div>
 
       <p className="text-[11px] text-ink-muted">
-        League must run in Borderless or Windowed mode for the overlay to draw on top of it. Modules marked Soon are not built yet and are not counted as active.
+        Overlays are click-through and never take focus: your clicks go straight to the game. League must run in Borderless or Windowed mode for the
+        overlay to draw on top of it. Modules marked Soon are not built yet and are not counted as active.
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Build } from '../types/build';
+import type { Build, SituationalKey } from '../types/build';
 import { profileOf } from './draftEngine';
 import type { Archetype, DraftAnalysis, DraftDD, Role, TacticalProfile } from './types';
 
@@ -210,7 +210,13 @@ export function generateAdaptiveBuild(
   if (!shards.includes(SHARD.magicResist) && !shards.includes(SHARD.armor) && (vsAP || vsAD)) notes.push('Health scaling shard vs one-sided damage');
 
   // ---- items
-  const ok = (id: number) => !dd.ready || Boolean(dd.item(id));
+  // Only items this patch actually sells on Summoner's Rift (Data Dragon's map-11 shop flag), so a
+  // removed / mode-only item never lands in the in-game shop page.
+  const ok = (id: number) => {
+    if (!dd.ready) return true;
+    const it = dd.item(id) as { sr?: boolean } | undefined;
+    return Boolean(it) && it?.sr !== false;
+  };
   const dedupe = (ids: number[], ...against: number[][]) => {
     const seen = new Set(against.flat());
     return ids.filter((id, i) => ok(id) && !seen.has(id) && ids.indexOf(id) === i);
@@ -228,19 +234,42 @@ export function generateAdaptiveBuild(
   const antiAD = tankish ? [I.thornmail, I.randuin, I.frozenHeart] : apChamp ? [I.zhonya, I.guardianAngel] : [I.deathsDance, I.guardianAngel];
   const antiAP = tankish ? [I.spiritVisage, I.forceOfNature, I.banshee] : apChamp ? [I.banshee, I.maw] : [I.maw, I.banshee];
 
-  const situational: Build['items']['situational'] = {
-    antiAD: dedupe(antiAD, core),
-    antiAP: dedupe(antiAP, core),
+  // Which enemy picks each situational block answers. Built from the real draft, so the in-game
+  // shop says e.g. "Anti-Burst vs Zed, Evelynn" instead of a generic list.
+  const foes = m.enemies ?? [];
+  const named = (pred: (p: TacticalProfile) => boolean) => foes.filter((e) => pred(e.profile)).map((e) => e.name);
+  const vsNames: NonNullable<Build['situationalVs']> = {
+    antiAD: named((p) => p.dmg[0] >= 60),
+    antiAP: named((p) => p.dmg[1] >= 60),
+    antiBurst: named((p) => p.flags.includes('burst')),
+    antiHeal: named((p) => p.flags.includes('heal')),
+    antiTank: named((p) => p.arch === 'tank' || p.flags.includes('tank')),
   };
+  /** How much each threat matters in this draft (0 = not present). */
+  const weight: Record<SituationalKey, number> = {
+    antiAD: m.enemyBalance.picked ? m.enemyBalance.adPercent / 20 : 1,
+    antiAP: m.enemyBalance.picked ? m.enemyBalance.apPercent / 20 : 1,
+    antiBurst: 0,
+    antiHeal: 0,
+    antiTank: 0,
+  };
+
+  // Resist blocks only when that damage type is really on the enemy team (both until we know).
+  const knowDamage = m.enemyBalance.picked >= 2;
+  const situational: Build['items']['situational'] = {};
+  if (!knowDamage || m.enemyBalance.adPercent >= 30 || laneAD) situational.antiAD = dedupe(antiAD, core);
+  if (!knowDamage || m.enemyBalance.apPercent >= 30 || laneAP) situational.antiAP = dedupe(antiAP, core);
 
   if (burst) {
     situational.antiBurst = dedupe(apChamp ? [I.zhonya, I.banshee, I.guardianAngel] : [I.guardianAngel, I.maw, I.edgeOfNight], core);
+    weight.antiBurst = 4 + m.enemy.burstCount + (laneBurst ? 2 : 0);
     notes.push(`Anti-burst items vs ${laneBurst && laneName ? laneName : 'their burst'}`);
   }
   const heal = Boolean(lane?.flags.includes('heal')) || m.enemy.healCount >= 2;
   if (heal) {
     const pick = arch === 'marksman' ? I.mortalReminder : arch === 'enchanter' ? I.putrifier : tankish ? I.thornmail : apChamp ? I.oblivionOrb : arch === 'bruiser' ? I.chempunk : I.executioner;
     situational.antiHeal = dedupe([pick, apChamp ? I.morello : I.executioner], core);
+    weight.antiHeal = 3 + m.enemy.healCount;
     notes.push('Anti-heal vs ' + (lane?.flags.includes('heal') && laneName ? laneName : 'their healing'));
   }
   if (m.enemy.tankCount >= 2 || m.enemyBalance.frontline.value >= HIGH_FRONT) {
@@ -248,8 +277,15 @@ export function generateAdaptiveBuild(
       arch === 'marksman' ? [I.lordDominik, I.botrk] : arch === 'bruiser' || arch === 'assassin' ? (apChamp ? [I.voidStaff, I.liandry] : [I.blackCleaver, I.lordDominik]) : [I.voidStaff, I.liandry],
       core,
     );
+    weight.antiTank = 3 + m.enemy.tankCount;
     notes.push('Anti-tank penetration');
   }
+
+  const situationalOrder = (Object.keys(weight) as SituationalKey[])
+    .filter((k) => (situational[k]?.length ?? 0) > 0)
+    .sort((a, b) => weight[b] - weight[a]);
+  const situationalVs: NonNullable<Build['situationalVs']> = {};
+  for (const k of situationalOrder) if (vsNames[k]?.length) situationalVs[k] = vsNames[k];
 
   // ---- spells
   const spells = chooseSpells(role, arch, Boolean(lane?.flags.includes('heal')), burst, notes);
@@ -261,7 +297,9 @@ export function generateAdaptiveBuild(
     championId,
     runes: { primaryStyleId: primary, subStyleId: sub, selectedPerkIds: [...perks, ...shards] },
     spells,
-    items: { starter: starterFor(arch, role), core, situational },
+    items: { starter: starterFor(arch, role).filter(ok), core, situational },
+    situationalVs,
+    situationalOrder,
     note: notes.length ? `Auto-adjusted: ${notes.slice(0, 3).join(' · ')}` : 'Standard build (no strong matchup signals yet)',
   };
 }
