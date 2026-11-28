@@ -1,4 +1,6 @@
-"""Pre-game scouting: who is on the enemy team, and 3 short tactical tips.
+"""Pre-game scouting: all 10 players, lane / jungle advice, and 3 short tactical tips.
+
+Per-player stats and badges live in services/player_scout.py.
 
 Inputs: the live game from Riot spectator-v5, each enemy's mastery on the
 champion they locked and their ranked record, plus our collective meta
@@ -8,15 +10,23 @@ the facts we collected and must return exactly 3 tips; if it is missing,
 slow or returns something unusable, the deterministic rules below are used.
 """
 
-import asyncio
 from dataclasses import dataclass, field
+from typing import Literal
 
 from pydantic import BaseModel
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.riot import RiotClient, RiotNotFound, StaticData
 from app.services import meta
 from app.services.llm import LLM, clean, short, tips_schema
+from app.services.player_scout import (
+    AdviceLine,
+    PlayerScout,
+    Seat,
+    llm_advice,
+    scout_lobby,
+)
 
 MAX_TIP_LEN = 140
 
@@ -44,6 +54,14 @@ class ScoutingReport(BaseModel):
     enemies: list[EnemyScout]
     tips: list[Tip]
     source: str = "rules"  # "gemini" | "rules"
+    # All 10 players (sorted TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY) and lane / jungle advice.
+    phase: Literal["champ_select", "loading"] = "loading"
+    game_id: int | None = None
+    my_team: list[PlayerScout] = []
+    enemy_team: list[PlayerScout] = []
+    advice: list[AdviceLine] = []
+    advice_source: str = "rules"
+    partial: bool = False  # Riot rate-limited us: some numbers are missing
 
 
 TIP_KINDS = ["matchup", "item", "one_trick", "hot_streak", "weak_link", "objective", "vision", "tempo", "general"]
@@ -175,8 +193,31 @@ def build_tips(champion: str, enemies: list[EnemyScout], best_items: dict[str, s
     return tips
 
 
-def _solo_entry(entries: list[dict]) -> dict | None:
-    return next((e for e in entries if e.get("queueType") == "RANKED_SOLO_5x5"), None)
+async def _matchup_tips(session, static, my_champ: str, enemies: list[EnemyScout], min_games: int) -> dict[str, str]:
+    """Fills matchup winrates from our meta; returns the best item against each enemy champion."""
+    patch = await meta.latest_patch(session)
+    matchups = {m.opponent_champion: m for m in await meta.matchup_stats(session, my_champ, patch=patch, min_games=min_games)}
+    best_items: dict[str, str] = {}
+    for e in enemies:
+        if (m := matchups.get(e.champion)) is not None:
+            e.matchup_winrate, e.matchup_games = m.winrate, m.games
+            items = await meta.item_stats(session, my_champ, patch=patch, opponent=e.champion, min_games=min_games, limit=1)
+            if items:
+                best_items[e.champion] = static.item(items[0].item_id)
+    return best_items
+
+
+def _enemy_scouts(players: list[PlayerScout]) -> list[EnemyScout]:
+    return [
+        EnemyScout(riot_id=p.riot_id, champion=p.champion or "?", mastery_points=p.mastery_points, rank=p.rank,
+                   season_winrate=p.winrate,
+                   season_games=(p.wins or 0) + (p.losses or 0) if p.wins is not None else None,
+                   hot_streak=p.hot_streak)
+        for p in players
+    ]
+
+
+REPORT_TTL = 15 * 60
 
 
 async def scout(
@@ -188,48 +229,82 @@ async def scout(
     puuid: str,
     min_games: int,
     llm: LLM | None = None,
+    redis: Redis | None = None,
+    match_count: int = 10,
+    jungle_timelines: int = 4,
 ) -> ScoutingReport:
+    """Loading screen / in game: the live game from spectator-v5, all 10 players."""
     game = await riot.active_game(platform, puuid)  # RiotNotFound -> not in game
     participants = game.get("participants", [])
     me = next((p for p in participants if p.get("puuid") == puuid), None)
     if me is None:
         raise RiotNotFound(404, "player not in this game")
+
+    cache_key = f"scout:report:{platform}:{game.get('gameId')}:{puuid}"
+    if redis is not None and (cached := await redis.get(cache_key)):
+        return ScoutingReport.model_validate_json(cached)
+
     my_champ = static.champion(me["championId"])
-    enemies_raw = [p for p in participants if p.get("teamId") != me.get("teamId")]
+    seats = [
+        Seat(team="ally" if p.get("teamId") == me.get("teamId") else "enemy", puuid=p.get("puuid") or None,
+             riot_id=p.get("riotId"), champion_id=p.get("championId"),
+             spells=tuple(x for x in (p.get("spell1Id"), p.get("spell2Id")) if x), is_me=p is me)
+        for p in participants
+    ]
+    lobby = await scout_lobby(riot=riot, redis=redis or _NullRedis(), static=static, platform=platform, seats=seats,
+                              match_count=match_count, jungle_timelines=jungle_timelines, llm=None)
+    # Old "enemies" list keeps the client order (spectator order).
+    enemy_players = [pl for seat, pl in zip(seats, lobby.in_seat_order) if seat.team == "enemy"]
+    enemies = _enemy_scouts(enemy_players)
+    best_items = await _matchup_tips(session, static, my_champ, enemies, min_games)
 
-    async def one(p: dict) -> EnemyScout:
-        champ = static.champion(p["championId"])
-        e = EnemyScout(riot_id=p.get("riotId"), champion=champ)
-        if p.get("puuid"):
-            mastery, entries = await asyncio.gather(
-                riot.mastery(platform, p["puuid"], p["championId"]),
-                riot.league_entries(platform, p["puuid"]),
-                return_exceptions=True,
-            )
-            if isinstance(mastery, dict):
-                e.mastery_points = mastery.get("championPoints")
-            if isinstance(entries, list) and (solo := _solo_entry(entries)):
-                games = solo.get("wins", 0) + solo.get("losses", 0)
-                e.rank = f"{solo.get('tier', '')} {solo.get('rank', '')}".strip()
-                e.season_games = games
-                e.season_winrate = solo["wins"] / games if games else None
-                e.hot_streak = bool(solo.get("hotStreak"))
-        return e
-
-    enemies = await asyncio.gather(*(one(p) for p in enemies_raw))
-
-    patch = await meta.latest_patch(session)
-    matchups = {m.opponent_champion: m for m in await meta.matchup_stats(session, my_champ, patch=patch, min_games=min_games)}
-    best_items: dict[str, str] = {}
-    for e in enemies:
-        if (m := matchups.get(e.champion)) is not None:
-            e.matchup_winrate, e.matchup_games = m.winrate, m.games
-            items = await meta.item_stats(session, my_champ, patch=patch, opponent=e.champion, min_games=min_games, limit=1)
-            if items:
-                best_items[e.champion] = static.item(items[0].item_id)
-
-    enemies = list(enemies)
     tips = await llm_tips(llm, my_champ, enemies, best_items) if llm is not None else None
-    if tips:
-        return ScoutingReport(champion=my_champ, enemies=enemies, tips=tips, source="gemini")
-    return ScoutingReport(champion=my_champ, enemies=enemies, tips=build_tips(my_champ, enemies, best_items))
+    source = "gemini" if tips else "rules"
+    if not tips:
+        tips = build_tips(my_champ, enemies, best_items)
+
+    advice, advice_source = lobby.advice, lobby.advice_source
+    if llm is not None:
+        me_p = next((p for p in lobby.my_team if p.is_me), None)
+        if ai := await llm_advice(llm, me_p, lobby.my_team, lobby.enemy_team):
+            advice, advice_source = ai, "gemini"
+
+    report = ScoutingReport(champion=my_champ, enemies=enemies, tips=tips, source=source, phase="loading",
+                            game_id=game.get("gameId"), my_team=lobby.my_team, enemy_team=lobby.enemy_team,
+                            advice=advice, advice_source=advice_source, partial=lobby.partial)
+    if redis is not None and not lobby.partial:
+        await redis.set(cache_key, report.model_dump_json(), ex=REPORT_TTL)
+    return report
+
+
+async def scout_champ_select(
+    *,
+    riot: RiotClient,
+    redis: Redis,
+    static: StaticData,
+    session: AsyncSession,
+    platform: str,
+    seats: list[Seat],
+    min_games: int,
+    match_count: int = 10,
+    jungle_timelines: int = 4,
+) -> ScoutingReport:
+    """Champion select: the seats come from the client (LCU). Enemy names are hidden in ranked, so the
+    enemy team is usually champions only. Rules-based advice only (picks change every few seconds)."""
+    lobby = await scout_lobby(riot=riot, redis=redis, static=static, platform=platform, seats=seats,
+                              match_count=match_count, jungle_timelines=jungle_timelines, llm=None)
+    me = next((p for p in lobby.my_team if p.is_me), None)
+    my_champ = me.champion if me and me.champion else ""
+    enemies = _enemy_scouts([p for p in lobby.enemy_team if p.champion])
+    best_items = await _matchup_tips(session, static, my_champ, enemies, min_games) if my_champ else {}
+    return ScoutingReport(champion=my_champ, enemies=enemies, tips=build_tips(my_champ, enemies, best_items),
+                          phase="champ_select", my_team=lobby.my_team, enemy_team=lobby.enemy_team,
+                          advice=lobby.advice, advice_source=lobby.advice_source, partial=lobby.partial)
+
+
+class _NullRedis:
+    async def get(self, key):
+        return None
+
+    async def set(self, key, value, ex=None):
+        return None
