@@ -39,3 +39,4 @@ __pycache__/
 venv/
 *.pem
 riftsense-signing-keys/
+final/
