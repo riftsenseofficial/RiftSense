@@ -58,12 +58,19 @@ export default function SkillLevelUp({ game, preview }: { game: LiveGame; previe
           <div key={r.key} className="absolute" style={{ left: r.cx - r.size / 2, top: r.cy - r.size / 2, width: r.size, height: r.size }}>
             <div className={main ? 'rs-skill-frame absolute inset-0 rounded-md' : 'absolute inset-0 rounded-md outline-dashed outline-1 outline-[#F5C451]/60'} />
             {main && (
-              <span
-                className="rs-skill-arrow absolute left-1/2 font-black leading-none text-[#F5C451] drop-shadow-[0_0_6px_rgba(245,196,81,0.9)]"
-                style={{ bottom: r.size + 4, fontSize: Math.max(16, r.size * 0.5) }}
-              >
-                ▼
-              </span>
+              <>
+                {/* Gold ring on the level-up button right above the icon. */}
+                <div
+                  className="absolute left-1/2 -translate-x-1/2 rounded-full border-2 border-[#F5C451] shadow-[0_0_10px_rgba(245,196,81,0.8)]"
+                  style={{ top: r.levelUpY - r.cy + r.size / 2 - r.size * 0.21, width: r.size * 0.62, height: r.size * 0.42 }}
+                />
+                <span
+                  className="rs-skill-arrow absolute left-1/2 font-black leading-none text-[#F5C451] drop-shadow-[0_0_6px_rgba(245,196,81,0.9)]"
+                  style={{ bottom: r.size + r.size * 0.42 + 4, fontSize: Math.max(16, r.size * 0.5) }}
+                >
+                  ▼
+                </span>
+              </>
             )}
           </div>
         );

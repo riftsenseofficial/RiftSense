@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, CheckCircle2, Coins, Compass, Eye, Gauge, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, ShoppingBag, Sparkles, Swords, Timer, Wand2 } from 'lucide-react';
+import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, Timer, TrendingUp, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
 import SkillHudSettings from '../components/overlay/SkillHudSettings';
 import ModuleCard from '../components/overlay/ModuleCard';
-import OverlayModuleRow from '../components/overlay/OverlayModuleRow';
+import { HotkeyButton } from '../components/overlay/OverlayModuleRow';
+import OverlayModuleTile from '../components/overlay/OverlayModuleTile';
 import { usePerfStats } from '../hooks/usePerfStats';
 import { cx } from '../lib/cx';
 import { isTauri } from '../lib/tauri';
@@ -26,7 +27,45 @@ const ICONS: Record<ModuleId, ReactNode> = {
   'tft-pivot': <Compass size={18} />,
   'tft-economy': <Coins size={18} />,
   'ai-coach': <Sparkles size={18} />,
+  'jungle-timers': <Clock size={18} />,
+  'inhib-timers': <Castle size={18} />,
+  'live-stats': <TrendingUp size={18} />,
+  'gold-diff': <Scale size={18} />,
+  'heal-tracker': <HeartPulse size={18} />,
+  'aram-relics': <Cross size={18} />,
 };
+
+/** ARAM Health Relic timers (Riot retimes them now and then). */
+function RelicSettings() {
+  const r = useOverlaySettings().relics;
+  const num = 'h-8 w-20 rounded-md border border-line bg-obsidian px-2 text-right text-[12px] text-ink';
+  return (
+    <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+      <label className="flex items-center justify-between gap-2">
+        First spawn (s)
+        <input type="number" min={0} max={900} value={r.first} onChange={(e) => overlayActions.setRelics({ first: Number(e.target.value) })} className={num} />
+      </label>
+      <label className="flex items-center justify-between gap-2">
+        Respawn (s)
+        <input type="number" min={5} max={600} value={r.respawn} onChange={(e) => overlayActions.setRelics({ respawn: Number(e.target.value) })} className={num} />
+      </label>
+    </div>
+  );
+}
+
+/** Scouting "quick look" hotkey (in game the panel is hidden). */
+function ScoutingPeekSettings({ error }: { error?: string }) {
+  const s = useOverlaySettings();
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+      <div className="flex items-center justify-between gap-2" title="In game: shows Pre-Game Scouting for 10 s (press again to hide it).">
+        <span>Quick look in game</span>
+        <HotkeyButton value={s.actionHotkeys['scouting:peek'] ?? ''} onChange={(a) => overlayActions.setActionHotkey('scouting:peek', a)} />
+      </div>
+      {error && <p className="text-[11px] text-status-danger-text">{error}</p>}
+    </div>
+  );
+}
 
 const PRESET_BUTTONS: { id: Exclude<Preset, 'custom'>; label: string }[] = [
   { id: 'minimal', label: 'Minimal' },
@@ -197,9 +236,14 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
 
       {/* Main modules: switch, live test, position, opacity, hotkey */}
       {primary.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 min-[1150px]:grid-cols-2">
+        <p className="-mb-2 text-[12px] text-ink-muted">
+          Every module reads the same one-per-second game sample: switching more of them on costs no extra FPS.
+        </p>
+      )}
+      {primary.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-4 min-[900px]:grid-cols-2 min-[1300px]:grid-cols-3">
           {primary.map((m) => (
-            <OverlayModuleRow
+            <OverlayModuleTile
               key={m.id}
               module={m}
               icon={ICONS[m.id]}
@@ -211,11 +255,13 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               testing={info.previewModule === m.id}
               onTest={() => testModule(m.id)}
               guardEnable={m.id === 'ai-coach' ? (go) => void requireCoachAccess(go, 'overlay', 'basic') : undefined}
-              hidePosition={m.id === 'jungle-pathing' || m.id === 'skill-order'}
+              hidePosition={m.id === 'jungle-pathing' || m.id === 'skill-order' || m.id === 'jungle-timers'}
             >
-              {m.id === 'jungle-pathing' && <JungleSettings hotkeyErrors={hotkeyErrors} />}
+              {(m.id === 'jungle-pathing' || m.id === 'jungle-timers') && <JungleSettings hotkeyErrors={hotkeyErrors} />}
               {m.id === 'skill-order' && <SkillHudSettings />}
-            </OverlayModuleRow>
+              {m.id === 'aram-relics' && <RelicSettings />}
+              {m.id === 'tactical-loading' && <ScoutingPeekSettings error={hotkeyErrors['scouting:peek']} />}
+            </OverlayModuleTile>
           ))}
         </div>
       )}

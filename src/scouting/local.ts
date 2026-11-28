@@ -104,14 +104,48 @@ function seatsFromChampSelect(cs: ChampSelectSession): Seat[] {
   return [...cs.myTeam.map(seat('ally')), ...cs.theirTeam.map(seat('enemy'))];
 }
 
+/** URL component the Rust read whitelist accepts (it allows only [A-Za-z0-9/-_?=&%#.]). */
+const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** "Name#TAG" -> puuid through the client (alias lookup). */
+async function puuidOf(riotId: string): Promise<string | null> {
+  const [gameName, tagLine] = riotId.split('#');
+  if (!gameName || !tagLine) return null;
+  const alias = await read(`/lol-summoner/v1/alias/lookup?gameName=${enc(gameName)}&tagLine=${enc(tagLine)}`);
+  return typeof alias?.puuid === 'string' && alias.puuid ? alias.puuid : null;
+}
+
+/** puuid -> "Name#TAG" through the client (the loading screen often sends the puuid only). */
+async function riotIdOf(puuid: string): Promise<string | null> {
+  const s = await read(`/lol-summoner/v2/summoners/puuid/${enc(puuid)}`);
+  return s?.gameName ? `${s.gameName}#${s.tagLine ?? ''}` : null;
+}
+
+/**
+ * Fill in what the loading screen didn't give: real names (puuid -> Riot id), and from the Live
+ * Client list (as soon as the game has loaded) the names and puuids of players still unknown,
+ * matched by champion. Never invents anything: an unmatched seat stays as it is.
+ */
+async function completeSeats(seats: Seat[], livePlayers: LivePlayer[] | null): Promise<Seat[]> {
+  const live = (livePlayers ?? []).map((p) => ({ p, id: champIdByName(p.championName) }));
+  return Promise.all(
+    seats.map(async (s) => {
+      let { riotId, puuid } = s;
+      if (!riotId && s.championId) riotId = live.find((x) => x.id === s.championId && x.p.riotId)?.p.riotId ?? null;
+      if (!riotId && puuid) riotId = await riotIdOf(puuid);
+      if (!puuid && riotId) puuid = await puuidOf(riotId);
+      return { ...s, riotId, puuid };
+    }),
+  );
+}
+
 /** In game (Live Client player list): riot ids, then puuids through the client. */
 async function seatsFromLive(players: LivePlayer[], myRiotId: string | null): Promise<Seat[]> {
   const me = players.find((p) => p.riotId === myRiotId);
   const myTeam = me?.team ?? 'ORDER';
   return Promise.all(
     players.map(async (p): Promise<Seat> => {
-      const [gameName, tagLine] = (p.riotId || '').split('#');
-      const alias = gameName && tagLine ? await read(`/lol-summoner/v1/alias/lookup?gameName=${encodeURIComponent(gameName)}&tagLine=${encodeURIComponent(tagLine)}`) : null;
+      const alias = p.riotId ? { puuid: await puuidOf(p.riotId) } : null;
       return {
         team: p.team === myTeam ? 'ally' : 'enemy',
         isMe: p.riotId === myRiotId,
@@ -136,6 +170,54 @@ function roleOfGame(p: Json): Position | null {
   if (lane === 'MIDDLE' || lane === 'MID') return 'MIDDLE';
   if (lane === 'BOTTOM' || lane === 'BOT') return role === 'DUO_SUPPORT' ? 'UTILITY' : 'BOTTOM';
   return null;
+}
+
+/**
+ * Ranked + match history per puuid, cached for 10 minutes: the loading screen retries every 10 s
+ * until all 10 names are known, and must not re-download 10 histories every time.
+ */
+const dataCache = new Map<string, { at: number; job: Promise<{ ranked: Json | null; history: Json | null }> }>();
+function playerData(puuid: string): Promise<{ ranked: Json | null; history: Json | null }> {
+  const hit = dataCache.get(puuid);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.job;
+  const job = Promise.all([
+    read(`/lol-ranked/v1/ranked-stats/${enc(puuid)}`),
+    read(`/lol-match-history/v1/products/lol/${enc(puuid)}/matches?begIndex=0&endIndex=19`),
+  ]).then(([ranked, history]) => ({ ranked, history }));
+  dataCache.set(puuid, { at: Date.now(), job });
+  // A failed read is retried next time instead of being cached.
+  void job.then((d) => !d.history && dataCache.delete(puuid));
+  return job;
+}
+
+/** puuid -> game ids of the last 10 games (filled by `scout`). */
+const recentGameIds = new Map<string, number[]>();
+
+const PREMADE_LABEL: Record<number, string> = { 2: 'Premade Duo', 3: 'Premade Trio', 4: 'Premade 4', 5: 'Premade 5' };
+
+/**
+ * Premade groups: two players of the SAME team who shared at least 2 of their last 10 games
+ * played them together (solo queue can't put the same strangers together twice in a row).
+ * Groups are merged (A+B and B+C = trio). Adds a "Premade Duo / Trio" badge to each member.
+ */
+function markPremades(team: { p: PlayerScout; puuid: string | null }[]): void {
+  const n = team.length;
+  const parent = team.map((_, i) => i);
+  const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)));
+  for (let i = 0; i < n; i++) {
+    const a = team[i]!.puuid ? new Set(recentGameIds.get(team[i]!.puuid!) ?? []) : null;
+    if (!a?.size) continue;
+    for (let j = i + 1; j < n; j++) {
+      const b = team[j]!.puuid ? recentGameIds.get(team[j]!.puuid!) ?? [] : [];
+      if (b.filter((id) => a.has(id)).length >= 2) parent[root(j)] = root(i);
+    }
+  }
+  const size = new Map<number, number>();
+  for (let i = 0; i < n; i++) size.set(root(i), (size.get(root(i)) ?? 0) + 1);
+  for (let i = 0; i < n; i++) {
+    const s = size.get(root(i)) ?? 1;
+    if (s >= 2) team[i]!.p.badges.unshift({ id: 'premade', label: PREMADE_LABEL[s] ?? `Premade ${s}`, tone: 'info' });
+  }
 }
 
 async function scout(seat: Seat): Promise<PlayerScout> {
@@ -174,10 +256,10 @@ async function scout(seat: Seat): Promise<PlayerScout> {
   };
   if (!seat.puuid) return base;
 
-  const [ranked, history] = await Promise.all([
-    read(`/lol-ranked/v1/ranked-stats/${seat.puuid}`),
-    read(`/lol-match-history/v1/products/lol/${seat.puuid}/matches?begIndex=0&endIndex=19`),
-  ]);
+  const { ranked, history } = await playerData(seat.puuid);
+  // Last 10 games (any queue) for the premade check: players who keep sharing games queue together.
+  const allGames: Json[] = [...(history?.games?.games ?? [])].sort((a, b) => Number(b.gameCreation ?? 0) - Number(a.gameCreation ?? 0));
+  recentGameIds.set(seat.puuid, allGames.slice(0, 10).map((g) => Number(g.gameId)).filter(Boolean));
   const solo = ranked?.queueMap?.RANKED_SOLO_5x5 ?? (Array.isArray(ranked?.queues) ? ranked.queues.find((q: Json) => q.queueType === 'RANKED_SOLO_5x5') : null);
   if (solo && solo.tier && solo.tier !== 'NONE' && solo.tier !== '') {
     base.tier = String(solo.tier).toUpperCase();
@@ -260,7 +342,7 @@ function threat(p: PlayerScout, avgTier: number | null): number {
   if (p.winrate != null && (p.wins ?? 0) + (p.losses ?? 0) >= 20) s += (p.winrate - 0.5) * 60;
   if (p.champion_winrate != null && p.champion_games >= 3) s += (p.champion_winrate - 0.5) * 40;
   if (p.tier && avgTier != null) s += (TIERS.indexOf(p.tier) - avgTier) * 5;
-  const w: Record<ScoutBadge['id'], number> = { otp: 10, carry: 8, win_streak: 6, tilt: -10, autofill: -12, first_time: -12 };
+  const w: Record<ScoutBadge['id'], number> = { otp: 10, carry: 8, win_streak: 6, tilt: -10, autofill: -12, first_time: -12, premade: 4 };
   for (const x of p.badges) s += w[x.id];
   return Math.max(0, Math.min(100, Math.round(s)));
 }
@@ -339,6 +421,9 @@ async function report(phase: ScoutingReport['phase'], seats: Seat[], gameId: num
       }
     }),
   );
+  for (const team of ['ally', 'enemy'] as const) {
+    markPremades(out.map((p, i) => ({ p, puuid: seats[i]!.puuid })).filter((x) => x.p.team === team));
+  }
   const tiers = out.map((p) => (p.tier ? TIERS.indexOf(p.tier) : -1)).filter((x) => x >= 0);
   const avg = tiers.length ? tiers.reduce((a, b) => a + b, 0) / tiers.length : null;
   for (const p of out) p.threat = threat(p, avg);
@@ -347,7 +432,7 @@ async function report(phase: ScoutingReport['phase'], seats: Seat[], gameId: num
   const enemy = out.filter((p) => p.team === 'enemy').sort((a, b) => order(a) - order(b));
   const me = my.find((p) => p.is_me);
   // Loading screen: a player the client gave no id for has no stats (shown as "dio podataka nedostaje").
-  const missing = phase === 'loading' ? seats.filter((x) => !x.puuid).length : 0;
+  const missing = phase === 'loading' ? seats.filter((x) => !x.puuid || !x.riotId).length : 0;
   return {
     phase,
     game_id: gameId,
@@ -368,6 +453,8 @@ export async function localLoadingReport(myPuuid: string | null, myRiotId: strin
   // The gameflow session may not name the enemies: the Live Client list does, once the game runs.
   if (seats.filter((s) => s.team === 'enemy' && (s.puuid || s.riotId)).length < 1 && livePlayers?.length) seats = await seatsFromLive(livePlayers, myRiotId);
   if (!seats.length) return null;
+  // Real names instead of "hidden": puuid -> Riot id, and the Live Client list once the game runs.
+  seats = await completeSeats(seats, livePlayers);
   return report('loading', seats, gf?.gameId ?? null);
 }
 

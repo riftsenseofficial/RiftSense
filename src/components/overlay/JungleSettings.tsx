@@ -127,13 +127,13 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
             <option value="blue">Blue Sentinel</option>
           </select>
         </label>
-        {ACTIONS.map((a) => (
+        {ACTIONS.filter((a) => a.group === 'jungle').map((a) => (
           <div key={a.id} className="col-span-2 flex items-center justify-between gap-2" title={a.hint}>
             <span>{a.label}</span>
             <HotkeyButton value={s.actionHotkeys[a.id] ?? ''} onChange={setAction(a.id)} />
           </div>
         ))}
-        {ACTIONS.map((a) => hotkeyErrors[a.id] && <p key={`${a.id}-err`} className="col-span-2 text-[11px] text-status-danger-text">{hotkeyErrors[a.id]}</p>)}
+        {ACTIONS.filter((a) => a.group === 'jungle').map((a) => hotkeyErrors[a.id] && <p key={`${a.id}-err`} className="col-span-2 text-[11px] text-status-danger-text">{hotkeyErrors[a.id]}</p>)}
         <p className="col-span-2 text-[11px] leading-snug">
           League does not report jungle camp kills to apps, so press {s.actionHotkeys['jungle:clear'] || 'the Camp cleared hotkey'} when you finish
           the highlighted camp: its respawn timer starts and the route moves on. First spawns are timed from the game clock.

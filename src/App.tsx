@@ -4,6 +4,7 @@ import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
 import { useOverlayHotkeySync } from './overlay/hotkeys';
 import { useAutoBorderless } from './overlay/windowMode';
+import { useHudAutoScale } from './overlay/hudConfig';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
 import PlayerPage from './pages/PlayerPage';
@@ -19,6 +20,8 @@ export default function App() {
   useOverlayHotkeySync();
   // League in exclusive Fullscreen hides every overlay: switch it to Borderless (setting, on by default).
   useAutoBorderless();
+  // Skill Recommendations: League's HUD Scale straight from Config\game.cfg.
+  useHudAutoScale();
   const goHome = () => nav.navigate('home');
   // Champion select over, loading screen starts: open Live Draft (Pre-Game Scouting) + the overlay.
   useLoadingScreenAutoOpen(() => nav.navigate('lol'));

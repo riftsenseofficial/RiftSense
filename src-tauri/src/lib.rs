@@ -87,6 +87,7 @@ pub fn run() {
             overlay::overlay_set_module_hotkeys,
             gamecfg::game_window_mode,
             gamecfg::game_set_borderless,
+            gamecfg::game_hud_config,
             riot::riot_player_lookup,
             riot::riot_match_timeline,
             riot::riot_match_page,

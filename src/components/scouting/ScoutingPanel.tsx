@@ -4,7 +4,7 @@ import { openPaywall } from '../../coach/paywall';
 import { useDDragon } from '../../hooks/useDDragon';
 import { cx } from '../../lib/cx';
 import type { AdviceLine, PlayerScout } from '../../scouting/api';
-import { ADVICE_LABEL, ALLY_BADGE_CLS, BADGE_CLS, POS_LABEL, championLine, pct, playerName, rankLabel } from '../../scouting/format';
+import { ADVICE_LABEL, ALLY_BADGE_CLS, BADGE_CLS, PREMADE_CLS, POS_LABEL, championLine, pct, playerName, rankLabel } from '../../scouting/format';
 import { useScouting } from '../../scouting/store';
 import DdIcon from '../DdIcon';
 import { DT, SectionHead } from '../livedraft/ui';
@@ -31,7 +31,7 @@ function PlayerRow({ p, enemy }: { p: PlayerScout; enemy: boolean }) {
         {p.badges.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {p.badges.map((b) => (
-              <span key={b.id} className={cx('rounded-full border px-1.5 py-px text-[10px] font-semibold', cls[b.tone])}>{b.label}</span>
+              <span key={b.id} className={cx('rounded-full border px-1.5 py-px text-[10px] font-semibold', b.id === 'premade' ? PREMADE_CLS : cls[b.tone])}>{b.label}</span>
             ))}
           </div>
         )}

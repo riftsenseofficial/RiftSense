@@ -69,6 +69,9 @@ pub struct ActivePlayer {
 pub struct GameEvent {
     pub name: String,
     pub time: f64,
+    /// Which structure, for InhibKilled / InhibRespawned / TurretKilled (e.g. "Barracks_T1_L1").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

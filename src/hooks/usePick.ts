@@ -4,8 +4,9 @@ import { useToast } from '../context/ToastContext';
 import { isTauri } from '../lib/tauri';
 
 /**
- * Click on a suggested pick = pick it in the real League client (`lcu_pick_champion`): the champion
- * is hovered on your pick slot right away, and locked in when it is your pick turn. Outside a live
+ * Click on a suggested pick = pick it in the real League client (`lcu_pick_champion`): PATCH on
+ * your pick action with `{ championId, completed: false }`, so the champion is selected (hovered)
+ * in the client right away. Locking in stays your own click in the client. Outside a live
  * champion select (browser preview) nothing is sent. Resolves when the client has answered.
  */
 export function usePick(live: boolean) {
@@ -17,7 +18,7 @@ export function usePick(live: boolean) {
       if (!live || !isTauri()) return false;
       setBusy(championId);
       try {
-        const res = await invoke<{ locked: boolean }>('lcu_pick_champion', { championId, lock: true });
+        const res = await invoke<{ locked: boolean }>('lcu_pick_champion', { championId, lock: false });
         toast('success', res.locked ? `Locked in ${name}` : `${name} selected in the client (lock it in when it’s your turn)`);
         return true;
       } catch (e) {

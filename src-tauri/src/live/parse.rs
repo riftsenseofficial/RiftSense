@@ -102,7 +102,14 @@ pub fn parse_all(v: &Value) -> Option<LiveGame> {
         objectives: objectives(&events, &players, game_time),
         events: events
             .iter()
-            .map(|e| GameEvent { name: s(e, "EventName"), time: n(e, "EventTime") })
+            .map(|e| GameEvent {
+                name: s(e, "EventName"),
+                time: n(e, "EventTime"),
+                target: ["InhibKilled", "InhibRespawned", "InhibRespawningSoon", "TurretKilled"]
+                    .iter()
+                    .map(|k| s(e, k))
+                    .find(|v| !v.is_empty()),
+            })
             .filter(|e| !e.name.is_empty())
             .collect(),
         players,

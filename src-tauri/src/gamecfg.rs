@@ -251,7 +251,66 @@ fn set_borderless(game: &str) -> Result<WindowModeInfo, String> {
     read_mode(game)
 }
 
+// ------------------------------------------------------------------ HUD layout (read only)
+
+/// What the in-game HUD looks like, from `game.cfg` (read only, never written).
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HudConfig {
+    /// `[HUD] GlobalScale` as League's 0-100 "HUD Scale" slider value.
+    pub hud_scale: Option<f64>,
+    /// `[HUD] MinimapScale` as stored (League's 0-100 slider is saved as 0-3).
+    pub minimap_scale: Option<f64>,
+    /// `[General] Width / Height`: the game's resolution.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub config_path: Option<String>,
+}
+
+fn section_value(cfg: &str, section: &str, key: &str) -> Option<String> {
+    let mut inside = false;
+    let mut out = None;
+    for line in cfg.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            inside = l.trim_matches(|c| c == '[' || c == ']').eq_ignore_ascii_case(section);
+        } else if inside {
+            if let Some((k, v)) = l.split_once('=') {
+                if k.trim().eq_ignore_ascii_case(key) {
+                    out = Some(v.trim().to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_hud(cfg: &str) -> HudConfig {
+    let f = |sec: &str, k: &str| section_value(cfg, sec, k).and_then(|v| v.parse::<f64>().ok());
+    HudConfig {
+        hud_scale: f("HUD", "GlobalScale").map(|v| (v.clamp(0.0, 1.0) * 100.0).round()),
+        minimap_scale: f("HUD", "MinimapScale"),
+        width: f("General", "Width").filter(|v| *v > 0.0).map(|v| v as u32),
+        height: f("General", "Height").filter(|v| *v > 0.0).map(|v| v as u32),
+        config_path: None,
+    }
+}
+
+fn read_hud(game: &str) -> Result<HudConfig, String> {
+    let g = def(game)?;
+    let sys = processes();
+    let Some(path) = find_cfg(g, &sys) else { return Ok(HudConfig::default()) };
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    Ok(HudConfig { config_path: Some(path.display().to_string()), ..parse_hud(&text) })
+}
+
 // ------------------------------------------------------------------ commands
+
+/// HUD Scale / Minimap Scale / resolution from `Config\game.cfg` (Skill Level-Up position).
+#[tauri::command]
+pub async fn game_hud_config(game: String) -> Result<HudConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || read_hud(&game)).await.map_err(|e| e.to_string())?
+}
 
 /// Current window mode of `game` ("lol", "tft").
 #[tauri::command]
@@ -268,6 +327,15 @@ pub async fn game_set_borderless(game: String) -> Result<WindowModeInfo, String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_hud_scale() {
+        let h = parse_hud("[General]\r\nWidth=2560\r\nHeight=1440\r\n[HUD]\r\nGlobalScale=0.4300\r\nMinimapScale=1.5000\r\n");
+        assert_eq!(h.hud_scale, Some(43.0));
+        assert_eq!(h.minimap_scale, Some(1.5));
+        assert_eq!((h.width, h.height), (Some(2560), Some(1440)));
+        assert_eq!(parse_hud("[General]\nWindowMode=2\n").hud_scale, None);
+    }
 
     #[test]
     fn reads_window_mode_from_general_only() {
