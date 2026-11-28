@@ -48,7 +48,7 @@ export default function ItemBrowser({ query }: { query: string }) {
             <div className="min-w-0">
               <p className="truncate text-[13px] font-semibold">{i.name}</p>
               <p className="num text-[12px] font-semibold text-[#FBBF24]">{i.gold}g</p>
-              {i.plaintext && <p className="line-clamp-2 text-[11px] leading-snug text-ink-muted">{i.plaintext}</p>}
+              {i.plaintext && <p data-i18n="desc" className="line-clamp-2 text-[11px] leading-snug text-ink-muted">{i.plaintext}</p>}
             </div>
           </li>
         ))}

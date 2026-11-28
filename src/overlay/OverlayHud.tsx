@@ -91,7 +91,7 @@ export default function OverlayHud() {
   const { game, analysis } = useOverlayFeed(lolPreview);
   const tftState = useTftState();
   const tftAdvice = useTftAdvice(tftState);
-  // AI Coach (backend/ WebSocket). Empty unless the coach is configured and the user is logged in.
+  // RiftSense Coach (backend/ WebSocket). Empty unless the coach is configured and the user is logged in.
   const liveCoachCards = useCoachLive(game, lolPreview);
   const coachCards = liveCoachCards.length === 0 && lolPreview ? SAMPLE_COACH_CARDS : liveCoachCards;
 

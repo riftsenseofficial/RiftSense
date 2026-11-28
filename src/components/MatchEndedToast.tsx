@@ -13,7 +13,7 @@ export default function MatchEndedToast({ onOpen }: { onOpen: () => void }) {
     <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-brand-accent/50 bg-obsidian-card px-4 py-3 shadow-glow-accent">
       <Sparkles size={18} className="text-brand-accent" />
       <div>
-        <p className="text-[13px] font-bold text-ink">{result} · AI Match Review ready</p>
+        <p className="text-[13px] font-bold text-ink">{result} · Match Review ready</p>
         <p className="text-[11.5px] text-ink-muted">See your score, turning points and gold curve.</p>
       </div>
       <button

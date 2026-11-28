@@ -5,7 +5,7 @@ import { onAccessChanged, openPaywall } from '../coach/paywall';
 import { getAccessToken } from '../coach/supabase';
 
 /**
- * AI Coach post-game reviews, one per LCU gameId. Filled by `requestCoachInsight` (AI Match Insight
+ * RiftSense Coach post-game reviews, one per LCU gameId. Filled by `requestCoachInsight` (Match Insight
  * button, match-ended toast, the post-match screen) and read by CoachInsightPanel.
  * When the coach isn't configured nothing here runs, so the app behaves as before.
  */
@@ -60,7 +60,7 @@ if (coachConfigured && typeof window !== 'undefined') {
 }
 
 /**
- * Ask the AI Coach for the review of one game. Never throws, never blocks navigation.
+ * Ask the RiftSense Coach for the review of one game. Never throws, never blocks navigation.
  * `paywall` = open the paywall window when the user has no login / package (button clicks only).
  */
 export async function requestCoachInsight(gameId: number | null, opts: { paywall?: boolean } = {}): Promise<void> {

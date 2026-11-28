@@ -30,7 +30,7 @@ export interface Session {
   scoreLabel: string;
   /** Signed LP change (not available from LCU match history, so optional). */
   lp?: number;
-  /** Set for real / demo LoL matches: opens the AI Match Insight for that game. */
+  /** Set for real / demo LoL matches: opens the Match Insight for that game. */
   gameId?: number;
   /** LoL: champion played (LCU numeric id), shown as its Data Dragon portrait. */
   championId?: number;

@@ -583,7 +583,7 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
           title={`MVP ${x.badges.MVP} · Carry ${x.badges.Carry} · Solid ${x.badges.Solid} · Needs Review ${x.badges['Needs Review']}`}
         >
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">Avg AI Score</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">Avg RiftSense Score</p>
             <p className="num font-display text-[22px] font-extrabold leading-none text-brand-accent">{x.avgScore}</p>
           </div>
           <p className="text-[11px] leading-snug text-ink-muted">
@@ -638,7 +638,7 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
         </div>
       </div>
       <p className="text-[10.5px] text-ink-muted">
-        Match numbers (KDA, CS, gold, damage, vision) are exact, straight from Riot. The AI Score and the {x.tier} averages for the player's main role are RiftSense estimates, not official Riot numbers.
+        Match numbers (KDA, CS, gold, damage, vision) are exact, straight from Riot. The RiftSense Score and the {x.tier} averages for the player's main role are RiftSense estimates, not official Riot numbers.
       </p>
     </section>
   );
@@ -652,7 +652,7 @@ function MatchDetail({ match, tier, onInsight }: { match: PlayerMatch; tier: str
     return (
       <>
         <MatchBanner match={m} analysis={null} />
-        <p className="text-[11.5px] text-ink-muted">AI Score, turning points and the gold chart are only calculated for Summoner's Rift games.</p>
+        <p className="text-[11.5px] text-ink-muted">RiftSense Score, turning points and the gold chart are only calculated for Summoner's Rift games.</p>
         <Scoreboard match={m} onInsight={onInsight} />
       </>
     );

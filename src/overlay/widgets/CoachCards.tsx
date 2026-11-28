@@ -2,7 +2,7 @@ import { AlertTriangle, Loader2, Mic, Sparkles } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import type { CoachCard } from '../useCoachLive';
 
-/** AI Coach live cards, styled like the other HUD widgets (TrinketAlert). Newest on top. */
+/** RiftSense Coach live cards, styled like the other HUD widgets (TrinketAlert). Newest on top. */
 export default function CoachCards({ cards }: { cards: CoachCard[] }) {
   return (
     <div className="flex flex-col gap-2">

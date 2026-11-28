@@ -35,7 +35,7 @@ export function LiveCardMini({ text = 'Zmaj za 45 s, protivnički jungler je mrt
       <Sparkles size={compact ? 13 : 15} className="mt-0.5 shrink-0 text-brand-accent" />
       <div className="min-w-0">
         <p className={cx('flex items-center gap-1.5 font-bold text-ink', compact ? 'text-[11px]' : 'text-[12px]')}>
-          AI Coach <span className="pw-live-dot h-1.5 w-1.5 rounded-full bg-status-danger" />
+          RiftSense Coach <span className="pw-live-dot h-1.5 w-1.5 rounded-full bg-status-danger" />
           <span className="font-semibold text-status-danger-text">LIVE</span>
         </p>
         <p className={cx('pw-typing text-ink-muted', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{text}</p>
@@ -194,10 +194,10 @@ export function PlanIllustration({ tier }: { tier: 'basic' | 'standard' | 'premi
 export function FeatureShowcase() {
   const items: { title: string; sub: string; tier: string; node: ReactNode; premium?: boolean }[] = [
     { title: 'Post-Game izvještaj', sub: '3 glavne greške iz meča i savjet za sljedeći.', tier: 'Basic+', node: <MistakesMini /> },
-    { title: 'Lična AI Memorija', sub: 'Coach pamti greške koje ponavljaš.', tier: 'Basic+', node: <MemoryMini /> },
+    { title: 'Lična Coach memorija', sub: 'Coach pamti greške koje ponavljaš.', tier: 'Basic+', node: <MemoryMini /> },
     { title: 'Pre-Game Scouting', sub: 'OTP igrači i niz pobjeda na loading ekranu.', tier: 'Standard+', node: <ScoutingMini /> },
     { title: 'Live kartice (Alt+O)', sub: 'Tajmeri objektiva i savjeti u pravom trenutku.', tier: 'Standard+', node: <div className="flex flex-col gap-2"><TimersMini /><LiveCardMini compact /></div> },
-    { title: 'AI Voice Coach', sub: VOICE_TWO_WAY_READY ? 'Trener ti priča uživo, a ti ga pitaš glasom (drži Alt+V).' : 'Trener ti priča uživo. Glasovna pitanja stižu uskoro.', tier: 'Premium', node: <WaveformMini tall />, premium: true },
+    { title: 'Voice Coach', sub: VOICE_TWO_WAY_READY ? 'Trener ti priča uživo, a ti ga pitaš glasom (drži Alt+V).' : 'Trener ti priča uživo. Glasovna pitanja stižu uskoro.', tier: 'Premium', node: <WaveformMini tall />, premium: true },
     { title: 'Timeline analitika', sub: 'CS @ 10:00 i smrti prije Zmaja/Barona.', tier: 'Premium', node: <TimelineMini />, premium: true },
   ];
   return (

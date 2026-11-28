@@ -1,7 +1,7 @@
 import { COACH_API_URL } from './config';
 import { getAccessToken } from './supabase';
 
-/** RiftSense AI Coach backend (backend/). Every call carries the Supabase access token. */
+/** RiftSense Coach backend (backend/). Every call carries the Supabase access token. */
 
 export type Tier = 'free' | 'basic' | 'standard' | 'premium';
 

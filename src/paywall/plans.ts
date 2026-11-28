@@ -50,8 +50,8 @@ export const PLAN_COPY: Record<PaidTier, PlanCopy> = {
     tagline: 'Post-Game Analyst',
     audience: 'Za igrače koji žele analizu poslije meča, bez pomoći uživo.',
     features: [
-      { title: 'Neograničeni Post-Game AI izvještaji', detail: '3 glavne greške iz svakog meča' },
-      { title: 'Lična AI Memorija', detail: 'Pamti greške koje ponavljaš' },
+      { title: 'Neograničeni Post-Game izvještaji', detail: '3 glavne greške iz svakog meča' },
+      { title: 'Lična Coach memorija', detail: 'Pamti greške koje ponavljaš' },
       { title: 'Analiza izgubljenog zlata i tempa', soon: true },
     ],
   },
@@ -88,14 +88,14 @@ export const PLAN_COPY: Record<PaidTier, PlanCopy> = {
     tier: 'premium',
     name: 'Premium',
     fallbackPrice: '14,99 € / mj',
-    tagline: '1-on-1 AI Voice Coach',
-    audience: 'Lični AI trener koji ti priča uživo i odgovara na pitanja.',
+    tagline: '1-on-1 Voice Coach',
+    audience: 'Lični trener koji ti priča uživo i odgovara na pitanja.',
     ribbon: 'Najjači paket',
     features: [
       { title: 'Sve iz Standard paketa', inherit: true },
-      { title: 'Ekskluzivni dvosmjerni AI Voice Coach', detail: 'Push-to-Talk: drži Alt+V i pitaj trenera uživo', highlight: true, soon: voiceSoon },
+      { title: 'Ekskluzivni dvosmjerni Voice Coach', detail: 'Push-to-Talk: drži Alt+V i pitaj trenera uživo', highlight: true, soon: voiceSoon },
       { title: 'Duboka Timeline Analitika', detail: 'CS @ 10:00, smrti 45 s prije Zmaja/Barona' },
-      { title: 'Personalizovani AI Trening Plan', detail: 'Za tvoj champion pool', soon: true },
+      { title: 'Personalizovani Trening Plan', detail: 'Za tvoj champion pool', soon: true },
     ],
   },
 };
@@ -125,8 +125,8 @@ export const COMPARE_SECTIONS: CompareSection[] = [
   {
     title: 'Poslije meča',
     rows: [
-      { label: 'Post-Game AI izvještaji', hint: '3 glavne greške iz svakog meča, bez ograničenja broja analiza.', tiers: ALL },
-      { label: 'Lična AI Memorija', hint: 'Coach pamti greške koje ponavljaš i podsjeća te na njih.', tiers: ALL },
+      { label: 'Post-Game izvještaji', hint: '3 glavne greške iz svakog meča, bez ograničenja broja analiza.', tiers: ALL },
+      { label: 'Lična Coach memorija', hint: 'Coach pamti greške koje ponavljaš i podsjeća te na njih.', tiers: ALL },
       { label: 'Analiza izgubljenog zlata i tempa', hint: 'Gdje si izgubio zlato i tempo u odnosu na protivnika.', tiers: ALL, soon: true },
       { label: 'Duboka Timeline Analitika', hint: 'CS @ 10:00, smrti 45 s prije Zmaja/Barona, izgubljeni objektivi.', tiers: PRE },
     ],
@@ -152,8 +152,8 @@ export const COMPARE_SECTIONS: CompareSection[] = [
   {
     title: 'Glas i trening',
     rows: [
-      { label: 'Dvosmjerni AI Voice Coach', hint: 'Trener ti priča uživo, a ti ga pitaš glasom (drži Alt+V).', tiers: PRE, highlight: true, soon: voiceSoon },
-      { label: 'Personalizovani AI Trening Plan', hint: 'Plan vježbe za tvoj champion pool.', tiers: PRE, soon: true },
+      { label: 'Dvosmjerni Voice Coach', hint: 'Trener ti priča uživo, a ti ga pitaš glasom (drži Alt+V).', tiers: PRE, highlight: true, soon: voiceSoon },
+      { label: 'Personalizovani Trening Plan', hint: 'Plan vježbe za tvoj champion pool.', tiers: PRE, soon: true },
     ],
   },
 ];

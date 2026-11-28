@@ -5,10 +5,13 @@ import '@fontsource-variable/space-grotesk';
 import '../index.css';
 import './paywall.css';
 import CrashGuard from '../components/CrashGuard';
+import { startI18n } from '../i18n';
 import { installGlobalErrorLogging, logError } from '../lib/crashLog';
 import PaywallApp from './PaywallApp';
 
 installGlobalErrorLogging();
+// SR / EN: translates the rendered interface in place (switch in the title bar).
+startI18n();
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement, {
   onUncaughtError: (error) => logError('react-uncaught:paywall', error),

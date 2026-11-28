@@ -84,7 +84,10 @@ export default function SearchResults({ id, rows, active, hint, loading, query, 
                     r.hit.title
                   )}
                 </span>
-                <span className="block truncate text-[11px] text-ink-muted">
+                <span
+                  data-i18n={r.type !== 'player' && ['item', 'rune', 'spell'].includes(r.hit.group) ? 'desc' : undefined}
+                  className="block truncate text-[11px] text-ink-muted"
+                >
                   {r.type === 'player' ? (r.recent ? 'Player' : 'Look up Riot ID: rank and recent matches') : r.recent ? `${GROUP_LABEL[r.hit.group].replace(/s$/, '')} · ${r.hit.subtitle}` : r.hit.subtitle}
                 </span>
               </span>

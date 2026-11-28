@@ -39,7 +39,7 @@ export default function LolPage({ onBack }: LolPageProps) {
       /* ignore */
     }
   }, [tab]);
-  // "AI Match Insight" (Home) or the match-ended toast opens My Profile directly.
+  // "Match Insight" (Home) or the match-ended toast opens My Profile directly.
   const focus = useProfileFocus();
   useEffect(() => {
     if (focus.token > 0) setTab('profile');

@@ -31,7 +31,7 @@ const ICONS: Record<ModuleId, ReactNode> = {
 const PRESET_BUTTONS: { id: Exclude<Preset, 'custom'>; label: string }[] = [
   { id: 'minimal', label: 'Minimal' },
   { id: 'balanced', label: 'Balanced' },
-  { id: 'full', label: 'Full AI Coach' },
+  { id: 'full', label: 'Full Coach' },
 ];
 
 async function call(cmd: string, args?: Record<string, unknown>): Promise<string | null> {
@@ -163,7 +163,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
         </span>
 
         {game === 'lol' && (
-        <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="AI Coach preset">
+        <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Coach preset">
           {PRESET_BUTTONS.map((p) => (
             <button
               key={p.id}
@@ -266,7 +266,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
           <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+O</kbd> click-through
           {game === 'lol' && (
             <>
-              {' '}· <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+V</kbd> AI voice (hold)
+              {' '}· <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+V</kbd> Voice coach (hold)
             </>
           )}
         </span>

@@ -7,6 +7,7 @@ import App from './App';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { LcuProvider } from './context/LcuContext';
 import { ToastProvider } from './context/ToastContext';
+import { startI18n } from './i18n';
 import { installGlobalErrorLogging, logError } from './lib/crashLog';
 
 /**
@@ -15,6 +16,8 @@ import { installGlobalErrorLogging, logError } from './lib/crashLog';
  */
 const rememberCrash = (error: unknown, where: string) => logError(where, error);
 installGlobalErrorLogging();
+// SR / EN: translates the rendered interface in place (switch in the title bar).
+startI18n();
 
 // The window itself never scrolls (each page scrolls inside <main>). If something scrolls it anyway
 // (scrollIntoView, focus), snap back so the title bar can't slide out of view.

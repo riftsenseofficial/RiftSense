@@ -73,7 +73,7 @@ export function toSnapshot(g: LiveGame) {
 
 const PREVIEW_CARD: Shown = {
   id: -1, until: Number.MAX_SAFE_INTEGER, kind: 'preview', severity: 'warning',
-  title: 'AI Coach', text: 'Zmaj za 45 s i protivnički jungler je mrtav: pripremi vision i idi sa timom.',
+  title: 'RiftSense Coach', text: 'Zmaj za 45 s i protivnički jungler je mrtav: pripremi vision i idi sa timom.',
 };
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -116,7 +116,7 @@ function play(audioB64: string | null | undefined, mime: string | undefined, fal
 }
 
 /**
- * Live AI Coach for the overlay: WebSocket to /api/v1/coach/live while a LoL game runs (or in the
+ * Live RiftSense Coach for the overlay: WebSocket to /api/v1/coach/live while a LoL game runs (or in the
  * overlay preview, for testing push-to-talk), a snapshot every 5 s, the last 3 cards for 25 s each,
  * voice when the server sends audio. Premium: hold Alt+V (Rust global shortcut -> "coach-ptt")
  * to ask the coach by voice. Does nothing when the coach isn't configured or nobody is logged in.
@@ -220,11 +220,11 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
         } else if (msg.type === 'answer') {
           stopThinking();
           const text = msg.text ?? '';
-          push({ kind: 'answer', severity: 'info', title: 'AI Coach', text, question: msg.question || undefined }, ANSWER_MS);
+          push({ kind: 'answer', severity: 'info', title: 'RiftSense Coach', text, question: msg.question || undefined }, ANSWER_MS);
           play(msg.audio_b64, msg.mime, text);
         } else if (msg.type === 'error' && msg.detail && QUESTION_ERRORS[msg.detail]) {
           stopThinking();
-          push({ kind: 'ptt-error', severity: 'warning', title: 'AI Coach', text: QUESTION_ERRORS[msg.detail] }, 6000);
+          push({ kind: 'ptt-error', severity: 'warning', title: 'RiftSense Coach', text: QUESTION_ERRORS[msg.detail] }, 6000);
         }
       };
       ws.onclose = (e) => {
@@ -238,7 +238,7 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
         if (e.code === UPGRADE_CLOSE) {
           // Once per game (this effect run): a short hint, no reconnect loop, no paywall pop-up in game.
           stopped = true;
-          push({ kind: 'upgrade', severity: 'info', title: 'AI Coach', text: 'Live kartice su u Standard paketu.' }, 8000);
+          push({ kind: 'upgrade', severity: 'info', title: 'RiftSense Coach', text: 'Live kartice su u Standard paketu.' }, 8000);
           return;
         }
         retry();
@@ -258,7 +258,7 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (err) {
         console.error('[coach-ptt] microphone unavailable', err);
-        push({ kind: 'ptt-error', severity: 'warning', title: 'AI Coach', text: 'Mikrofon nije dostupan.' }, 6000);
+        push({ kind: 'ptt-error', severity: 'warning', title: 'RiftSense Coach', text: 'Mikrofon nije dostupan.' }, 6000);
         return;
       }
       if (stopped) {
@@ -351,8 +351,8 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
   }, [cards]);
 
   const status: CoachCard[] =
-    ptt === 'listening' ? [{ kind: 'ptt-listening', severity: 'info', title: 'AI Coach', text: 'Slušam…' }]
-      : ptt === 'thinking' ? [{ kind: 'ptt-thinking', severity: 'info', title: 'AI Coach', text: 'Razmišljam…' }]
+    ptt === 'listening' ? [{ kind: 'ptt-listening', severity: 'info', title: 'RiftSense Coach', text: 'Slušam…' }]
+      : ptt === 'thinking' ? [{ kind: 'ptt-thinking', severity: 'info', title: 'RiftSense Coach', text: 'Razmišljam…' }]
         : [];
   const base = preview && coachConfigured ? [PREVIEW_CARD, ...cards] : cards;
   return [...status, ...base].slice(0, MAX_CARDS + 1);

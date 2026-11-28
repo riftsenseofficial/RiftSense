@@ -25,7 +25,7 @@ const TIER_LABEL: Record<string, string> = { free: 'Free', basic: 'Basic', stand
 function message(e: unknown): string {
   const d = e instanceof CoachApiError ? e.detail : e instanceof Error ? e.message : String(e);
   switch (d) {
-    case 'backend_unreachable': return 'AI Coach server trenutno nije dostupan. Pokušaj ponovo za par minuta.';
+    case 'backend_unreachable': return 'RiftSense Coach server trenutno nije dostupan. Pokušaj ponovo za par minuta.';
     case 'riot_id_taken': return 'Ovaj Riot ID je već povezan sa drugim RiftSense nalogom.';
     case 'paddle_not_configured': return 'Plaćanje još nije podešeno na serveru.';
     case 'paddle_error': return 'Paddle trenutno ne odgovara, pokušaj ponovo.';
@@ -90,7 +90,7 @@ export default function PaywallApp() {
 
   let body: ReactNode;
   if (!coachConfigured) {
-    body = <p className="panel px-4 py-4 text-[13px] text-ink-body">AI Coach još nije podešen.</p>;
+    body = <p className="panel px-4 py-4 text-[13px] text-ink-body">RiftSense Coach još nije podešen.</p>;
   } else if (step === 'loading') {
     body = <p className="flex items-center gap-2 text-[13px] text-ink-muted"><Loader2 size={15} className="animate-spin" /> Učitavanje…</p>;
   } else if (step === 'login') {
@@ -102,7 +102,7 @@ export default function PaywallApp() {
       <div className="panel flex flex-col items-center gap-3 px-6 py-8 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-status-success/15 text-status-success-text"><Check size={24} /></span>
         <p className="font-display text-[18px] font-bold">Paket {TIER_LABEL[user?.subscription_tier ?? 'basic']} je aktivan</p>
-        <p className="text-[12.5px] text-ink-muted">AI Match Insight, post-match analiza i AI Coach u overlay-u su otključani.</p>
+        <p className="text-[12.5px] text-ink-muted">Match Insight, post-match analiza i RiftSense Coach u overlay-u su otključani.</p>
         <button type="button" className={PRIMARY} onClick={closeWindow}>Nazad u RiftSense</button>
       </div>
     );
@@ -114,7 +114,7 @@ export default function PaywallApp() {
     <div className="flex h-full flex-col bg-obsidian">
       <header data-tauri-drag-region className="flex h-titlebar shrink-0 items-center gap-2.5 border-b border-line bg-obsidian-bar pl-4">
         <span className="pointer-events-none"><RsEmblem size={20} /></span>
-        <span data-tauri-drag-region className="font-display text-[13px] font-bold">RiftSense AI Coach</span>
+        <span data-tauri-drag-region className="font-display text-[13px] font-bold">RiftSense Coach</span>
         <button type="button" aria-label="Zatvori" onClick={closeWindow} className="ml-auto flex h-titlebar w-[46px] items-center justify-center text-ink-muted transition-colors hover:bg-status-danger hover:text-white">
           <X size={16} />
         </button>
@@ -124,7 +124,7 @@ export default function PaywallApp() {
         <div className={cx('mx-auto w-full', step === 'plans' ? 'max-w-[1320px]' : 'max-w-md')}>
         <div className="mb-3 flex items-center gap-2">
           <Sparkles size={18} className="text-brand-accent" />
-          <h1 className={cx('font-display font-bold', step === 'plans' ? 'text-[24px]' : 'text-[18px]')}>Otključaj AI Coach</h1>
+          <h1 className={cx('font-display font-bold', step === 'plans' ? 'text-[24px]' : 'text-[18px]')}>Otključaj RiftSense Coach</h1>
         </div>
         {error && <p className="mb-3 rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
         {body}

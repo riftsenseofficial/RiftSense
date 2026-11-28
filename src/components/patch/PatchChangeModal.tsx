@@ -75,8 +75,8 @@ function Group({ group }: { group: DetailGroup }) {
 }
 
 const TIP_SOURCE: Record<PatchTip['source'], string> = {
-  gemini: 'AI tip (Gemini)',
-  rules: 'Tip from the numbers (AI unavailable)',
+  gemini: 'Coach tip (Gemini)',
+  rules: 'Tip from the numbers (Coach unavailable)',
   local: 'Tip from the numbers (RiftSense server offline)',
 };
 
@@ -93,7 +93,7 @@ function AiTip({ game, patch, entry }: { game: PatchGame; patch: string; entry: 
   return (
     <div className="rounded-lg border border-brand-active/40 bg-gradient-to-br from-brand-primary/20 to-transparent px-3.5 py-3">
       <p className="mb-1 flex items-center gap-1.5 text-eyebrow font-semibold uppercase text-brand-accent">
-        <Bot size={13} /> {tip ? TIP_SOURCE[tip.source] : 'AI tip'}
+        <Bot size={13} /> {tip ? TIP_SOURCE[tip.source] : 'Coach tip'}
       </p>
       {tip ? (
         <>

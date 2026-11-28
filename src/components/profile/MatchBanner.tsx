@@ -45,7 +45,7 @@ export default function MatchBanner({ match: m, analysis }: { match: MatchSummar
         >
           <Sparkles size={18} className="text-brand-accent" />
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">AI Score</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">RiftSense Score</p>
             <p className="num font-display text-[22px] font-extrabold leading-none text-brand-accent">
               {analysis.score}<span className="ml-1.5 text-[13px] font-bold text-ink">({analysis.badge})</span>
             </p>

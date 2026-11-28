@@ -1,3 +1,5 @@
+import { toggleLang, useLang } from '../i18n';
+import { version as APP_VERSION } from '../../package.json';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, Settings, X } from 'lucide-react';
 import { RiftSenseLogo } from './brand/RsEmblem';
@@ -44,8 +46,9 @@ export default function TitleBar({
   onRefresh,
   onSearch,
   onSelect,
-  version = 'v1.0',
+  version = `v${APP_VERSION}`,
 }: TitleBarProps) {
+  const lang = useLang();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -231,7 +234,16 @@ export default function TitleBar({
         <span className="pointer-events-none mr-2">
           <SummonerChip />
         </span>
-        <button type="button" aria-label="Language" className={cx(ICON_BTN, 'h-[30px] w-[30px]')}>
+        <button
+          type="button"
+          aria-label={lang === 'sr' ? 'Language: Srpski. Switch to English' : 'Language: English. Switch to Srpski'}
+          title={lang === 'sr' ? 'Srpski · klikni za English' : 'English · click for Srpski'}
+          data-tauri-drag-region="false"
+          data-no-i18n
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={toggleLang}
+          className={cx(ICON_BTN, 'h-[30px] w-[30px]')}
+        >
           <Languages size={16} />
         </button>
         <button

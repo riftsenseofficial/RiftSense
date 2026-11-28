@@ -50,12 +50,12 @@ export interface ActivePlayer {
   deaths: number;
   assists: number;
   cs: number;
-  /** championStats (AI Coach). Optional: older builds / mocks don't send them. */
+  /** championStats (RiftSense Coach). Optional: older builds / mocks don't send them. */
   currentHealth?: number;
   maxHealth?: number;
 }
 
-/** Raw Live Client event, e.g. { name: 'DragonKill', time: 612.3 } (AI Coach). */
+/** Raw Live Client event, e.g. { name: 'DragonKill', time: 612.3 } (RiftSense Coach). */
 export interface GameEvent {
   name: string;
   time: number;

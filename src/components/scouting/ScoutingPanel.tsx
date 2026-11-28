@@ -57,7 +57,7 @@ function Advice({ lines, source }: { lines: AdviceLine[]; source: string }) {
   return (
     <div className={cx('flex flex-col gap-2 rounded-xl p-3', DT.card, DT.border)}>
       <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
-        <Sparkles size={13} className="text-[#10B981]" /> AI savjet {source === 'gemini' ? '· Gemini' : ''}
+        <Sparkles size={13} className="text-[#10B981]" /> Savjet {source === 'gemini' ? '· Gemini' : ''}
       </p>
       <div className="grid gap-2 md:grid-cols-2">
         {lines.map((a, i) => {
@@ -99,7 +99,7 @@ export default function ScoutingPanel() {
         <div className="flex flex-wrap items-center gap-3">
           <Lock size={15} className="text-ink-muted" />
           <p className="text-[12.5px] text-ink-muted">
-            {s.status === 'signed-out' ? 'Prijavi se na AI Coach da vidiš statistike svih 10 igrača.' : 'Scouting svih 10 igrača je dio Standard paketa.'}
+            {s.status === 'signed-out' ? 'Prijavi se na RiftSense Coach da vidiš statistike svih 10 igrača.' : 'Scouting svih 10 igrača je dio Standard paketa.'}
           </p>
           <button type="button" onClick={() => void openPaywall('scouting')} className="ml-auto rounded-lg bg-[#10B981] px-3 py-1.5 text-[12px] font-bold text-[#04130D] transition hover:brightness-110">
             {s.status === 'signed-out' ? 'Prijava' : 'Otključaj'}
@@ -111,7 +111,7 @@ export default function ScoutingPanel() {
 
   const r = s.report;
   if (!r) {
-    const msg = s.status === 'offline' ? 'AI Coach server nije dostupan.' : s.status === 'error' ? 'Scouting trenutno nije dostupan.' : s.status === 'waiting' ? 'Čekam da Riot prijavi meč…' : 'Učitavam statistike igrača…';
+    const msg = s.status === 'offline' ? 'RiftSense Coach server nije dostupan.' : s.status === 'error' ? 'Scouting trenutno nije dostupan.' : s.status === 'waiting' ? 'Čekam da Riot prijavi meč…' : 'Učitavam statistike igrača…';
     return (
       <div className={cx('flex flex-col gap-2 rounded-xl p-4', DT.card, DT.border)}>
         {head()}

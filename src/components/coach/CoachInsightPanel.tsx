@@ -14,9 +14,9 @@ const CATEGORY: Record<string, { label: string; icon: ReactNode }> = {
 };
 
 const ERROR: Record<string, string> = {
-  backend_unreachable: 'AI Coach server trenutno nije dostupan.',
+  backend_unreachable: 'RiftSense Coach server trenutno nije dostupan.',
   match_not_found: 'Riot još nema ovu partiju (custom i practice partije se ne analiziraju).',
-  player_not_in_match: 'Ova partija nije sa Riot naloga povezanog sa AI Coach-om.',
+  player_not_in_match: 'Ova partija nije sa Riot naloga povezanog sa Coach-om.',
   riot_not_configured: 'Riot API ključ nije podešen na serveru.',
   riot_rate_limited: 'Riot API je trenutno zauzet, pokušaj ponovo za minut.',
   unknown_platform: 'Server (region) naloga nije poznat.',
@@ -25,7 +25,7 @@ const ERROR: Record<string, string> = {
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /**
- * AI Coach post-game review (backend/ /coach/postgame) for the selected game, under the existing
+ * RiftSense Coach post-game review (backend/ /coach/postgame) for the selected game, under the existing
  * turning points. Same card classes as TurningPointCards so it reads as part of the screen.
  */
 export default function CoachInsightPanel({ gameId, demo }: { gameId: number | null; demo: boolean }) {
@@ -41,12 +41,12 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
 
   const report = entry.status === 'ready' ? entry.report : undefined;
   return (
-    <section aria-label="AI Coach">
+    <section aria-label="RiftSense Coach">
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="font-display text-[15px] font-bold">AI Coach</h2>
+        <h2 className="font-display text-[15px] font-bold">RiftSense Coach</h2>
         {report && (
-          <span className="pill border border-line bg-obsidian-card text-ink-muted" title={report.source === 'gemini' ? 'Greške mjere pravila, savjete piše Google Gemini.' : 'Greške i savjeti iz pravila AI Coach-a.'}>
-            {report.source === 'gemini' ? 'Gemini AI' : 'Pravila'}
+          <span className="pill border border-line bg-obsidian-card text-ink-muted" title={report.source === 'gemini' ? 'Greške mjere pravila, savjete piše Google Gemini.' : 'Greške i savjeti iz pravila Coach-a.'}>
+            {report.source === 'gemini' ? 'Gemini' : 'Pravila'}
           </span>
         )}
         {report?.deep && <span className="pill border border-brand-accent/40 bg-brand-primary/20 text-brand-soft">Premium</span>}
@@ -55,26 +55,26 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
       {entry.status === 'locked' && (
         <div className="panel flex items-center gap-3 px-4 py-3.5">
           <Lock size={15} className="text-brand-accent" />
-          <p className="flex-1 text-[12.5px] text-ink-body">Top 3 greške iz ove partije i savjet AI Coach-a za sljedeću.</p>
+          <p className="flex-1 text-[12.5px] text-ink-body">Top 3 greške iz ove partije i savjet Coach-a za sljedeću.</p>
           <button
             type="button"
             onClick={() => void openPaywall('insight')}
             className="flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-accent/35 bg-brand-primary/20 px-3 text-xs font-semibold text-brand-soft transition-colors duration-150 hover:border-brand-primary hover:bg-brand-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
           >
             <Sparkles size={13} />
-            Otključaj AI Coach
+            Otključaj RiftSense Coach
           </button>
         </div>
       )}
 
       {(entry.status === 'loading' || entry.status === 'idle') && (
         <p className="panel flex items-center gap-2 px-4 py-3.5 text-[12px] text-ink-muted">
-          <Loader2 size={14} className="animate-spin" /> AI Coach analizira partiju…
+          <Loader2 size={14} className="animate-spin" /> RiftSense Coach analizira partiju…
         </p>
       )}
 
       {entry.status === 'error' && (
-        <p className="panel px-4 py-3.5 text-[12px] text-ink-muted">{ERROR[entry.error ?? ''] ?? 'AI Coach trenutno ne može da analizira ovu partiju.'}</p>
+        <p className="panel px-4 py-3.5 text-[12px] text-ink-muted">{ERROR[entry.error ?? ''] ?? 'RiftSense Coach trenutno ne može da analizira ovu partiju.'}</p>
       )}
 
       {report && (

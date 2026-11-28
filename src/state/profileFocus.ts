@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * "Open this match in My Profile": set from Home ("AI Match Insight") or from the match-ended toast,
+ * "Open this match in My Profile": set from Home ("Match Insight") or from the match-ended toast,
  * consumed by LolPage (switches to the My Profile tab) and ProfileTab (selects the match).
  * `token` changes on every request so asking for the same match twice still re-opens the tab.
  */

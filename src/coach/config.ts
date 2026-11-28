@@ -1,5 +1,5 @@
 /**
- * RiftSense AI Coach connection settings, read from the root `.env.local` at build time.
+ * RiftSense Coach connection settings, read from the root `.env.local` at build time.
  *
  *   VITE_COACH_API_URL      backend/ server, default http://127.0.0.1:8000
  *   VITE_SUPABASE_URL       https://<project>.supabase.co
@@ -14,7 +14,7 @@ export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
 export const SUPABASE_URL = (env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
 export const SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY || '';
 
-/** false = no Supabase project configured: the app works exactly as before, without the AI Coach. */
+/** false = no Supabase project configured: the app works exactly as before, without the RiftSense Coach. */
 export const COACH_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 /** Riot servers (platform ids) the backend knows, with the labels the app already uses. */

@@ -25,7 +25,7 @@ interface Props {
   hotkeyError?: string;
   testing: boolean;
   onTest: () => void;
-  /** Gate for enabling (e.g. the AI Coach paywall). Calls `go` when allowed. */
+  /** Gate for enabling (e.g. the RiftSense Coach paywall). Calls `go` when allowed. */
   guardEnable?: (go: () => void) => void;
   /** Modules drawn at a fixed spot (the minimap one) have no corner position. */
   hidePosition?: boolean;

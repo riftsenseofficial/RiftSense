@@ -14,14 +14,14 @@ from app.services.billing import PaddleError, create_checkout, price_for_tier
 router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
 
 PLAN_FEATURES = {
-    SubscriptionTier.basic: ["Post-Game Analyst: neograničeni AI izvještaji poslije meča (3 glavne greške)",
-                             "Lična AI memorija grešaka koje ponavljaš",
+    SubscriptionTier.basic: ["Post-Game Analyst: neograničeni izvještaji poslije meča (3 glavne greške)",
+                             "Lična Coach memorija grešaka koje ponavljaš",
                              "Analiza izgubljenog zlata i tempa"],
     SubscriptionTier.standard: ["Sve iz Basic paketa", "Pre-game scouting protivnika (OTP, niz pobjeda) na loading ekranu",
                                 "In-game live kartice (Alt+O): tajmeri objektiva i upozorenja uživo"],
-    SubscriptionTier.premium: ["Sve iz Standard paketa", "Dvosmjerni AI Voice Coach: pitaš ga glasom (Alt+V), odgovara uživo",
+    SubscriptionTier.premium: ["Sve iz Standard paketa", "Dvosmjerni Voice Coach: pitaš ga glasom (Alt+V), odgovara uživo",
                                "Duboka timeline analitika (CS na 10:00, smrti prije Zmaja/Barona)",
-                               "Personalizovani AI trening plan za tvoj champion pool"],
+                               "Personalizovani trening plan za tvoj champion pool"],
 }
 PLAN_NAMES = {SubscriptionTier.basic: "Basic", SubscriptionTier.standard: "Standard", SubscriptionTier.premium: "Premium"}
 
