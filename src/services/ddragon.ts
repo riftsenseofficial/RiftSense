@@ -304,6 +304,7 @@ export const itemIconUrl = (version: string, file: string) => `${DDRAGON_CDN}/cd
 export const passiveIconUrl = (version: string, file: string) => `${DDRAGON_CDN}/cdn/${version}/img/passive/${file}`;
 export const tftChampionIconUrl = (version: string, file: string) => `${DDRAGON_CDN}/cdn/${version}/img/tft-champion/${file}`;
 export const tftItemIconUrl = (version: string, file: string) => `${DDRAGON_CDN}/cdn/${version}/img/tft-item/${file}`;
+export const tftAugmentIconUrl = (version: string, file: string) => `${DDRAGON_CDN}/cdn/${version}/img/tft-augment/${file}`;
 /** Rune icons are not versioned. */
 export const runeIconUrl = (path: string) => `${DDRAGON_CDN}/cdn/img/${path}`;
 
@@ -492,7 +493,7 @@ function readTftCache(version: string): DdTftData | null {
   if (!raw) return null;
   try {
     const d = JSON.parse(raw) as DdTftData;
-    return d.version === version && d.units && d.items ? d : null;
+    return d.version === version && d.units && d.items && d.augments ? d : null;
   } catch {
     return null;
   }
@@ -521,11 +522,16 @@ export function initTftDragon(): Promise<void> {
       if (cached) return setTft({ status: 'ready', data: cached, error: null });
 
       const base = `${DDRAGON_CDN}/cdn/${version}/data/${LOCALE}`;
-      const [champs, items] = await Promise.all([
+      const [champs, items, augments] = await Promise.all([
         fetchJson<{ data: Record<string, RawTftChampion> }>(`${base}/tft-champion.json`),
         fetchJson<{ data: Record<string, RawTftItem> }>(`${base}/tft-item.json`),
+        // Augments only feed the search: a missing file must not break the TFT screens.
+        fetchJson<{ data: Record<string, RawTftItem> }>(`${base}/tft-augments.json`).catch(() => ({ data: {} as Record<string, RawTftItem> })),
       ]);
-      const data: DdTftData = { version, units: {}, items: {} };
+      const data: DdTftData = { version, units: {}, items: {}, augments: {} };
+      for (const a of Object.values(augments.data)) {
+        if (a.name && a.image?.full) data.augments![a.id] = { id: a.id, name: a.name, icon: a.image.full };
+      }
       for (const c of Object.values(champs.data)) {
         data.units[c.id] = { id: c.id, name: c.name, icon: c.image.full, cost: c.tier ?? 0 };
       }

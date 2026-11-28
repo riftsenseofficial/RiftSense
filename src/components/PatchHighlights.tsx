@@ -80,7 +80,13 @@ export default function PatchHighlights({ changes, onViewAll }: PatchHighlightsP
                 </li>
               );
             })
-          : changes.map((c) => {
+          : changes.length === 0
+            ? [
+                <li key="empty" className="row-surface flex h-[58px] items-center px-3 text-[12.5px] text-ink-muted">
+                  {lol.status === 'error' && tft.status === 'error' ? "Patch notes couldn't be loaded right now." : 'Loading the latest patch notes…'}
+                </li>,
+              ]
+            : changes.map((c) => {
               const tag = TAGS[c.tag];
               const Icon = tag.icon;
               return (

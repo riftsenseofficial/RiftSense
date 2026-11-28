@@ -27,6 +27,8 @@ pub struct RosterEntry {
     pub team_id: i32,
     pub champion_id: i32,
     pub name: String,
+    /// Riot ID tag ("EUW"); empty for old games. Lets the app open that player's profile.
+    pub tag_line: String,
     pub kills: i32,
     pub deaths: i32,
     pub assists: i32,
@@ -273,11 +275,13 @@ pub fn parse_game(game: &Value, my_puuid: &str, my_name: &str) -> Option<MatchSu
                         }
                     })
                     .unwrap_or_default();
+                let tag_line = identity_of(pid).map(|pl| s(pl, "tagLine")).unwrap_or_default();
                 RosterEntry {
                     participant_id: pid as i32,
                     team_id: i(p, "teamId") as i32,
                     champion_id: i(p, "championId") as i32,
                     name,
+                    tag_line,
                     kills: i(&st, "kills") as i32,
                     deaths: i(&st, "deaths") as i32,
                     assists: i(&st, "assists") as i32,

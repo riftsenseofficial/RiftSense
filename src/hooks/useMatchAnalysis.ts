@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { mockTimeline } from '../data/mockMatches';
 import { analyzeMatch, type MatchAnalysis } from '../engine/postMatchEngine';
 import { isTauri } from '../lib/tauri';
 import type { MatchSummary, MatchTimeline } from '../types/match';
@@ -26,10 +25,7 @@ export function useMatchAnalysis(entry: MatchSummary | null, live: boolean, tier
     setDetail(null);
     setTimeline(null);
     if (!entry || id === null) return;
-    if (!live || !isTauri()) {
-      setTimeline(mockTimeline(id));
-      return;
-    }
+    if (!live || !isTauri()) return;
     let cancelled = false;
     setLoading(true);
     void (async () => {

@@ -8,7 +8,7 @@ interface StatusStripProps {
 }
 
 /** Thin dark-blue glass strip with live technical status. */
-export default function StatusStrip({ status, latencyMs = 28 }: StatusStripProps) {
+export default function StatusStrip({ status, latencyMs }: StatusStripProps) {
   return (
     <div
       role="status"
@@ -23,7 +23,8 @@ export default function StatusStrip({ status, latencyMs = 28 }: StatusStripProps
       <span className="font-semibold text-ink">{status.patch}</span>
       <span aria-hidden>•</span>
       <span>
-        {status.servers} <span className="num font-semibold text-brand-accent">({latencyMs}ms)</span>
+        {status.servers}
+        {latencyMs !== undefined && <span className="num font-semibold text-brand-accent"> ({latencyMs}ms)</span>}
       </span>
       <span aria-hidden>•</span>
       <span>{status.fpsImpact}</span>

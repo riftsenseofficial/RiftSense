@@ -5,6 +5,8 @@ export interface RosterEntry {
   teamId: number;
   championId: number;
   name: string;
+  /** Riot ID tag; empty for old games. */
+  tagLine?: string;
   kills: number;
   deaths: number;
   assists: number;

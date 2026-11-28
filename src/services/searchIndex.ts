@@ -7,16 +7,17 @@ import {
   itemIconUrl,
   runeIconUrl,
   spellIconUrl,
+  tftAugmentIconUrl,
   tftChampionIconUrl,
   tftItemIconUrl,
 } from './ddragon';
 
 /**
  * Everything the title bar search can find, built from Data Dragon (champions, items, runes,
- * summoner spells, TFT units / items) and the app's own TFT comp list. Pure + memoised per dataset.
+ * summoner spells, TFT units / items / augments) and the app's own TFT comp list. Pure + memoised per dataset.
  */
 
-export type SearchGroup = 'champion' | 'item' | 'rune' | 'spell' | 'tft-comp' | 'tft-unit' | 'tft-item';
+export type SearchGroup = 'champion' | 'item' | 'rune' | 'spell' | 'tft-comp' | 'tft-unit' | 'tft-item' | 'tft-augment';
 
 export interface SearchHit {
   key: string;
@@ -37,9 +38,10 @@ export const GROUP_LABEL: Record<SearchGroup, string> = {
   'tft-comp': 'TFT Comps',
   'tft-unit': 'TFT Units',
   'tft-item': 'TFT Items',
+  'tft-augment': 'TFT Augments',
 };
-const GROUP_LIMIT: Record<SearchGroup, number> = { champion: 5, item: 4, rune: 3, spell: 3, 'tft-comp': 3, 'tft-unit': 3, 'tft-item': 3 };
-export const GROUP_ORDER: SearchGroup[] = ['champion', 'item', 'tft-comp', 'tft-unit', 'tft-item', 'rune', 'spell'];
+const GROUP_LIMIT: Record<SearchGroup, number> = { champion: 5, item: 4, rune: 3, spell: 3, 'tft-comp': 3, 'tft-unit': 3, 'tft-item': 3, 'tft-augment': 3 };
+export const GROUP_ORDER: SearchGroup[] = ['champion', 'item', 'tft-comp', 'tft-unit', 'tft-item', 'tft-augment', 'rune', 'spell'];
 
 /** Lowercase, no accents, letters + digits only: "Kai'Sa" -> "kaisa", "Nunu & Willump" -> "nunuwillump". */
 export const norm = (s: string) =>
@@ -154,6 +156,14 @@ function tftEntries(data: DdTftData | null): Entry[] {
       key: `ti:${it.id}`, group: 'tft-item', title: it.name, subtitle: `${compName(it.components[0])} + ${compName(it.components[1])}`,
       iconUrl: itemIcon.get(norm(it.name)), target: { kind: 'tft-item', components: it.components }, boost: 1,
     }));
+  }
+
+  const seenAug = new Set<string>();
+  for (const a of Object.values(data?.augments ?? {})) {
+    const k = norm(a.name);
+    if (!k || seenAug.has(k)) continue;
+    seenAug.add(k);
+    list.push(entry({ key: `ta:${a.id}`, group: 'tft-augment', title: a.name, subtitle: 'Augment', iconUrl: tftAugmentIconUrl(data!.version, a.icon), boost: 0 }));
   }
 
   tftMemo = { data, list };

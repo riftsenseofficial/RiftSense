@@ -7,7 +7,7 @@ import DdIcon from './DdIcon';
 
 interface RecentSessionsProps {
   sessions: Session[];
-  /** Opens the AI post-match analysis for that game. */
+  /** Opens the post-match analysis for that game. */
   onInsight?: (session: Session) => void;
 }
 
@@ -23,6 +23,9 @@ export default function RecentSessions({ sessions, onInsight }: RecentSessionsPr
         </h2>
       </div>
       <ul className="flex flex-col gap-2.5">
+        {sessions.length === 0 && (
+          <li className="row-surface flex h-[58px] items-center px-3 text-[12.5px] text-ink-muted">No recent games yet. Start League of Legends and your games appear here.</li>
+        )}
         {sessions.map((s) => {
           const win = s.result === 'win';
           // Official portrait: the LoL champion played, or the TFT carry unit.
@@ -49,7 +52,7 @@ export default function RecentSessions({ sessions, onInsight }: RecentSessionsPr
                 className="flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-accent/35 bg-brand-primary/20 px-3 text-xs font-semibold text-brand-soft transition-colors duration-150 hover:border-brand-primary hover:bg-brand-primary hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
               >
                 <Sparkles size={13} />
-                AI Match Insight
+                Match Insight
               </button>
             </li>
           );

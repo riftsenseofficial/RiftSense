@@ -108,6 +108,8 @@ export interface DdTftData {
   version: string;
   units: Record<string, DdTftUnit>;
   items: Record<string, DdTftItem>;
+  /** TFT augments of the current set (name + icon). Missing in caches from older app versions. */
+  augments?: Record<string, DdTftItem>;
 }
 export type DdTftState =
   | { status: 'idle' | 'loading'; data: null; error: null }

@@ -272,6 +272,7 @@ fn parse_match(m: &Value, puuid: &str) -> Option<PlayerMatch> {
             team_id: r.team_id as i32,
             champion_id: r.champion_id as i32,
             name: if r.tag_line.is_empty() { r.game_name.clone() } else { format!("{}#{}", r.game_name, r.tag_line) },
+            tag_line: r.tag_line.clone(),
             kills: r.kills as i32,
             deaths: r.deaths as i32,
             assists: r.assists as i32,

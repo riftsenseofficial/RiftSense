@@ -13,6 +13,7 @@ import { summarizeMatches } from '../engine/profileStats';
 import { useDDragon } from '../hooks/useDDragon';
 import { cx } from '../lib/cx';
 import { LANE_LABEL } from '../lib/matchFormat';
+import { MODE_FILTERS, matchesMode, type ModeFilter } from '../lib/matchModes';
 import { isTauri } from '../lib/tauri';
 import { DDRAGON_CDN } from '../services/ddragon';
 import { openPlayer, useSearchNav, type PlayerQuery } from '../state/searchNav';
@@ -94,6 +95,96 @@ const rankText = (r: RankedEntry) => `${title(r.tier)}${APEX.has(r.tier) ? '' : 
 const CACHE_MS = 3 * 60 * 1000;
 const cache = new Map<string, { at: number; profile: PlayerProfile }>();
 const cacheKey = (p: PlayerQuery) => `${p.gameName}#${p.tagLine}`.toLowerCase();
+
+const PAGE = 20;
+interface MatchPage {
+  matches: PlayerMatch[];
+  fetched: number;
+  allOk: boolean;
+}
+interface History {
+  matches: PlayerMatch[];
+  /** Matches already loaded per queue ('all' for no filter): the next page starts there. */
+  offsets: Record<string, number>;
+  more: boolean;
+  loading: boolean;
+  failed: boolean;
+}
+
+const mergeMatches = (a: PlayerMatch[], b: PlayerMatch[]) => {
+  const seen = new Set(a.map((m) => m.matchId));
+  return [...a, ...b.filter((m) => !seen.has(m.matchId))].sort((x, y) => y.gameEnd - x.gameEnd);
+};
+
+/**
+ * Current-season match history of one player with "Load more" and a mode filter. The first page
+ * of "All" comes with the lookup; every other page / filter is fetched on demand (cached per filter).
+ */
+function useMatchHistory(profile: PlayerProfile, filter: ModeFilter) {
+  const initial = (): Record<string, History> => ({
+    all: { matches: profile.matches, offsets: { all: profile.matches.length }, more: profile.matches.length >= PAGE, loading: false, failed: !profile.matchesOk },
+  });
+  const [byFilter, setByFilter] = useState<Record<string, History>>(initial);
+  useEffect(() => setByFilter(initial()), [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadMore = useCallback(
+    async (f: ModeFilter) => {
+      if (!isTauri()) return;
+      const cur = byFilter[f.id] ?? { matches: [], offsets: {}, more: true, loading: false, failed: false };
+      if (cur.loading) return;
+      setByFilter((b) => ({ ...b, [f.id]: { ...cur, loading: true } }));
+      const keys = f.queues.length ? f.queues.map(String) : ['all'];
+      try {
+        const pages = await Promise.all(
+          keys.map((k) =>
+            invoke<MatchPage>('riot_match_page', {
+              puuid: profile.puuid,
+              platform: profile.platform,
+              start: cur.offsets[k] ?? 0,
+              count: PAGE,
+              queues: k === 'all' ? null : [Number(k)],
+            }).then((page) => ({ k, page })),
+          ),
+        );
+        setByFilter((b) => {
+          const prev = b[f.id] ?? cur;
+          const offsets = { ...prev.offsets };
+          let matches = prev.matches;
+          for (const { k, page } of pages) {
+            offsets[k] = (offsets[k] ?? 0) + page.fetched;
+            matches = mergeMatches(matches, page.matches);
+          }
+          return {
+            ...b,
+            [f.id]: { matches, offsets, more: pages.some(({ page }) => page.fetched >= PAGE), loading: false, failed: pages.some(({ page }) => !page.allOk) },
+          };
+        });
+      } catch {
+        setByFilter((b) => ({ ...b, [f.id]: { ...cur, loading: false, failed: true } }));
+      }
+    },
+    [byFilter, profile.puuid, profile.platform],
+  );
+
+  // First visit of a filter: start with the "All" matches of that mode, then fetch its own page.
+  const hist = byFilter[filter.id];
+  useEffect(() => {
+    if (!hist && filter.id !== 'all') void loadMore(filter);
+  }, [filter, hist, loadMore]);
+
+  const shown = hist ?? { matches: (byFilter.all?.matches ?? []).filter((m) => matchesMode(filter, m.queueId)), offsets: {}, more: true, loading: true, failed: false };
+  return { ...shown, loadMore: () => void loadMore(filter) };
+}
+
+/** Match Insight of another participant: the same game, seen from their side. */
+async function matchFor(matchId: string, puuid: string): Promise<PlayerMatch | null> {
+  if (!isTauri()) return null;
+  try {
+    return await invoke<PlayerMatch>('riot_match', { matchId, puuid });
+  } catch {
+    return null;
+  }
+}
 
 async function lookup(p: PlayerQuery, fresh: boolean): Promise<LoadState> {
   const hit = cache.get(cacheKey(p));
@@ -294,8 +385,11 @@ function Profile({ profile }: { profile: PlayerProfile }) {
   const icon = dd.version && profile.profileIconId ? `${DDRAGON_CDN}/cdn/${dd.version}/img/profileicon/${profile.profileIconId}.png` : undefined;
   const solo = profile.ranked.find((r) => r.queue === 'RANKED_SOLO_5x5') ?? null;
   const tier = solo ? title(solo.tier) : null;
+  const [filterId, setFilterId] = useState('all');
+  const filter = MODE_FILTERS.find((f) => f.id === filterId) ?? MODE_FILTERS[0]!;
+  const history = useMatchHistory(profile, filter);
   // Remakes say nothing about the player: keep them out of the list and every number.
-  const games = useMemo(() => profile.matches.filter((m) => !m.remake), [profile.matches]);
+  const games = useMemo(() => history.matches.filter((m) => !m.remake), [history.matches]);
   const rift = useMemo(() => games.filter(isRift), [games]);
   // Champion pool + record from Summoner's Rift (ARAM / Arena picks are random or a different game).
   const stats = useMemo(() => summarizeMatches(rift.length ? rift : games, 5), [rift, games]);
@@ -306,6 +400,14 @@ function Profile({ profile }: { profile: PlayerProfile }) {
   const [gameId, setGameId] = useState<number | null>(null);
   useEffect(() => setGameId(null), [profile.puuid]);
   const selected = games.find((m) => m.gameId === gameId) ?? games[0] ?? null;
+  // Match Insight opened for another participant of the selected game.
+  const [focus, setFocus] = useState<{ match: PlayerMatch | null; name: string; loading: boolean } | null>(null);
+  useEffect(() => setFocus(null), [selected?.matchId]);
+  const openInsight = (p: ScoreRow) => {
+    if (!selected) return;
+    setFocus({ match: null, name: p.gameName, loading: true });
+    void matchFor(selected.matchId, p.puuid).then((m) => setFocus((f) => (f && f.name === p.gameName ? { ...f, match: m, loading: false } : f)));
+  };
 
   return (
     <div className="grid grid-cols-[26fr_74fr] items-start gap-5">
@@ -377,19 +479,78 @@ function Profile({ profile }: { profile: PlayerProfile }) {
           games.length > 0 && <p className="panel px-5 py-4 text-[12px] text-ink-muted">No Summoner's Rift games in the last {games.length} matches, so there is no player analysis (ARAM and Arena aren't rated).</p>
         )}
 
+        <ModeChips value={filter.id} onChange={setFilterId} />
         {games.length === 0 ? (
           <p className="panel p-6 text-sm text-ink-muted">
-            {profile.matchesOk ? 'No recent League matches.' : "Match history couldn't be loaded right now (Riot rate limit). Press Update in a minute."}
+            {history.loading
+              ? 'Loading matches…'
+              : history.failed
+                ? "Match history couldn't be loaded right now (Riot rate limit). Press Update in a minute."
+                : filter.id === 'all'
+                  ? 'No League matches this season.'
+                  : `No ${filter.label} matches this season.`}
           </p>
         ) : (
           <>
             <MatchList matches={games} selectedId={selected?.gameId ?? null} onSelect={setGameId} />
-            {!profile.matchesOk && <p className="text-[11px] text-ink-muted">Some matches were skipped (Riot rate limit).</p>}
-            {selected && <MatchDetail key={selected.matchId} match={selected} tier={tier} />}
+            <LoadMore loading={history.loading} more={history.more} count={games.length} onClick={history.loadMore} />
+            {history.failed && <p className="text-[11px] text-ink-muted">Some matches were skipped (Riot rate limit).</p>}
+            {focus && (
+              <div className="panel flex items-center justify-between gap-3 px-4 py-2.5 text-[12px] text-ink-muted">
+                <span>
+                  Match Insight for <b className="text-ink">{focus.name}</b>
+                  {focus.loading ? ' · loading…' : focus.match ? '' : " · couldn't load this game for them"}
+                </span>
+                <button type="button" onClick={() => setFocus(null)} className="font-semibold text-ink-body hover:text-ink">
+                  Back to {profile.gameName}
+                </button>
+              </div>
+            )}
+            {focus?.match ? (
+              <MatchDetail key={`${focus.match.matchId}-${focus.match.participantId}`} match={focus.match} tier={null} onInsight={openInsight} />
+            ) : (
+              selected && <MatchDetail key={selected.matchId} match={selected} tier={tier} onInsight={openInsight} />
+            )}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function ModeChips({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Game mode">
+      {MODE_FILTERS.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          role="tab"
+          aria-selected={value === f.id}
+          onClick={() => onChange(f.id)}
+          className={cx(
+            'rounded-full border px-3 py-1 text-[11.5px] font-semibold transition',
+            value === f.id ? 'border-brand-accent bg-brand-primary/25 text-ink' : 'border-line bg-obsidian-raised text-ink-muted hover:text-ink',
+          )}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function LoadMore({ loading, more, count, onClick }: { loading: boolean; more: boolean; count: number; onClick: () => void }) {
+  if (!more && !loading) return <p className="text-center text-[11px] text-ink-muted">All {count} matches of this season are loaded.</p>;
+  return (
+    <button
+      type="button"
+      disabled={loading}
+      onClick={onClick}
+      className="panel w-full py-2.5 text-[12.5px] font-semibold text-ink-body transition hover:text-ink disabled:opacity-60"
+    >
+      {loading ? 'Loading matches…' : 'Load more matches'}
+    </button>
   );
 }
 
@@ -485,21 +646,21 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
 
 // ------------------------------------------------------------------ one match
 
-function MatchDetail({ match, tier }: { match: PlayerMatch; tier: string | null }) {
+function MatchDetail({ match, tier, onInsight }: { match: PlayerMatch; tier: string | null; onInsight?: (p: ScoreRow) => void }) {
   if (!isRift(match)) {
     const m = isArena(match) ? arenaView(match) : match;
     return (
       <>
         <MatchBanner match={m} analysis={null} />
         <p className="text-[11.5px] text-ink-muted">AI Score, turning points and the gold chart are only calculated for Summoner's Rift games.</p>
-        <Scoreboard match={m} />
+        <Scoreboard match={m} onInsight={onInsight} />
       </>
     );
   }
-  return <RiftMatchDetail match={match} tier={tier} />;
+  return <RiftMatchDetail match={match} tier={tier} onInsight={onInsight} />;
 }
 
-function RiftMatchDetail({ match, tier }: { match: PlayerMatch; tier: string | null }) {
+function RiftMatchDetail({ match, tier, onInsight }: { match: PlayerMatch; tier: string | null; onInsight?: (p: ScoreRow) => void }) {
   const { timeline, loading } = useRiotTimeline(match);
   const analysis = useMemo(() => analyzeMatch(match, { timeline, tier }), [match, timeline, tier]);
   const [tpId, setTpId] = useState<string | null>(null);
@@ -510,13 +671,13 @@ function RiftMatchDetail({ match, tier }: { match: PlayerMatch; tier: string | n
       {loading && <p className="text-[12px] text-ink-muted">Loading timeline…</p>}
       <TurningPointCards points={analysis.turningPoints} selectedId={selectedTp} onSelect={setTpId} estimated={analysis.source === 'estimate'} />
       <AdvantageChart analysis={analysis} selectedTpId={selectedTp} onSelectTp={setTpId} />
-      <Scoreboard match={match} />
+      <Scoreboard match={match} onInsight={onInsight} />
     </>
   );
 }
 
-function Scoreboard({ match }: { match: PlayerMatch }) {
-  if (isArena(match)) return <ArenaBoard match={match} />;
+function Scoreboard({ match, onInsight }: { match: PlayerMatch; onInsight?: (p: ScoreRow) => void }) {
+  if (isArena(match)) return <ArenaBoard match={match} onInsight={onInsight} />;
   const teams = [100, 200].map((id) => ({
     id,
     line: match.teams.find((t) => t.teamId === id),
@@ -542,7 +703,7 @@ function Scoreboard({ match }: { match: PlayerMatch }) {
             </div>
             <ul className="flex flex-col gap-1.5">
               {t.players.map((p) => (
-                <ScoreLine key={p.participantId} p={p} maxDamage={maxDamage} minutes={minutes} teamKills={kills} />
+                <ScoreLine key={p.participantId} p={p} maxDamage={maxDamage} minutes={minutes} teamKills={kills} onInsight={onInsight} />
               ))}
             </ul>
           </div>
@@ -552,7 +713,7 @@ function Scoreboard({ match }: { match: PlayerMatch }) {
   );
 }
 
-function ScoreLine({ p, maxDamage, minutes, teamKills }: { p: ScoreRow; maxDamage: number; minutes: number; teamKills: number }) {
+function ScoreLine({ p, maxDamage, minutes, teamKills, onInsight }: { p: ScoreRow; maxDamage: number; minutes: number; teamKills: number; onInsight?: (p: ScoreRow) => void }) {
   const dd = useDDragon();
   const kp = teamKills ? Math.round((100 * (p.kills + p.assists)) / teamKills) : 0;
   const canOpen = !p.isMe && Boolean(p.gameName && p.tagLine);
@@ -584,6 +745,14 @@ function ScoreLine({ p, maxDamage, minutes, teamKills }: { p: ScoreRow; maxDamag
         <p className="num truncate text-[10.5px] text-ink-muted">
           Lvl {p.level}
           {LANE_LABEL[p.position] ? ` · ${LANE_LABEL[p.position]}` : ''}
+          {onInsight && !p.isMe && p.puuid && (
+            <>
+              {' · '}
+              <button type="button" onClick={() => onInsight(p)} title={`Match Insight for ${p.gameName}`} className="font-semibold text-brand-soft hover:text-brand-accent">
+                Insight
+              </button>
+            </>
+          )}
         </p>
       </div>
       <div className="w-[84px]">
@@ -621,7 +790,7 @@ function ScoreLine({ p, maxDamage, minutes, teamKills }: { p: ScoreRow; maxDamag
 
 
 /** Arena: duos ordered by final placement. */
-function ArenaBoard({ match }: { match: PlayerMatch }) {
+function ArenaBoard({ match, onInsight }: { match: PlayerMatch; onInsight?: (p: ScoreRow) => void }) {
   const duos = new Map<number, ScoreRow[]>();
   match.players.forEach((p) => duos.set(p.subteam, [...(duos.get(p.subteam) ?? []), p]));
   const ordered = [...duos.values()].sort((a, b) => (a[0].placement || 99) - (b[0].placement || 99));
@@ -639,7 +808,7 @@ function ArenaBoard({ match }: { match: PlayerMatch }) {
             </p>
             <ul className="flex flex-col gap-1.5">
               {duo.map((p) => (
-                <ScoreLine key={p.participantId} p={p} maxDamage={maxDamage} minutes={minutes} teamKills={kills} />
+                <ScoreLine key={p.participantId} p={p} maxDamage={maxDamage} minutes={minutes} teamKills={kills} onInsight={onInsight} />
               ))}
             </ul>
           </div>
