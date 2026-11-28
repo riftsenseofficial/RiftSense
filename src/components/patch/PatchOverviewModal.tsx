@@ -39,6 +39,8 @@ const TIER_STYLE: Record<TierEntry['tier'], string> = {
   S: 'border-status-success/50 bg-status-success/15 text-status-success-text',
   A: 'border-brand-active/50 bg-brand-primary/20 text-brand-soft',
   B: 'border-line bg-white/5 text-ink-muted',
+  C: 'border-line bg-white/5 text-ink-muted',
+  D: 'border-line bg-white/5 text-ink-muted',
 };
 
 function STierColumn({ role, changed }: { role: MetaRole; changed: Map<string, PatchEntry> }) {

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Lightbulb, Wrench } from 'lucide-react';
-import SimulatorPanel from '../draft/SimulatorPanel';
+import { Lightbulb, Loader2 } from 'lucide-react';
 import ScoutingPanel from '../scouting/ScoutingPanel';
 import DdIcon from '../DdIcon';
 import BuildsView from './BuildsView';
@@ -15,12 +14,40 @@ import { useAutoImport } from '../../hooks/useAutoImport';
 import { useBan } from '../../hooks/useBan';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useAdaptiveBuild, useDraftAnalysis } from '../../hooks/useDraftAnalysis';
-import { useDraftSim } from '../../hooks/useDraftSim';
 import { useLcuImport } from '../../hooks/useLcuImport';
 import { useLiveDraftPrefs } from '../../hooks/useLiveDraftPrefs';
 import { useShardOptions } from '../../hooks/useShardOptions';
 import { saveCurrentBuild } from '../../overlay/buildStore';
+import { popularSpells, vsEnemySpells, type SpellMode } from '../../engine/spells';
+import { useBuildStats } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
+
+const SPELL_MODE_KEY = 'riftsense:spell-mode';
+const CUSTOM_SPELLS_KEY = 'riftsense:custom-spells';
+function readPref<T extends string>(key: string, d: T, allowed: T[]): T {
+  try {
+    const v = localStorage.getItem(key) as T | null;
+    return v && allowed.includes(v) ? v : d;
+  } catch {
+    return d;
+  }
+}
+function writePref(key: string, v: string) {
+  try {
+    localStorage.setItem(key, v);
+  } catch {
+    /* ignore */
+  }
+}
+function readCustom(): [number, number] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CUSTOM_SPELLS_KEY) ?? 'null') as unknown;
+    if (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && x > 0) && v[0] !== v[1]) return [v[0], v[1]];
+  } catch {
+    /* ignore */
+  }
+  return [4, 12];
+}
 
 const isRole = (v: string | undefined): v is Role => Boolean(v) && (ROLES as string[]).includes(v as string);
 const QUEUES = [
@@ -30,31 +57,29 @@ const QUEUES = [
 ];
 
 /**
- * Live Draft workspace: view switcher + context bar, then either Suggestions (bans + AI picks)
- * or Builds (presets, runes, abilities, items). Owns the whole draft pipeline that LolPage used
- * to run: LCU session (or simulator) -> analyzeDraft -> picks / bans -> build presets -> import.
+ * Live Draft workspace: view switcher + context bar, then either Suggestions (bans + picks)
+ * or Builds (presets, runes, abilities, items). Only a REAL champion select drives it:
+ * LCU /lol-champ-select/v1/session -> analyzeDraft -> picks / bans -> build presets -> import.
+ * Outside champion select it shows a clean "waiting for a match" state.
  */
 export default function LiveDraft() {
   const lcu = useLcu();
   const dd = useDDragon();
-  const sim = useDraftSim();
   const shardSlots = useShardOptions();
   const { prefs, toggleFavorite, setQueue, setSync } = useLiveDraftPrefs();
   const { importBuild, busy, canImport, last } = useLcuImport();
 
   const [view, setView] = useState<'suggestions' | 'builds'>('suggestions');
-  const [simulate, setSimulate] = useState(false);
-  const [simOpen, setSimOpen] = useState(false);
   const [roleFallback, setRoleFallback] = useState<Role>('MIDDLE');
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [vs, setVs] = useState<'auto' | 'none' | number>('auto');
   const [presetId, setPresetId] = useState('adaptive');
 
   const live = lcu.status === 'connected' && lcu.gameflow === 'ChampSelect' && lcu.champSelect !== null;
-  const session = live ? lcu.champSelect : simulate ? sim.session : null;
+  const session = live ? lcu.champSelect : null;
   const me = session?.myTeam.find((p) => p.isLocal);
   const lane = me?.assignedPosition;
-  const role: Role = live ? (isRole(lane) ? lane : roleFallback) : sim.role;
+  const role: Role = isRole(lane) ? lane : roleFallback;
   const roleLocked = live && isRole(lane);
 
   const analysis = useDraftAnalysis(session, role);
@@ -78,12 +103,38 @@ export default function LiveDraft() {
   }, [analysis, vs, dd]);
 
   const adaptive = useAdaptiveBuild(previewId || null, analysisForBuild, shardSlots);
+  // Real high-elo spells / runes / items for this champion + role (null without the backend).
+  const stats = useBuildStats(previewId || null, role);
   const presets = useMemo(
-    () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots) : []),
-    [previewId, role, adaptive, dd, shardSlots],
+    () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots, stats) : []),
+    [previewId, role, adaptive, dd, shardSlots, stats],
   );
   const activePreset = presets.find((p) => p.id === presetId) ?? presets[0] ?? null;
-  const build = activePreset?.build ?? adaptive;
+  const presetBuild = activePreset?.build ?? adaptive;
+
+  // Summoner spells: most played in high elo, the player's own pair, or picked vs the enemy team.
+  const [spellMode, setSpellModeState] = useState<SpellMode>(() => readPref<SpellMode>(SPELL_MODE_KEY, 'vs-enemy', ['popular', 'custom', 'vs-enemy']));
+  const [customSpells, setCustomSpellsState] = useState<[number, number]>(() => readCustom());
+  const setSpellMode = (m: SpellMode) => {
+    setSpellModeState(m);
+    writePref(SPELL_MODE_KEY, m);
+  };
+  const setCustomSpells = (pair: [number, number]) => {
+    setCustomSpellsState(pair);
+    writePref(CUSTOM_SPELLS_KEY, JSON.stringify(pair));
+  };
+  const popular = useMemo(() => popularSpells(stats), [stats]);
+  const vsEnemy = useMemo(() => vsEnemySpells(role, analysisForBuild, presetBuild?.spells ?? [4, 14]), [role, analysisForBuild, presetBuild]);
+  const spellChoice =
+    spellMode === 'custom'
+      ? { ids: customSpells, reason: 'Your own pick' }
+      : spellMode === 'popular'
+        ? (popular ?? { ids: presetBuild?.spells ?? vsEnemy.ids, reason: 'No high-elo games of this champion sampled yet: standard spells' })
+        : vsEnemy;
+  const build = useMemo(
+    () => (presetBuild ? { ...presetBuild, spells: [spellChoice.ids[0], spellChoice.ids[1]] as [number, number] } : null),
+    [presetBuild, spellChoice.ids[0], spellChoice.ids[1]], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // A new champion / role means the old preset choice no longer applies.
   useEffect(() => setPresetId('adaptive'), [previewId, role]);
@@ -104,8 +155,8 @@ export default function LiveDraft() {
   }, [lockedId]);
 
   const { ban, busy: banBusy } = useBan(live);
-  // Live: only during your own ban action. Simulator: always (clicks are only acknowledged).
-  const canBan = live ? lcu.champSelect?.myBanTurn !== false : true;
+  // Only during your own ban action (the client refuses bans at any other moment).
+  const canBan = live && lcu.champSelect?.myBanTurn !== false;
   const bannedIds = useMemo(() => new Set(session ? [...session.bans.myTeam, ...session.bans.theirTeam].filter((id) => id > 0) : []), [session]);
   const balance =
     session && dd.ready
@@ -113,10 +164,10 @@ export default function LiveDraft() {
       : null;
 
   const syncParts = prefs.sync;
-  const selectPreset = (p: { id: string; build: typeof build }) => {
+  const selectPreset = (p: { id: string; build: NonNullable<typeof build> }) => {
     setPresetId(p.id);
-    // Cards that aren't one of our presets (OTP / Pro samples) carry their own preset id: fall back to using their build directly.
-    if (liveSync && canImport && p.build) void importBuild(p.build, syncParts);
+    const withSpells = { ...p.build, spells: [spellChoice.ids[0], spellChoice.ids[1]] as [number, number] };
+    if (liveSync && canImport) void importBuild(withSpells, syncParts);
   };
 
   const patch = dd.version ? dd.version.split('.').slice(0, 2).join('.') : null;
@@ -124,28 +175,9 @@ export default function LiveDraft() {
 
   return (
     <div className={cx('flex flex-col gap-4 rounded-2xl p-4 font-sans', DT.base, DT.border)}>
-      {/* Simulator drawer (tucked away; only when not in a real draft) */}
-      {live ? (
+      {live && (
         <div className="flex items-center gap-2 text-[12px] text-ink-muted">
           <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Live champion select · {ROLE_UI[role]}
-        </div>
-      ) : (
-        <div className={cx('rounded-xl', DT.card, DT.border)}>
-          <div className="flex items-center gap-3 px-3 py-2">
-            <button type="button" aria-expanded={simOpen} onClick={() => setSimOpen((o) => !o)} className="flex items-center gap-2 text-[12px] font-semibold text-ink-muted transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]">
-              <Wrench size={13} /> Simulator <ChevronDown size={14} className={cx('transition-transform', simOpen && 'rotate-180')} />
-            </button>
-            <label className="ml-auto flex items-center gap-2 text-[12px] font-semibold">
-              Simulate Draft
-              <Toggle on={simulate} onChange={setSimulate} label="Simulate draft" />
-            </label>
-          </div>
-          {simOpen && simulate && (
-            <div className="border-t border-[#2A2F3D] p-3">
-              <SimulatorPanel sim={sim} />
-            </div>
-          )}
-          {simOpen && !simulate && <p className="border-t border-[#2A2F3D] px-3 py-2.5 text-[12px] text-ink-muted">Turn on “Simulate Draft” to test the whole pipeline without the League client.</p>}
         </div>
       )}
 
@@ -183,7 +215,7 @@ export default function LiveDraft() {
             aria-label="Role"
             value={role}
             disabled={roleLocked}
-            onChange={(e) => (live ? setRoleFallback(e.target.value as Role) : sim.setRole(e.target.value as Role))}
+            onChange={(e) => setRoleFallback(e.target.value as Role)}
             className={cx(SELECT_CLS, roleLocked && 'opacity-70')}
           >
             {ROLES.map((r) => <option key={r} value={r}>{ROLE_UI[r]}</option>)}
@@ -211,11 +243,14 @@ export default function LiveDraft() {
       ) : !dd.ready ? (
         <div className={cx('rounded-xl p-6 text-sm text-ink-muted', DT.card, DT.border)}>Loading champion data…</div>
       ) : !session || !analysis || !balance ? (
-        <div className={cx('flex flex-col items-start gap-3 rounded-xl p-6', DT.card, DT.border)}>
-          <p className="text-sm text-ink-muted">Not in champion select. Queue up and the live draft appears here, or try the engine now with a simulated draft.</p>
-          <button type="button" onClick={() => { setSimulate(true); setSimOpen(true); }} className="rounded-lg bg-[#10B981] px-4 py-2 text-[13px] font-bold text-[#04130D] transition hover:brightness-110">
-            Simulate Draft
-          </button>
+        <div className={cx('flex flex-col items-center gap-3 rounded-xl px-6 py-12 text-center', DT.card, DT.border)}>
+          <Loader2 size={22} className="animate-spin text-[#10B981]" />
+          <p className="font-display text-[16px] font-semibold text-ink">Waiting for a real match</p>
+          <p className="max-w-[520px] text-[13px] text-ink-muted">
+            {lcu.status !== 'connected'
+              ? 'Start the League of Legends client. As soon as you enter champion select, Suggestions and Builds turn on by themselves.'
+              : 'Queue up. As soon as you enter champion select, Suggestions and Builds read both teams’ real picks and bans live.'}
+          </p>
         </div>
       ) : view === 'suggestions' ? (
         <SuggestionsView
@@ -241,6 +276,12 @@ export default function LiveDraft() {
           activeId={activePreset?.id ?? ''}
           onSelectPreset={selectPreset}
           build={build}
+          spellMode={spellMode}
+          onSpellMode={setSpellMode}
+          spellChoice={spellChoice}
+          customSpells={customSpells}
+          onCustomSpells={setCustomSpells}
+          hasPopular={popular !== null}
           shardSlots={shardSlots}
           enemyIds={enemies}
           sync={syncParts}
@@ -252,7 +293,7 @@ export default function LiveDraft() {
         />
       ) : (
         <div className={cx('rounded-xl p-6 text-sm text-ink-muted', DT.card, DT.border)}>
-          No champion selected yet. Pick one of the AI suggestions in the Suggestions view.
+          No champion selected yet. Pick one of the suggestions in the Suggestions view.
         </div>
       )}
     </div>

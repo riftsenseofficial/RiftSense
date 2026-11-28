@@ -40,9 +40,5 @@ export function SectionHead({ title, toggle, right }: { title: string; toggle?: 
   );
 }
 
-export const SamplePill = ({ children = 'Sample data' }: { children?: string }) => (
-  <span className="rounded-full border border-status-warning/40 bg-status-warning/10 px-2 py-0.5 text-[10px] font-semibold text-status-warning-text">{children}</span>
-);
-
 export const SELECT_CLS =
   'h-9 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3 text-[13px] font-semibold text-ink outline-none transition hover:bg-[#20242E] focus-visible:border-[#10B981]';

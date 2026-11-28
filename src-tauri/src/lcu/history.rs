@@ -491,16 +491,19 @@ fn client_and_me(state: &LcuState) -> Result<(LcuClient, String, String), String
     Ok((client, puuid, name))
 }
 
-/// Newest first. `count` is clamped to 1..=40.
+/// Newest first. `count` is clamped to 1..=50; `beg` skips that many games ("Load more").
 #[tauri::command]
 pub async fn get_recent_matches(
     state: State<'_, Arc<LcuState>>,
     count: Option<u32>,
+    beg: Option<u32>,
 ) -> Result<Vec<MatchSummary>, String> {
     let (client, puuid, name) = client_and_me(&state)?;
-    let end = count.unwrap_or(20).clamp(1, 40);
+    let count = count.unwrap_or(20).clamp(1, 50);
+    let beg = beg.unwrap_or(0).min(10_000);
+    let end = beg + count;
     let path = format!(
-        "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex={end}"
+        "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex={beg}&endIndex={end}"
     );
 
     let v = client
@@ -523,7 +526,7 @@ pub async fn get_recent_matches(
         .unwrap_or_default();
 
     out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-    out.truncate(end as usize);
+    out.truncate(count as usize);
     Ok(out)
 }
 

@@ -1,13 +1,15 @@
 import type { Role } from '../../engine/types';
 import { ROLE_ORDER, ROLE_UI } from '../../engine/championGuide';
-import type { Tier } from '../../services/metaStats';
+import type { Tier } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
 
 const TIER_STYLE: Record<Tier, string> = {
   'S+': 'border-[#F59E0B]/60 bg-[#F59E0B]/20 text-[#FBBF24] shadow-[0_0_12px_rgba(245,158,11,0.35)]',
   S: 'border-status-success/50 bg-status-success/15 text-status-success-text',
   A: 'border-brand-active/50 bg-brand-primary/20 text-brand-soft',
-  B: 'border-line bg-white/5 text-ink-muted',
+  B: 'border-line bg-white/5 text-ink-body',
+  C: 'border-line bg-white/5 text-ink-muted',
+  D: 'border-status-danger/30 bg-status-danger/10 text-status-danger-text',
 };
 
 export const TierPill = ({ tier, size = 'md' }: { tier: Tier; size?: 'md' | 'lg' }) => (

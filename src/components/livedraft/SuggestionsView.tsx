@@ -2,20 +2,19 @@ import { useMemo, useState } from 'react';
 import { Ban, Plus, Search, Star } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import BalancePanel from '../draft/BalancePanel';
-import { DT, SamplePill } from './ui';
+import { DT } from './ui';
 import type { BanSuggestion, DraftAnalysis, Recommendation, Role, TeamBalance } from '../../engine/types';
 import { ROLE_UI } from '../../engine/championGuide';
 import { useDDragon } from '../../hooks/useDDragon';
-import { useMetaStats } from '../../hooks/useMetaStats';
-import type { TIERS } from '../../services/metaStats';
+import { tierRows as toTierRows, useTierList, type Tier } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
 
-type TierId = (typeof TIERS)[number];
-const TIER_ORDER: Record<TierId, number> = { 'S+': 0, S: 1, A: 2, B: 3 };
+type TierId = Tier;
+const TIER_ORDER: Record<TierId, number> = { 'S+': 0, S: 1, A: 2, B: 3, C: 4, D: 5 };
 const RING = ['border-[#F87171]', 'border-[#F59E0B]', 'border-[#38BDF8]', 'border-[#64748B]'] as const;
 
 const threatTier = (t: number): TierId => (t >= 85 ? 'S+' : t >= 72 ? 'S' : t >= 58 ? 'A' : 'B');
-const ringOf = (t: TierId) => RING[TIER_ORDER[t]]!;
+const ringOf = (t: TierId) => RING[Math.min(3, TIER_ORDER[t])]!;
 
 interface Props {
   role: Role;
@@ -42,21 +41,29 @@ function TierShield({ tier }: { tier: TierId }) {
   );
 }
 
-/** Screen 1 of Live Draft: bans tier list + team balance (left), favorite bans, AI bans and AI picks (right). */
+/** Screen 1 of Live Draft: real bans tier list + team balance (left), favorite bans, smart bans and picks (right). */
 export default function SuggestionsView(p: Props) {
   const dd = useDDragon();
-  const { data: meta } = useMetaStats('EMERALD_PLUS');
+  const tl = useTierList('ranked');
+  const meta = useMemo(() => toTierRows(tl.data), [tl.data]);
   const [query, setQuery] = useState('');
 
   const tierRows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return meta.entries
+    return meta
       .filter((e) => e.role === p.role && !p.bannedIds.has(dd.championBySlug(e.slug)?.key ?? -1) && dd.championBySlug(e.slug))
       .filter((e) => !q || (dd.championBySlug(e.slug)?.name.toLowerCase().includes(q) ?? false))
       .sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || b.banRate - a.banRate);
     // championBySlug closes over the dataset; refresh with Data Dragon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta, p.role, p.bannedIds, query, dd.ready, dd.version]);
+
+  /** Real Challenger + GM win rate of a champion in this role (null when not sampled). */
+  const realWr = (championId: number): number | null => {
+    const c = dd.champion(championId);
+    const row = c ? meta.find((e) => e.role === p.role && e.slug === c.id) : undefined;
+    return row ? row.winRate : null;
+  };
 
   const favSlots = [0, 1, 2, 3].map((i) => p.favorites[i]);
   const bans = p.analysis.bans;
@@ -73,7 +80,7 @@ export default function SuggestionsView(p: Props) {
         <section className={cx('flex min-h-0 flex-1 flex-col rounded-2xl p-3', DT.card, DT.border)} aria-label="Bans tier list">
           <div className="mb-2 flex items-center gap-2">
             <span className="rounded-md bg-[#7F1D1D]/60 px-2 py-1 font-display text-[12px] font-bold text-[#FCA5A5]">Bans Tier List · {ROLE_UI[p.role]}</span>
-            <SamplePill />
+            {tl.data?.display_patch && <span className="num text-[10.5px] text-ink-muted">Challenger + GM · {tl.data.display_patch}</span>}
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto pr-1">
             {tierRows.map((e) => {
@@ -86,7 +93,7 @@ export default function SuggestionsView(p: Props) {
                     <span className="block truncate text-[13.5px] font-bold">{c.name}</span>
                     <span className="num block text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">{e.banRate.toFixed(1)}% ban rate</span>
                   </span>
-                  <span className="num text-[13px]"><span className="text-ink-muted">Game </span><span className="font-bold text-[#2DD4BF]">{e.winRate.toFixed(1)}%</span></span>
+                  <span className="num text-[13px]"><span className="text-ink-muted">WR </span><span className="font-bold text-[#2DD4BF]">{e.winRate.toFixed(1)}%</span></span>
                   <button
                     type="button"
                     aria-label={fav ? `Remove ${c.name} from favorite bans` : `Add ${c.name} to favorite bans`}
@@ -99,7 +106,11 @@ export default function SuggestionsView(p: Props) {
                 </li>
               );
             })}
-            {tierRows.length === 0 && <li className="p-3 text-[12px] text-ink-muted">No champions match.</li>}
+            {tierRows.length === 0 && (
+              <li className="p-3 text-[12px] text-ink-muted">
+                {tl.status === 'offline' ? 'The RiftSense server can’t be reached, so there is no live ban list right now.' : tl.status === 'ready' && meta.length === 0 ? 'Not enough high-elo games sampled yet this patch.' : tl.status === 'ready' ? 'No champions match.' : 'Loading…'}
+              </li>
+            )}
           </ul>
         </section>
 
@@ -146,11 +157,11 @@ export default function SuggestionsView(p: Props) {
           </ul>
         </section>
 
-        <section aria-label="AI smart ban suggestions">
+        <section aria-label="Smart ban suggestions">
           <div className="mb-1 flex items-center gap-2.5">
-            <h2 className="font-display text-[22px] font-bold">AI Smart Ban Suggestions</h2>
+            <h2 className="font-display text-[22px] font-bold">Smart Ban Suggestions</h2>
           </div>
-          <p className="mb-4 text-[13px] text-ink-muted">Champions that hurt your team and your likely pick the most. Threat scores are model estimates, not match data.</p>
+          <p className="mb-4 text-[13px] text-ink-muted">Champions that hurt your team and your likely pick the most, from the picks and bans already in this draft. Click Ban to ban it straight in the League client.</p>
           {bans.length === 0 ? (
             <p className={cx('rounded-xl p-4 text-sm text-ink-muted', DT.card, DT.border)}>No ban suggestions for this role yet.</p>
           ) : (
@@ -183,12 +194,11 @@ export default function SuggestionsView(p: Props) {
           )}
         </section>
 
-        <section aria-label="AI recommended picks">
+        <section aria-label="Recommended picks">
           <div className="mb-1 flex items-center gap-2.5">
-            <h2 className="font-display text-[22px] font-bold">AI Recommended Picks</h2>
-            <span className="rounded-full bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#34D399]">RiftSense AI</span>
+            <h2 className="font-display text-[22px] font-bold">Recommended Picks</h2>
           </div>
-          <p className="mb-4 text-[13px] text-ink-muted">Click a pick to preview it and open its full build. Fit and win rate are model estimates, not live match stats.</p>
+          <p className="mb-4 text-[13px] text-ink-muted">Picks that answer both teams’ real picks and bans so far. Click one to preview it and open its full build.</p>
           {p.recommendations.length === 0 ? (
             <p className={cx('rounded-xl p-4 text-sm text-ink-muted', DT.card, DT.border)}>No recommendations for this role yet.</p>
           ) : (
@@ -215,7 +225,7 @@ export default function SuggestionsView(p: Props) {
                             <span className="truncate font-display text-[17px] font-bold">{r.name}</span>
                             {i === 0 && <span className="rounded-full bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#04130D]">Best</span>}
                           </span>
-                          <span className="num mt-0.5 flex gap-3 text-[12px] font-semibold"><span className="text-[#34D399]">{r.fitScore}% Fit</span><span className="text-ink-muted">{r.estimatedWinrate.toFixed(1)}% est. WR</span></span>
+                          <span className="num mt-0.5 flex gap-3 text-[12px] font-semibold"><span className="text-[#34D399]">{r.fitScore}% Fit</span>{realWr(r.championId) !== null && <span className="text-ink-muted">{realWr(r.championId)!.toFixed(1)}% WR</span>}</span>
                         </span>
                       </span>
                       <span className="text-[12.5px] leading-snug text-ink-body">{r.explanation}</span>

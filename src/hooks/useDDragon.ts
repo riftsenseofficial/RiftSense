@@ -8,7 +8,7 @@ import {
   retryDDragon,
   runeIconUrl,
   spellIconUrl,
-  statShardIconUrl,
+  statShardIconUrls,
   subscribeDDragon,
 } from '../services/ddragon';
 import type {
@@ -134,7 +134,7 @@ export function useDDragon(): DDragon {
       spell,
       perk,
       style,
-      perkIcon: (id) => (id ? (perk(id)?.iconUrl ?? statShardIconUrl(id)) : undefined),
+      perkIcon: (id) => (id ? (perk(id)?.iconUrl ?? statShardIconUrls(id)[0]) : undefined),
       championName: (id) => champion(id)?.name ?? (id ? `Champion ${id}` : 'None'),
       perkName: (id) => STAT_SHARDS[id] ?? perk(id)?.name ?? `Rune ${id}`,
     };

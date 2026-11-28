@@ -18,6 +18,11 @@ use crate::lcu::history::{parse_timeline, Deltas, MatchSummary, MatchTimeline, R
 
 const ACCOUNT_REGION: &str = "europe"; // Account-V1 answers for every account on any cluster
 const MATCH_COUNT: usize = 20;
+/// Start of the current League season (Season 2026, patch 26.1: 8 January 2026, 00:00 UTC).
+/// Match history only goes back to here ("current season"). Bump it when a new season starts.
+pub const SEASON_START_EPOCH: i64 = 1_767_830_400;
+/// "Load more" pages are at most this many matches.
+const MAX_PAGE: usize = 20;
 /// Match details are fetched this many at a time, a second apart (dev keys allow 20 requests / s).
 const MATCH_BATCH: usize = 10;
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -339,6 +344,111 @@ fn client(app: &tauri::AppHandle) -> Result<Riot, String> {
     Ok(Riot { http, key })
 }
 
+fn id_list(v: &Value) -> Vec<String> {
+    v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+/// Query for match ids of the current season, optionally one queue.
+fn season_query(start: usize, count: usize, queue: &[(&str, String)]) -> Vec<(&'static str, String)> {
+    let mut q = vec![
+        ("start", start.to_string()),
+        ("count", count.to_string()),
+        ("startTime", SEASON_START_EPOCH.to_string()),
+    ];
+    for (k, v) in queue {
+        if *k == "queue" {
+            q.push(("queue", v.clone()));
+        }
+    }
+    q
+}
+
+/// Every match of `ids`, 10 in parallel then a second's pause (inside the dev key's 20 / s), newest first.
+async fn fetch_matches(riot: std::sync::Arc<Riot>, region: &'static str, ids: &[String], puuid: &str) -> (Vec<PlayerMatch>, bool) {
+    let mut out = Vec::new();
+    let mut all_ok = true;
+    for (i, chunk) in ids.chunks(MATCH_BATCH).enumerate() {
+        if i > 0 {
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+        }
+        let handles: Vec<_> = chunk
+            .iter()
+            .cloned()
+            .map(|id| {
+                let riot = riot.clone();
+                tauri::async_runtime::spawn(async move { riot.get(region, &["lol", "match", "v5", "matches", &id], &[]).await })
+            })
+            .collect();
+        for h in handles {
+            match h.await {
+                Ok(Ok(m)) => out.extend(parse_match(&m, puuid)),
+                _ => all_ok = false,
+            }
+        }
+    }
+    out.sort_by(|a, b| b.game_end.cmp(&a.game_end));
+    (out, all_ok)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchPage {
+    matches: Vec<PlayerMatch>,
+    /// Ids Riot returned for this page (a full page means there may be more).
+    fetched: usize,
+    all_ok: bool,
+}
+
+/// "Load more": the next page of a player's current-season matches, optionally of one or more
+/// queues (URF runs on two). `start` counts matches already loaded for that same filter.
+#[tauri::command]
+pub async fn riot_match_page(
+    app: tauri::AppHandle,
+    puuid: String,
+    platform: String,
+    start: u32,
+    count: Option<u32>,
+    queues: Option<Vec<i32>>,
+) -> Result<MatchPage, String> {
+    let riot = client(&app)?;
+    let platform = platform.to_lowercase();
+    if !PLATFORMS.contains(&platform.as_str()) {
+        return Err(err("not_found"));
+    }
+    let region = regional(&platform);
+    let count = (count.unwrap_or(MATCH_COUNT as u32) as usize).clamp(1, MAX_PAGE);
+    let queues = queues.unwrap_or_default();
+    let mut ids: Vec<String> = Vec::new();
+    if queues.is_empty() {
+        let v = riot.get(region, &["lol", "match", "v5", "matches", "by-puuid", &puuid, "ids"], &season_query(start as usize, count, &[])).await?;
+        ids = id_list(&v);
+    } else {
+        for q in &queues {
+            let v = riot
+                .get(region, &["lol", "match", "v5", "matches", "by-puuid", &puuid, "ids"], &season_query(start as usize, count, &[("queue", q.to_string())]))
+                .await?;
+            for id in id_list(&v) {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+    }
+    let fetched = ids.len();
+    let (matches, all_ok) = fetch_matches(std::sync::Arc::new(riot), region, &ids, &puuid).await;
+    Ok(MatchPage { matches, fetched, all_ok })
+}
+
+/// One Match-V5 game ("EUW1_123...") seen from one player (`puuid`), for Match Insight of any
+/// participant opened from another player's scoreboard.
+#[tauri::command]
+pub async fn riot_match(app: tauri::AppHandle, match_id: String, puuid: String) -> Result<PlayerMatch, String> {
+    let riot = client(&app)?;
+    let platform = match_id.split('_').next().unwrap_or_default().to_lowercase();
+    let v = riot.get(regional(&platform), &["lol", "match", "v5", "matches", &match_id], &[]).await?;
+    parse_match(&v, &puuid).ok_or_else(|| err("not_found"))
+}
+
 /// Frames + events of one Match-V5 game ("EUW1_123..."), seen from `participant_id`, in the same
 /// shape the League client timeline uses, so the post-match engine can analyse it.
 #[tauri::command]
@@ -431,34 +541,13 @@ async fn lookup(riot: Riot, game_name: String, tag_line: String, platform: Optio
     // Match history: ids, then every match in parallel (10 requests, inside the dev key's 20/s).
     let region = regional(&platform);
     let (matches, matches_ok) = match riot
-        .get(region, &["lol", "match", "v5", "matches", "by-puuid", &puuid, "ids"], &[("start", "0".into()), ("count", MATCH_COUNT.to_string())])
+        .get(region, &["lol", "match", "v5", "matches", "by-puuid", &puuid, "ids"], &season_query(0, MATCH_COUNT, &[]))
         .await
     {
         Ok(ids) => {
-            let ids: Vec<String> = ids.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let ids = id_list(&ids);
             let riot = std::sync::Arc::new(riot);
-            let mut out = Vec::new();
-            let mut all_ok = true;
-            for (i, chunk) in ids.chunks(MATCH_BATCH).enumerate() {
-                if i > 0 {
-                    tokio::time::sleep(Duration::from_millis(1100)).await;
-                }
-                let handles: Vec<_> = chunk
-                    .iter()
-                    .cloned()
-                    .map(|id| {
-                        let riot = riot.clone();
-                        tauri::async_runtime::spawn(async move { riot.get(region, &["lol", "match", "v5", "matches", &id], &[]).await })
-                    })
-                    .collect();
-                for h in handles {
-                    match h.await {
-                        Ok(Ok(m)) => out.extend(parse_match(&m, &puuid)),
-                        _ => all_ok = false,
-                    }
-                }
-            }
-            out.sort_by(|a, b| b.game_end.cmp(&a.game_end));
+            let (out, all_ok) = fetch_matches(riot, region, &ids, &puuid).await;
             (out, all_ok)
         }
         Err(e) if e == "invalid_key" => return Err(e),

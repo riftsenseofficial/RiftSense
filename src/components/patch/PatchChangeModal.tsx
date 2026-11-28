@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, Info, ListTree } from 'lucide-react';
 import { cx } from '../../lib/cx';
-import { META_ROLE_LABEL, fetchPatchTip, pct, useTierList, type MetaRole, type PatchTip } from '../../services/metaApi';
+import { META_ROLE_LABEL, fetchPatchTip, pct, useTierList, type MetaRole, type PatchTip, type TierEntry } from '../../services/metaApi';
 import type { DetailGroup, PatchEntry, PatchGame, StatLine } from '../../services/patchNotes';
 import { FramedIcon, GameBadge, Modal, TAG_MEANING, TagPill, useEntryIcon } from './PatchUi';
 
@@ -117,9 +117,9 @@ function MetaNow({ name }: { name: string }) {
     const data = tl.data;
     if (!data) return [];
     const want = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const out: { role: MetaRole; e: (typeof data.roles)[MetaRole][number] }[] = [];
+    const out: { role: MetaRole; e: TierEntry }[] = [];
     for (const role of Object.keys(data.roles) as MetaRole[])
-      for (const e of data.roles[role]) if (e.champion.toLowerCase().replace(/[^a-z0-9]/g, '') === want) out.push({ role, e });
+      for (const e of data.roles[role] ?? []) if (e.champion.toLowerCase().replace(/[^a-z0-9]/g, '') === want) out.push({ role, e });
     return out.sort((a, b) => b.e.games - a.e.games);
   }, [tl.data, name]);
   if (!tl.data || !rows.length) return null;

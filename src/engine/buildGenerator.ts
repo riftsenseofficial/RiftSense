@@ -102,9 +102,17 @@ function starterFor(arch: Archetype, role: Role): number[] {
 
 // ---------------------------------------------------------------- generator
 
+/** Situational build the Builds view offers next to the live counter build. */
+export type BuildFocus = 'ad' | 'ap' | 'burst' | 'tanks';
+
 export interface AdaptiveOptions {
   /** Real stat-shard options from the client (3 rows). Falls back to defaults. */
   shardSlots?: Slots | null;
+  /**
+   * Make the build answer one threat for real: boots, the 2nd/3rd core item, the secondary rune
+   * row and the shards all change (Vs AD-heavy, Vs AP-heavy, Vs Burst/Dive, Vs Tanks + Healing).
+   */
+  focus?: BuildFocus;
 }
 
 export function generateAdaptiveBuild(
@@ -286,6 +294,56 @@ export function generateAdaptiveBuild(
     .sort((a, b) => weight[b] - weight[a]);
   const situationalVs: NonNullable<Build['situationalVs']> = {};
   for (const k of situationalOrder) if (vsNames[k]?.length) situationalVs[k] = vsNames[k];
+
+  // ---- situational focus: a really different build, not just another shard
+  const focus = options.focus;
+  if (focus) {
+    const put = (index: number, ids: number[] | undefined) => {
+      const id = (ids ?? []).find((x) => ok(x) && !core.includes(x));
+      if (id === undefined) return;
+      if (core.length > index) core[index] = id;
+      else core.push(id);
+    };
+    const resolveSecondary = (a: number, b: number) => {
+      if (primary === TREE.resolve) {
+        perks[2] = a; // row 3 of Resolve (Bone Plating / Second Wind / Conditioning)
+      } else {
+        sub = TREE.resolve;
+        perks[4] = a;
+        perks[5] = b;
+      }
+    };
+    if (focus === 'ad') {
+      if (!tankish || core[0] !== I.steelcaps) core[0] = I.steelcaps;
+      put(2, antiAD);
+      resolveSecondary(R.bonePlating, R.overgrowth);
+      notes.push('Plated Steelcaps, armor item and Bone Plating vs physical damage');
+    } else if (focus === 'ap') {
+      core[0] = I.mercury;
+      put(2, antiAP);
+      resolveSecondary(R.secondWind, R.overgrowth);
+      notes.push("Mercury's Treads, magic resist item and Second Wind vs magic damage");
+    } else if (focus === 'burst') {
+      put(1, apChamp ? [I.zhonya, I.banshee] : tankish ? [I.randuin, I.thornmail] : [I.guardianAngel, I.edgeOfNight, I.maw]);
+      put(2, apChamp ? [I.banshee, I.zhonya] : tankish ? [I.forceOfNature, I.spiritVisage] : [I.maw, I.edgeOfNight, I.deathsDance]);
+      resolveSecondary(R.bonePlating, R.revitalize === perks[3] ? R.overgrowth : R.revitalize);
+      notes.push('Survive the opener: defensive item early and Bone Plating vs burst / dive');
+    } else if (focus === 'tanks') {
+      put(1, arch === 'marksman' ? [I.botrk, I.lordDominik] : apChamp ? [I.liandry, I.voidStaff] : tankish ? [I.thornmail, I.sunfire] : [I.blackCleaver, I.lordDominik]);
+      put(2, arch === 'marksman' ? [I.lordDominik, I.mortalReminder] : apChamp ? [I.voidStaff, I.oblivionOrb] : tankish ? [I.sunfire, I.heartsteel] : [I.lordDominik, I.chempunk, I.executioner]);
+      const precision = primary === TREE.precision || sub === TREE.precision;
+      if (primary === TREE.precision) perks[3] = R.cutDown;
+      else if (sub === TREE.precision) perks[5] = R.cutDown;
+      else if (primary !== TREE.resolve && primary !== TREE.precision) {
+        sub = TREE.precision;
+        perks[4] = R.triumph;
+        perks[5] = R.cutDown;
+      }
+      void precision;
+      notes.push('Penetration and anti-heal vs tanks + healing, Cut Down');
+    }
+    if (sub === primary) sub = primary === TREE.resolve ? TREE.inspiration : TREE.resolve;
+  }
 
   // ---- spells
   const spells = chooseSpells(role, arch, Boolean(lane?.flags.includes('heal')), burst, notes);

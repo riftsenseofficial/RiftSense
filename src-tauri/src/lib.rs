@@ -85,6 +85,8 @@ pub fn run() {
             gamecfg::game_set_borderless,
             riot::riot_player_lookup,
             riot::riot_match_timeline,
+            riot::riot_match_page,
+            riot::riot_match,
             crash::log_frontend_error,
             crash::crash_log_path
         ])

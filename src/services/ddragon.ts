@@ -325,6 +325,28 @@ const STAT_SHARD_FILES: Record<number, string> = {
 export const statShardIconUrl = (id: number): string | undefined =>
   STAT_SHARD_FILES[id] ? `${DDRAGON_CDN}/cdn/img/perk-images/StatMods/${STAT_SHARD_FILES[id]}.png` : undefined;
 
+/**
+ * Second source for stat-shard art: CommunityDragon mirrors the client's own files. Data Dragon
+ * has no file for some newer shards (Health, Tenacity, Move Speed), which showed as empty circles.
+ */
+const CDRAGON_STATMODS = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/perk-images/statmods';
+const CDRAGON_SHARD_FILES: Record<number, string> = {
+  5001: 'statmodshealthscalingicon',
+  5002: 'statmodsarmoricon',
+  5003: 'statmodsmagicresicon.magicresist_fix',
+  5005: 'statmodsattackspeedicon',
+  5007: 'statmodscdrscalingicon',
+  5008: 'statmodsadaptiveforceicon',
+  5010: 'statmodsmovementspeedicon',
+  5011: 'statmodshealthplusicon',
+  5013: 'statmodstenacityicon',
+};
+/** Every known image URL of a stat shard, best first (try the next one when an <img> fails). */
+export const statShardIconUrls = (id: number): string[] =>
+  [CDRAGON_SHARD_FILES[id] ? `${CDRAGON_STATMODS}/${CDRAGON_SHARD_FILES[id]}.png` : undefined, statShardIconUrl(id)].filter((u): u is string => Boolean(u));
+/** Short text for a shard when no image loads at all (never an empty circle). */
+export const STAT_SHARD_SHORT: Record<number, string> = { 5001: 'HP+', 5002: 'AR', 5003: 'MR', 5005: 'AS', 5007: 'AH', 5008: 'AF', 5010: 'MS', 5011: 'HP', 5013: 'TN' };
+
 /** Stat shards aren't in runesReforged.json, so they're listed here (names only). */
 export const STAT_SHARDS: Record<number, string> = {
   5001: 'Health Scaling',

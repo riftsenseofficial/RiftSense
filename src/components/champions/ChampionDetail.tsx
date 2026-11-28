@@ -9,7 +9,7 @@ import { useLcuImport } from '../../hooks/useLcuImport';
 import { useShardOptions } from '../../hooks/useShardOptions';
 import { getChampionDetail, passiveIconUrl, spellIconUrl } from '../../services/ddragon';
 import type { DdChampionDetail } from '../../types/ddragon';
-import type { MetaEntry } from '../../services/metaStats';
+import type { MetaRow } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
 
 interface Props {
@@ -17,7 +17,7 @@ interface Props {
   /** Role to open on (from the Tier List row). Defaults to the champion's main role. */
   role?: Role | null;
   /** Meta numbers for this champion, per role, when the caller has them. */
-  meta?: MetaEntry[];
+  meta?: MetaRow[];
   metaLabel?: string;
   onBack: () => void;
   onOpenChampion?: (slug: string, role?: Role) => void;
@@ -99,7 +99,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
 
   const build = useMemo(() => (champ ? standardBuild(champ.key, role, dd, shardSlots) : null), [champ, role, dd, shardSlots]);
   const plan = useMemo(() => (champ ? skillPlan(dd, champ.key) : null), [champ, dd]);
-  const stat = meta?.find((m) => m.slug === slug && m.role === role);
+  const stat = meta?.find((m) => m.slug === slug && (m.role === role || m.role === 'ALL'));
 
   if (!champ) {
     return (
