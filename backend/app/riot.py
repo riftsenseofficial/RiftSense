@@ -112,9 +112,10 @@ class RiotClient:
         """tier: challenger | grandmaster | master. Entries carry `puuid`."""
         return await self._get(platform, f"/lol/league/v4/{tier}leagues/by-queue/{queue}")
 
-    async def match_ids(self, platform: str, puuid: str, *, queue: int = 420, count: int = 20,
-                        start_time: int | None = None) -> list[str]:
-        params: dict = {"queue": queue, "type": "ranked", "start": 0, "count": count}
+    async def queue_match_ids(self, platform: str, puuid: str, *, queue: int = 420, count: int = 20,
+                              start_time: int | None = None) -> list[str]:
+        """Match ids of one queue (any match type: ARAM, URF and Arena are not "ranked")."""
+        params: dict = {"queue": queue, "start": 0, "count": count}
         if start_time is not None:
             params["startTime"] = start_time
         return await self._get(regional_for(platform), f"/lol/match/v5/matches/by-puuid/{quote(puuid)}/ids", params)

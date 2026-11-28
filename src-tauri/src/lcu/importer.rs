@@ -284,35 +284,6 @@ async fn do_import_runes(client: &LcuClient, input: &RunePageInput) -> Result<()
         return Err("Rune page needs exactly 9 perks (6 runes + 3 stat shards)".into());
     }
 
-    // 1) Remove our previous auto-generated page(s). Never touch pages we didn't create.
-    let existing = client
-        .get("/lol-perks/v1/pages")
-        .await
-        .map_err(|e| format!("Could not read rune pages: {e}"))?
-        .unwrap_or(Value::Null);
-
-    if let Some(pages) = existing.as_array() {
-        for page in pages {
-            let ours = page
-                .get("name")
-                .and_then(Value::as_str)
-                .is_some_and(|n| n.starts_with(PAGE_PREFIX) || n.starts_with(LEGACY_PAGE_PREFIX));
-            let deletable = page
-                .get("isDeletable")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            if let (true, true, Some(id)) =
-                (ours, deletable, page.get("id").and_then(Value::as_u64))
-            {
-                // Best effort: if the delete fails, the POST below reports the real problem.
-                let _ = client
-                    .send(Method::DELETE, &format!("/lol-perks/v1/pages/{id}"), None)
-                    .await;
-            }
-        }
-    }
-
-    // 2) Create the new page and make it the active one.
     let name: String = format!("{PAGE_PREFIX} • {}", input.name)
         .chars()
         .take(MAX_PAGE_NAME_CHARS)
@@ -325,13 +296,137 @@ async fn do_import_runes(client: &LcuClient, input: &RunePageInput) -> Result<()
         "current": true,
     });
 
-    client
-        .send(Method::POST, "/lol-perks/v1/pages", Some(&body))
+    let existing = client
+        .get("/lol-perks/v1/pages")
         .await
-        .map(|_| ())
-        .map_err(|e| {
-            format!("Rune page rejected: {e}. If every page slot is used by your own pages, free one in the client.")
-        })
+        .map_err(|e| format!("Could not read rune pages: {e}"))?
+        .unwrap_or(Value::Null);
+
+    // 1) Our own page already exists: overwrite it in place (keeps the slot, never "max pages").
+    if let Some(id) = find_own_page(&existing) {
+        if overwrite_page(client, id, &body).await.is_ok() {
+            return Ok(());
+        }
+        // Could not edit it (old client build): delete it so the POST below has a free slot.
+        let _ = client
+            .send(Method::DELETE, &format!("/lol-perks/v1/pages/{id}"), None)
+            .await;
+    }
+
+    // 2) No page of ours: create one and make it the active one.
+    let created = client
+        .send(Method::POST, "/lol-perks/v1/pages", Some(&body))
+        .await;
+    if created.is_ok() {
+        return Ok(());
+    }
+    let create_err = created.err().map(|e| e.to_string()).unwrap_or_default();
+
+    // 3) Every page slot is taken (POST refused): reuse the last editable page the player has
+    //    (the active one when it is editable), so the import still goes through.
+    let pages = client
+        .get("/lol-perks/v1/pages")
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(existing);
+    match fallback_page(&pages) {
+        Some(id) => overwrite_page(client, id, &body)
+            .await
+            .map_err(|e| format!("Rune page rejected: {e}")),
+        None => Err(format!(
+            "Rune page rejected: {create_err}. No editable rune page found in the client."
+        )),
+    }
+}
+
+/// PUT the page body over an existing page, then make it the current page.
+async fn overwrite_page(client: &LcuClient, id: u64, body: &Value) -> Result<(), String> {
+    let mut page = body.clone();
+    page["id"] = json!(id);
+    client
+        .send(Method::PUT, &format!("/lol-perks/v1/pages/{id}"), Some(&page))
+        .await
+        .map_err(|e| e.to_string())?;
+    // Best effort: the PUT already sends `current: true`; some client builds need this too.
+    let _ = client
+        .send(Method::PUT, "/lol-perks/v1/currentpage", Some(&json!(id)))
+        .await;
+    Ok(())
+}
+
+fn page_bool(page: &Value, key: &str, default: bool) -> bool {
+    page.get(key).and_then(Value::as_bool).unwrap_or(default)
+}
+
+fn is_own_page(page: &Value) -> bool {
+    page.get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|n| n.starts_with(PAGE_PREFIX) || n.starts_with(LEGACY_PAGE_PREFIX))
+}
+
+/// Editable page created by RiftSense (or its older "Companion" name).
+pub(crate) fn find_own_page(pages: &Value) -> Option<u64> {
+    pages.as_array()?.iter().find_map(|p| {
+        let editable = page_bool(p, "isEditable", true) && page_bool(p, "isDeletable", true);
+        (is_own_page(p) && editable).then(|| p.get("id").and_then(Value::as_u64)).flatten()
+    })
+}
+
+/// Page to overwrite when no new page can be created: our own page first, then the active page
+/// when it is editable, then the last editable page in the list. Riot's preset pages
+/// (`isEditable: false`) are never touched.
+pub(crate) fn fallback_page(pages: &Value) -> Option<u64> {
+    if let Some(id) = find_own_page(pages) {
+        return Some(id);
+    }
+    let list = pages.as_array()?;
+    let editable: Vec<&Value> = list
+        .iter()
+        .filter(|p| page_bool(p, "isEditable", false) && p.get("id").and_then(Value::as_u64).is_some())
+        .collect();
+    editable
+        .iter()
+        .find(|p| page_bool(p, "isActive", false) || page_bool(p, "current", false))
+        .or_else(|| editable.last())
+        .and_then(|p| p.get("id").and_then(Value::as_u64))
+}
+
+#[cfg(test)]
+mod rune_page_tests {
+    use super::*;
+
+    #[test]
+    fn reuses_own_page() {
+        let pages = json!([
+            {"id": 1, "name": "My page", "isEditable": true, "isDeletable": true},
+            {"id": 7, "name": "RiftSense • Ahri", "isEditable": true, "isDeletable": true}
+        ]);
+        assert_eq!(find_own_page(&pages), Some(7));
+        assert_eq!(fallback_page(&pages), Some(7));
+    }
+
+    #[test]
+    fn falls_back_to_active_editable_page() {
+        let pages = json!([
+            {"id": 1, "name": "Preset", "isEditable": false, "isActive": true},
+            {"id": 2, "name": "Mine", "isEditable": true, "isActive": false},
+            {"id": 3, "name": "Also mine", "isEditable": true, "isActive": true}
+        ]);
+        assert_eq!(find_own_page(&pages), None);
+        assert_eq!(fallback_page(&pages), Some(3));
+    }
+
+    #[test]
+    fn falls_back_to_last_editable_and_skips_presets() {
+        let pages = json!([
+            {"id": 2, "name": "Mine", "isEditable": true},
+            {"id": 4, "name": "Mine 2", "isEditable": true},
+            {"id": 9, "name": "Preset", "isEditable": false, "isActive": true}
+        ]);
+        assert_eq!(fallback_page(&pages), Some(4));
+        assert_eq!(fallback_page(&json!([{"id": 9, "isEditable": false}])), None);
+    }
 }
 
 async fn do_import_spells(

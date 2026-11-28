@@ -126,5 +126,12 @@ class MetaPick(Base):
     match_id: Mapped[str] = mapped_column(String(32), ForeignKey("meta_games.match_id", ondelete="CASCADE"), index=True)
     champion: Mapped[str] = mapped_column(String(32))  # Data Dragon id, e.g. "MissFortune"
     champion_key: Mapped[int] = mapped_column(Integer)  # numeric key, e.g. 21
-    role: Mapped[str] = mapped_column(String(16))  # TOP | JUNGLE | MIDDLE | BOTTOM | UTILITY
+    role: Mapped[str] = mapped_column(String(16))  # TOP | JUNGLE | MIDDLE | BOTTOM | UTILITY | ALL (other modes)
     win: Mapped[bool] = mapped_column(Boolean)
+    # What the player ran (for the Highest Win Rate build): summoner spells, the 6 runes + 3 shards,
+    # rune trees, and the final inventory (slots 0-5, no trinket). Empty for rows stored before v1.0.2.
+    spells: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+    perks: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+    primary_style: Mapped[int] = mapped_column(Integer, default=0)
+    sub_style: Mapped[int] = mapped_column(Integer, default=0)
+    items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)

@@ -1,9 +1,10 @@
-"""Background sampler for the public tier list.
+"""Background sampler for the public tier lists.
 
 Every cycle it takes the next few Challenger / Grandmaster players of each configured
 server (the ladder is cached for 6 h, a cursor in Redis walks through it), asks Match-V5
-for their recent ranked solo games and stores every game it has not seen yet: the patch,
-the bans and all 10 picks (champion, role, win). Nothing about the players is stored.
+for their recent games of every configured mode (ranked solo, ARAM, ARAM Mayhem, URF,
+Arena) and stores every game it has not seen yet: the patch, the queue, the bans and every
+pick (champion, role, win, spells, runes, final items). Nothing about the players is stored.
 
 All requests go through one pacer (one request every `meta_request_interval` seconds),
 and a 429 pauses the collector for twice the Retry-After, so the shared development key
@@ -42,30 +43,75 @@ def patch_of(game_version: str) -> str | None:
     return f"{int(parts[0])}.{int(parts[1])}"
 
 
-def parse_match(match: dict, platform: str, champion_ids: dict[int, str]) -> tuple[dict, list[dict]] | None:
-    """Match-V5 payload -> (meta_games row, meta_picks rows), or None if it doesn't count."""
+def queue_mode(queue_id: int, modes: dict[str, list[int]]) -> str | None:
+    for mode, queues in modes.items():
+        if queue_id in queues:
+            return mode
+    return None
+
+
+def _perks(p: dict) -> tuple[list[int], int, int]:
+    """Match-V5 perks -> ([6 runes + 3 shards], primary tree, secondary tree)."""
+    perks = p.get("perks") or {}
+    styles = perks.get("styles") or []
+    runes = [int(sel.get("perk") or 0) for st in styles for sel in (st.get("selections") or [])]
+    stat = perks.get("statPerks") or {}
+    shards = [int(stat.get(k) or 0) for k in ("offense", "flex", "defense")]
+    primary = int(styles[0].get("style") or 0) if styles else 0
+    sub = int(styles[1].get("style") or 0) if len(styles) > 1 else 0
+    full = runes + shards
+    return (full if len(full) == 9 and all(full) else []), primary, sub
+
+
+def parse_match(match: dict, platform: str, champion_ids: dict[int, str],
+                modes: dict[str, list[int]] | None = None) -> tuple[dict, list[dict]] | None:
+    """Match-V5 payload -> (meta_games row, meta_picks rows), or None if it doesn't count.
+
+    Ranked solo (queue 420) keeps the 5 roles and needs all 10 players with a role. The other
+    modes (ARAM, URF, Arena...) are stored with role "ALL"; Arena counts the top half of the
+    placements as wins.
+    """
+    modes = modes or {"ranked": [420]}
     info = match.get("info") or {}
     meta = match.get("metadata") or {}
     match_id = meta.get("matchId")
     patch = patch_of(info.get("gameVersion", ""))
     duration = int(info.get("gameDuration") or 0)
-    if not match_id or not patch or duration < MIN_DURATION or info.get("queueId") != 420:
+    queue = int(info.get("queueId") or 0)
+    mode = queue_mode(queue, modes)
+    if not match_id or not patch or duration < MIN_DURATION or mode is None:
         return None
     participants = info.get("participants") or []
-    if len(participants) != 10 or any(p.get("gameEndedInEarlySurrender") for p in participants):
+    ranked = queue == 420
+    if (ranked and len(participants) != 10) or len(participants) < 2:
         return None
+    if any(p.get("gameEndedInEarlySurrender") for p in participants):
+        return None
+    placements = [int(p.get("placement") or 0) for p in participants]
+    arena = any(placements) and all(placements)
+    cut = max(placements) / 2 if arena else 0
     picks = []
     for p in participants:
-        role = p.get("teamPosition") or ""
-        if role not in ROLES:
-            return None  # role assignment failed, can't attribute the pick
+        if ranked:
+            role = p.get("teamPosition") or ""
+            if role not in ROLES:
+                return None  # role assignment failed, can't attribute the pick
+        else:
+            role = "ALL"
         key = int(p.get("championId") or 0)
+        perks, primary, sub = _perks(p)
+        win = int(p.get("placement") or 0) <= cut if arena else bool(p.get("win"))
         picks.append({
             "match_id": match_id,
             "champion": champion_ids.get(key) or str(p.get("championName") or key),
             "champion_key": key,
             "role": role,
-            "win": bool(p.get("win")),
+            "win": win,
+            "spells": [int(p.get("summoner1Id") or 0), int(p.get("summoner2Id") or 0)],
+            "perks": perks,
+            "primary_style": primary,
+            "sub_style": sub,
+            "items": [int(p.get(f"item{i}") or 0) for i in range(6) if p.get(f"item{i}")],
         })
     bans = sorted({int(b.get("championId", -1)) for t in info.get("teams") or [] for b in t.get("bans") or []} - {-1})
     end_ms = info.get("gameEndTimestamp") or (info.get("gameStartTimestamp") or 0) + duration * 1000
@@ -73,7 +119,7 @@ def parse_match(match: dict, platform: str, champion_ids: dict[int, str]) -> tup
         "match_id": match_id,
         "platform": platform,
         "patch": patch,
-        "queue_id": 420,
+        "queue_id": queue,
         "duration_seconds": duration,
         "bans": bans,
         "played_at": datetime.fromtimestamp(end_ms / 1000, UTC),
@@ -171,13 +217,18 @@ class MetaCollector:
         champion_ids = static.champions_by_key
         since = int((datetime.now(UTC) - timedelta(days=self.s.meta_lookback_days)).timestamp())
         new = 0
+        queues = [q for qs in self.s.meta_modes.values() for q in qs]
         for platform in self.s.meta_platforms:
             for puuid in await self._next_players(platform):
-                try:
-                    ids = await self._call(self.riot.match_ids, platform, puuid,
-                                           count=self.s.meta_matches_per_player, start_time=since)
-                except RiotNotFound:
-                    continue
+                ids: list[str] = []
+                for queue in queues:
+                    count = self.s.meta_matches_per_player if queue == 420 else self.s.meta_side_matches_per_player
+                    try:
+                        ids += await self._call(self.riot.queue_match_ids, platform, puuid, queue=queue,
+                                                count=count, start_time=since)
+                    except RiotNotFound:
+                        continue
+                ids = list(dict.fromkeys(ids))
                 known = await self._known(ids)
                 for match_id in ids:
                     if match_id in known:
@@ -186,7 +237,7 @@ class MetaCollector:
                         match = await self._call(self.riot.match, platform, match_id)
                     except RiotNotFound:
                         continue
-                    parsed = parse_match(match, platform, champion_ids)
+                    parsed = parse_match(match, platform, champion_ids, self.s.meta_modes)
                     if parsed and await self._store(*parsed):
                         new += 1
         self.stored += new

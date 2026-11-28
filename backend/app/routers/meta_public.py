@@ -1,6 +1,9 @@
 """Public meta endpoints for the Home screen's Live Meta & Patch Highlights (no login, no paywall).
 
-GET  /api/v1/meta/tierlist    tier list per role from sampled Challenger / Grandmaster games
+GET  /api/v1/meta/tierlist    tier list (per role for ranked, per mode otherwise) from sampled
+                              Challenger / Grandmaster games: ?mode=ranked|aram|aram_mayhem|urf|arena|arena_3v3
+GET  /api/v1/meta/modes       the modes and whether each one has a queue configured
+GET  /api/v1/meta/builds      real spells / rune pages / finished items of one champion (ranked solo)
 GET  /api/v1/meta/status      how much has been sampled so far
 POST /api/v1/meta/patch-tip   short AI tip for one patch change
 """
@@ -19,7 +22,7 @@ from app.deps import db_session
 from app.models import MetaGame
 from app.services.meta_collector import ROLES, STATUS_KEY
 from app.services.patch_tips import patch_tip
-from app.services.tierlist import build_tierlist, display_patch
+from app.services.tierlist import build_stats, build_tierlist, display_patch
 
 router = APIRouter(prefix="/api/v1/meta", tags=["meta"])
 
@@ -35,19 +38,24 @@ class TierEntry(BaseModel):
     pick_rate: float
     ban_rate: float
     score: float
-    tier: Literal["S+", "S", "A", "B"]
+    tier: Literal["S+", "S", "A", "B", "C", "D"]
 
 
 class TierList(BaseModel):
+    mode: str = "ranked"
+    available: bool = Field(True, description="False when the mode has no queue configured yet")
     patch: str | None = Field(description="Riot API patch, e.g. 16.23")
     display_patch: str | None = Field(description="Patch as players see it, e.g. 26.23")
     games: int = Field(description="Sampled games in this patch")
     platforms: list[str]
     sample_ok: bool = Field(description="False while the sample is still small")
     min_games: int
-    source: str = "Riot Match-V5, ranked solo, Challenger + Grandmaster"
+    source: str = "Riot Match-V5, Challenger + Grandmaster games"
     roles: dict[str, list[TierEntry]]
     champion_roles: dict[str, list[str]] = Field(description="Roles a champion is really played in")
+
+
+Mode = Literal["ranked", "aram", "aram_mayhem", "urf", "arena", "arena_3v3"]
 
 
 @router.get("/tierlist", response_model=TierList)
@@ -55,21 +63,50 @@ async def tierlist(
     request: Request,
     patch: str | None = Query(None, max_length=10, pattern=r"^\d+\.\d+$"),
     role: Role | None = None,
+    mode: Mode = "ranked",
     session: AsyncSession = Depends(db_session),
 ) -> TierList:
     s = request.app.state.settings
     redis = request.app.state.redis
-    key = f"meta:tierlist:{patch or 'latest'}"
+    key = f"meta:tierlist:{mode}:{patch or 'latest'}"
     cached = await redis.get(key)
     if cached:
         data = json.loads(cached)
     else:
-        data = await build_tierlist(session, patch=patch, min_games=s.meta_tier_min_games,
-                                    role_share=s.meta_role_share, sample_ok=s.meta_sample_ok)
+        ranked = mode == "ranked"
+        data = await build_tierlist(session, patch=patch, mode=mode, queues=s.meta_modes.get(mode, []),
+                                    min_games=s.meta_tier_min_games if ranked else s.meta_side_min_games,
+                                    role_share=s.meta_role_share, sample_ok=s.meta_sample_ok if ranked else s.meta_sample_ok // 3)
         await redis.set(key, json.dumps(data), ex=s.meta_tierlist_cache_ttl)
-    if role:
+    if role and mode == "ranked":
         data = {**data, "roles": {role: data["roles"].get(role, [])}}
     return TierList(**data)
+
+
+@router.get("/modes")
+async def modes(request: Request) -> dict:
+    s = request.app.state.settings
+    return {"modes": [{"id": m, "queues": q, "available": bool(q)} for m, q in s.meta_modes.items()]}
+
+
+@router.get("/builds")
+async def builds(
+    request: Request,
+    champion_key: int = Query(..., ge=1, le=100000),
+    role: Role | None = None,
+    patch: str | None = Query(None, max_length=10, pattern=r"^\d+\.\d+$"),
+    session: AsyncSession = Depends(db_session),
+) -> dict:
+    s = request.app.state.settings
+    redis = request.app.state.redis
+    key = f"meta:builds:{champion_key}:{role or 'any'}:{patch or 'latest'}"
+    cached = await redis.get(key)
+    if cached:
+        return json.loads(cached)
+    data = await build_stats(session, champion_key=champion_key, role=role, patch=patch,
+                             min_games=s.meta_build_min_games, queues=s.meta_modes.get("ranked", [420]))
+    await redis.set(key, json.dumps(data), ex=s.meta_tierlist_cache_ttl)
+    return data
 
 
 @router.get("/status")
@@ -119,7 +156,8 @@ async def tip(body: TipIn, request: Request, session: AsyncSession = Depends(db_
     stats: list[dict] = []
     if body.game == "lol" and body.kind == "champion":
         data = await build_tierlist(session, patch=None, min_games=s.meta_tier_min_games,
-                                    role_share=s.meta_role_share, sample_ok=s.meta_sample_ok)
+                                    role_share=s.meta_role_share, sample_ok=s.meta_sample_ok,
+                                    queues=s.meta_modes.get("ranked", [420]))
         want = _norm(body.name)
         for r in ROLES:
             for e in data["roles"][r]:

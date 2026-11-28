@@ -9,15 +9,22 @@ BLUE = ["Garen", "LeeSin", "Ahri", "Jinx", "Thresh"]
 RED = ["Darius", "Zed", "Lux", "Ezreal", "Yasuo"]
 
 
+PERKS = {"statPerks": {"offense": 5008, "flex": 5008, "defense": 5011},
+         "styles": [{"style": 8100, "selections": [{"perk": 8112}, {"perk": 8143}, {"perk": 8138}, {"perk": 8106}]},
+                    {"style": 8200, "selections": [{"perk": 8226}, {"perk": 8210}]}]}
+
+
 def match(mid, *, blue_win=True, version="16.23.735.1", duration=1800, queue=420, bans=(157, 238)):
     parts = []
     for i, (champ, pos) in enumerate(zip(BLUE, POS)):
-        p = participant(i + 1, f"b{i}", champ, 100, pos, blue_win)
+        p = participant(i + 1, f"b{i}", champ, 100, pos, blue_win, items=(3020, 6655, 3089))
         p["championId"] = int(CHAMPS[champ])
+        p.update(summoner1Id=4, summoner2Id=14, perks=PERKS)
         parts.append(p)
     for i, (champ, pos) in enumerate(zip(RED, POS)):
         p = participant(i + 6, f"r{i}", champ, 200, pos, not blue_win)
         p["championId"] = int(CHAMPS[champ])
+        p.update(summoner1Id=12, summoner2Id=4)
         parts.append(p)
     return {
         "metadata": {"matchId": mid},
@@ -38,7 +45,8 @@ def test_patch_helpers():
     assert patch_of("garbage") is None
     assert display_patch("16.23") == "26.23"
     assert display_patch("26.1") == "26.1"
-    assert tier_for(0, 10) == "S+" and tier_for(1, 10) == "S" and tier_for(4, 10) == "A" and tier_for(9, 10) == "B"
+    assert tier_for(0, 20) == "S+" and tier_for(2, 20) == "S" and tier_for(6, 20) == "A"
+    assert tier_for(11, 20) == "B" and tier_for(15, 20) == "C" and tier_for(19, 20) == "D"
 
 
 def test_parse_match_skips_remakes_and_other_queues():
@@ -48,6 +56,26 @@ def test_parse_match_skips_remakes_and_other_queues():
     assert sum(p["win"] for p in picks) == 5
     assert parse_match(match("EUW1_2", duration=200), "euw1", CHAMP_IDS) is None
     assert parse_match(match("EUW1_3", queue=450), "euw1", CHAMP_IDS) is None
+    ahri = next(p for p in picks if p["champion"] == "Ahri")
+    assert ahri["spells"] == [4, 14] and ahri["primary_style"] == 8100 and ahri["sub_style"] == 8200
+    assert ahri["perks"] == [8112, 8143, 8138, 8106, 8226, 8210, 5008, 5008, 5011]
+    assert ahri["items"] == [3020, 6655, 3089]
+    lux = next(p for p in picks if p["champion"] == "Lux")
+    assert lux["perks"] == [] and lux["items"] == [3020]
+
+
+MODES = {"ranked": [420], "aram": [450], "arena": [1700], "arena_3v3": []}
+
+
+def test_parse_match_other_modes():
+    game, picks = parse_match(match("EUW1_4", queue=450), "euw1", CHAMP_IDS, MODES)
+    assert game["queue_id"] == 450 and {p["role"] for p in picks} == {"ALL"} and sum(p["win"] for p in picks) == 5
+    arena = match("EUW1_5", queue=1700)
+    for i, p in enumerate(arena["info"]["participants"]):
+        p["placement"] = i // 2 + 1  # 5 duos here: places 1..5, top half (<= 2.5) wins
+    _, picks = parse_match(arena, "euw1", CHAMP_IDS, MODES)
+    assert [p["win"] for p in picks] == [True] * 4 + [False] * 6
+    assert parse_match(match("EUW1_6", queue=900), "euw1", CHAMP_IDS, MODES) is None
 
 
 async def test_collector_and_tierlist(app, client, settings, http_routes):
@@ -89,6 +117,22 @@ async def test_collector_and_tierlist(app, client, settings, http_routes):
 
     only = (await client.get("/api/v1/meta/tierlist", params={"role": "TOP"})).json()
     assert list(only["roles"]) == ["TOP"]
+
+    # Real build stats of Ahri mid from the same games (min 3 games).
+    settings.meta_build_min_games = 3
+    b = (await client.get("/api/v1/meta/builds", params={"champion_key": CHAMPS["Ahri"], "role": "MIDDLE"})).json()
+    assert b["games"] == 4 and b["wins"] == 3
+    assert b["spells"][0]["ids"] == [4, 14] and b["spells"][0]["games"] == 4
+    assert b["runes"][0]["perks"][0] == 8112 and b["runes"][0]["primary_style"] == 8100
+    assert {i["id"] for i in b["items"]} == {3020, 6655, 3089}
+
+    # ARAM has no sampled games yet: an empty list for "ALL"; Arena 3v3 has no queue configured.
+    aram = (await client.get("/api/v1/meta/tierlist", params={"mode": "aram"})).json()
+    assert aram["mode"] == "aram" and aram["games"] == 0 and list(aram["roles"]) == ["ALL"] and aram["available"]
+    a3 = (await client.get("/api/v1/meta/tierlist", params={"mode": "arena_3v3"})).json()
+    assert a3["available"] is False
+    modes = (await client.get("/api/v1/meta/modes")).json()["modes"]
+    assert {m["id"]: m["available"] for m in modes}["arena_3v3"] is False
 
     status = (await client.get("/api/v1/meta/status")).json()
     assert status["patches"] == [{"patch": "16.23", "display_patch": "26.23", "games": 4}]

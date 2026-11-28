@@ -104,6 +104,23 @@ class Settings(BaseSettings):
     meta_role_share: float = 0.15
     meta_sample_ok: int = 1500
     meta_tierlist_cache_ttl: int = 600
+    # Tier list per game mode: mode id -> Match-V5 queue ids. Ranked keeps the 5 roles; the other
+    # modes are one list for all champions. A mode with no queue ids is reported as unavailable.
+    # (Arena 3v3 has no public queue id yet: set META_MODES to add it when Riot publishes one.)
+    meta_modes: dict[str, list[int]] = {
+        "ranked": [420],
+        "aram": [450],
+        "aram_mayhem": [2400],
+        "urf": [900, 1900],
+        "arena": [1700],
+        "arena_3v3": [],
+    }
+    # Fewer games per player for the side modes (apex players mostly play ranked).
+    meta_side_matches_per_player: int = 4
+    # A champion needs this many games of a mode for its tier there (side modes have smaller samples).
+    meta_side_min_games: int = 10
+    # Build stats (spells, rune pages, finished items) need this many games of a champion in a role.
+    meta_build_min_games: int = 8
     # Short AI tips for patch changes (Gemini, cached per change); hard daily cap on Gemini calls.
     meta_tip_cache_days: int = 14
     meta_tip_daily_limit: int = 400

@@ -24,6 +24,13 @@ STATEMENTS = [
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_paddle_subscription_id ON users (paddle_subscription_id)",
     # Multi-region: each user's Riot platform
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS riot_platform VARCHAR(8) NOT NULL DEFAULT 'euw1'",
+    # v1.0.2: per-mode tier lists + real build stats from the sampled games
+    "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS spells INTEGER[] NOT NULL DEFAULT '{}'",
+    "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS perks INTEGER[] NOT NULL DEFAULT '{}'",
+    "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS primary_style INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS sub_style INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS items INTEGER[] NOT NULL DEFAULT '{}'",
+    "CREATE INDEX IF NOT EXISTS ix_meta_games_queue_patch ON meta_games (queue_id, patch)",
 ]
 
 
