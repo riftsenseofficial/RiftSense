@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { ChevronRight, Download, Loader2, Lock } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import AbilityGrid from './AbilityGrid';
+import RuneReasons from './RuneReasons';
 import RuneTree from './RuneTree';
 import { DT, SectionHead } from './ui';
 import type { BuildPreset } from '../../engine/buildPresets';
+import { isOpggBuild, type BuildStats } from '../../services/metaApi';
 import { SR_SPELLS, type SpellChoice, type SpellMode } from '../../engine/spells';
 import type { Role } from '../../engine/types';
 import { useDDragon } from '../../hooks/useDDragon';
@@ -41,6 +43,8 @@ interface Props {
   hasPopular: boolean;
   shardSlots: number[][] | null;
   enemyIds: number[];
+  /** Real stats of this champion + role (rune usage, skill order), null without data. */
+  stats?: BuildStats | null;
   sync: { runes: boolean; spells: boolean; items: boolean };
   onSync: (part: 'runes' | 'spells' | 'items', on: boolean) => void;
   onImport: () => void;
@@ -146,7 +150,7 @@ export default function BuildsView(props: Props) {
   };
 
   return (
-    <div className="grid grid-cols-[25fr_40fr_35fr] items-start gap-5">
+    <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[25fr_40fr_35fr]">
       {/* Left: presets */}
       <div className="flex flex-col gap-4">
         <div className="flex gap-1.5" role="tablist" aria-label="Build presets">
@@ -172,7 +176,7 @@ export default function BuildsView(props: Props) {
             <div className="flex flex-col gap-2">
               {list.length === 0 ? <p className="text-[12px] text-ink-muted">No builds for this filter.</p> : list.map((p) => <PresetCard key={p.id} p={p} active={p.id === activeId} onClick={() => onSelectPreset(p)} />)}
               {tab !== 'situational' && !presets.some((p) => p.kind === 'real') && (
-                <p className="px-1 text-[11px] text-ink-muted">Highest Win Rate appears once enough Challenger + Grandmaster games of this champion are sampled.</p>
+                <p className="px-1 text-[11px] text-ink-muted">Highest Win Rate appears once real high-elo games of this champion are available.</p>
               )}
             </div>
           </div>
@@ -196,9 +200,10 @@ export default function BuildsView(props: Props) {
             </p>
           )}
           <RuneTree build={build} shardSlots={shardSlots} />
+          <RuneReasons build={build} stats={props.stats ?? null} className="mt-5 border-t border-[#2A2F3D] pt-4" />
         </section>
         <section className={cx('rounded-2xl p-5', DT.card, DT.border)} aria-label="Abilities">
-          <AbilityGrid championId={championId} />
+          <AbilityGrid championId={championId} real={isOpggBuild(props.stats) ? props.stats.skills : null} />
         </section>
       </div>
 

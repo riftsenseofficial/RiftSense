@@ -6,6 +6,7 @@ import LiveDraft from '../components/livedraft/LiveDraft';
 import RiotStatus from '../components/RiotStatus';
 import { useLcu } from '../context/LcuContext';
 import { cx } from '../lib/cx';
+import { useDraftFocus } from '../state/draftFocus';
 import { useProfileFocus } from '../state/profileFocus';
 import { useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
@@ -44,6 +45,11 @@ export default function LolPage({ onBack }: LolPageProps) {
   useEffect(() => {
     if (focus.token > 0) setTab('profile');
   }, [focus.token]);
+  // Loading screen started: show Live Draft, where Pre-Game Scouting of all 10 players is.
+  const draftFocus = useDraftFocus();
+  useEffect(() => {
+    if (draftFocus > 0) setTab('draft');
+  }, [draftFocus]);
   // Title bar search: a champion or item opens the Champions tab (ChampionsTab shows the pick).
   const search = useSearchNav();
   useEffect(() => {
@@ -51,9 +57,9 @@ export default function LolPage({ onBack }: LolPageProps) {
   }, [search.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="h-full overflow-y-auto bg-hub-glow px-8 pb-6 pt-5">
+    <div className="h-full overflow-y-auto bg-hub-glow px-4 pb-6 pt-5 min-[1150px]:px-8">
       <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-5">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             aria-label="Back to hub"

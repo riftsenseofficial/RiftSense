@@ -7,6 +7,7 @@ import { useAutoBorderless } from './overlay/windowMode';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
 import PlayerPage from './pages/PlayerPage';
+import { useLoadingScreenAutoOpen } from './scouting/autoOpen';
 import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
@@ -19,6 +20,8 @@ export default function App() {
   // League in exclusive Fullscreen hides every overlay: switch it to Borderless (setting, on by default).
   useAutoBorderless();
   const goHome = () => nav.navigate('home');
+  // Champion select over, loading screen starts: open Live Draft (Pre-Game Scouting) + the overlay.
+  useLoadingScreenAutoOpen(() => nav.navigate('lol'));
 
   // Title bar search: hand the pick to the page that shows it, then switch to that page.
   const onSelect = (s: SearchSelection) => {

@@ -1,5 +1,5 @@
 import type { Build } from '../types/build';
-import type { BuildStats } from '../services/metaApi';
+import { isOpggBuild, type BuildStats } from '../services/metaApi';
 import { generateAdaptiveBuild, type BuildFocus } from './buildGenerator';
 import { neutralAnalysis, ROLE_UI } from './championGuide';
 import { profileOf } from './draftEngine';
@@ -32,13 +32,81 @@ export interface BuildPreset {
 const NO_ENEMY: EnemyTraits = { dive: false, poke: false, apHeavy: false, adHeavy: false, healCount: 0, tankCount: 0, burstCount: 0, ccCount: 0 };
 
 const VARIANTS: { id: string; focus: BuildFocus; title: string; subtitle: string; enemy: Partial<EnemyTraits> }[] = [
-  { id: 'vs-ad', focus: 'ad', title: 'Vs AD-heavy', subtitle: 'Steelcaps, armor item, Bone Plating, armor shards', enemy: { adHeavy: true } },
-  { id: 'vs-ap', focus: 'ap', title: 'Vs AP-heavy', subtitle: 'Mercury’s Treads, magic resist item, Second Wind', enemy: { apHeavy: true } },
+  { id: 'vs-ad', focus: 'ad', title: 'Vs AD-heavy', subtitle: 'Plated Steelcaps, armor item, real rune page that fits AD damage', enemy: { adHeavy: true } },
+  { id: 'vs-ap', focus: 'ap', title: 'Vs AP-heavy', subtitle: 'Mercury’s Treads, magic resist item, real rune page that fits AP damage', enemy: { apHeavy: true } },
   { id: 'vs-burst', focus: 'burst', title: 'Vs Burst / Dive', subtitle: 'Defensive item early, survive the opener', enemy: { burstCount: 3, dive: true } },
-  { id: 'vs-tanks', focus: 'tanks', title: 'Vs Tanks + Healing', subtitle: 'Penetration, anti-heal, Cut Down', enemy: { tankCount: 3, healCount: 2 } },
+  { id: 'vs-tanks', focus: 'tanks', title: 'Vs Tanks + Healing', subtitle: 'Penetration, anti-heal, real rune page with Cut Down when played', enemy: { tankCount: 3, healCount: 2 } },
 ];
 
 const sig = (b: Build) => JSON.stringify([b.runes, b.items.starter, b.items.core]);
+
+// ------------------------------------------------------------------ real rune pages
+
+type PageFocus = 'standard' | BuildFocus;
+type StatPage = BuildStats['runes'][number];
+
+const pct0 = (x: number) => `${Math.round(x * 100)}%`;
+const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
+
+/** How well a real page fits a situation (0 = not specially). Only runes the page really has count. */
+function fitScore(p: StatPage, focus: PageFocus): number {
+  const has = (id: number) => p.perks.includes(id);
+  const resolve = p.sub_style === 8400 || p.primary_style === 8400;
+  switch (focus) {
+    case 'ad':
+      return (has(8473) ? 2 : 0) + (has(8429) ? 1 : 0) + (resolve ? 1 : 0);
+    case 'ap':
+      return (has(8444) ? 2 : 0) + (has(8429) ? 1 : 0) + (resolve ? 1 : 0);
+    case 'burst':
+      return (has(8473) ? 2 : 0) + (has(8444) ? 1 : 0) + (has(8439) || has(8437) ? 1 : 0) + (resolve ? 1 : 0);
+    case 'tanks':
+      return (has(8017) ? 2 : 0) + (has(8010) || has(8008) ? 1 : 0) + (has(8446) ? 1 : 0);
+    default:
+      return 0;
+  }
+}
+
+const FOCUS_WHY: Record<BuildFocus, string> = {
+  ad: 'vs AD damage',
+  ap: 'vs AP damage',
+  burst: 'vs burst / dive',
+  tanks: 'vs tanks',
+};
+
+/**
+ * The real rune page (one the champion's high-elo players actually run) that fits a situation best.
+ * Pages with too few games are skipped; when no real page fits better, the most played one is used.
+ */
+export function realPage(stats: BuildStats | null, focus: PageFocus): { runes: Build['runes']; note: string } | null {
+  const pages = stats?.runes ?? [];
+  if (!pages.length) return null;
+  const top = pages.reduce((a, b) => (b.games > a.games ? b : a));
+  const total = pages.reduce((n, r) => n + r.games, 0) || 1;
+  const candidates = pages.filter((p) => p.games >= Math.max(20, top.games * 0.02));
+  let page = top;
+  if (focus !== 'standard') {
+    const best = [...candidates].sort((a, b) => fitScore(b, focus) - fitScore(a, focus) || b.games - a.games)[0];
+    if (best && fitScore(best, focus) > fitScore(top, focus)) page = best;
+  }
+  const src = isOpggBuild(stats) ? stats.source : 'Challenger + Grandmaster';
+  const share = pct0(page.games / total);
+  const what = page === top ? 'Most played rune page' : `Most played page ${FOCUS_WHY[focus as BuildFocus]}`;
+  return {
+    runes: { primaryStyleId: page.primary_style, subStyleId: page.sub_style, selectedPerkIds: [...page.perks] },
+    note: `${what}: ${share} of games, ${pct1(page.win_rate)} WR (${src}, patch ${stats?.display_patch ?? '?'})`,
+  };
+}
+
+/** Enemy team -> which real page to run in "Vs this enemy team". */
+function focusFor(analysis: DraftAnalysis | null | undefined): PageFocus {
+  const e = analysis?.matchup.enemy;
+  if (!e) return 'standard';
+  if (e.burstCount >= 2 || e.dive) return 'burst';
+  if (e.tankCount >= 2) return 'tanks';
+  if (e.adHeavy) return 'ad';
+  if (e.apHeavy) return 'ap';
+  return 'standard';
+}
 
 interface ItemInfo {
   tags?: string[];
@@ -64,9 +132,14 @@ export function realBuild(championId: number, role: Role, stats: BuildStats | nu
   const legendaries = items.filter((i) => !isBoots(i.id) && (info(i.id)?.gold ?? 0) >= 2000);
   // Most built legendaries first (that's the core), then the best win rate among them.
   const core = legendaries.sort((a, b) => b.games - a.games).slice(0, 5).sort((a, b) => b.score - a.score).slice(0, 3).map((i) => i.id);
-  const runes = stats.runes[0];
+  const pages = stats.runes.filter((p) => p.games >= Math.max(20, (stats.runes[0]?.games ?? 0) * 0.02));
+  const runes = [...pages].sort((a, b) => b.score - a.score)[0] ?? stats.runes[0];
   const spells = [...stats.spells].sort((a, b) => b.score - a.score)[0];
   if (core.length < 2 && !runes) return null;
+  const op = isOpggBuild(stats) ? stats : null;
+  // OP.GG: the real most built 3-item core path, starter and boots.
+  const realCore = op && op.core.length >= 2 ? [...(op.boots ? [op.boots] : []), ...op.core] : null;
+  const source = op ? op.source : 'Challenger + GM';
   const champ = dd.champion(championId);
   const build: Build = {
     ...base,
@@ -74,13 +147,17 @@ export function realBuild(championId: number, role: Role, stats: BuildStats | nu
     label: `${champ?.name ?? base.label} Highest WR`,
     runes: runes ? { primaryStyleId: runes.primary_style, subStyleId: runes.sub_style, selectedPerkIds: runes.perks } : base.runes,
     spells: spells ? [spells.ids[0], spells.ids[1]] : base.spells,
-    items: { ...base.items, core: core.length >= 2 ? [...(boots ? [boots.id] : []), ...core] : base.items.core },
-    note: `Real Challenger + Grandmaster games, patch ${stats.display_patch ?? '?'}`,
+    items: {
+      ...base.items,
+      starter: op && op.starter.length ? op.starter : base.items.starter,
+      core: realCore ?? (core.length >= 2 ? [...(boots ? [boots.id] : []), ...core] : base.items.core),
+    },
+    note: `Real games (${source}), patch ${stats.display_patch ?? '?'}`,
   };
   return {
     id: 'highest-wr',
     title: 'Highest Win Rate',
-    subtitle: `${ROLE_UI[role]} · Challenger + GM · patch ${stats.display_patch ?? '?'}`,
+    subtitle: `${ROLE_UI[role]} · ${source} · patch ${stats.display_patch ?? '?'}`,
     kind: 'real',
     build,
     games: stats.games,
@@ -89,7 +166,15 @@ export function realBuild(championId: number, role: Role, stats: BuildStats | nu
 }
 
 /** All presets for one champion + role. `adaptive` is the counter build for the live draft. */
-export function makePresets(championId: number, role: Role, adaptive: Build | null, dd: DraftDD, shardSlots: number[][] | null, stats: BuildStats | null = null): BuildPreset[] {
+export function makePresets(
+  championId: number,
+  role: Role,
+  adaptive: Build | null,
+  dd: DraftDD,
+  shardSlots: number[][] | null,
+  stats: BuildStats | null = null,
+  analysisOf: DraftAnalysis | null = null,
+): BuildPreset[] {
   const champ = dd.champion(championId);
   if (!champ || !profileOf(dd, championId)) return [];
   const out: BuildPreset[] = [];
@@ -101,7 +186,13 @@ export function makePresets(championId: number, role: Role, adaptive: Build | nu
     out.push(p);
   };
 
-  if (adaptive) push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: adaptive });
+  // Runes always come from real pages when the champion has them (the generator only knows archetypes).
+  const withReal = (b: Build, focus: PageFocus): Build => {
+    const page = realPage(stats, focus);
+    return page ? { ...b, runes: page.runes, note: b.note ? `${b.note} · ${page.note}` : page.note } : b;
+  };
+
+  if (adaptive) push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: withReal(adaptive, focusFor(analysisOf)) });
 
   const base = neutralAnalysis(role);
   const standard = generateAdaptiveBuild(championId, base, dd, { shardSlots });
@@ -111,7 +202,7 @@ export function makePresets(championId: number, role: Role, adaptive: Build | nu
   for (const v of VARIANTS) {
     const analysis: DraftAnalysis = { ...base, matchup: { ...base.matchup, enemy: { ...NO_ENEMY, ...v.enemy } } };
     const b = generateAdaptiveBuild(championId, analysis, dd, { shardSlots, focus: v.focus });
-    if (b) push({ id: v.id, title: v.title, subtitle: v.subtitle, kind: 'variant', build: { ...b, id: `${b.id}-${v.id}`, label: `${champ.name} ${v.title}` } });
+    if (b) push({ id: v.id, title: v.title, subtitle: v.subtitle, kind: 'variant', build: withReal({ ...b, id: `${b.id}-${v.id}`, label: `${champ.name} ${v.title}` }, v.focus) });
   }
   return out;
 }

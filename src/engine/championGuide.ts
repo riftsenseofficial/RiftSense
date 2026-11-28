@@ -167,3 +167,29 @@ export function weakAgainst(slug: string): string[] {
   }
   return inverse.get(slug) ?? [];
 }
+
+// ---------------------------------------------------------------- real skill order (match data)
+
+/**
+ * Skill plan from real games (OP.GG: most played max order + its level-up order). Levels the
+ * source doesn't list (16-18) are filled with the same rules as `skillPlan`. Null without data.
+ */
+export function realSkillPlan(real: { priority: ('Q' | 'W' | 'E' | 'R')[]; order: ('Q' | 'W' | 'E' | 'R')[] } | null | undefined): SkillPlan | null {
+  if (!real) return null;
+  const priority = real.priority.filter((s): s is Skill => s !== 'R');
+  if (priority.length !== 3) return null;
+  const levels: (Skill | 'R')[] = real.order.slice(0, 18);
+  const ranks: Record<Skill | 'R', number> = { Q: 0, W: 0, E: 0, R: 0 };
+  for (const s of levels) ranks[s] += 1;
+  for (let lv = levels.length + 1; lv <= 18; lv++) {
+    if ((lv === 6 || lv === 11 || lv === 16) && ranks.R < 3) {
+      levels.push('R');
+      ranks.R += 1;
+      continue;
+    }
+    const next = priority.find((s) => ranks[s] < 5) ?? priority[0]!;
+    ranks[next] += 1;
+    levels.push(next);
+  }
+  return { priority, levels, curated: true };
+}

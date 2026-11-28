@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Download, Loader2 } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import { RoleChips, SectionTitle, TierPill } from './ui';
-import { ROLE_UI, rolesOf, skillPlan, standardBuild, strongAgainst, weakAgainst } from '../../engine/championGuide';
+import { ROLE_UI, realSkillPlan, rolesOf, skillPlan, standardBuild, strongAgainst, weakAgainst } from '../../engine/championGuide';
+import { realBuild } from '../../engine/buildPresets';
+import RuneReasons from '../livedraft/RuneReasons';
 import type { Role } from '../../engine/types';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useLcuImport } from '../../hooks/useLcuImport';
 import { useShardOptions } from '../../hooks/useShardOptions';
 import { getChampionDetail, passiveIconUrl, spellIconUrl } from '../../services/ddragon';
 import type { DdChampionDetail } from '../../types/ddragon';
-import type { MetaRow } from '../../services/metaApi';
+import { isOpggBuild, useBuildStats, type MetaRow } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
 
 interface Props {
@@ -97,8 +99,18 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
     };
   }, [slug, dd.version]);
 
-  const build = useMemo(() => (champ ? standardBuild(champ.key, role, dd, shardSlots) : null), [champ, role, dd, shardSlots]);
-  const plan = useMemo(() => (champ ? skillPlan(dd, champ.key) : null), [champ, dd]);
+  // Real high-elo data for this champion + role (runes, spells, items, skill order, matchups).
+  const stats = useBuildStats(champ?.key ?? null, role);
+  const op = isOpggBuild(stats) ? stats : null;
+  const standard = useMemo(() => (champ ? standardBuild(champ.key, role, dd, shardSlots) : null), [champ, role, dd, shardSlots]);
+  const real = useMemo(() => (champ ? realBuild(champ.key, role, stats, standard, dd) : null), [champ, role, stats, standard, dd]);
+  const build = real?.build ?? standard;
+  const realPlan = realSkillPlan(op?.skills);
+  const plan = useMemo(() => realPlan ?? (champ ? skillPlan(dd, champ.key) : null), [realPlan, champ, dd]);
+  // Real lane matchups (enough games only): best = strong against, worst = weak against.
+  const matchups = (op?.matchups ?? []).filter((m) => m.games >= Math.max(30, (op?.matchups[0]?.games ?? 0) * 0.05));
+  const strongReal = [...matchups].sort((a, b) => b.winRate - a.winRate).slice(0, 6).filter((m) => m.winRate > 0.5);
+  const weakReal = [...matchups].sort((a, b) => a.winRate - b.winRate).slice(0, 6).filter((m) => m.winRate < 0.5);
   const stat = meta?.find((m) => m.slug === slug && (m.role === role || m.role === 'ALL'));
 
   if (!champ) {
@@ -171,11 +183,12 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
       {!build ? (
         <div className="rounded-xl border border-line bg-obsidian-card p-6 text-sm text-ink-muted">Build data for {champ.name} isn't available.</div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start gap-5">
+        <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           {/* Left: runes + spells + skills */}
           <div className="flex flex-col gap-5">
             <section className="rounded-xl border border-line bg-obsidian-card p-4" aria-label="Recommended runes">
-              <SectionTitle hint="archetype template">Recommended runes</SectionTitle>
+              <SectionTitle hint={real ? 'most played in real games' : 'archetype template'}>Recommended runes</SectionTitle>
+              {real?.build.note && <p className="-mt-1 mb-3 text-[11.5px] text-ink-muted">{real.build.note}</p>}
               <div className="flex gap-6">
                 <div className="flex flex-col items-center gap-2">
                   <div className="flex items-center gap-2 text-[12px] font-semibold">
@@ -209,6 +222,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
               <p className="mt-3 text-[11.5px] text-ink-muted">
                 {perks.slice(0, 6).map((id) => dd.perkName(id)).join(' · ')}
               </p>
+              <RuneReasons build={build} stats={stats} className="mt-4 border-t border-line pt-3" />
             </section>
 
             <section className="rounded-xl border border-line bg-obsidian-card p-4" aria-label="Summoner spells">
@@ -226,7 +240,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
 
             {plan && (
               <section className="rounded-xl border border-line bg-obsidian-card p-4" aria-label="Skill order">
-                <SectionTitle hint={plan.curated ? 'max priority' : 'typical for this archetype'}>Skill order</SectionTitle>
+                <SectionTitle hint={realPlan ? 'most played in real games' : plan.curated ? 'max priority' : 'typical for this archetype'}>Skill order</SectionTitle>
                 <div className="mb-3 flex items-center gap-2 font-display text-[18px] font-bold">
                   {plan.priority.map((s, i) => (
                     <span key={s} className="flex items-center gap-2">
@@ -248,7 +262,9 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                   ))}
                 </div>
                 <p className="mt-2 text-[11px] text-ink-muted">
-                  Level-by-level order is generated from the max priority (R at 6 / 11 / 16). It is community-standard guidance, not computed from match data.
+                  {realPlan && op?.skills
+                    ? `Most played order: ${Math.round(op.skills.pickRate * 100)}% of games, ${(op.skills.winRate * 100).toFixed(1)}% WR (${op.source}).`
+                    : 'Level-by-level order is generated from the max priority (R at 6 / 11 / 16). It is community-standard guidance, not computed from match data.'}
                 </p>
               </section>
             )}
@@ -257,7 +273,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
           {/* Right: items + counters */}
           <div className="flex flex-col gap-5">
             <section className="flex flex-col gap-4 rounded-xl border border-line bg-obsidian-card p-4" aria-label="Items">
-              <SectionTitle hint="filtered against the current patch">Core &amp; situational items</SectionTitle>
+              <SectionTitle hint={real ? 'most built in real games' : 'filtered against the current patch'}>Core &amp; situational items</SectionTitle>
               <ItemRow label="Starter" ids={build.items.starter} />
               <ItemRow label="Core" ids={build.items.core} />
               <ItemRow label="vs AD" ids={build.items.situational.antiAD} />
@@ -267,13 +283,15 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
             <section className="grid grid-cols-2 gap-4 rounded-xl border border-line bg-obsidian-card p-4" aria-label="Counters">
               <div>
                 <SectionTitle>Strong against</SectionTitle>
-                <ChampStrip slugs={strongAgainst(slug)} onOpen={(s) => onOpenChampion?.(s)} />
+                <ChampStrip slugs={strongReal.length ? strongReal.map((m) => dd.champion(m.championKey)?.id ?? '') : strongAgainst(slug)} onOpen={(s) => onOpenChampion?.(s)} />
               </div>
               <div>
                 <SectionTitle>Weak against</SectionTitle>
-                <ChampStrip slugs={weakAgainst(slug)} onOpen={(s) => onOpenChampion?.(s)} />
+                <ChampStrip slugs={weakReal.length ? weakReal.map((m) => dd.champion(m.championKey)?.id ?? '') : weakAgainst(slug)} onOpen={(s) => onOpenChampion?.(s)} />
               </div>
-              <p className="col-span-2 text-[11px] text-ink-muted">Counter lists are hand-curated matchups, not statistics.</p>
+              <p className="col-span-2 text-[11px] text-ink-muted">
+                {strongReal.length || weakReal.length ? `Real lane matchups of this role (${op?.source ?? ''}): highest and lowest win rate with enough games.` : 'Counter lists are hand-curated matchups, not statistics.'}
+              </p>
             </section>
           </div>
         </div>

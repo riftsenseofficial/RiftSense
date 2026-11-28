@@ -1,9 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { COACH_API_URL } from '../coach/config';
+import { fetchOpggBuild, fetchOpggTierList, type OpggBuild } from './opgg';
 import type { PatchEntry, PatchGame } from './patchNotes';
 
 /**
- * Public meta data from the RiftSense backend (backend/app/routers/meta_public.py):
+ * Public meta data. First source: OP.GG's public champion statistics (services/opgg.ts, read
+ * through Rust), which works in the installed app with no server and no Riot key. Second source,
+ * when OP.GG can't be reached: the RiftSense backend (backend/app/routers/meta_public.py):
  *  - the tier list per role, computed from ranked solo games of Challenger / Grandmaster players
  *    that the backend samples from the Riot API (real numbers, never placeholders), and
  *  - a short tip for one patch change (generated on the server, cached per change).
@@ -27,6 +30,8 @@ export interface TierEntry {
   ban_rate: number;
   score: number;
   tier: Tier;
+  /** Champion keys this one struggles against most in its role (from the same source). */
+  counters?: number[];
 }
 
 /** Game modes with their own tier list (backend META_MODES). Ranked is split by role. */
@@ -119,7 +124,7 @@ export function loadTierList(force = false, mode: MetaMode = 'ranked'): Promise<
   if (!force && st.state.data && Date.now() - st.at < TIER_REFRESH_MS) return Promise.resolve();
   if (!st.state.data) setTier(mode, { status: 'loading', data: null });
   st.job = (async () => {
-    const data = await call<TierList>(`/api/v1/meta/tierlist?mode=${mode}`);
+    const data = (await fetchOpggTierList(mode)) ?? (await call<TierList>(`/api/v1/meta/tierlist?mode=${mode}`));
     if (data) {
       st.at = Date.now();
       try {
@@ -178,19 +183,26 @@ export interface BuildStats {
 
 const buildMemo = new Map<string, { at: number; job: Promise<BuildStats | null> }>();
 
-/** Real spells / rune pages / finished items of one champion in ranked solo (Challenger + GM). */
-export function fetchBuildStats(championKey: number, role: MetaRole | null): Promise<BuildStats | null> {
+/**
+ * Real spells / rune pages / items of one champion in ranked solo: OP.GG (Emerald+, works without
+ * a server), else the RiftSense backend (Challenger + GM). null when neither has the champion.
+ */
+export function fetchBuildStats(championKey: number, role: MetaRole | null): Promise<BuildStats | OpggBuild | null> {
   const key = `${championKey}:${role ?? ''}`;
   const hit = buildMemo.get(key);
   if (hit && Date.now() - hit.at < TIER_REFRESH_MS) return hit.job;
-  const job = call<BuildStats>(`/api/v1/meta/builds?champion_key=${championKey}${role ? `&role=${role}` : ''}`);
+  const job = (async () =>
+    (await fetchOpggBuild(championKey, role)) ??
+    (await call<BuildStats>(`/api/v1/meta/builds?champion_key=${championKey}${role ? `&role=${role}` : ''}`)))();
   buildMemo.set(key, { at: Date.now(), job });
   job.then((b) => b === null && buildMemo.delete(key));
   return job;
 }
 
-export function useBuildStats(championKey: number | null, role: MetaRole | null): BuildStats | null {
-  const [stats, setStats] = useState<{ key: string; data: BuildStats | null }>({ key: '', data: null });
+export const isOpggBuild = (b: BuildStats | null | undefined): b is OpggBuild => Boolean(b && 'source' in b && 'core' in b);
+
+export function useBuildStats(championKey: number | null, role: MetaRole | null): BuildStats | OpggBuild | null {
+  const [stats, setStats] = useState<{ key: string; data: BuildStats | OpggBuild | null }>({ key: '', data: null });
   const key = championKey ? `${championKey}:${role ?? ''}` : '';
   useEffect(() => {
     if (!championKey) return;
@@ -255,6 +267,7 @@ export interface MetaRow {
   pickRate: number;
   banRate: number;
   games: number;
+  counters?: number[];
 }
 
 export function tierRows(data: TierList | null): MetaRow[] {
@@ -271,6 +284,7 @@ export function tierRows(data: TierList | null): MetaRow[] {
         pickRate: e.pick_rate * 100,
         banRate: e.ban_rate * 100,
         games: e.games,
+        counters: e.counters,
       });
     }
   }

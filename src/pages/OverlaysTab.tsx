@@ -197,7 +197,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
 
       {/* Main modules: switch, live test, position, opacity, hotkey */}
       {primary.length > 0 && (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 min-[1150px]:grid-cols-2">
           {primary.map((m) => (
             <OverlayModuleRow
               key={m.id}
@@ -224,7 +224,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
       {primary.length > 0 && others.length > 0 && (
         <h2 className="-mb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">More modules</h2>
       )}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4 min-[1150px]:grid-cols-3">
         {others.map((m) => (
           <ModuleCard key={m.id} module={m} enabled={settings.enabled[m.id]} anchor={settings.anchors[m.id]} icon={ICONS[m.id]} />
         ))}

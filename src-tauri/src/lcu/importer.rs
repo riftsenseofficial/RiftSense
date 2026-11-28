@@ -265,6 +265,94 @@ pub async fn lcu_ban_champion(
     Ok(())
 }
 
+/// What `lcu_pick_champion` did, so the UI can say "hovered" or "locked in".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickOutcome {
+    pub locked: bool,
+}
+
+/// Pick a champion in the real client: PATCH /lol-champ-select/v1/session/actions/{id} on YOUR
+/// pick action with the champion (= hover / pick intent, allowed at any point of the draft). When
+/// it is your pick turn and `lock` is true, the pick is also locked in (POST .../complete).
+#[tauri::command]
+pub async fn lcu_pick_champion(
+    state: State<'_, Arc<LcuState>>,
+    champion_id: i32,
+    lock: bool,
+) -> Result<PickOutcome, String> {
+    if champion_id <= 0 {
+        return Err("No champion selected".into());
+    }
+    let client = live_client(&state)?;
+    let session = client
+        .get("/lol-champ-select/v1/session")
+        .await
+        .map_err(|e| format!("Could not read champion select: {e}"))?
+        .ok_or_else(|| "Not in champion select".to_string())?;
+
+    let action = super::parse::find_pick_action(&session, champion_id)?;
+    let path = format!("/lol-champ-select/v1/session/actions/{}", action.id);
+    client
+        .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id })))
+        .await
+        .map_err(|e| format!("The client refused the pick: {e}"))?;
+
+    if !(lock && action.in_progress) {
+        return Ok(PickOutcome { locked: false });
+    }
+    client
+        .send(Method::POST, &format!("{path}/complete"), None)
+        .await
+        .map_err(|e| format!("Champion hovered, but locking in failed: {e}"))?;
+    Ok(PickOutcome { locked: true })
+}
+
+/// Read-only LCU endpoints the UI may ask for (loading-screen scouting of all 10 players).
+const READ_PREFIXES: [&str; 6] = [
+    "/lol-gameflow/v1/session",
+    "/lol-ranked/v1/ranked-stats/",
+    "/lol-match-history/v1/products/lol/",
+    "/lol-summoner/v2/summoners/puuid/",
+    "/lol-summoner/v1/summoners/",
+    "/lol-champion-mastery/v1/",
+];
+
+pub(crate) fn read_allowed(path: &str) -> bool {
+    path.len() < 300
+        && !path.contains("..")
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || "/-_?=&%#.".contains(c))
+        && READ_PREFIXES.iter().any(|p| path.starts_with(p))
+}
+
+/// GET one of the whitelisted read-only LCU endpoints. `null` = 404 (not available right now).
+#[tauri::command]
+pub async fn lcu_read(state: State<'_, Arc<LcuState>>, path: String) -> Result<Value, String> {
+    if !read_allowed(&path) {
+        return Err("Endpoint not allowed".into());
+    }
+    let client = live_client(&state)?;
+    client
+        .get_slow(&path)
+        .await
+        .map(|v| v.unwrap_or(Value::Null))
+        .map_err(|e| format!("League client: {e}"))
+}
+
+#[cfg(test)]
+mod read_tests {
+    use super::read_allowed;
+    #[test]
+    fn whitelist() {
+        assert!(read_allowed("/lol-gameflow/v1/session"));
+        assert!(read_allowed("/lol-ranked/v1/ranked-stats/abc-123"));
+        assert!(read_allowed("/lol-match-history/v1/products/lol/abc/matches?begIndex=0&endIndex=19"));
+        assert!(!read_allowed("/lol-login/v1/session"));
+        assert!(!read_allowed("/lol-ranked/v1/ranked-stats/../../lol-login"));
+        assert!(!read_allowed("/riotclient/auth-token"));
+    }
+}
+
 // ------------------------------------------------------------------ implementation
 
 fn live_client(state: &LcuState) -> Result<LcuClient, String> {

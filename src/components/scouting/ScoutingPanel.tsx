@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, Crosshair, Loader2, Lock, Shield, Sparkles, Swords, Users } from 'lucide-react';
 import { openPaywall } from '../../coach/paywall';
-import { coachConfigured } from '../../coach/config';
 import { useDDragon } from '../../hooks/useDDragon';
 import { cx } from '../../lib/cx';
 import type { AdviceLine, PlayerScout } from '../../scouting/api';
@@ -59,7 +58,7 @@ function Advice({ lines, source }: { lines: AdviceLine[]; source: string }) {
       <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted">
         <Sparkles size={13} className="text-[#10B981]" /> Savjet {source === 'gemini' ? '· Gemini' : ''}
       </p>
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid gap-2 min-[1150px]:grid-cols-2">
         {lines.map((a, i) => {
           const Icon = ADVICE_ICON[a.kind] ?? Sparkles;
           return (
@@ -86,7 +85,7 @@ function Advice({ lines, source }: { lines: AdviceLine[]; source: string }) {
  */
 export default function ScoutingPanel() {
   const s = useScouting();
-  if (!coachConfigured || s.status === 'idle') return null;
+  if (s.status === 'idle') return null;
 
   const head = (right?: ReactNode) => (
     <SectionHead title="Pre-Game Scouting" right={right} />
@@ -111,7 +110,7 @@ export default function ScoutingPanel() {
 
   const r = s.report;
   if (!r) {
-    const msg = s.status === 'offline' ? 'RiftSense Coach server nije dostupan.' : s.status === 'error' ? 'Scouting trenutno nije dostupan.' : s.status === 'waiting' ? 'Čekam da Riot prijavi meč…' : 'Učitavam statistike igrača…';
+    const msg = s.status === 'offline' ? 'League klijent trenutno ne odgovara.' : s.status === 'error' ? 'League klijent još ne daje podatke o igračima.' : s.status === 'waiting' ? 'Čekam da League klijent prijavi sve igrače…' : 'Učitavam statistike igrača…';
     return (
       <div className={cx('flex flex-col gap-2 rounded-xl p-4', DT.card, DT.border)}>
         {head()}
@@ -127,11 +126,11 @@ export default function ScoutingPanel() {
       {head(
         <span className="text-[11.5px] text-ink-muted">
           {r.phase === 'champ_select' ? 'Champion select' : 'Loading ekran'}
-          {r.partial && ' · dio podataka nedostaje (Riot limit)'}
+          {r.partial && ' · dio podataka nedostaje'}
           {(s.status === 'loading' || s.status === 'waiting') && <Loader2 size={12} className="ml-1.5 inline animate-spin" />}
         </span>,
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 min-[1150px]:grid-cols-2">
         <Team title="Tvoj tim" players={r.my_team} enemy={false} />
         <Team title="Protivnici" players={r.enemy_team} enemy />
       </div>

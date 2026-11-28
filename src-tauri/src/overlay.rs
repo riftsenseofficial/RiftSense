@@ -91,8 +91,20 @@ fn broadcast(app: &AppHandle) {
     let _ = app.emit("overlay:state", info(app));
 }
 
-/// Cover the primary monitor (where League runs for almost everyone); fallback: the window's own.
+/// Cover the monitor League's game window is on (multi-monitor setups, portrait second screens);
+/// before the game window exists: the League client's monitor, then the primary monitor.
 fn fit_to_monitor(w: &WebviewWindow) {
+    if let Some((x, y, width, height)) = win::league_monitor_rect() {
+        let pos = tauri::PhysicalPosition::new(x, y);
+        let size = tauri::PhysicalSize::new(width, height);
+        if w.outer_position().ok() != Some(pos) {
+            let _ = w.set_position(pos);
+        }
+        if w.outer_size().ok() != Some(size) {
+            let _ = w.set_size(size);
+        }
+        return;
+    }
     let monitor = w
         .primary_monitor()
         .ok()
@@ -254,6 +266,8 @@ pub fn spawn_keep_on_top(app: &AppHandle) {
             tick.tick().await;
             if let Some(w) = app.get_webview_window(LABEL) {
                 if w.is_visible().unwrap_or(false) {
+                    // The game may start on (or be dragged to) another monitor: follow it.
+                    fit_to_monitor(&w);
                     win::reassert_topmost(&w);
                 }
             }
@@ -403,6 +417,80 @@ mod win {
         true
     }
 
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    #[repr(C)]
+    struct MonitorInfo {
+        cb_size: u32,
+        rc_monitor: Rect,
+        rc_work: Rect,
+        flags: u32,
+    }
+    const MONITOR_DEFAULTTONEAREST: u32 = 2;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> isize;
+        fn MonitorFromWindow(hwnd: isize, flags: u32) -> isize;
+        fn GetMonitorInfoW(monitor: isize, info: *mut MonitorInfo) -> i32;
+        fn IsWindowVisible(hwnd: isize) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// Physical rect (x, y, w, h) of the monitor the League game window is on ("RiotWindowClass"),
+    /// or the League client window ("RCLIENT") while the game hasn't opened yet.
+    pub fn league_monitor_rect() -> Option<(i32, i32, u32, u32)> {
+        let targets: [(Option<&str>, Option<&str>); 3] = [
+            (Some("RiotWindowClass"), None),
+            (None, Some("League of Legends (TM) Client")),
+            (Some("RCLIENT"), None),
+        ];
+        let mut hwnd = 0isize;
+        for (class, title) in targets {
+            let c = class.map(wide);
+            let t = title.map(wide);
+            let found = unsafe {
+                FindWindowW(
+                    c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
+                    t.as_ref().map_or(std::ptr::null(), |t| t.as_ptr()),
+                )
+            };
+            if found != 0 && unsafe { IsWindowVisible(found) } != 0 {
+                hwnd = found;
+                break;
+            }
+        }
+        if hwnd == 0 {
+            return None;
+        }
+        unsafe {
+            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if mon == 0 {
+                return None;
+            }
+            let mut mi = MonitorInfo {
+                cb_size: std::mem::size_of::<MonitorInfo>() as u32,
+                rc_monitor: Rect { left: 0, top: 0, right: 0, bottom: 0 },
+                rc_work: Rect { left: 0, top: 0, right: 0, bottom: 0 },
+                flags: 0,
+            };
+            if GetMonitorInfoW(mon, &mut mi) == 0 {
+                return None;
+            }
+            let r = mi.rc_monitor;
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            (w > 0 && h > 0).then_some((r.left, r.top, w as u32, h as u32))
+        }
+    }
+
     pub fn reassert_topmost(w: &WebviewWindow) {
         if let Some(h) = hwnd(w) {
             unsafe {
@@ -417,6 +505,9 @@ mod win {
     use tauri::WebviewWindow;
     pub fn make_tool_window(_w: &WebviewWindow) {}
     pub fn set_click_through(_w: &WebviewWindow, _enabled: bool) {}
+    pub fn league_monitor_rect() -> Option<(i32, i32, u32, u32)> {
+        None
+    }
     pub fn show_no_activate(_w: &WebviewWindow) -> bool {
         false
     }

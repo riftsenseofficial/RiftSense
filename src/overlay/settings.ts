@@ -28,7 +28,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + lane/jungle advice. Standard+', available: true, defaultAnchor: 'center-top' },
+  { id: 'tactical-loading', game: 'lol', title: 'Pre-Game Scouting', blurb: 'Rank, winrate, champion stats and badges for all 10 players + lane/jungle advice. Opens by itself on the loading screen.', available: true, defaultAnchor: 'center-top' },
   { id: 'minimap-objectives', game: 'lol', title: 'Gold/CS & Objective Pop-Ups', blurb: 'Small gold / CS strip, and a 4-5 s pop-up exactly 1 minute before the objective that matters most right now (Dragon, Herald, Grubs or Baron).', available: true, defaultAnchor: 'top-right' },
   { id: 'skill-order', game: 'lol', title: 'Skill Level-Up Highlight', blurb: 'Gold frame and ▼ arrow right over the Q/W/E/R icon of your HUD while you have a skill point to spend; gone the moment you level it. Calibrate it to your HUD below.', available: true, defaultAnchor: 'center-bottom' },
   { id: 'jungle-pathing', game: 'lol', title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
@@ -229,6 +229,9 @@ const subscribe = (l: () => void) => {
 export function useOverlaySettings(): OverlaySettings {
   return useSyncExternalStore(subscribe, () => current, () => current);
 }
+
+/** Current settings outside React (e.g. when a game starts). */
+export const getOverlaySettings = (): OverlaySettings => current;
 
 export const overlayActions = {
   setEnabled(id: ModuleId, on: boolean) {
