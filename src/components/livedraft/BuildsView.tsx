@@ -1,35 +1,53 @@
-import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronRight, Download, Loader2, Lock } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import AbilityGrid from './AbilityGrid';
 import RuneReasons from './RuneReasons';
 import RuneTree from './RuneTree';
-import { DT, SectionHead } from './ui';
+import { ItemIcon } from './bits';
+import { DT, Toggle } from './ui';
 import type { BuildPreset } from '../../engine/buildPresets';
+import { ROLE_UI } from '../../engine/championGuide';
 import { isOpggBuild, type BuildStats } from '../../services/metaApi';
 import { SR_SPELLS, type SpellChoice, type SpellMode } from '../../engine/spells';
 import type { Role } from '../../engine/types';
 import { useDDragon } from '../../hooks/useDDragon';
 import type { ImportOutcome } from '../../hooks/useLcuImport';
 import { openPaywall } from '../../coach/paywall';
-import type { Build } from '../../types/build';
+import type { Build, SituationalKey } from '../../types/build';
 import { cx } from '../../lib/cx';
 
-type PresetTab = 'all' | 'counter' | 'situational';
-const TABS: { id: PresetTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'counter', label: 'Counter' },
-  { id: 'situational', label: 'Situational' },
-];
 const SPELL_MODES: { id: SpellMode; label: string }[] = [
   { id: 'popular', label: 'Highest WR' },
   { id: 'custom', label: 'Custom' },
   { id: 'vs-enemy', label: 'Vs Enemy' },
 ];
 
+/** Build variants as one row of chips (replaces the old preset cards and All / Counter / Situational tabs). */
+const CHIP_ORDER: { id: string; label: string }[] = [
+  { id: 'adaptive', label: 'Recommended vs Enemy' },
+  { id: 'highest-wr', label: 'Highest WR' },
+  { id: 'vs-ad', label: 'Vs AD' },
+  { id: 'vs-ap', label: 'Vs AP' },
+  { id: 'vs-burst', label: 'Vs Burst' },
+  { id: 'vs-tanks', label: 'Vs Tanks' },
+];
+
+const SIT_LABEL: Record<SituationalKey, string> = { antiAD: 'Anti-AD', antiAP: 'Anti-AP', antiHeal: 'Anti-Heal', antiBurst: 'Anti-Burst', antiTank: 'Anti-Tank' };
+const SIT_WHY: Record<SituationalKey, string> = {
+  antiAD: 'Armor vs the enemy physical damage',
+  antiAP: 'Magic resist vs the enemy magic damage',
+  antiHeal: 'Grievous Wounds vs enemy healing',
+  antiBurst: 'Survive the burst / dive opener',
+  antiTank: 'Penetration vs stacked health and armor',
+};
+const SIT_DEFAULT_ORDER: SituationalKey[] = ['antiAD', 'antiAP', 'antiHeal', 'antiBurst', 'antiTank'];
+
 interface Props {
   championId: number;
   role: Role;
+  /** Current patch, e.g. "26.23". */
+  patch: string | null;
   presets: BuildPreset[];
   activeId: string;
   onSelectPreset: (p: BuildPreset) => void;
@@ -53,91 +71,63 @@ interface Props {
   last: ImportOutcome | null;
 }
 
-/** Core items to preview on a card: skip the boots, show up to 3. */
-function coreIcons(dd: ReturnType<typeof useDDragon>, b: Build) {
-  const ids = b.items.core.filter((id) => !(dd.item(id)?.tags ?? []).includes('Boots')).slice(0, 3);
-  return ids.map((id) => <DdIcon key={id} src={dd.item(id)?.iconUrl} alt={dd.item(id)?.name ?? `Item ${id}`} size={30} className="rounded-md" />);
+/** One labelled row of the build: label on the left, icons on the right. */
+function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <div className="grid grid-cols-[108px_1fr] items-center gap-3 border-b border-[#2A2F3D]/70 py-2 last:border-b-0">
+      <p className="text-[11.5px] font-semibold leading-tight text-ink-body" title={hint}>{label}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</div>
+    </div>
+  );
 }
 
-function PresetCard({ p, active, onClick }: { p: BuildPreset; active: boolean; onClick: () => void }) {
-  const dd = useDDragon();
-  const keystone = p.build.runes.selectedPerkIds[0];
+function Items({ ids, arrows, why }: { ids: number[]; arrows?: boolean; why?: string }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cx(
-        'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]',
-        active ? 'border border-[#10B981]/60 bg-[#10B981]/10' : cx(DT.raised, 'border border-transparent hover:border-[#2A2F3D]'),
-      )}
-    >
-      <DdIcon src={dd.perkIcon(keystone)} alt={dd.perkName(keystone ?? 0)} size={28} rounded="full" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-bold">{p.title}</span>
-        <span className="block truncate text-[10.5px] font-medium text-ink-muted">{p.kind === 'real' ? <span className="num">{(p.games ?? 0).toLocaleString('en-US')} games</span> : p.subtitle}</span>
-      </span>
-      <span className="flex gap-1">{coreIcons(dd, p.build)}</span>
-      {p.kind === 'real' && p.winRate !== undefined && (
-        <span className="num rounded-md bg-[#10B981]/15 px-2 py-1 text-[12px] font-bold text-[#34D399]">{p.winRate.toFixed(1)}%</span>
-      )}
-    </button>
+    <>
+      {ids.map((id, i) => (
+        <span key={`${id}-${i}`} className="flex items-center gap-1">
+          {arrows && i > 0 && <ChevronRight size={13} className="text-ink-muted" aria-label="then" />}
+          <ItemIcon id={id} size={34} why={why} />
+        </span>
+      ))}
+    </>
   );
 }
 
 /** OTP / Pro builds: Premium, and locked until they ship with real players' data. */
-function PremiumLock({ title }: { title: string }) {
+function PremiumChip({ title }: { title: string }) {
   return (
-    <div className={cx('flex items-center gap-3 rounded-xl px-3 py-3', DT.raised, DT.border)}>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F59E0B]/15 text-[#FBBF24]">
-        <Lock size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-[13px] font-bold">{title}</span>
-          <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#FBBF24]">Premium</span>
-        </span>
-        <span className="block text-[11px] text-ink-muted">Unlocks with real players’ builds in a coming update.</span>
-      </span>
-      <button type="button" onClick={() => void openPaywall('premium-builds')} className="shrink-0 rounded-lg border border-[#2A2F3D] px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-muted transition hover:text-ink">
-        Plans
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => void openPaywall('premium-builds')}
+      title="Premium · unlocks with real players’ builds in a coming update"
+      className="flex items-center gap-1.5 rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#FBBF24] transition hover:bg-[#F59E0B]/15"
+    >
+      <Lock size={11} /> {title}
+    </button>
   );
 }
 
-function ItemGroup({ label, ids, arrows }: { label: string; ids: number[] | undefined; arrows?: boolean }) {
-  const dd = useDDragon();
-  if (!ids || ids.length === 0) return null;
-  return (
-    <div>
-      <p className="mb-1.5 text-[12px] font-semibold text-ink-body">{label}</p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {ids.map((id, i) => (
-          <span key={`${id}-${i}`} className="flex items-center gap-1.5">
-            {arrows && i > 0 && <ChevronRight size={14} className="text-ink-muted" />}
-            <DdIcon src={dd.item(id)?.iconUrl} alt={dd.item(id)?.name ?? `Item ${id}`} size={38} className="rounded-lg" />
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Screen 2 of Live Draft: presets (left), runes + ability grid (center), spells + items + import (right). */
+/**
+ * Builds panel of Live Draft: one large card with the champion splash fading in on the right,
+ * patch + Import to Client in the header, a row of build-variant chips, then the build rows
+ * (starting items, build order, completed, situational, spells, ability max order) on the left
+ * and the rune page on the right.
+ */
 export default function BuildsView(props: Props) {
-  const { championId, presets, activeId, onSelectPreset, build, shardSlots, sync, onSync, onImport, busy, canImport, last } = props;
+  const { championId, role, patch, presets, activeId, onSelectPreset, build, shardSlots, sync, onSync, onImport, busy, canImport, last } = props;
   const dd = useDDragon();
-  const [tab, setTab] = useState<PresetTab>('all');
-
-  const list = useMemo(() => {
-    if (tab === 'counter') return presets.filter((p) => p.kind !== 'variant');
-    if (tab === 'situational') return presets.filter((p) => p.kind === 'variant');
-    return presets;
-  }, [presets, tab]);
+  const champ = dd.champion(championId);
+  const splash = champ ? `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champ.id}_0.jpg` : null;
 
   const active = presets.find((p) => p.id === activeId);
+  const chips = CHIP_ORDER.map((c) => ({ ...c, preset: presets.find((p) => p.id === c.id) })).filter((c) => c.preset);
+  // Any preset not in the chip list stays reachable.
+  const extra = presets.filter((p) => !CHIP_ORDER.some((c) => c.id === p.id));
+
   const sit = build.items.situational;
+  const sitOrder = [...(build.situationalOrder ?? []), ...SIT_DEFAULT_ORDER.filter((k) => !(build.situationalOrder ?? []).includes(k))];
+  const sitBlocks = sitOrder.map((k) => ({ k, ids: sit[k] ?? [], vs: build.situationalVs?.[k] ?? [] })).filter((b) => b.ids.length > 0);
   const completed = build.items.core.filter((id) => {
     const it = dd.item(id);
     return it && it.into.length === 0 && !it.tags.includes('Boots');
@@ -150,144 +140,150 @@ export default function BuildsView(props: Props) {
   };
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[25fr_40fr_35fr]">
-      {/* Left: presets */}
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-1.5" role="tablist" aria-label="Build presets">
-          {TABS.map((t) => (
+    <section className={cx('relative overflow-hidden rounded-2xl', DT.card, DT.border)} aria-label="Builds">
+      {splash && (
+        <>
+          <img src={splash} alt="" aria-hidden draggable={false} className="pointer-events-none absolute right-0 top-0 h-[420px] w-[70%] object-cover object-[center_20%] opacity-60" onError={(e) => (e.currentTarget.style.display = 'none')} />
+          <div className="pointer-events-none absolute right-0 top-0 h-[420px] w-[70%] bg-gradient-to-r from-[#181B22] via-[#181B22]/80 to-[#181B22]/10" />
+          <div className="pointer-events-none absolute right-0 top-[220px] h-[200px] w-[70%] bg-gradient-to-b from-transparent to-[#181B22]" />
+        </>
+      )}
+
+      <div className="relative flex flex-col gap-3 p-4">
+        {/* Header */}
+        <div className="flex flex-wrap items-center gap-3">
+          <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={40} className="rounded-xl" />
+          <div className="min-w-0">
+            <h2 className="font-display text-[18px] font-bold leading-tight text-ink">{champ?.name ?? 'Champion'} <span className="text-[13px] font-semibold text-ink-muted">{ROLE_UI[role]}</span></h2>
+            {patch && <p className="num text-[11.5px] font-semibold text-ink-muted">Patch {patch}</p>}
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {(['runes', 'spells', 'items'] as const).map((part) => (
+              <label key={part} className="flex items-center gap-1.5 text-[11.5px] font-semibold capitalize text-ink-muted" title={`Import ${part} to the client`}>
+                {part === 'runes' ? 'Runes' : part === 'spells' ? 'Spells' : 'Items'}
+                <Toggle on={sync[part]} onChange={(v) => onSync(part, v)} label={`Sync ${part}`} />
+              </label>
+            ))}
             <button
-              key={t.id}
               type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={cx('rounded-lg px-3 py-1.5 text-[12px] font-semibold transition', tab === t.id ? 'bg-white text-[#111318]' : 'text-ink-muted hover:text-ink')}
+              disabled={!canImport || busy}
+              title={canImport ? 'Rune page, summoner spells and item set into the League client' : 'Start the League client first'}
+              onClick={onImport}
+              className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#10B981] px-4 text-[13px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              {t.label}
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+              Import to Client
             </button>
-          ))}
-        </div>
-
-        <div className={cx('flex flex-col gap-3.5 rounded-2xl p-3', DT.card, DT.border)}>
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <h3 className="font-display text-[14px] font-semibold text-[#10B981]">Top Builds</h3>
-            </div>
-            <div className="flex flex-col gap-2">
-              {list.length === 0 ? <p className="text-[12px] text-ink-muted">No builds for this filter.</p> : list.map((p) => <PresetCard key={p.id} p={p} active={p.id === activeId} onClick={() => onSelectPreset(p)} />)}
-              {tab !== 'situational' && !presets.some((p) => p.kind === 'real') && (
-                <p className="px-1 text-[11px] text-ink-muted">Highest Win Rate appears once real high-elo games of this champion are available.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <PremiumLock title="OTP Builds" />
-            <PremiumLock title="Pro Builds" />
           </div>
         </div>
-      </div>
+        {last && <p className={cx('-mt-1 text-right text-[11.5px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
 
-      {/* Center: runes + abilities */}
-      <div className="flex flex-col gap-6">
-        <section className={cx('rounded-2xl p-5', DT.card, DT.border)} aria-label="Runes">
-          <div className="mb-4">
-            <SectionHead title="Runes" toggle={{ on: sync.runes, onChange: (v) => onSync('runes', v) }} />
-          </div>
-          {active && (
-            <p className="mb-4 text-[12px] text-ink-muted">
-              <span className="font-semibold text-ink">{active.title}</span> · {active.kind === 'real' ? active.subtitle : (active.build.note ?? active.subtitle)}
-            </p>
-          )}
-          <RuneTree build={build} shardSlots={shardSlots} />
-          <RuneReasons build={build} stats={props.stats ?? null} className="mt-5 border-t border-[#2A2F3D] pt-4" />
-        </section>
-        <section className={cx('rounded-2xl p-5', DT.card, DT.border)} aria-label="Abilities">
-          <AbilityGrid championId={championId} real={isOpggBuild(props.stats) ? props.stats.skills : null} />
-        </section>
-      </div>
-
-      {/* Right: spells + items */}
-      <div className="flex flex-col gap-5">
-        <section className={cx('flex flex-col gap-3 rounded-2xl p-5', DT.card, DT.border)} aria-label="Summoner spells">
-          <SectionHead title="Summoner Spells" toggle={{ on: sync.spells, onChange: (v) => onSync('spells', v) }} />
-          <div className={cx('flex rounded-lg p-0.5', DT.raised)} role="radiogroup" aria-label="Summoner spell choice">
-            {SPELL_MODES.map((m) => (
+        {/* Variant chips */}
+        <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Build variant">
+          {[...chips.map((c) => ({ id: c.id, label: c.label, preset: c.preset! })), ...extra.map((p) => ({ id: p.id, label: p.title, preset: p }))].map(({ id, label, preset }) => {
+            const on = id === (active?.id ?? activeId);
+            return (
               <button
-                key={m.id}
+                key={id}
                 type="button"
                 role="radio"
-                aria-checked={props.spellMode === m.id}
-                onClick={() => props.onSpellMode(m.id)}
-                className={cx('flex-1 rounded-md px-2 py-1.5 text-[12px] font-semibold transition', props.spellMode === m.id ? 'bg-[#10B981] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
+                aria-checked={on}
+                title={preset.kind === 'real' ? `${preset.subtitle}${preset.games ? ` · ${preset.games.toLocaleString('en-US')} games` : ''}` : (preset.build.note ?? preset.subtitle)}
+                onClick={() => onSelectPreset(preset)}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]',
+                  on ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399]' : 'border-[#2A2F3D] bg-[#20242E]/80 text-ink-muted hover:text-ink',
+                )}
               >
-                {m.label}
+                {label}
+                {preset.kind === 'real' && preset.winRate !== undefined && <span className="num text-[11px] text-[#34D399]">{preset.winRate.toFixed(1)}%</span>}
               </button>
-            ))}
-          </div>
-          <div className={cx('flex items-center gap-3 rounded-xl px-3 py-2.5', DT.raised, DT.border)}>
-            {props.spellChoice.ids.map((id) => (
-              <DdIcon key={id} src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={36} className="rounded-lg" />
-            ))}
-            <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-ink-body">{props.spellChoice.reason}</span>
-            {props.spellChoice.winRate !== undefined && (
-              <span className="flex flex-col items-end">
-                <span className="num rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[12px] font-bold text-[#34D399]">{props.spellChoice.winRate.toFixed(1)}%</span>
-                <span className="num text-[10px] text-ink-muted">{(props.spellChoice.games ?? 0).toLocaleString('en-US')} games</span>
-              </span>
-            )}
-          </div>
-          {props.spellMode === 'popular' && !props.hasPopular && <p className="text-[11px] text-ink-muted">No high-elo games of this champion sampled yet.</p>}
-          {props.spellMode === 'custom' && (
-            <div className="flex flex-wrap gap-1.5" aria-label="Pick two summoner spells">
-              {SR_SPELLS.map((id) => {
-                const on = props.customSpells.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={on}
-                    title={dd.spell(id)?.name}
-                    onClick={() => pickCustom(id)}
-                    className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', on ? 'ring-2 ring-[#10B981]' : 'opacity-60 hover:opacity-100')}
-                  >
-                    <DdIcon src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={32} className="rounded-lg" />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
+            );
+          })}
+          <span className="mx-1 h-5 w-px bg-[#2A2F3D]" />
+          <PremiumChip title="OTP Builds" />
+          <PremiumChip title="Pro Builds" />
+        </div>
+        {active && <p className="text-[11.5px] text-ink-muted">{active.kind === 'real' ? active.subtitle : (active.build.note ?? active.subtitle)}</p>}
+        {!presets.some((p) => p.kind === 'real') && <p className="-mt-2 text-[10.5px] text-ink-muted">Highest WR appears once real high-elo games of this champion are available.</p>}
 
-        <section className={cx('flex flex-col gap-4 rounded-2xl p-5', DT.card, DT.border)} aria-label="Items">
-          <SectionHead title="Items" toggle={{ on: sync.items, onChange: (v) => onSync('items', v) }} />
-          <ItemGroup label="Starting Items" ids={build.items.starter} />
-          <ItemGroup label="Build Order" ids={build.items.core} arrows />
-          <ItemGroup label="Completed Items" ids={completed} />
-          <div className="flex flex-col gap-3 border-t border-[#2A2F3D] pt-3">
-            <p className="text-[12px] font-semibold text-ink-body">Situational Items</p>
-            <ItemGroup label={vsLabel('Anti-AD', build.situationalVs?.antiAD)} ids={sit.antiAD} />
-            <ItemGroup label={vsLabel('Anti-AP', build.situationalVs?.antiAP)} ids={sit.antiAP} />
-            <ItemGroup label={vsLabel('Anti-Heal', build.situationalVs?.antiHeal)} ids={sit.antiHeal} />
-            <ItemGroup label={vsLabel('Anti-Burst', build.situationalVs?.antiBurst)} ids={sit.antiBurst} />
-            <ItemGroup label={vsLabel('Anti-Tank', build.situationalVs?.antiTank)} ids={sit.antiTank} />
+        {/* Build rows (left) + runes (right) */}
+        <div className="grid grid-cols-1 items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(320px,1fr)]">
+          <div className="flex flex-col gap-3">
+            <div className="rounded-xl bg-[#111318]/75 px-3 py-1 backdrop-blur-[2px]">
+              {build.items.starter.length > 0 && <Row label="Starting Items"><Items ids={build.items.starter} /></Row>}
+              {build.items.core.length > 0 && <Row label="Build Order" hint="Exact purchase order, components included"><Items ids={build.items.core} arrows /></Row>}
+              {completed.length > 0 && <Row label="Completed Items" hint="Core finished items"><Items ids={completed} /></Row>}
+              {sitBlocks.length > 0 && (
+                <Row label="Situational Items" hint="Adapted to the enemy team, biggest threat first">
+                  <div className="flex flex-col gap-1.5">
+                    {sitBlocks.map((b) => {
+                      const why = `${SIT_LABEL[b.k]}: ${SIT_WHY[b.k]}${b.vs.length ? ` (vs ${b.vs.join(', ')})` : ''}`;
+                      return (
+                        <div key={b.k} className="flex flex-wrap items-center gap-1.5">
+                          <span className="w-[74px] shrink-0 cursor-help text-[10.5px] font-semibold text-ink-muted" title={why}>{SIT_LABEL[b.k]}</span>
+                          <Items ids={b.ids} why={why} />
+                          {b.vs.length > 0 && <span className="truncate text-[10.5px] text-ink-muted">vs {b.vs.slice(0, 3).join(', ')}</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Row>
+              )}
+              <Row label="Summoner Spells" hint={props.spellChoice.reason}>
+                {props.spellChoice.ids.map((id) => (
+                  <DdIcon key={id} src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={32} className="rounded-lg" />
+                ))}
+                <div className={cx('ml-1 flex rounded-lg p-0.5', DT.raised)} role="radiogroup" aria-label="Summoner spell choice">
+                  {SPELL_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={props.spellMode === m.id}
+                      onClick={() => props.onSpellMode(m.id)}
+                      className={cx('rounded-md px-2 py-1 text-[11px] font-semibold transition', props.spellMode === m.id ? 'bg-[#10B981] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {props.spellChoice.winRate !== undefined && <span className="num text-[11px] font-semibold text-[#34D399]">{props.spellChoice.winRate.toFixed(1)}%</span>}
+                <span className="w-full text-[10.5px] text-ink-muted">{props.spellMode === 'popular' && !props.hasPopular ? 'No high-elo games of this champion sampled yet.' : props.spellChoice.reason}</span>
+                {props.spellMode === 'custom' && (
+                  <div className="flex w-full flex-wrap gap-1" aria-label="Pick two summoner spells">
+                    {SR_SPELLS.map((id) => {
+                      const on = props.customSpells.includes(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={on}
+                          title={dd.spell(id)?.name}
+                          onClick={() => pickCustom(id)}
+                          className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', on ? 'ring-2 ring-[#10B981]' : 'opacity-60 hover:opacity-100')}
+                        >
+                          <DdIcon src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={28} className="rounded-lg" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </Row>
+            </div>
+
+            <div className="rounded-xl bg-[#111318]/75 p-3">
+              <AbilityGrid championId={championId} real={isOpggBuild(props.stats) ? props.stats.skills : null} />
+            </div>
           </div>
-          <button
-            type="button"
-            disabled={!canImport || busy}
-            title={canImport ? undefined : 'Start the League client first'}
-            onClick={onImport}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#10B981] text-[14px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-            Import to Client
-          </button>
-          {last && <p className={cx('text-[12px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
-        </section>
+
+          <div className="rounded-xl bg-[#111318]/80 p-3" aria-label="Runes">
+            <h3 className="mb-3 font-display text-[15px] font-semibold text-[#10B981]">Runes</h3>
+            <RuneTree build={build} shardSlots={shardSlots} />
+            <RuneReasons build={build} stats={props.stats ?? null} className="mt-4 border-t border-[#2A2F3D] pt-3" />
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
-
-/** "Anti-Burst" + the enemy champions it answers in this draft. */
-const vsLabel = (label: string, names: string[] | undefined) => (names?.length ? `${label} · vs ${names.slice(0, 3).join(', ')}` : label);

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::models::{ActivePlayer, GameEvent, KillEvent, LiveAbility, LiveGame, LiveItem, LivePlayer, Objective};
+use super::models::{ActivePlayer, ActiveRunes,GameEvent, KillEvent, LiveAbility, LiveGame, LiveItem, LivePlayer, Objective};
 
 // ---------------------------------------------------------------- objective rules (game seconds)
 // These change with patches. They are the ONLY place to edit when Riot retimes an objective.
@@ -69,6 +69,7 @@ pub fn parse_all(v: &Value) -> Option<LiveGame> {
             cs: me.map(|p| p.cs).unwrap_or(0),
             current_health: a.get("championStats").map(|c| n(c, "currentHealth")).unwrap_or(0.0),
             max_health: a.get("championStats").map(|c| n(c, "maxHealth")).unwrap_or(0.0),
+            runes: a.get("fullRunes").and_then(parse_runes),
         }
     });
 
@@ -115,6 +116,44 @@ pub fn parse_all(v: &Value) -> Option<LiveGame> {
         players,
         kills,
     })
+}
+
+/// activePlayer.fullRunes: keystone, both trees and the general runes (ids).
+pub fn parse_runes(r: &Value) -> Option<ActiveRunes> {
+    let id = |v: Option<&Value>| v.map(|x| n(x, "id") as i32).unwrap_or(0);
+    let keystone_id = id(r.get("keystone"));
+    if keystone_id == 0 {
+        return None;
+    }
+    Some(ActiveRunes {
+        keystone_id,
+        keystone: r.get("keystone").map(|k| s(k, "displayName")).unwrap_or_default(),
+        primary_tree_id: id(r.get("primaryRuneTree")),
+        secondary_tree_id: id(r.get("secondaryRuneTree")),
+        rune_ids: r
+            .get("generalRunes")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|x| n(x, "id") as i32).filter(|i| *i > 0).collect())
+            .unwrap_or_default(),
+    })
+}
+
+#[cfg(test)]
+mod rune_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn reads_full_runes() {
+        let r = parse_runes(&json!({
+            "keystone": {"id": 8010, "displayName": "Conqueror"},
+            "primaryRuneTree": {"id": 8000}, "secondaryRuneTree": {"id": 8400},
+            "generalRunes": [{"id": 8010}, {"id": 9111}, {"id": 9104}, {"id": 8299}, {"id": 8444}, {"id": 8453}]
+        }))
+        .unwrap();
+        assert_eq!((r.keystone_id, r.keystone.as_str(), r.primary_tree_id, r.secondary_tree_id), (8010, "Conqueror", 8000, 8400));
+        assert_eq!(r.rune_ids.len(), 6);
+        assert!(parse_runes(&json!({})).is_none());
+    }
 }
 
 fn parse_abilities(active: &Value) -> Vec<LiveAbility> {

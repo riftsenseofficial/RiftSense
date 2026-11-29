@@ -16,7 +16,8 @@ export type ModuleId =
   | 'live-stats'
   | 'gold-diff'
   | 'heal-tracker'
-  | 'aram-relics';
+  | 'aram-relics'
+  | 'dynamic-build';
 
 /** Queue types a LoL module is meant for (the "Ranked / ARAM" tags on its card). */
 export type ModuleMode = 'ranked' | 'aram';
@@ -43,6 +44,7 @@ const BOTH: ModuleMode[] = ['ranked', 'aram'];
 const ARAM: ModuleMode[] = ['aram'];
 
 export const MODULES: ModuleDef[] = [
+  { id: 'dynamic-build', game: 'lol', modes: BOTH, title: 'Live Dynamic Build', blurb: 'What to buy next, re-ranked live from your runes and what the 5 enemies build (armor, magic resist, healing, shields, crit, fed carries), each with the reason from this game and 2 alternatives. Alt+B to open, and a short pop-up when you have the gold. Keeps a RiftSense item set in the client up to date.', available: true, defaultAnchor: 'right-center' },
   { id: 'tactical-loading', game: 'lol', modes: BOTH, title: 'Pre-Game Scouting', blurb: 'Real names, rank, winrate, champion KDA, Premade Duo / Trio badges and the AD / AP split of both teams. Only on the loading screen: it hides the moment the match starts (hotkey for a quick look).', available: true, defaultAnchor: 'center-top' },
   { id: 'minimap-objectives', game: 'lol', modes: RANKED, title: 'Gold/CS & Objective Pop-Ups', blurb: 'Small gold / CS strip, and a 4-5 s pop-up exactly 1 minute before the objective that matters most right now (Dragon, Herald, Grubs or Baron).', available: true, defaultAnchor: 'top-right' },
   { id: 'skill-order', game: 'lol', modes: BOTH, title: 'Skill Recommendations', blurb: 'Gold frame and ▼ arrow right over the level-up button of Q/W/E/R while you have a skill point to spend; gone the moment you level it. HUD Scale is read from game.cfg, X / Y fine tuning below.', available: true, defaultAnchor: 'center-bottom' },
@@ -63,6 +65,7 @@ export const MODULES: ModuleDef[] = [
 
 /** LoL modules in the order the In-Game Overlays tab shows their cards. */
 export const PRIMARY_MODULES: ModuleId[] = [
+  'dynamic-build',
   'tactical-loading',
   'ai-coach',
   'skill-order',
@@ -96,13 +99,14 @@ export const DEFAULT_HOTKEYS: Partial<Record<ModuleId, string>> = {
 };
 
 /** In-game actions that are not module on/off switches (sent to Rust with the module hotkeys). */
-export type ActionId = 'jungle:clear' | 'jungle:undo' | 'scouting:peek';
-export const ACTIONS: { id: ActionId; label: string; hint: string; group: 'jungle' | 'scouting' }[] = [
+export type ActionId = 'jungle:clear' | 'jungle:undo' | 'scouting:peek' | 'build:toggle';
+export const ACTIONS: { id: ActionId; label: string; hint: string; group: 'jungle' | 'scouting' | 'build' }[] = [
+  { id: 'build:toggle', group: 'build', label: 'Open / close Dynamic Build', hint: 'In game: shows the Live Dynamic Build panel (press again to hide it).' },
   { id: 'jungle:clear', group: 'jungle', label: 'Camp cleared', hint: 'Marks the highlighted camp of your route as cleared and starts its respawn timer.' },
   { id: 'jungle:undo', group: 'jungle', label: 'Undo last camp', hint: 'Takes back the last "camp cleared".' },
   { id: 'scouting:peek', group: 'scouting', label: 'Quick look at scouting', hint: 'In game: shows Pre-Game Scouting for 10 s (press again to hide it).' },
 ];
-export const DEFAULT_ACTION_HOTKEYS: Record<ActionId, string> = { 'jungle:clear': 'Alt+Shift+7', 'jungle:undo': 'Alt+Shift+8', 'scouting:peek': 'Alt+Shift+9' };
+export const DEFAULT_ACTION_HOTKEYS: Record<ActionId, string> = { 'jungle:clear': 'Alt+Shift+7', 'jungle:undo': 'Alt+Shift+8', 'scouting:peek': 'Alt+Shift+9', 'build:toggle': 'Alt+B' };
 export const isActionId = (id: string): id is ActionId => ACTIONS.some((a) => a.id === id);
 
 /** Where the in-game minimap sits, so the Jungle Pathing module lines up with it. */
@@ -161,13 +165,15 @@ export interface OverlaySettings {
   jungleStart: JungleStart;
   campTimers: CampTimers;
   relics: RelicTimers;
+  /** Live Dynamic Build: keep the "RiftSense" item set in the client updated (LCU). */
+  autoItemSet: boolean;
 }
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
   minimal: ['minimap-objectives', 'inhib-timers'],
-  balanced: ['minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics'],
+  balanced: ['dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics'],
   full: [
-    'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics',
+    'dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics',
     'jungle-timers', 'live-stats', 'gold-diff', 'heal-tracker',
   ],
 };
@@ -196,6 +202,7 @@ const defaults = (): OverlaySettings => ({
   jungleStart: 'auto',
   campTimers: {},
   relics: { ...DEFAULT_RELICS },
+  autoItemSet: true,
 });
 
 const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -248,6 +255,7 @@ function load(): OverlaySettings {
       jungleStart: p.jungleStart === 'red' || p.jungleStart === 'blue' ? p.jungleStart : 'auto',
       campTimers: p.campTimers && typeof p.campTimers === 'object' ? p.campTimers : {},
       relics: { first: clamp(p.relics?.first, 0, 900, DEFAULT_RELICS.first), respawn: clamp(p.relics?.respawn, 5, 600, DEFAULT_RELICS.respawn) },
+      autoItemSet: typeof p.autoItemSet === 'boolean' ? p.autoItemSet : d.autoItemSet,
     };
   } catch {
     return d;
@@ -331,6 +339,9 @@ export const overlayActions = {
   },
   resetCampTimers() {
     commit({ ...current, campTimers: {} });
+  },
+  setAutoItemSet(on: boolean) {
+    commit({ ...current, autoItemSet: on });
   },
   setRelics(patch: Partial<RelicTimers>) {
     const r = { ...current.relics, ...patch };

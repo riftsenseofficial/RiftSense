@@ -1,0 +1,86 @@
+import type { Tier } from './api';
+import { supabase } from './supabase';
+
+/**
+ * The player's RiftSense profile, read straight from Supabase (table `public.profiles`, one row
+ * per auth user, protected by RLS: a user can read only their own row). Package (basic /
+ * standard / premium) and is_admin are written only by the server (Paddle webhook / admin), never
+ * by the app. Schema: supabase/migrations/20261128_profiles.sql.
+ *
+ * No local server is involved: login, registration and the package check work from any PC.
+ */
+export interface Profile {
+  id: string;
+  email: string | null;
+  riot_id: string | null;
+  riot_platform: string | null;
+  subscription_tier: Tier;
+  subscription_expires_at: string | null;
+  is_admin: boolean;
+}
+
+export class ProfileError extends Error {
+  constructor(public code: 'signed_out' | 'not_configured' | 'table_missing' | 'failed', message: string) {
+    super(message);
+  }
+}
+
+const TIERS: Tier[] = ['free', 'basic', 'standard', 'premium'];
+const asTier = (v: unknown): Tier => (TIERS.includes(v as Tier) ? (v as Tier) : 'free');
+
+/** Package still running (no end date = until cancelled). Admins always count as Premium. */
+export const isActive = (p: Profile) =>
+  p.is_admin || (p.subscription_tier !== 'free' && (!p.subscription_expires_at || new Date(p.subscription_expires_at).getTime() > Date.now()));
+export const effectiveTier = (p: Profile): Tier => (p.is_admin ? 'premium' : isActive(p) ? p.subscription_tier : 'free');
+
+let cache: { userId: string; at: number; profile: Profile } | null = null;
+export const clearProfileCache = () => {
+  cache = null;
+};
+
+/** Own profile row. Creates it when the sign-up trigger hasn't (older accounts). */
+export async function getProfile(force = false): Promise<Profile> {
+  const sb = supabase();
+  if (!sb) throw new ProfileError('not_configured', 'Supabase is not configured');
+  const { data: auth } = await sb.auth.getSession();
+  const user = auth.session?.user;
+  if (!user) throw new ProfileError('signed_out', 'Not signed in');
+  if (!force && cache && cache.userId === user.id && Date.now() - cache.at < 30_000) return cache.profile;
+
+  let { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (!error && !data) {
+    // No row yet: insert our own (RLS allows exactly this row; tier / admin keep their defaults).
+    const ins = await sb.from('profiles').insert({ id: user.id, email: user.email ?? null }).select('*').maybeSingle();
+    data = ins.data;
+    error = ins.error;
+  }
+  if (error) {
+    const missing = error.code === 'PGRST205' || error.code === '42P01';
+    throw new ProfileError(missing ? 'table_missing' : 'failed', error.message);
+  }
+  const row = (data ?? {}) as Record<string, unknown>;
+  const profile: Profile = {
+    id: user.id,
+    email: (row.email as string | null) ?? user.email ?? null,
+    riot_id: (row.riot_id as string | null) ?? null,
+    riot_platform: (row.riot_platform as string | null) ?? null,
+    subscription_tier: asTier(row.subscription_tier),
+    subscription_expires_at: (row.subscription_expires_at as string | null) ?? null,
+    is_admin: row.is_admin === true,
+  };
+  cache = { userId: user.id, at: Date.now(), profile };
+  return profile;
+}
+
+/** Link the Riot ID to the profile (the only columns the app may change). */
+export async function saveRiotId(riotId: string, platform: string | null): Promise<Profile> {
+  const sb = supabase();
+  if (!sb) throw new ProfileError('not_configured', 'Supabase is not configured');
+  const { data: auth } = await sb.auth.getSession();
+  const user = auth.session?.user;
+  if (!user) throw new ProfileError('signed_out', 'Not signed in');
+  const { error } = await sb.from('profiles').update({ riot_id: riotId, riot_platform: platform }).eq('id', user.id);
+  if (error) throw new ProfileError(error.code === 'PGRST205' ? 'table_missing' : 'failed', error.message);
+  cache = null;
+  return getProfile(true);
+}

@@ -61,6 +61,21 @@ pub struct ActivePlayer {
     /// championStats.currentHealth / maxHealth (AI Coach "low HP" card). 0 when not reported.
     pub current_health: f64,
     pub max_health: f64,
+    /// Your own rune page in this match (activePlayer.fullRunes). The Live Client API gives the
+    /// runes of the active player only, never the enemies'.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runes: Option<ActiveRunes>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveRunes {
+    pub keystone_id: i32,
+    pub keystone: String,
+    pub primary_tree_id: i32,
+    pub secondary_tree_id: i32,
+    /// Every rune of the page (keystone + minors), ids.
+    pub rune_ids: Vec<i32>,
 }
 
 /// Raw Live Client event (EventName / EventTime), forwarded to the AI Coach backend.

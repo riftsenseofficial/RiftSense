@@ -5,8 +5,12 @@ import { DEFAULT_SHARD_SLOTS } from '../../engine/buildGenerator';
 import { runeIconUrl } from '../../services/ddragon';
 import type { Build } from '../../types/build';
 import { cx } from '../../lib/cx';
+import { stripHtml } from './bits';
 
 const TREE_COLOR: Record<number, string> = { 8000: '#C8AA6E', 8100: '#E04F4F', 8200: '#8B6CF6', 8400: '#4CAF6A', 8300: '#3DB5C4' };
+
+/** Hover text of a rune: its name plus the short description from Data Dragon. */
+const runeTip = (p: { name: string; shortDesc?: string }) => (p.shortDesc ? `${p.name}\n${stripHtml(p.shortDesc)}` : p.name);
 
 function Dot({ name, size, on, color, children }: { name: string; size: number; on: boolean; color: string; children: ReactNode }) {
   return (
@@ -52,7 +56,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
             {row.map((p) => {
               const size = ri === 0 ? (row.length >= 4 ? 40 : 46) : 34;
               return (
-                <Dot key={p.id} name={p.name} size={size} on={picked.has(p.id)} color={pColor}>
+                <Dot key={p.id} name={runeTip(p)} size={size} on={picked.has(p.id)} color={pColor}>
                   <RuneImg src={runeIconUrl(p.icon)} name={p.name} size={size} />
                 </Dot>
               );
@@ -70,7 +74,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
         {secondary?.slots.slice(1).map((row, ri) => (
           <div key={ri} className="flex w-full flex-wrap justify-center gap-3">
             {row.map((p) => (
-              <Dot key={p.id} name={p.name} size={32} on={picked.has(p.id)} color={sColor}>
+              <Dot key={p.id} name={runeTip(p)} size={32} on={picked.has(p.id)} color={sColor}>
                 <RuneImg src={runeIconUrl(p.icon)} name={p.name} size={32} />
               </Dot>
             ))}

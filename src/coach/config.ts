@@ -11,8 +11,28 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 export const COACH_API_URL = (env.VITE_COACH_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
-export const SUPABASE_URL = (env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-export const SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY || '';
+/**
+ * Fallback for builds without .env.local (GitHub Actions release when the secrets are missing or
+ * empty): RiftSense's Supabase project URL and its PUBLISHABLE key. Both are public by design
+ * (they ship inside every client; Row Level Security protects the data). Never put a secret /
+ * service-role key here: those stay on the server.
+ */
+const FALLBACK_SUPABASE_URL = 'https://jczkzdbyaryhtjenmnji.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_bQQeVFummy4141DUSMehSg_kUDd8r7t';
+const clean = (v: string | undefined) => (v ?? '').trim();
+
+export const SUPABASE_URL = (clean(env.VITE_SUPABASE_URL) || FALLBACK_SUPABASE_URL).replace(/\/+$/, '');
+/** A secret / service-role key must never be used by the app, even if a build puts one in the env. */
+function isSecretKey(k: string): boolean {
+  if (k.startsWith('sb_secret_')) return true;
+  try {
+    return /"role"\s*:\s*"service_role"/.test(atob((k.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return false;
+  }
+}
+const envKey = clean(env.VITE_SUPABASE_ANON_KEY);
+export const SUPABASE_ANON_KEY = envKey && !isSecretKey(envKey) ? envKey : FALLBACK_SUPABASE_ANON_KEY;
 
 /** false = no Supabase project configured: the app works exactly as before, without the RiftSense Coach. */
 export const COACH_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
