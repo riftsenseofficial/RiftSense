@@ -98,8 +98,8 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
         p.is_me ? 'border-2 border-[#10B981] shadow-[0_0_14px_rgba(16,185,129,0.25)]' : 'border border-[#2A2F3D]',
       )}
     >
-      {art && <img src={art} alt="" aria-hidden draggable={false} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-[0.12]" onError={(e) => (e.currentTarget.style.display = 'none')} />}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#181B22]/40 to-[#181B22]" />
+      {art && <img src={art} alt="" aria-hidden draggable={false} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-[0.32]" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#181B22]/30 via-[#181B22]/55 to-[#181B22]" />
 
       {/* Tags + tactical notes: small icons, details on hover */}
       {(badges.length > 0 || notes.length > 0) && (
