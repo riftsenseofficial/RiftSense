@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Loader2 } from 'lucide-react';
-import ScoutingPanel from '../scouting/ScoutingPanel';
+import { Lightbulb, Loader2, Users } from 'lucide-react';
+import ScoutingPanel, { type SeatFallback } from '../scouting/ScoutingPanel';
 import DdIcon from '../DdIcon';
 import BuildsView from './BuildsView';
+import { DamageBar } from './bits';
 import SuggestionsView from './SuggestionsView';
 import { DT, SELECT_CLS, Toggle } from './ui';
 import { useLcu } from '../../context/LcuContext';
@@ -90,10 +91,10 @@ export default function LiveDraft() {
   const lcu = useLcu();
   const dd = useDDragon();
   const shardSlots = useShardOptions();
-  const { prefs, toggleFavorite, setQueue, setSync } = useLiveDraftPrefs();
+  const { prefs, toggleFavorite, setQueue, setSync, setLayout } = useLiveDraftPrefs();
   const { importBuild, busy, canImport, last } = useLcuImport();
 
-  const [view, setView] = useState<'suggestions' | 'builds'>('suggestions');
+  const [view, setView] = useState<'scouting' | 'suggestions' | 'builds'>('suggestions');
   const [roleFallback, setRoleFallback] = useState<Role>('MIDDLE');
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [vs, setVs] = useState<'auto' | 'none' | number>('auto');
@@ -218,42 +219,78 @@ export default function LiveDraft() {
   const patch = dd.version ? dd.version.split('.').slice(0, 2).join('.') : null;
   const champ = dd.champion(previewId);
 
-  return (
-    <div className={cx('flex flex-col gap-4 rounded-2xl p-4 font-sans', DT.base, DT.border)}>
-      {live && (
-        <div className="flex items-center gap-2 text-[12px] text-ink-muted">
-          <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Live champion select · {ROLE_UI[role]}
-        </div>
-      )}
+  // Team damage split (AD / AP / True) of both teams from the champions' damage profiles.
+  const shown = (p: CsPlayer) => (p.isLocal ? previewId || p.championId || p.hoveredChampionId : p.championId || p.hoveredChampionId);
+  const allyDmg = session && dd.ready ? computeTeamBalance(session.myTeam.map(shown), dd) : null;
+  const enemyDmg = session && dd.ready ? computeTeamBalance(session.theirTeam.map(shown), dd) : null;
+  const split = (b: typeof allyDmg): [number, number, number] => (b && b.picked ? [b.adPercent, b.apPercent, b.truePercent] : [0, 0, 0]);
 
-      {/* Sub-header: view switcher (left) + context bar (right) */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className={cx('flex rounded-xl p-1', DT.card, DT.border)} role="tablist" aria-label="Live draft view">
-          {([['suggestions', 'Suggestions', Lightbulb], ['builds', 'Builds', null]] as const).map(([id, label, Icon]) => (
+  // Champion-select seats for the scouting grid while the full report isn't there.
+  const seats = useMemo(() => {
+    if (!session) return null;
+    const seat = (p: CsPlayer): SeatFallback => ({ championId: shown(p), position: p.assignedPosition, isMe: p.isLocal });
+    return { ally: session.myTeam.map(seat), enemy: session.theirTeam.map(seat) };
+  }, [session, previewId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Scouting + Builds" on one page, or Scouting as its own tab.
+  const tabsMode = prefs.layout === 'tabs';
+  const shownView = !tabsMode && view === 'scouting' ? 'suggestions' : view;
+  const TABS = [
+    ...(tabsMode ? ([['scouting', 'Scouting', Users]] as const) : []),
+    ['suggestions', 'Suggestions', Lightbulb],
+    ['builds', 'Builds', null],
+  ] as const;
+
+  return (
+    <div className={cx('flex flex-col gap-3 rounded-2xl p-3 font-sans', DT.base, DT.border)}>
+      {/* Top settings strip: view switcher + layout toggle (left), context controls (right) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={cx('flex rounded-lg p-0.5', DT.card, DT.border)} role="tablist" aria-label="Live draft view">
+          {TABS.map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={view === id}
+              aria-selected={shownView === id}
               onClick={() => setView(id)}
-              className={cx('flex items-center gap-2 rounded-lg px-4 py-1.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', view === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#10B981]' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', shownView === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#10B981]' : 'text-ink-muted hover:text-ink')}
             >
-              {Icon ? <Icon size={14} /> : <span className="h-3 w-3 rounded-[3px] bg-[#10B981]" />}
+              {Icon ? <Icon size={13} /> : <span className="h-2.5 w-2.5 rounded-[3px] bg-[#10B981]" />}
               {label}
             </button>
           ))}
         </div>
+        <div className={cx('flex rounded-lg p-0.5', DT.card, DT.border)} role="radiogroup" aria-label="Layout">
+          {([['combined', 'Scouting + Builds'], ['tabs', 'Tabs']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={prefs.layout === id}
+              onClick={() => setLayout(id)}
+              title={id === 'combined' ? 'Player cards and builds on one page' : 'Scouting and Builds as separate tabs'}
+              className={cx('rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition', prefs.layout === id ? 'bg-[#10B981]/15 text-[#34D399]' : 'text-ink-muted hover:text-ink')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {live && (
+          <span className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
+            <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Live · {ROLE_UI[role]}
+          </span>
+        )}
 
-        <div className="ml-auto flex flex-wrap items-center gap-2.5">
-          <label className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-muted" title="When on, builds are imported to the client automatically (on lock-in, and when you pick a build)">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted" title="When on, builds are imported to the client automatically (on lock-in, and when you pick a build)">
             Live sync
             <Toggle on={liveSync} onChange={setLiveSync} label="Live sync" />
           </label>
-          <select aria-label="Queue" value={prefs.queue} onChange={(e) => setQueue(e.target.value)} className={SELECT_CLS}>
+          <select aria-label="Queue" value={prefs.queue} onChange={(e) => setQueue(e.target.value)} className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]')}>
             {QUEUES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
           </select>
-          <span className={cx('flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold', DT.card, DT.border)} aria-label="Selected champion">
-            <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'No champion'} size={22} className="rounded-full" />
+          <span className={cx('flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-semibold', DT.card, DT.border)} aria-label="Selected champion">
+            <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'No champion'} size={20} className="rounded-full" />
             {champ?.name ?? 'Champion'}
           </span>
           <select
@@ -261,25 +298,43 @@ export default function LiveDraft() {
             value={role}
             disabled={roleLocked}
             onChange={(e) => setRoleFallback(e.target.value as Role)}
-            className={cx(SELECT_CLS, roleLocked && 'opacity-70')}
+            className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]', roleLocked && 'opacity-70')}
           >
             {ROLES.map((r) => <option key={r} value={r}>{ROLE_UI[r]}</option>)}
           </select>
-          <span className="text-[12px] text-ink-muted">vs</span>
-          <select aria-label="Enemy lane opponent" value={String(vs)} onChange={(e) => setVs(e.target.value === 'auto' || e.target.value === 'none' ? e.target.value : Number(e.target.value))} className={SELECT_CLS}>
+          <span className="text-[11.5px] text-ink-muted">vs</span>
+          <select aria-label="Enemy lane opponent" value={String(vs)} onChange={(e) => setVs(e.target.value === 'auto' || e.target.value === 'none' ? e.target.value : Number(e.target.value))} className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]')}>
             <option value="auto">{analysis?.matchup.laneOpponent ? `Auto: ${analysis.matchup.laneOpponent.name}` : 'Auto (lane opponent)'}</option>
             <option value="none">No matchup</option>
             {enemies.map((id) => <option key={id} value={id}>{dd.championName(id)}</option>)}
           </select>
-          {patch && <span className="num text-[11.5px] text-ink-muted">Patch: {patch}</span>}
+          {patch && <span className="num text-[11.5px] text-ink-muted">Patch {patch}</span>}
         </div>
       </div>
 
-      {/* Pre-Game Scouting: all 10 players (champion select and loading screen; renders nothing otherwise) */}
-      <ScoutingPanel />
+      {/* Team damage of both teams */}
+      {session && (
+        <div className="grid grid-cols-2 gap-3">
+          {([['Your Team Damage', split(allyDmg), 'text-[#10B981]'], ['Enemy Team Damage', split(enemyDmg), 'text-status-danger-text']] as const).map(([label, s, cls]) => (
+            <div key={label} className={cx('flex flex-col gap-1 rounded-lg px-3 py-1.5', DT.card, DT.border)}>
+              <span className={cx('text-[11px] font-semibold uppercase tracking-wide', cls)}>{label}</span>
+              <DamageBar split={s} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Pre-Game Scouting: 5 x 2 player cards (champion select and loading screen) */}
+      {(!tabsMode || shownView === 'scouting') && <ScoutingPanel fallback={seats} />}
 
       {/* Body */}
-      {dd.status === 'error' ? (
+      {shownView === 'scouting' ? (
+        !session && (
+          <div className={cx('rounded-xl p-6 text-center text-sm text-ink-muted', DT.card, DT.border)}>
+            Player cards appear in champion select and on the loading screen.
+          </div>
+        )
+      ) : dd.status === 'error' ? (
         <div className={cx('rounded-xl p-6 text-sm', DT.card, DT.border)}>
           <p className="font-semibold text-status-danger-text">Couldn't load Data Dragon</p>
           <p className="mt-1 text-ink-muted">{dd.error}</p>
@@ -299,7 +354,7 @@ export default function LiveDraft() {
               : 'Queue up. As soon as you enter champion select, Suggestions and Builds read both teams’ real picks and bans live.'}
           </p>
         </div>
-      ) : view === 'suggestions' ? (
+      ) : shownView === 'suggestions' ? (
         <SuggestionsView
           role={role}
           analysis={analysis}
@@ -320,6 +375,7 @@ export default function LiveDraft() {
         <BuildsView
           championId={previewId}
           role={role}
+          patch={patch}
           presets={presets}
           activeId={activePreset?.id ?? ''}
           onSelectPreset={selectPreset}
