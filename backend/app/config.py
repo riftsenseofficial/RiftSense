@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.models import SubscriptionTier
@@ -8,9 +9,21 @@ from app.models import SubscriptionTier
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Cloud hosts (Render, Railway, Heroku) hand out postgres:// or postgresql:// URLs;
+    # the async engine needs the asyncpg driver, so the scheme is rewritten below.
     database_url: str = "postgresql+asyncpg://riftsense:riftsense@localhost:5432/riftsense"
+
+    @field_validator("database_url")
+    @classmethod
+    def _asyncpg_driver(cls, v: str) -> str:
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix):]
+        return v
+
     redis_url: str = "redis://localhost:6379/0"
-    qdrant_url: str = "http://localhost:6333"
+    # Empty = player memory off (the server still starts). Qdrant Cloud in production.
+    qdrant_url: str | None = "http://localhost:6333"
     qdrant_api_key: str | None = None
 
     # Supabase access tokens (HS256, signed with the project's JWT secret).
@@ -24,8 +37,11 @@ class Settings(BaseSettings):
     admin_api_key: str = "change-me-admin"
     riot_api_key: str | None = None  # server-side only, never shipped in the client
 
-    # Origins of the RiftSense desktop app webview (Tauri dev server and production).
-    cors_origins: list[str] = ["http://localhost:1420", "tauri://localhost", "http://tauri.localhost"]
+    # Origins of the RiftSense desktop app webview (Tauri dev server and production) and the website.
+    cors_origins: list[str] = [
+        "http://localhost:1420", "tauri://localhost", "http://tauri.localhost",
+        "https://riftsense.live", "https://www.riftsense.live",
+    ]
 
     # Path prefixes that require an active paid subscription.
     paywalled_prefixes: tuple[str, ...] = ("/api/v1/coach",)

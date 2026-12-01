@@ -91,3 +91,13 @@ Podaci su pravi: kad postoji `RIOT_API_KEY`, backend u pozadini uzima Challenger
 - Riot API ključ živi samo na serveru (`RIOT_API_KEY`), nikad u `.exe`.
 - Tabele se prave pri startu (`AUTO_CREATE_TABLES=true`). Prije produkcije prelazimo na Alembic migracije.
 - Embedding u Fazi 1 je lokalni hashing embedder (radi offline). Zamjenjiv je pravim modelom bez promjene API-ja.
+
+## Deploy na cloud (Render / Railway)
+
+Server čita sve iz okruženja: `PORT` (host ga postavlja sam, lokalno 8000), `RIOT_API_KEY`, `DATABASE_URL`, `REDIS_URL`, `QDRANT_URL`/`QDRANT_API_KEY` i ostalo iz `.env.example`. `postgres://` URL-ovi koje daju hostovi se sami prebacuju na asyncpg. Provjera rada: `GET /health` → `{"status":"ok"}`.
+
+- **Render**: New → Blueprint → ovaj repo. `render.yaml` (u korijenu repoa) pravi web servis iz `backend/Dockerfile`, Postgres i Key Value (Redis). Tajne (`RIOT_API_KEY`, `JWT_SECRET`, Paddle, Qdrant...) upisuješ u dashboardu.
+- **Railway**: novi servis iz repoa, Root Directory `backend`; `railway.json` bira Dockerfile i `/health` provjeru. Dodaj Postgres i Redis plugin i poveži `DATABASE_URL` / `REDIS_URL`.
+- **Qdrant** nema ni Render ni Railway kao bazu: koristi Qdrant Cloud (besplatni klaster) i postavi `QDRANT_URL` + `QDRANT_API_KEY`. Opciono je: bez `QDRANT_URL` (ili ako Qdrant nije dostupan na startu) server se ipak pokreće, samo lična memorija igrača ne pamti ništa.
+- U `CORS_ORIGINS` (JSON lista) dodaj domen sajta da bi tier liste radile sa sajta.
+- Aplikacija i sajt dobijaju adresu servera kroz `VITE_API_URL` (u aplikaciji preko GitHub secreta `VITE_API_URL` u release workflow-u).

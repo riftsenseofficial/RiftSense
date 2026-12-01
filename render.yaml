@@ -1,0 +1,69 @@
+# Render Blueprint for the RiftSense backend (backend/ folder).
+# Render: New > Blueprint > pick this repo. Values marked "sync: false" are asked for in the
+# dashboard on first deploy and are never stored in git.
+# Free plans sleep after inactivity, which also pauses the background tier list collector;
+# switch the web service to "starter" for an always-on server.
+services:
+  - type: web
+    name: riftsense-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: riftsense-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: riftsense-redis
+          property: connectionString
+      - key: RIOT_API_KEY
+        sync: false
+      - key: RIOT_PLATFORM
+        value: euw1
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: '["http://localhost:1420","tauri://localhost","http://tauri.localhost","https://riftsense.live","https://www.riftsense.live"]'
+      - key: PADDLE_ENVIRONMENT
+        value: sandbox
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: PADDLE_API_KEY
+        sync: false
+      - key: PADDLE_PRICE_TIERS
+        sync: false
+      - key: PADDLE_PRICE_LABELS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: riftsense-redis
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+
+databases:
+  - name: riftsense-db
+    plan: free
+    region: frankfurt
+    databaseName: riftsense
+    user: riftsense
