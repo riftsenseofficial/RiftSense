@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { dynamicBuild, type DynamicPick } from '../../engine/dynamicBuild';
 import { useDDragon } from '../../hooks/useDDragon';
 import { cx } from '../../lib/cx';
+import { findLiveChampion } from '../../lib/liveChampion';
 import { isTauri } from '../../lib/tauri';
 import type { ItemSetInput } from '../../types/build';
 import type { LiveGame } from '../../types/live';
@@ -107,7 +108,7 @@ export default function DynamicBuildWidget({ game, preview }: { game: LiveGame; 
     if (key === lastSync.current.key) return;
     const wait = Math.max(0, lastSync.current.at + ITEM_SET_GAP_MS - Date.now());
     const id = window.setTimeout(() => {
-      const champ = dd.allChampions().find((c) => c.name.toLowerCase() === (game.active?.championName ?? '').toLowerCase());
+      const champ = game.active ? findLiveChampion(dd.allChampions(), game.active) : undefined;
       const picks = result.picks;
       const input: ItemSetInput = {
         title: `RiftSense Live · ${champ?.name ?? 'Build'}`,

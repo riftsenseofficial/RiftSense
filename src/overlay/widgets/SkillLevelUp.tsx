@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { skillPlan } from '../../engine/championGuide';
 import { useChampionAbilities } from '../../hooks/useChampionAbilities';
 import { useDDragon } from '../../hooks/useDDragon';
+import { findLiveChampion } from '../../lib/liveChampion';
 import type { LiveGame } from '../../types/live';
 import { useOverlaySettings } from '../settings';
 import { skillSlotRects } from '../skillHud';
@@ -28,10 +29,11 @@ export default function SkillLevelUp({ game, preview }: { game: LiveGame; previe
   const settings = useOverlaySettings();
   const view = useViewport();
   const me = game.active;
-  const champ = useMemo(() => {
-    const name = me?.championName.toLowerCase();
-    return name ? dd.allChampions().find((c) => c.name.toLowerCase() === name) : undefined;
-  }, [dd, me?.championName]);
+  const champ = useMemo(
+    () => (me ? findLiveChampion(dd.allChampions(), me) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dd, me?.championName, me?.championId],
+  );
   const abilities = useChampionAbilities(champ?.id);
   const plan = champ ? skillPlan(dd, champ.key) : null;
   if (!me) return null;

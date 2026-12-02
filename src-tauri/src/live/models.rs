@@ -26,6 +26,9 @@ pub struct LivePlayer {
     pub summoner_name: String,
     pub riot_id: String,
     pub champion_name: String,
+    /// Data Dragon champion id ("MonkeyKing"), from rawChampionName: the same in every client
+    /// language, while `champion_name` is localized. Empty when the payload doesn't have it.
+    pub champion_id: String,
     /// "ORDER" | "CHAOS"
     pub team: String,
     /// "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | "" (empty in custom / some modes)
@@ -50,6 +53,7 @@ pub struct ActivePlayer {
     pub riot_id: String,
     pub summoner_name: String,
     pub champion_name: String,
+    pub champion_id: String,
     pub team: String,
     pub level: u32,
     pub current_gold: f64,

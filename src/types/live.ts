@@ -20,8 +20,10 @@ export type Team = 'ORDER' | 'CHAOS' | (string & {});
 export interface LivePlayer {
   summonerName: string;
   riotId: string;
-  /** Display name, e.g. "Kai'Sa" */
+  /** Display name, e.g. "Kai'Sa" (in the client's language) */
   championName: string;
+  /** Data Dragon id, e.g. "Kaisa" (any client language; missing in older payloads) */
+  championId?: string;
   team: Team;
   position: string;
   level: number;
@@ -42,6 +44,7 @@ export interface ActivePlayer {
   riotId: string;
   summonerName: string;
   championName: string;
+  championId?: string;
   team: Team;
   level: number;
   currentGold: number;

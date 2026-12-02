@@ -3,7 +3,8 @@
  *
  *   VITE_API_URL            backend/ server in the cloud, e.g. https://riftsense-api.onrender.com
  *                           (VITE_COACH_API_URL is still read as an older name for the same thing).
- *                           Without either, the app talks to a local backend on http://127.0.0.1:8000.
+ *                           Without either, release builds use https://riftsense-api.onrender.com and
+ *                           dev builds (npm run tauri dev) use a local backend on http://127.0.0.1:8000.
  *   VITE_SUPABASE_URL       https://<project>.supabase.co
  *   VITE_SUPABASE_ANON_KEY  the project's public anon / publishable key (safe in the client)
  *
@@ -12,11 +13,10 @@
 const env = import.meta.env as Record<string, string | undefined>;
 
 const LOCAL_API_URL = 'http://127.0.0.1:8000';
+/** Production RiftSense API: the default for release builds when VITE_API_URL is not set. */
+const PRODUCTION_API_URL = 'https://riftsense-api.onrender.com';
 const configuredApiUrl = (env.VITE_API_URL || env.VITE_COACH_API_URL || '').trim();
-if (!configuredApiUrl && import.meta.env.PROD) {
-  console.warn(`[RiftSense] VITE_API_URL is not set for this build; using ${LOCAL_API_URL}`);
-}
-export const COACH_API_URL = (configuredApiUrl || LOCAL_API_URL).replace(/\/+$/, '');
+export const COACH_API_URL = (configuredApiUrl || (import.meta.env.PROD ? PRODUCTION_API_URL : LOCAL_API_URL)).replace(/\/+$/, '');
 export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
 /** Dev builds only: when the cloud server can't be reached, try the local backend. */
 const DEV_FALLBACK_URL = import.meta.env.DEV && COACH_API_URL !== LOCAL_API_URL ? LOCAL_API_URL : null;

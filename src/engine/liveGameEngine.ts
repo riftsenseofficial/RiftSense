@@ -76,18 +76,19 @@ export const fmtClock = (sec: number): string => {
 // ---------------------------------------------------------------- helpers
 
 const byName = new WeakMap<object, Map<string, DraftChampion>>();
-function championByName(dd: LiveDD, name: string): DraftChampion | undefined {
+/** Live Client player -> champion: by the Data Dragon id first (any client language), then by name. */
+function championByName(dd: LiveDD, p: { championName: string; championId?: string }): DraftChampion | undefined {
   const all = dd.allChampions();
   let m = byName.get(all);
   if (!m) {
-    m = new Map(all.map((c) => [c.name.toLowerCase(), c]));
+    m = new Map(all.flatMap((c) => [[`id:${c.id.toLowerCase()}`, c], [c.name.toLowerCase(), c]] as [string, DraftChampion][]));
     byName.set(all, m);
   }
-  return m.get(name.toLowerCase());
+  return (p.championId ? m.get(`id:${p.championId.toLowerCase()}`) : undefined) ?? m.get(p.championName.toLowerCase());
 }
 
-function profileFor(dd: LiveDD, championName: string): TacticalProfile | undefined {
-  const c = championByName(dd, championName);
+function profileFor(dd: LiveDD, p: { championName: string; championId?: string }): TacticalProfile | undefined {
+  const c = championByName(dd, p);
   return c ? (PROFILES[c.id] ?? deriveProfile(c.tags)) : undefined;
 }
 
@@ -120,7 +121,7 @@ interface Threat {
 
 function analyzeEnemies(enemies: LivePlayer[], dd: LiveDD): { dmg: EnemyDamage; threats: Threat[]; totalKills: number } {
   const threats: Threat[] = enemies.map((p) => {
-    const profile = profileFor(dd, p.championName);
+    const profile = profileFor(dd, p);
     const lifesteal = p.items.some((i) => dd.item(i.id)?.tags.some((t) => HEAL_TAGS.includes(t)));
     return {
       p,
@@ -341,8 +342,8 @@ export function analyzeLive(game: LiveGame, ctx: LiveContext): LiveAnalysis | nu
 
   const enemies = game.players.filter((p) => p.team !== me.team);
   const stats = analyzeEnemies(enemies, ctx.dd);
-  const myChamp = championByName(ctx.dd, me.championName);
-  const myProfile = profileFor(ctx.dd, me.championName);
+  const myChamp = championByName(ctx.dd, me);
+  const myProfile = profileFor(ctx.dd, me);
 
   const build = ctx.build && (ctx.build.championId === 0 || ctx.build.championId === myChamp?.key) ? ctx.build : null;
   const lists: Lists = { ...fallbackLists(myProfile), ...(build?.items.situational ?? {}) };
