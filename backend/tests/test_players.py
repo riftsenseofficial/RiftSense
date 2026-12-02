@@ -1,0 +1,99 @@
+"""Player page API (app/services/player_profile.py): same JSON shape as src-tauri/src/riot.rs.
+
+Self-contained (fake Riot over httpx.MockTransport + fakeredis), no database needed.
+"""
+
+import httpx
+import pytest
+from fakeredis import FakeAsyncRedis
+
+from app.riot import RiotClient, RiotNotFound
+from app.services import player_profile as pp
+
+EU = "europe.api.riotgames.com"
+EUW = "euw1.api.riotgames.com"
+ME = "puuid-me-0000000000"
+
+
+def part(pid, puuid, team, win, champ=103, pos="MIDDLE", name="P", tag="EUW"):
+    return {
+        "participantId": pid, "puuid": puuid, "teamId": team, "win": win, "championId": champ,
+        "teamPosition": pos, "riotIdGameName": name, "riotIdTagline": tag, "kills": 3, "deaths": 2,
+        "assists": 7, "totalMinionsKilled": 180, "neutralMinionsKilled": 12, "goldEarned": 11000,
+        "totalDamageDealtToChampions": 20000, "visionScore": 22, "champLevel": 15, "summoner1Id": 4,
+        "summoner2Id": 14, "item0": 6655, "perks": {"styles": [{"style": 8100, "selections": [{"perk": 8112}]},
+                                                              {"style": 8200, "selections": []}]},
+    }
+
+
+def game(mid, end):
+    parts = [part(1, ME, 100, True, name="Me")] + [part(i, f"p{i}-xxxxxxxxxx", 100 if i <= 5 else 200, i <= 5)
+                                                   for i in range(2, 11)]
+    return {"metadata": {"matchId": mid},
+            "info": {"gameId": int(mid.split("_")[1]), "gameCreation": end - 1800000, "gameDuration": 1800,
+                     "gameEndTimestamp": end, "queueId": 420, "gameMode": "CLASSIC", "participants": parts,
+                     "teams": [{"teamId": 100, "win": True, "objectives": {"tower": {"kills": 9}}},
+                               {"teamId": 200, "win": False, "objectives": {"dragon": {"kills": 2}}}]}}
+
+
+def riot_with(routes: dict) -> RiotClient:
+    def handler(req: httpx.Request) -> httpx.Response:
+        hit = routes.get(req.url.host + req.url.path)
+        if hit is None:
+            return httpx.Response(404, json={})
+        return httpx.Response(hit[0], json=hit[1])
+
+    return RiotClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "RGAPI-test")
+
+
+def test_parse_match_shape():
+    m = pp.parse_match(game("EUW1_1", 1_800_000_000_000), ME)
+    assert m["matchId"] == "EUW1_1" and m["win"] and m["cs"] == 192 and m["lane"] == "MIDDLE"
+    assert len(m["players"]) == 10 and m["players"][0]["isMe"] and m["players"][0]["keystone"] == 8112
+    assert m["players"][0]["subStyle"] == 8200
+    assert m["roster"][0]["name"] == "Me#EUW" and m["teams"][0]["towers"] == 9 and m["teams"][1]["dragons"] == 2
+    assert pp.parse_match(game("EUW1_1", 1), "someone-else") is None
+
+
+def test_parse_timeline():
+    t = pp.parse_timeline({"info": {"frames": [{
+        "timestamp": 60000,
+        "participantFrames": {"1": {"totalGold": 900, "minionsKilled": 8, "jungleMinionsKilled": 0},
+                              "6": {"totalGold": 700}},
+        "events": [{"type": "CHAMPION_KILL", "timestamp": 61000, "killerId": 6, "victimId": 1},
+                   {"type": "BUILDING_KILL", "teamId": 100, "killerId": 7, "buildingType": "TOWER_BUILDING"},
+                   {"type": "ITEM_PURCHASED"}],
+    }]}}, 1)
+    assert t["frames"] == [{"tMs": 60000, "goldBlue": 900, "goldRed": 700, "myGold": 900, "myCs": 8}]
+    assert [e["kind"] for e in t["events"]] == ["kill", "building"]
+    assert t["events"][0]["teamId"] == 200 and t["events"][1]["teamId"] == 200
+
+
+async def test_lookup_and_pages():
+    routes = {
+        f"{EU}/riot/account/v1/accounts/by-riot-id/Me/EUW": (200, {"puuid": ME, "gameName": "Me", "tagLine": "EUW"}),
+        f"{EU}/riot/account/v1/region/by-game/lol/by-puuid/{ME}": (200, {"region": "euw1"}),
+        f"{EUW}/lol/summoner/v4/summoners/by-puuid/{ME}": (200, {"summonerLevel": 321, "profileIconId": 7}),
+        f"{EUW}/lol/league/v4/entries/by-puuid/{ME}": (200, [{"queueType": "RANKED_SOLO_5x5", "tier": "GOLD",
+                                                             "rank": "II", "leaguePoints": 40, "wins": 30,
+                                                             "losses": 25}]),
+        f"{EU}/lol/match/v5/matches/by-puuid/{ME}/ids": (200, ["EUW1_1", "EUW1_2"]),
+        f"{EU}/lol/match/v5/matches/EUW1_1": (200, game("EUW1_1", 1_000)),
+        f"{EU}/lol/match/v5/matches/EUW1_2": (200, game("EUW1_2", 2_000)),
+    }
+    riot, redis = riot_with(routes), FakeAsyncRedis(decode_responses=True)
+    prof = await pp.lookup(riot, redis, "Me", "EUW", None)
+    assert prof["platform"] == "euw1" and prof["summonerLevel"] == 321 and prof["matchesOk"]
+    assert prof["ranked"][0] == {"queue": "RANKED_SOLO_5x5", "tier": "GOLD", "division": "II", "leaguePoints": 40,
+                                 "wins": 30, "losses": 25}
+    assert [m["matchId"] for m in prof["matches"]] == ["EUW1_2", "EUW1_1"]  # newest first
+
+    page = await pp.match_page(riot, redis, ME, "euw1", 20, None, [420])
+    assert page["fetched"] == 2 and page["allOk"]
+    one = await pp.single_match(riot, redis, "EUW1_1", "p6-xxxxxxxxxx")
+    assert one["participantId"] == 6 and not one["win"]
+
+
+async def test_lookup_not_found():
+    with pytest.raises(RiotNotFound):
+        await pp.lookup(riot_with({}), FakeAsyncRedis(decode_responses=True), "Nobody", "000", None)

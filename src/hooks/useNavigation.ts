@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchNav } from '../state/searchNav';
 import type { View } from '../types';
 
 interface NavState {
@@ -44,6 +45,12 @@ export function useNavigation(initial: View = 'home') {
       return { stack, index: stack.length - 1 };
     });
   }, []);
+
+  // Any "open this player" (title bar search, loading screen card, post-game scoreboard) shows the Player page.
+  const { playerToken } = useSearchNav();
+  useEffect(() => {
+    if (playerToken > 0) navigate('player');
+  }, [playerToken, navigate]);
 
   const back = useCallback(() => {
     setState((s) => (s.index > 0 ? { ...s, index: s.index - 1 } : s));

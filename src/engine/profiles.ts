@@ -35,10 +35,10 @@ export const PROFILES: Record<string, TacticalProfile> = {
   Aatrox: P(AD, 3, 3, 4, 4, [T], 'bruiser', ['melee', 'heal'], ['Darius', 'Sett'], [], 4),
   Camille: P(AD, 4, 3, 2, 4, [T], 'bruiser', ['melee', 'dive', 'cc'], ['Teemo', 'Gnar'], [], 3),
   Darius: P(AD, 3, 4, 3, 3, [T], 'bruiser', ['melee', 'heal'], ['Sett', 'Renekton'], [], 3),
-  Fiora: P(AD, 2, 2, 2, 5, [T], 'bruiser', ['melee'], ['Aatrox', 'Teemo'], [], 4),
+  Fiora: P(AD, 2, 2, 2, 5, [T], 'bruiser', ['melee', 'heal'], ['Aatrox', 'Teemo'], [], 4),
   Garen: P(AD, 3, 4, 3, 3, [T], 'bruiser', ['melee', 'heal'], ['Teemo', 'Gnar'], [], 2),
   Gnar: P(AD, 4, 4, 3, 4, [T], 'bruiser', ['ranged', 'cc', 'poke'], ['Darius', 'Garen', 'Tryndamere'], [], 3),
-  Gwen: P(AP, 3, 3, 3, 5, [T], 'bruiser', ['melee'], ['Garen', 'Darius'], [], 3),
+  Gwen: P(AP, 3, 3, 3, 5, [T], 'bruiser', ['melee', 'heal'], ['Garen', 'Darius'], [], 3),
   Illaoi: P(AD, 3, 4, 3, 4, [T], 'bruiser', ['melee', 'heal'], ['Sett', 'Darius'], [], 3),
   Irelia: P(AD, 3, 3, 4, 4, [T, M], 'bruiser', ['melee', 'dive', 'heal'], ['Garen', 'Renekton'], [], 3),
   Jax: P(AD, 4, 3, 2, 5, [T, J], 'bruiser', ['melee', 'dive'], ['Darius', 'Garen'], [], 3),
@@ -51,7 +51,7 @@ export const PROFILES: Record<string, TacticalProfile> = {
   Shen: P(HY, 4, 5, 2, 3, [T], 'tank', ['melee', 'cc', 'tank', 'peel'], ['Tryndamere', 'Yasuo'], [], 3),
   Teemo: P(AP, 1, 1, 3, 3, [T], 'controlMage', ['ranged', 'poke'], ['Darius', 'Garen', 'Tryndamere', 'Aatrox'], [], 2),
   Tryndamere: P(AD, 2, 2, 3, 5, [T], 'bruiser', ['melee'], ['Garen', 'Darius'], [], 3),
-  Volibear: P(AD, 4, 4, 3, 3, [T, J], 'bruiser', ['melee', 'dive', 'cc', 'tank'], ['Gnar', 'Fiora'], [], 3),
+  Volibear: P(AD, 4, 4, 3, 3, [T, J], 'bruiser', ['melee', 'heal', 'dive', 'cc', 'tank'], ['Gnar', 'Fiora'], [], 3),
 
   // ---------------------------------------------------------------- JUNGLE
   Amumu: P(AP, 5, 5, 3, 3, [J], 'tank', ['melee', 'cc', 'tank', 'dive'], [], ['Orianna', 'MissFortune'], 3),
@@ -61,7 +61,7 @@ export const PROFILES: Record<string, TacticalProfile> = {
   Graves: P(AD, 2, 3, 4, 3, [J], 'assassin', ['ranged', 'burst'], ['Sejuani', 'Nocturne'], [], 3),
   Hecarim: P(AD, 5, 3, 3, 3, [J], 'bruiser', ['melee', 'dive', 'cc'], ['Elise', 'Graves'], [], 3),
   JarvanIV: P(AD, 5, 4, 2, 3, [J], 'bruiser', ['melee', 'dive', 'cc'], ['Graves', 'Khazix'], ['Yasuo', 'Orianna'], 3),
-  Kayn: P(AD, 4, 3, 3, 4, [J], 'assassin', ['melee', 'dive', 'burst'], ['Nocturne', 'Amumu'], [], 3),
+  Kayn: P(AD, 4, 3, 3, 4, [J], 'assassin', ['melee', 'heal', 'dive', 'burst'], ['Nocturne', 'Amumu'], [], 3),
   Khazix: P(AD, 3, 1, 2, 3, [J], 'assassin', ['melee', 'burst', 'dive'], ['Elise', 'Evelynn'], [], 3),
   LeeSin: P(AD, 4, 2, 2, 2, [J], 'bruiser', ['melee', 'dive'], ['Elise', 'Nidalee'], [], 3),
   MasterYi: P(AD, 1, 1, 3, 5, [J], 'assassin', ['melee'], ['Graves', 'Shen'], [], 3),
@@ -139,7 +139,7 @@ export const PROFILES: Record<string, TacticalProfile> = {
   Karma: P(AP, 1, 1, 3, 3, [S], 'enchanter', ['ranged', 'poke'], ['Soraka'], [], 3),
   Leona: P(AP, 5, 5, 1, 3, [S], 'engageSupport', ['melee', 'cc', 'tank', 'dive'], ['Caitlyn', 'Jhin'], ['Draven', 'Kaisa'], 3),
   Lulu: P(AP, 2, 1, 2, 4, [S], 'enchanter', ['ranged', 'peel'], ['Samira', 'Tristana'], ['Jinx', 'Kaisa', 'Vayne'], 3),
-  Maokai: P(AP, 4, 5, 3, 3, [S, T, J], 'tank', ['melee', 'cc', 'tank'], ['Fizz', 'Ahri'], [], 3),
+  Maokai: P(AP, 4, 5, 3, 3, [S, T, J], 'tank', ['melee', 'heal', 'cc', 'tank'], ['Fizz', 'Ahri'], [], 3),
   Morgana: P(AP, 2, 2, 2, 3, [S], 'controlMage', ['ranged', 'cc', 'poke'], ['Blitzcrank', 'Leona', 'Nautilus'], ['Jhin', 'Caitlyn'], 3),
   Nami: P(AP, 2, 1, 2, 3, [S], 'enchanter', ['ranged', 'heal', 'peel'], [], ['Lucian', 'Jhin'], 3),
   Nautilus: P(AP, 5, 5, 1, 3, [S], 'engageSupport', ['melee', 'cc', 'tank', 'dive'], ['Draven', 'Ashe'], ['Samira', 'Kaisa'], 3),
@@ -156,7 +156,27 @@ export const PROFILES: Record<string, TacticalProfile> = {
 };
 
 /** Fallback for champions without a curated entry: derived from Data Dragon tags. */
-export function deriveProfile(tags: string[]): TacticalProfile {
+/**
+ * Champions without a curated profile whose kit heals a lot. deriveProfile adds the 'heal' flag
+ * for them so anti-heal advice also fires against e.g. Dr. Mundo, Swain or Fiddlesticks.
+ */
+const DERIVED_HEALERS = new Set([
+  'DrMundo', 'Swain', 'Fiddlesticks', 'Briar', 'Olaf', 'Nasus', 'Trundle', 'Udyr', 'Yorick',
+  'Senna', 'Milio', 'Taric', 'Kindred', 'Belveth',
+]);
+
+/** Healing so strong that a single one on the enemy team already calls for Grievous Wounds. */
+export const HEAVY_HEALERS = new Set([
+  'Soraka', 'Yuumi', 'Milio', 'Sona', 'Nami', 'Vladimir', 'Aatrox', 'Warwick', 'DrMundo', 'Swain', 'Briar', 'Sylas',
+]);
+
+export function deriveProfile(tags: string[], slug?: string): TacticalProfile {
+  const p = deriveFromTags(tags);
+  if (slug && DERIVED_HEALERS.has(slug) && !p.flags.includes('heal')) p.flags = [...p.flags, 'heal'];
+  return p;
+}
+
+function deriveFromTags(tags: string[]): TacticalProfile {
   const has = (t: string) => tags.includes(t);
   const base = (
     dmg: DmgProfile,

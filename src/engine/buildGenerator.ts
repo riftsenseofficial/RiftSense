@@ -1,5 +1,6 @@
 import type { Build, SituationalKey } from '../types/build';
 import { profileOf } from './draftEngine';
+import { HEAVY_HEALERS } from './profiles';
 import type { Archetype, DraftAnalysis, DraftDD, Role, TacticalProfile } from './types';
 
 /**
@@ -234,6 +235,8 @@ export function generateAdaptiveBuild(
   let core = [...tpl.core];
   // Boots swap
   if (vsAP && heavyCC) { core[0] = I.mercury; notes.push("Mercury's Treads vs AP + CC"); }
+  // Tanks / engage supports start on Plated Steelcaps: swap them out against an AP-heavy team.
+  else if (vsAP && core[0] === I.steelcaps) { core[0] = I.mercury; notes.push("Mercury's Treads vs AP"); }
   else if (vsAD && arch !== 'tank' && arch !== 'bruiser' && arch !== 'engageSupport') { core[0] = I.steelcaps; notes.push("Plated Steelcaps vs AD"); }
   core = core.slice(0, 3).filter(ok);
 
@@ -273,7 +276,9 @@ export function generateAdaptiveBuild(
     weight.antiBurst = 4 + m.enemy.burstCount + (laneBurst ? 2 : 0);
     notes.push(`Anti-burst items vs ${laneBurst && laneName ? laneName : 'their burst'}`);
   }
-  const heal = Boolean(lane?.flags.includes('heal')) || m.enemy.healCount >= 2;
+  // One big healer (Soraka, Vladimir, Dr. Mundo...) is already enough reason for Grievous Wounds.
+  const heavyHealer = foes.some((e) => HEAVY_HEALERS.has(e.slug));
+  const heal = Boolean(lane?.flags.includes('heal')) || m.enemy.healCount >= 2 || heavyHealer;
   if (heal) {
     const pick = arch === 'marksman' ? I.mortalReminder : arch === 'enchanter' ? I.putrifier : tankish ? I.thornmail : apChamp ? I.oblivionOrb : arch === 'bruiser' ? I.chempunk : I.executioner;
     situational.antiHeal = dedupe([pick, apChamp ? I.morello : I.executioner], core);
