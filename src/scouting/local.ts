@@ -91,10 +91,12 @@ async function seatsFromGameflow(myPuuid: string | null): Promise<{ seats: Seat[
 
 /** Champion select: your team with names, enemies usually champions only (Riot hides them). */
 function seatsFromChampSelect(cs: ChampSelectSession): Seat[] {
+  // A player whose name Riot hides (Ranked Solo/Duo champion select) is never looked up: no puuid,
+  // no stats, only champion + position. Their card fills in on the loading screen, where names are public.
   const seat = (team: 'ally' | 'enemy') => (p: ChampSelectSession['myTeam'][number]): Seat => ({
     team,
     isMe: p.isLocal,
-    puuid: p.puuid || null,
+    puuid: p.isLocal || p.gameName ? p.puuid || null : null,
     riotId: p.gameName ? `${p.gameName}#${p.tagLine}` : null,
     championId: p.championId || p.hoveredChampionId || null,
     position: asPos(p.assignedPosition),

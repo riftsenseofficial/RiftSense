@@ -69,6 +69,8 @@ interface Props {
   busy: boolean;
   canImport: boolean;
   last: ImportOutcome | null;
+  /** One-line "why this page" vs the enemy team (burst / poke / tanks...), shown above the rune reasons. */
+  pageReason?: { en: string; sr: string } | null;
 }
 
 /** One labelled row of the build: label on the left, icons on the right. */
@@ -280,7 +282,7 @@ export default function BuildsView(props: Props) {
           <div className="rounded-xl bg-[#111318]/80 p-3" aria-label="Runes">
             <h3 className="mb-3 font-display text-[15px] font-semibold text-[#10B981]">Runes</h3>
             <RuneTree build={build} shardSlots={shardSlots} />
-            <RuneReasons build={build} stats={props.stats ?? null} className="mt-4 border-t border-[#2A2F3D] pt-3" />
+            <RuneReasons build={build} stats={props.stats ?? null} pageReason={props.pageReason ?? null} className="mt-4 border-t border-[#2A2F3D] pt-3" />
           </div>
         </div>
       </div>

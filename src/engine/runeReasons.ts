@@ -1,4 +1,5 @@
 import type { BuildStats } from '../services/metaApi';
+import type { EnemyTraits } from './types';
 
 /**
  * "Why this rune" for every rune of the rune page: a short, champion-independent reason per rune
@@ -128,4 +129,39 @@ export function runeUsage(stats: BuildStats | null): Map<string, RuneUsage> {
   }
   for (const [k, a] of acc) out.set(k, { share: a.games / total, winRate: a.games ? a.wins / a.games : null });
   return out;
+}
+
+/**
+ * One short "why this rune page" line for the champion you hover or pick: what the enemy team is
+ * (burst / poke / tanks / healing / CC / AP or AD heavy) and, when the page was adapted to it, how.
+ * Built only from the draft analysis and the build's own note, so it never claims what isn't there.
+ */
+export function pageReason(
+  enemy: EnemyTraits | null | undefined,
+  laneName: string | null | undefined,
+  note: string | null | undefined,
+): Text {
+  const en: string[] = [];
+  const sr: string[] = [];
+  const add = (e: string, s: string) => {
+    en.push(e);
+    sr.push(s);
+  };
+  if (enemy) {
+    if (enemy.burstCount >= 2) add(`burst (${enemy.burstCount})`, `burst (${enemy.burstCount})`);
+    if (enemy.poke) add('poke', 'poke');
+    if (enemy.tankCount >= 2) add(`tanks (${enemy.tankCount})`, `tankove (${enemy.tankCount})`);
+    if (enemy.healCount >= 2) add(`healing (${enemy.healCount})`, `heal (${enemy.healCount})`);
+    if (enemy.ccCount >= 3) add('heavy CC', 'puno CC-a');
+    if (enemy.dive) add('dive', 'dive');
+    if (enemy.apHeavy) add('mostly AP damage', 'uglavnom AP štetu');
+    else if (enemy.adHeavy) add('mostly AD damage', 'uglavnom AD štetu');
+  }
+  const adapted = note && note.startsWith('Auto-adjusted: ') ? note.slice('Auto-adjusted: '.length) : null;
+  const vs = laneName ? ` (lane: ${laneName})` : '';
+  const vsSr = laneName ? ` (lajna: ${laneName})` : '';
+  const head = en.length
+    ? { en: `Enemy team has ${en.join(', ')}${vs}.`, sr: `Protivnički tim ima ${sr.join(', ')}${vsSr}.` }
+    : { en: `No strong enemy threats yet${vs}: the standard page for this champion.`, sr: `Još nema jasnih prijetnji${vsSr}: standardna stranica za ovog šampiona.` };
+  return adapted ? { en: `${head.en} Page adapted: ${adapted}.`, sr: `${head.sr} Stranica prilagođena: ${adapted}.` } : head;
 }

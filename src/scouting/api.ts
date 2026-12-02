@@ -1,5 +1,5 @@
 import { CoachApiError } from '../coach/api';
-import { COACH_API_URL } from '../coach/config';
+import { apiFetch } from '../coach/config';
 import { getAccessToken } from '../coach/supabase';
 
 /** Mirrors backend/app/services/player_scout.py + scouting.py (Pre-Game Scouting, Standard+). */
@@ -92,7 +92,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(`${COACH_API_URL}${path}`, {
+    res = await apiFetch(path, {
       method: init.method ?? 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

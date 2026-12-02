@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { COACH_API_URL } from '../coach/config';
+import { apiFetch } from '../coach/config';
 import { fetchOpggBuild, fetchOpggTierList, type OpggBuild } from './opgg';
 import type { PatchEntry, PatchGame } from './patchNotes';
 
@@ -70,7 +70,7 @@ export interface PatchTip {
 
 async function call<T>(path: string, init?: RequestInit): Promise<T | null> {
   try {
-    const res = await fetch(`${COACH_API_URL}${path}`, init);
+    const res = await apiFetch(path, init);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
