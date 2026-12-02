@@ -217,7 +217,7 @@ export function useJungleTracker(game: LiveGame | null, nextIdRef: { current: st
       if (e.payload.id === 'jungle:clear') {
         const id = nextIdRef.current;
         if (!id) return;
-        setTracked((t) => ({ cleared: { ...t.cleared, [id]: timeRef.current }, history: [...t.history, { id, prev: t.cleared[id] }] }));
+        setTracked((t) => ({ ...t, cleared: { ...t.cleared, [id]: timeRef.current }, history: [...t.history, { id, prev: t.cleared[id] }] }));
       } else if (e.payload.id === 'jungle:undo') {
         setTracked((t) => {
           const last = t.history[t.history.length - 1];
@@ -226,7 +226,7 @@ export function useJungleTracker(game: LiveGame | null, nextIdRef: { current: st
           // Undoing a 2nd clear of a camp brings its 1st clear time back.
           if (last.prev === undefined) delete cleared[last.id];
           else cleared[last.id] = last.prev;
-          return { cleared, history: t.history.slice(0, -1) };
+          return { ...t, cleared, history: t.history.slice(0, -1) };
         });
       }
     }).then((u) => {

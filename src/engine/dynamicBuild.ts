@@ -1,6 +1,7 @@
 import { getDDragonState } from '../services/ddragon';
 import type { Build } from '../types/build';
 import type { ActiveRunes, LiveGame, LivePlayer } from '../types/live';
+import { findLiveChampion } from '../lib/liveChampion';
 import { profileOf } from './draftEngine';
 import { remainingCost, type LiveDD } from './liveGameEngine';
 import type { DraftDD } from './types';
@@ -130,7 +131,7 @@ interface Threats {
 }
 
 function threats(enemies: LivePlayer[], dd: DraftDD): Threats {
-  const idOf = (p: LivePlayer) => dd.allChampions().find((c) => c.name.toLowerCase() === p.championName.toLowerCase())?.key ?? 0;
+  const idOf = (p: LivePlayer) => findLiveChampion(dd.allChampions(), p)?.key ?? 0;
   const shieldIds = new Set(SHIELD_ITEMS.map(itemIdByName).filter((x): x is number => x !== null));
   const healIds = new Set(HEAL_ITEMS.map(itemIdByName).filter((x): x is number => x !== null));
   const t: Threats = { armor: { score: 0, who: [] }, mr: { score: 0, who: [] }, heal: { score: 0, who: [] }, shield: { score: 0, who: [] }, crit: { score: 0, who: [] }, fedAp: null, fedAd: null };

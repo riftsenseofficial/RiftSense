@@ -6,6 +6,7 @@ import { cx } from '../../lib/cx';
 import { getChampionDetail } from '../../services/ddragon';
 import { useScouting } from '../../scouting/store';
 import type { LiveGame, LivePlayer } from '../../types/live';
+import { findLiveChampion } from '../../lib/liveChampion';
 import { useGameMarks } from '../gameMarks';
 import {
   antiHealOf,
@@ -110,7 +111,7 @@ export function SpellTracker({ game, preview }: P) {
   const info = useOverlayInfo();
   const mine = teamOf(game);
   const enemies = game.players.filter((p) => p.team !== mine).slice(0, 5);
-  const champOf = (p: LivePlayer) => dd.allChampions().find((c) => c.name.toLowerCase() === p.championName.toLowerCase());
+  const champOf = (p: LivePlayer) => findLiveChampion(dd.allChampions(), p);
   const slugs = enemies.map((p) => champOf(p)?.id).filter((s): s is string => Boolean(s));
   const ults = useUltCooldowns(slugs);
   const { marks, toggle } = useGameMarks('riftsense:spellTracker', preview ? undefined : game.gameTime);
@@ -223,7 +224,7 @@ export function HealingTracker({ game }: P) {
   const mine = teamOf(game);
   const data = useMemo(() => {
     if (!mine || !dd.ready) return null;
-    const idOf = (p: LivePlayer) => dd.allChampions().find((c) => c.name.toLowerCase() === p.championName.toLowerCase())?.key ?? 0;
+    const idOf = (p: LivePlayer) => findLiveChampion(dd.allChampions(), p)?.key ?? 0;
     const enemies = game.players.filter((p) => p.team !== mine);
     const allies = game.players.filter((p) => p.team === mine);
     const healChamps = enemies.filter((p) => profileOf(dd, idOf(p))?.flags.includes('heal'));

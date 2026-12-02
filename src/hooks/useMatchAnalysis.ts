@@ -24,6 +24,8 @@ export function useMatchAnalysis(entry: MatchSummary | null, live: boolean, tier
   useEffect(() => {
     setDetail(null);
     setTimeline(null);
+    // A load cancelled by switching games must not leave "Loading timeline…" on screen.
+    setLoading(false);
     if (!entry || id === null) return;
     if (!live || !isTauri()) return;
     let cancelled = false;

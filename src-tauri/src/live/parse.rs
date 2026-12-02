@@ -59,6 +59,7 @@ pub fn parse_all(v: &Value) -> Option<LiveGame> {
             riot_id: active_riot_id.clone(),
             summoner_name: active_name.clone(),
             champion_name: me.map(|p| p.champion_name.clone()).unwrap_or_default(),
+            champion_id: me.map(|p| p.champion_id.clone()).unwrap_or_default(),
             team: me.map(|p| p.team.clone()).unwrap_or_default(),
             level: u(a, "level"),
             current_gold: n(a, "currentGold"),
@@ -170,6 +171,21 @@ fn parse_abilities(active: &Value) -> Vec<LiveAbility> {
         .collect()
 }
 
+/// "game_character_displayname_MonkeyKing" -> "MonkeyKing" (Data Dragon id, any client language).
+fn champion_id(raw: &str) -> String {
+    raw.strip_prefix("game_character_displayname_").unwrap_or("").to_string()
+}
+
+#[cfg(test)]
+mod champion_id_tests {
+    #[test]
+    fn strips_the_raw_prefix() {
+        assert_eq!(super::champion_id("game_character_displayname_MonkeyKing"), "MonkeyKing");
+        assert_eq!(super::champion_id("Wukong"), "");
+        assert_eq!(super::champion_id(""), "");
+    }
+}
+
 fn parse_player(p: &Value) -> LivePlayer {
     let scores = p.get("scores");
     let sc = |k: &str| scores.map(|x| u(x, k)).unwrap_or(0);
@@ -187,6 +203,7 @@ fn parse_player(p: &Value) -> LivePlayer {
         summoner_name: s(p, "summonerName"),
         riot_id: s(p, "riotId"),
         champion_name: s(p, "championName"),
+        champion_id: champion_id(&s(p, "rawChampionName")),
         team: s(p, "team"),
         position: s(p, "position"),
         level: u(p, "level"),
