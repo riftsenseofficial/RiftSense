@@ -1,4 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
 import { ChevronLeft, KeyRound, RotateCw, SearchX, TimerReset, TrendingDown, TrendingUp, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import DdIcon from '../components/DdIcon';
@@ -14,8 +13,8 @@ import { useDDragon } from '../hooks/useDDragon';
 import { cx } from '../lib/cx';
 import { LANE_LABEL } from '../lib/matchFormat';
 import { MODE_FILTERS, matchesMode, type ModeFilter } from '../lib/matchModes';
-import { isTauri } from '../lib/tauri';
 import { DDRAGON_CDN } from '../services/ddragon';
+import { matchPagePath, matchPath, playerLookupPath, riotCall, timelinePath } from '../services/playerApi';
 import { openPlayer, useSearchNav, type PlayerQuery } from '../state/searchNav';
 import type { MatchSummary, MatchTimeline } from '../types/match';
 
@@ -129,7 +128,6 @@ function useMatchHistory(profile: PlayerProfile, filter: ModeFilter) {
 
   const loadMore = useCallback(
     async (f: ModeFilter) => {
-      if (!isTauri()) return;
       const cur = byFilter[f.id] ?? { matches: [], offsets: {}, more: true, loading: false, failed: false };
       if (cur.loading) return;
       setByFilter((b) => ({ ...b, [f.id]: { ...cur, loading: true } }));
@@ -137,13 +135,17 @@ function useMatchHistory(profile: PlayerProfile, filter: ModeFilter) {
       try {
         const pages = await Promise.all(
           keys.map((k) =>
-            invoke<MatchPage>('riot_match_page', {
-              puuid: profile.puuid,
-              platform: profile.platform,
-              start: cur.offsets[k] ?? 0,
-              count: PAGE,
-              queues: k === 'all' ? null : [Number(k)],
-            }).then((page) => ({ k, page })),
+            riotCall<MatchPage>(
+              matchPagePath(profile.puuid, profile.platform, cur.offsets[k] ?? 0, PAGE, k === 'all' ? null : [Number(k)]),
+              'riot_match_page',
+              {
+                puuid: profile.puuid,
+                platform: profile.platform,
+                start: cur.offsets[k] ?? 0,
+                count: PAGE,
+                queues: k === 'all' ? null : [Number(k)],
+              },
+            ).then((page) => ({ k, page })),
           ),
         );
         setByFilter((b) => {
@@ -178,9 +180,8 @@ function useMatchHistory(profile: PlayerProfile, filter: ModeFilter) {
 
 /** Match Insight of another participant: the same game, seen from their side. */
 async function matchFor(matchId: string, puuid: string): Promise<PlayerMatch | null> {
-  if (!isTauri()) return null;
   try {
-    return await invoke<PlayerMatch>('riot_match', { matchId, puuid });
+    return await riotCall<PlayerMatch>(matchPath(matchId, puuid), 'riot_match', { matchId, puuid });
   } catch {
     return null;
   }
@@ -189,9 +190,12 @@ async function matchFor(matchId: string, puuid: string): Promise<PlayerMatch | n
 async function lookup(p: PlayerQuery, fresh: boolean): Promise<LoadState> {
   const hit = cache.get(cacheKey(p));
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return { status: 'ready', profile: hit.profile };
-  if (!isTauri()) return { status: 'error', code: 'no_desktop' };
   try {
-    const profile = await invoke<PlayerProfile>('riot_player_lookup', { gameName: p.gameName, tagLine: p.tagLine, platform: null });
+    const profile = await riotCall<PlayerProfile>(playerLookupPath(p.gameName, p.tagLine), 'riot_player_lookup', {
+      gameName: p.gameName,
+      tagLine: p.tagLine,
+      platform: null,
+    });
     cache.set(cacheKey(p), { at: Date.now(), profile });
     return { status: 'ready', profile };
   } catch (e) {
@@ -206,6 +210,14 @@ export default function PlayerPage({ onBack }: { onBack: () => void }) {
   const nav = useSearchNav();
   const player = nav.player;
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // The RiftSense server sleeps when idle (Render free plan): after a few seconds say it is waking up.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (state.status !== 'loading') return;
+    const t = window.setTimeout(() => setSlow(true), 6000);
+    return () => window.clearTimeout(t);
+  }, [state]);
 
   const load = useCallback(
     (fresh: boolean) => {
@@ -264,7 +276,9 @@ export default function PlayerPage({ onBack }: { onBack: () => void }) {
             Type a Riot ID like <b className="text-ink">Name#Tag</b> in the search bar (Ctrl + K).
           </Notice>
         ) : state.status === 'loading' ? (
-          <div className="panel p-6 text-sm text-ink-muted">Looking up {player.gameName}#{player.tagLine}…</div>
+          <div className="panel p-6 text-sm text-ink-muted">
+            Looking up {player.gameName}#{player.tagLine}…{slow && ' Waking up the RiftSense server, this can take up to a minute.'}
+          </div>
         ) : state.status === 'error' ? (
           <ErrorNotice code={state.code} detail={state.detail} player={player} onRetry={() => load(true)} />
         ) : (
@@ -357,14 +371,14 @@ function useRiotTimeline(m: PlayerMatch | null): { timeline: MatchTimeline | nul
   const key = m ? `${m.matchId}:${m.participantId}` : '';
   const [state, setState] = useState<{ key: string; timeline: MatchTimeline | null; loading: boolean }>({ key: '', timeline: null, loading: false });
   useEffect(() => {
-    if (!m || !isTauri()) return;
+    if (!m) return;
     if (timelineCache.has(key)) {
       setState({ key, timeline: timelineCache.get(key) ?? null, loading: false });
       return;
     }
     let alive = true;
     setState({ key, timeline: null, loading: true });
-    invoke<MatchTimeline>('riot_match_timeline', { matchId: m.matchId, participantId: m.participantId })
+    riotCall<MatchTimeline>(timelinePath(m.matchId, m.participantId), 'riot_match_timeline', { matchId: m.matchId, participantId: m.participantId })
       .then((t) => {
         timelineCache.set(key, t);
         if (alive) setState({ key, timeline: t, loading: false });
@@ -377,7 +391,7 @@ function useRiotTimeline(m: PlayerMatch | null): { timeline: MatchTimeline | nul
       alive = false;
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return state.key === key ? { timeline: state.timeline, loading: state.loading } : { timeline: null, loading: Boolean(m) && isTauri() };
+  return state.key === key ? { timeline: state.timeline, loading: state.loading } : { timeline: null, loading: Boolean(m) };
 }
 
 function Profile({ profile }: { profile: PlayerProfile }) {

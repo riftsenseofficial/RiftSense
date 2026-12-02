@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2, RotateCw } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import ChampionDetail from './ChampionDetail';
@@ -44,6 +44,15 @@ export default function TierListTab() {
   const [open, setOpen] = useState<{ slug: string; role: Role } | null>(null);
   const tl = useTierList(mode);
   const ranked = mode === 'ranked';
+  const waiting = tl.status === 'loading' || tl.status === 'idle';
+  // First load can wait on the RiftSense server waking up (Render free plan sleeps when idle).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const t = window.setTimeout(() => setSlow(true), 6000);
+    return () => window.clearTimeout(t);
+  }, [waiting, mode]);
 
   const setMode = (m: MetaMode) => {
     setModeState(m);
@@ -80,8 +89,12 @@ export default function TierListTab() {
   const data = tl.data;
   const unavailable = data?.available === false;
   const status =
-    tl.status === 'loading' || tl.status === 'idle'
-      ? null
+    waiting
+      ? data
+        ? null
+        : slow
+          ? 'Waking up the RiftSense server (it sleeps when nobody is using it). This can take up to a minute, the tier list appears by itself.'
+          : 'Loading the tier list…'
       : tl.status === 'offline'
         ? 'The statistics source can’t be reached right now (no internet?), so there is no tier list yet. Press refresh to try again.'
         : unavailable

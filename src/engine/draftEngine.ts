@@ -28,7 +28,7 @@ export function rate(value: number): Rating {
 export function profileOf(dd: DraftDD, championId: number): TacticalProfile | undefined {
   const champ = dd.champion(championId);
   if (!champ) return undefined;
-  return PROFILES[champ.id] ?? deriveProfile(champ.tags);
+  return PROFILES[champ.id] ?? deriveProfile(champ.tags, champ.id);
 }
 
 const trait = (values: number[]): TraitScore => {

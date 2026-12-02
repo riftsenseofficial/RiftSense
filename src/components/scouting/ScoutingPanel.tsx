@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, KeyboardEvent } from 'react';
 import { AlertTriangle, Crosshair, Crown, Flame, Link2, Loader2, Lock, Shield, Sparkles, Sprout, Star, Swords, TrendingDown, Users } from 'lucide-react';
 import { openPaywall } from '../../coach/paywall';
 import { profileOf } from '../../engine/draftEngine';
@@ -7,6 +7,7 @@ import { cx } from '../../lib/cx';
 import type { AdviceLine, PlayerScout, Position, ScoutBadge } from '../../scouting/api';
 import { ADVICE_LABEL, POS_LABEL, pct } from '../../scouting/format';
 import { useScouting } from '../../scouting/store';
+import { openPlayer, parseRiotId } from '../../state/searchNav';
 import DdIcon from '../DdIcon';
 import { DamageBar } from '../livedraft/bits';
 import { DT } from '../livedraft/ui';
@@ -85,6 +86,8 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
   const dmg = p.champion_id ? profileOf(dd, p.champion_id)?.dmg : undefined;
   const fit = roleFit(p);
   const name = p.riot_id ? p.riot_id.split('#')[0] : p.is_me ? 'Ti' : `${enemy ? 'Enemy' : 'Ally'} ${index + 1}`;
+  // Name#Tag known: clicking the name opens that player's profile (match history, rank, mains).
+  const player = p.riot_id && !p.is_me ? parseRiotId(p.riot_id) : null;
   const tier = p.tier ? (APEX.has(p.tier) || !p.division ? titleCase(p.tier) : `${titleCase(p.tier)} ${p.division}`) : 'Unranked';
   const hasRecord = p.wins != null && p.losses != null;
   const art = champ ? `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${champ.id}_0.jpg` : null;
@@ -146,7 +149,21 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
 
         {/* Champion */}
         <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={44} rounded="full" className={cx('mt-0.5', p.is_me && 'ring-2 ring-[#10B981]')} />
-        <p className="w-full truncate text-[12.5px] font-bold leading-tight text-ink" title={p.riot_id ?? name}>{name}</p>
+        <p
+          className="w-full truncate text-[12.5px] font-bold leading-tight text-ink"
+          title={p.riot_id ?? name}
+          {...(player
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                style: { cursor: 'pointer' },
+                onClick: () => openPlayer(player),
+                onKeyDown: (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && openPlayer(player),
+              }
+            : {})}
+        >
+          {name}
+        </p>
         <p className="w-full truncate text-[10.5px] leading-tight text-ink-muted">{champ?.name ?? p.champion ?? 'Bira šampiona…'}</p>
 
         {/* Role */}
