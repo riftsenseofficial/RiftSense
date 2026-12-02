@@ -66,7 +66,7 @@ const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
 const SCREEN_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'jungle-pathing': (c) => (c.game ? <JunglePathing game={c.game} preview={c.preview} /> : null),
   'jungle-timers': (c) => (c.game ? <JungleTimers game={c.game} preview={c.preview} /> : null),
-  // Gold frame + arrow over the game's own Q/W/E/R icon while a skill point is unspent.
+  // Emerald frame + arrow (and the 18-level bar) over the game's own Q/W/E/R icon while a skill point is unspent.
   'skill-order': (c) => (c.game?.active ? <SkillLevelUp game={c.game} preview={c.preview} /> : null),
 };
 /** Modules that only draw pop-ups (they have no box of their own). */

@@ -83,7 +83,7 @@ export default function SkillHudSettings() {
       <Slider label="Fine size" value={h.sizeAdjust} min={-30} max={30} unit="%" onChange={(v) => set({ sizeAdjust: v })} />
       <HudPreview hud={h} w={screenW} h={screenH} />
       <p className="text-[11px] leading-snug">
-        The gold ring and arrow appear over the level-up button of Q / W / E / R only while you have a skill point to spend. Press Test with League
+        The emerald ring and arrow appear over the level-up button of Q / W / E / R only while you have a skill point to spend. Press Test with League
         open in Borderless: the frames stay on all four buttons while you move the X / Y sliders, so they line up in two seconds.
       </p>
     </div>

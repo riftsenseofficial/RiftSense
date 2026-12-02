@@ -19,8 +19,8 @@ body { background-image: none !important; }
 
 /* Skill level-up highlight over the game's Q/W/E/R icons. */
 @keyframes rs-skill {
-  0%, 100% { box-shadow: 0 0 0 2px #F5C451, 0 0 14px 2px rgba(245, 196, 81, 0.55); }
-  50% { box-shadow: 0 0 0 3px #FFD978, 0 0 22px 6px rgba(245, 196, 81, 0.8); }
+  0%, 100% { box-shadow: 0 0 0 2px #10B981, 0 0 14px 2px rgba(16, 185, 129, 0.55); }
+  50% { box-shadow: 0 0 0 3px #6EE7B7, 0 0 22px 6px rgba(16, 185, 129, 0.8); }
 }
 @keyframes rs-arrow {
   0%, 100% { transform: translate(-50%, 0); }
@@ -28,3 +28,81 @@ body { background-image: none !important; }
 }
 .rs-skill-frame { animation: rs-skill 1.1s ease-in-out infinite; }
 .rs-skill-arrow { animation: rs-arrow 0.9s ease-in-out infinite; }
+
+/* ------------------------------------------------------------------ v2.0.1 HUD look
+   Dark emerald glass: rgba(9,13,20,0.88), blur, thin #10B981 border. One colour code for every
+   timer: white = counting, gold-orange = last 15 s, green = READY. */
+.rs-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; letter-spacing: 0.01em; }
+
+.rs-card {
+  background: rgba(9, 13, 20, 0.88);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 10px;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: #F8FAFC;
+}
+
+/* Small tile inside a card (one camp, objective or inhibitor). */
+.rs-tile {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  transition: border-color 0.25s, background-color 0.25s, box-shadow 0.25s;
+}
+.rs-tile[data-state='warn'] {
+  border-color: rgba(245, 158, 11, 0.85);
+  background: rgba(245, 158, 11, 0.1);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+}
+.rs-tile[data-state='ready'] {
+  border-color: rgba(16, 185, 129, 0.9);
+  background: rgba(16, 185, 129, 0.12);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+}
+
+/* Minimap chip (jungle camps). */
+.rs-chip {
+  background: rgba(9, 13, 20, 0.88);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  color: #F8FAFC;
+  font-variant-numeric: tabular-nums;
+}
+.rs-chip[data-state='warn'] { border-color: #F59E0B; color: #FBBF24; box-shadow: 0 0 8px rgba(245, 158, 11, 0.55); }
+.rs-chip[data-state='ready'] { border-color: #10B981; background: rgba(6, 78, 59, 0.88); color: #6EE7B7; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); }
+.rs-chip[data-kind='scuttle'] { border-color: rgba(96, 165, 250, 0.8); }
+
+@keyframes rs-ready-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0); }
+}
+.rs-ready-text { color: #34D399; font-size: 0.86em; }
+.rs-ready-dot { width: 6px; height: 6px; border-radius: 9999px; background: #10B981; animation: rs-ready-pulse 1.6s ease-out infinite; }
+
+/* Thin countdown bar at the bottom of a tile. */
+.rs-bar { height: 3px; border-radius: 9999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+.rs-bar > span { display: block; height: 100%; border-radius: inherit; transition: width 0.9s linear; }
+
+/* Skill level-up bar: 18 level cells. */
+.rs-lvl {
+  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 24px; border-radius: 5px;
+  font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+  color: #CBD5E1;
+}
+.rs-lvl[data-done='true'] { background: rgba(148, 163, 184, 0.08); color: rgba(148, 163, 184, 0.45); border-color: transparent; }
+.rs-lvl[data-ult='true'] { color: #FBBF24; }
+.rs-lvl[data-next='true'] {
+  background: #10B981; border-color: #6EE7B7; color: #04120C;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.75);
+  animation: rs-next 1.1s ease-in-out infinite;
+}
+@keyframes rs-next { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.rs-card[data-state='warn'] { border-color: rgba(245, 158, 11, 0.9); box-shadow: 0 0 12px rgba(245, 158, 11, 0.35), 0 6px 20px rgba(0, 0, 0, 0.45); }
+.rs-card[data-state='ready'] { border-color: #10B981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45); }

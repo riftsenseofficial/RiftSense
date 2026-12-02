@@ -1,4 +1,4 @@
-import { Coins, Droplets, HeartPulse, ShieldOff, Swords, Timer, TrendingUp } from 'lucide-react';
+import { Coins, Droplets, HeartPulse, ShieldOff, Swords, TrendingUp } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { profileOf } from '../../engine/draftEngine';
 import { useDDragon } from '../../hooks/useDDragon';
@@ -14,6 +14,7 @@ import {
   fmt,
   goldEarned,
   hasIgnite,
+  INHIB_RESPAWN,
   inhibTimers,
   isAram,
   isHealingItem,
@@ -25,6 +26,7 @@ import {
 } from '../liveData';
 import { useOverlaySettings } from '../settings';
 import { useOverlayInfo } from '../useOverlayFeed';
+import { HudCard, HudTitle, InhibitorIcon, TEAM_COLOR, TimerText, timerState } from './hudKit';
 
 interface P {
   game: LiveGame;
@@ -53,21 +55,41 @@ export function InhibitorTimers({ game, preview }: P) {
   const list = preview
     ? [
         { key: '2C', team: 'CHAOS' as const, lane: 'Mid' as const, respawnAt: now + 212 },
-        { key: '1R', team: 'ORDER' as const, lane: 'Bot' as const, respawnAt: now + 47 },
+        { key: '1R', team: 'ORDER' as const, lane: 'Bot' as const, respawnAt: now + 12 },
       ]
     : inhibTimers(game.events, now);
   if (!list.length) return null;
   return (
-    <Panel title="Inhibitors" icon={<Timer size={12} />} className="w-[210px]">
-      {list.map((t) => (
-        <div key={t.key} className="flex items-center justify-between gap-2">
-          <span className={cx('font-semibold', t.team === mine ? 'text-status-success-text' : 'text-status-danger-text')}>
-            {sideLabel(t.team, mine)} {t.lane}
-          </span>
-          <span className="num font-bold text-ink">{fmt(t.respawnAt - now)}</span>
-        </div>
-      ))}
-    </Panel>
+    <HudCard className="flex w-[200px] flex-col gap-1.5 p-2">
+      <HudTitle icon={<InhibitorIcon size={12} />}>Inhibitors</HudTitle>
+      {list.map((t) => {
+        const left = t.respawnAt - now;
+        const color = TEAM_COLOR[t.team];
+        const ours = t.team === mine;
+        const state = timerState(left);
+        return (
+          <div key={t.key} data-state={state} className="rs-tile flex flex-col gap-1 px-2 py-1.5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: `${color}22`, boxShadow: `inset 0 0 0 1px ${color}66` }}>
+                <InhibitorIcon size={15} color={color} />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-[12px] font-bold text-white">{t.lane}</span>
+                <span className="block text-[9.5px] font-semibold uppercase tracking-[0.12em]" style={{ color }}>
+                  {sideLabel(t.team, mine)}
+                </span>
+              </span>
+              <span className="ml-auto text-[15px] leading-none">
+                <TimerText left={left} />
+              </span>
+            </div>
+            <div className="rs-bar">
+              <span style={{ width: `${Math.max(0, Math.min(100, (100 * left) / INHIB_RESPAWN))}%`, background: state === 'warn' ? '#F59E0B' : ours ? '#10B981' : color }} />
+            </div>
+          </div>
+        );
+      })}
+    </HudCard>
   );
 }
 
