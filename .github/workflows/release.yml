@@ -10,7 +10,7 @@
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   TAURI_SIGNING_PRIVATE_KEY           contents of the private .key file (required)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  the key's password (required)
-#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_COACH_API_URL   public AI Coach settings (optional)
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_URL (or older VITE_COACH_API_URL)   public AI Coach settings (optional)
 # Never put the Riot / Gemini / Paddle keys here: they belong to the backend, not the .exe.
 
 name: Release
@@ -76,11 +76,13 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_COACH_API_URL: ${{ secrets.VITE_COACH_API_URL }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
         run: |
           : > .env.local
           [ -n "$VITE_SUPABASE_URL" ] && echo "VITE_SUPABASE_URL=$VITE_SUPABASE_URL" >> .env.local
           [ -n "$VITE_SUPABASE_ANON_KEY" ] && echo "VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY" >> .env.local
           [ -n "$VITE_COACH_API_URL" ] && echo "VITE_COACH_API_URL=$VITE_COACH_API_URL" >> .env.local
+          [ -n "$VITE_API_URL" ] && echo "VITE_API_URL=$VITE_API_URL" >> .env.local
           true
 
       - name: Install frontend dependencies

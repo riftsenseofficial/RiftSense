@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 from contextlib import asynccontextmanager
 
 import httpx
@@ -16,8 +17,10 @@ from app.riot import DataDragon, RiotClient
 from app.routers import billing, coach, live, matches, meta_public, postgame, scouting, users, webhooks
 from app.services.llm import GeminiClient
 from app.services.meta_collector import MetaCollector
-from app.services.memory import HashingEmbedder, PlayerMemoryStore
+from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
 from app.services.tts import ElevenLabsTTS, NullTTS
+
+log = logging.getLogger(__name__)
 
 
 def create_app(
@@ -37,9 +40,21 @@ def create_app(
                 await conn.run_sync(Base.metadata.create_all)
                 await migrations.upgrade(conn)
         r = redis or Redis.from_url(settings.redis_url, decode_responses=True)
-        q = qdrant or AsyncQdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
-        store = PlayerMemoryStore(q, settings.memory_collection, HashingEmbedder(settings.embedding_dim))
-        await store.ensure_collection()
+        # Qdrant (player memory) is optional: without QDRANT_URL, or if it can't be reached at
+        # startup, the server still starts and the coach simply remembers nothing.
+        q = qdrant
+        if q is None and settings.qdrant_url:
+            q = AsyncQdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key or None)
+        store = NullMemoryStore()
+        if q is not None:
+            try:
+                real = PlayerMemoryStore(q, settings.memory_collection, HashingEmbedder(settings.embedding_dim))
+                await real.ensure_collection()
+                store = real
+            except Exception as exc:  # noqa: BLE001  (any Qdrant/network error must not stop the server)
+                log.warning("Qdrant unavailable (%s); player memory is off", type(exc).__name__)
+        else:
+            log.warning("QDRANT_URL not set; player memory is off")
 
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
@@ -76,7 +91,7 @@ def create_app(
                 await h.aclose()
             if redis is None:
                 await r.aclose()
-            if qdrant is None:
+            if qdrant is None and q is not None:
                 await q.close()
 
     app = FastAPI(title="RiftSense AI Coach API", version="0.1.0", lifespan=lifespan)

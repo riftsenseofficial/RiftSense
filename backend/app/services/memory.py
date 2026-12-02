@@ -125,3 +125,33 @@ class PlayerMemory:
 def _to_out(point_id, payload: dict, score: float | None = None) -> MistakeOut:
     data = {k: v for k, v in payload.items() if k != "user_id"}
     return MistakeOut(id=str(point_id), score=score, **data)
+
+
+class NullMemoryStore:
+    """Stand-in while Qdrant is not connected (QDRANT_URL empty or unreachable at startup).
+
+    The coach keeps working: nothing is remembered, searches come back empty.
+    """
+
+    async def ensure_collection(self) -> None:
+        return None
+
+    def for_player(self, user_id: uuid.UUID) -> "NullPlayerMemory":
+        return NullPlayerMemory(user_id)
+
+
+class NullPlayerMemory:
+    def __init__(self, user_id: uuid.UUID) -> None:
+        self.user_id = str(user_id)
+
+    async def add_mistake(self, mistake: MistakeIn, *, point_id: str | None = None) -> MistakeOut:
+        return MistakeOut(id=point_id or str(uuid.uuid4()), created_at=datetime.now(UTC), **mistake.model_dump())
+
+    async def search(self, query: str, *, limit: int = 5, champion: str | None = None) -> list[MistakeOut]:
+        return []
+
+    async def recent(self, *, limit: int = 20) -> list[MistakeOut]:
+        return []
+
+    async def delete_all(self) -> None:
+        return None

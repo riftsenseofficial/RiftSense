@@ -1,7 +1,9 @@
 /**
  * RiftSense Coach connection settings, read from the root `.env.local` at build time.
  *
- *   VITE_COACH_API_URL      backend/ server, default http://127.0.0.1:8000
+ *   VITE_API_URL            backend/ server in the cloud, e.g. https://riftsense-api.onrender.com
+ *                           (VITE_COACH_API_URL is still read as an older name for the same thing).
+ *                           Without either, the app talks to a local backend on http://127.0.0.1:8000.
  *   VITE_SUPABASE_URL       https://<project>.supabase.co
  *   VITE_SUPABASE_ANON_KEY  the project's public anon / publishable key (safe in the client)
  *
@@ -9,7 +11,12 @@
  */
 const env = import.meta.env as Record<string, string | undefined>;
 
-export const COACH_API_URL = (env.VITE_COACH_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const LOCAL_API_URL = 'http://127.0.0.1:8000';
+const configuredApiUrl = (env.VITE_API_URL || env.VITE_COACH_API_URL || '').trim();
+if (!configuredApiUrl && import.meta.env.PROD) {
+  console.warn(`[RiftSense] VITE_API_URL is not set for this build; using ${LOCAL_API_URL}`);
+}
+export const COACH_API_URL = (configuredApiUrl || LOCAL_API_URL).replace(/\/+$/, '');
 export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
 /**
  * Fallback for builds without .env.local (GitHub Actions release when the secrets are missing or
