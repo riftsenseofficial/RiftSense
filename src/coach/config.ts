@@ -18,6 +18,21 @@ if (!configuredApiUrl && import.meta.env.PROD) {
 }
 export const COACH_API_URL = (configuredApiUrl || LOCAL_API_URL).replace(/\/+$/, '');
 export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
+/** Dev builds only: when the cloud server can't be reached, try the local backend. */
+const DEV_FALLBACK_URL = import.meta.env.DEV && COACH_API_URL !== LOCAL_API_URL ? LOCAL_API_URL : null;
+
+/**
+ * fetch() against the RiftSense API (`path` starts with "/"). A network error falls back to the
+ * local backend in dev builds; HTTP errors come back as they are, so callers keep their handling.
+ */
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${COACH_API_URL}${path}`, init);
+  } catch (e) {
+    if (!DEV_FALLBACK_URL) throw e;
+    return fetch(`${DEV_FALLBACK_URL}${path}`, init);
+  }
+}
 /**
  * Fallback for builds without .env.local (GitHub Actions release when the secrets are missing or
  * empty): RiftSense's Supabase project URL and its PUBLISHABLE key. Both are public by design

@@ -10,6 +10,11 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // ------------------------------------------------------------ v2.0.0: Live Draft import confirmation
+  ['✓ Runes & Build Imported to Client', '✓ Rune i build ubačeni u klijent!'],
+  ['✓ Runes imported to client!', '✓ Rune ubačene!'],
+  ['✓ Build imported to client!', '✓ Build ubačen u klijent!'],
+  ['✓ Spells imported to client!', '✓ Spellovi ubačeni u klijent!'],
   // ------------------------------------------------------------ v1.0.5: login / sign-up straight to Supabase
   ['An account with this email already exists, sign in.', 'Nalog sa ovim emailom već postoji, prijavi se.'],
   ['Password is too weak: it needs at least 6 characters.', 'Lozinka je preslaba: mora imati bar 6 karaktera.'],
@@ -1198,7 +1203,9 @@ export const PATTERNS: [en: string, sr: string][] = [
   ['Each 10g earns +1 interest (max at 50g). {}g to the next breakpoint.', 'Svakih 10g daje +1 kamate (max na 50g). $1g do sljedećeg praga.'],
   ['Banned {}', 'Banovan $1'],
   ['Import failed: {}', 'Uvoz nije uspio: $1'],
-  ['✓ Runes & Build Imported to Client{}', '✓ Rune i build uvezeni u klijent$1'],
+  ['✓ Runes & Build Imported to Client{}', '✓ Rune i build ubačeni u klijent!$1'],
+  ['✓ Runes imported to client!{}', '✓ Rune ubačene!$1'],
+  ['✓ Build imported to client!{}', '✓ Build ubačen u klijent!$1'],
   ['Partly imported ({}). {}', 'Djelimično uvezeno ($1). $2'],
   ['Import failed. {}', 'Uvoz nije uspio. $1'],
   ['Last {} {}games', 'Zadnjih $1 $2partija'],

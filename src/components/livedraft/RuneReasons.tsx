@@ -14,7 +14,18 @@ const SHARD_ROW = ['Offense', 'Flex', 'Defense'];
  * its 2 runes, 3 stat shards) with the reason it is taken and, when the champion has real rune
  * data, how many of its high-elo games run it and their win rate.
  */
-export default function RuneReasons({ build, stats, className }: { build: Build; stats: BuildStats | null; className?: string }) {
+export default function RuneReasons({
+  build,
+  stats,
+  pageReason,
+  className,
+}: {
+  build: Build;
+  stats: BuildStats | null;
+  /** Why this page vs the enemy team (burst / poke / tanks...), one line above the per-rune list. */
+  pageReason?: { en: string; sr: string } | null;
+  className?: string;
+}) {
   const dd = useDDragon();
   const lang = useLang();
   const usage = runeUsage(stats);
@@ -46,6 +57,7 @@ export default function RuneReasons({ build, stats, className }: { build: Build;
   return (
     <div className={cx('flex flex-col gap-1.5', className)} aria-label="Why these runes">
       <p className="text-[12px] font-semibold text-ink-body">Why these runes</p>
+      {pageReason && <p className="text-[11.5px] leading-snug text-ink-body" data-no-i18n>{lang === 'sr' ? pageReason.sr : pageReason.en}</p>}
       <ul className="flex flex-col gap-1.5">
         {rows.map((r) => (
           <li key={r.key} className="flex items-start gap-2.5 rounded-lg bg-[#181B22] px-2.5 py-2">

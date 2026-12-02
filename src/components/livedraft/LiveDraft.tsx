@@ -25,6 +25,7 @@ import { useShardOptions } from '../../hooks/useShardOptions';
 import { saveCurrentBuild } from '../../overlay/buildStore';
 import { popularSpells, vsEnemySpells, type SpellMode } from '../../engine/spells';
 import { useBuildStats } from '../../services/metaApi';
+import { pageReason } from '../../engine/runeReasons';
 import { cx } from '../../lib/cx';
 
 const SPELL_MODE_KEY = 'riftsense:spell-mode';
@@ -119,7 +120,15 @@ export default function LiveDraft() {
   const recs = analysis?.recommendations ?? [];
   const selected = recs.find((r) => r.championId === pickedId) ?? recs[0] ?? null;
   const lockedId = me?.locked ? me.championId : 0;
-  const previewId = lockedId || selected?.championId || 0;
+  // Your own hover in the client (pick intent / hovered pick): its role, runes and reasons show at once.
+  const myHoverId = me && !me.locked ? me.championId || me.hoveredChampionId : 0;
+  // A new hover in the client wins over an older click on a suggestion; a later click wins again.
+  const lastHover = useRef(0);
+  useEffect(() => {
+    if (myHoverId > 0 && myHoverId !== lastHover.current) setPickedId(null);
+    lastHover.current = myHoverId;
+  }, [myHoverId]);
+  const previewId = lockedId || (pickedId != null ? selected?.championId : 0) || myHoverId || selected?.championId || 0;
 
   // "vs" selector: override the lane opponent the build generator adapts to.
   const enemies = useMemo(
@@ -395,6 +404,7 @@ export default function LiveDraft() {
           busy={busy}
           canImport={canImport}
           last={last}
+          pageReason={analysisForBuild ? pageReason(analysisForBuild.matchup.enemy, analysisForBuild.matchup.laneOpponent?.name, activePreset?.id === 'adaptive' ? adaptive?.note : null) : null}
         />
       ) : (
         <div className={cx('rounded-xl p-6 text-sm text-ink-muted', DT.card, DT.border)}>

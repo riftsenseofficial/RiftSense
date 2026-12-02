@@ -156,18 +156,26 @@ pub fn parse_champ_select(v: &Value, now_ms: u64) -> ChampSelectSession {
                                 .or_else(|| Some(i32_of(p, "championId")).filter(|c| *c != 0))
                                 .unwrap_or(0)
                         };
+                        // Ranked Solo/Duo hides the other players' names in champion select. Riot
+                        // forbids revealing them, so a hidden player gets no name and no puuid here:
+                        // nothing downstream can look them up (their stats come on the loading screen).
+                        let is_local = cell == local_cell;
+                        let hidden = !is_local
+                            && (str_of(p, "nameVisibilityType").eq_ignore_ascii_case("HIDDEN")
+                                || str_of(p, "gameName").is_empty());
+                        let keep = |key: &str| if hidden { String::new() } else { str_of(p, key) };
                         CsPlayer {
                             cell_id: cell,
                             champion_id: locked_id,
                             hovered_champion_id: hovered,
                             locked: locked_id != 0,
                             assigned_position: str_of(p, "assignedPosition").to_uppercase(),
-                            puuid: str_of(p, "puuid"),
-                            game_name: str_of(p, "gameName"),
-                            tag_line: str_of(p, "tagLine"),
+                            puuid: keep("puuid"),
+                            game_name: keep("gameName"),
+                            tag_line: keep("tagLine"),
                             spell1_id: i32_of(p, "spell1Id"),
                             spell2_id: i32_of(p, "spell2Id"),
-                            is_local: cell == local_cell,
+                            is_local,
                         }
                     })
                     .collect()
@@ -416,5 +424,28 @@ mod ban_tests {
         assert!(find_ban_action(&s, 266).unwrap_err().contains("planning"));
         let s = sess(json!([[{"id":3,"actorCellId":2,"type":"ban","championId":12,"completed":true,"isInProgress":false}]]),"BAN_PICK");
         assert!(find_ban_action(&s, 266).unwrap_err().contains("already banned this draft"));
+    }
+}
+
+#[cfg(test)]
+mod hidden_name_tests {
+    use super::*;
+    use serde_json::json;
+    #[test] fn hidden_players_get_no_name_or_puuid() {
+        let s = json!({"localPlayerCellId":0,"timer":{"phase":"BAN_PICK"},"actions":[],
+          "bans":{"myTeamBans":[],"theirTeamBans":[]},
+          "myTeam":[
+            {"cellId":0,"puuid":"me","gameName":"Me","tagLine":"EUW","nameVisibilityType":"HIDDEN"},
+            {"cellId":1,"puuid":"p1","gameName":"","tagLine":"","nameVisibilityType":"HIDDEN"},
+            {"cellId":2,"puuid":"p2","gameName":"Friend","tagLine":"EUW","nameVisibilityType":"HIDDEN"},
+            {"cellId":3,"puuid":"p3","gameName":"Duo","tagLine":"EUW","nameVisibilityType":"VISIBLE"}],
+          "theirTeam":[{"cellId":5,"puuid":"e1","gameName":""}]});
+        let cs = parse_champ_select(&s, 0);
+        assert_eq!(cs.my_team[0].puuid, "me");
+        assert_eq!(cs.my_team[1].puuid, "");
+        assert_eq!(cs.my_team[2].puuid, "");
+        assert_eq!(cs.my_team[2].game_name, "");
+        assert_eq!(cs.my_team[3].game_name, "Duo");
+        assert_eq!(cs.their_team[0].puuid, "");
     }
 }

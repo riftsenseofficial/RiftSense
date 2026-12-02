@@ -150,6 +150,10 @@ export function summarizeReport(report: ImportReport): { ok: boolean; message: s
 
   if (failed.length === 0) {
     const spells = report.spells?.ok ? ' + Spells' : '';
+    // Say exactly what reached the client (Live Sync can switch runes / items off).
+    if (report.runes?.ok && !report.itemSet) return { ok: true, message: `✓ Runes imported to client!${spells}` };
+    if (!report.runes && report.itemSet?.ok) return { ok: true, message: `✓ Build imported to client!${spells}` };
+    if (!report.runes && !report.itemSet) return { ok: true, message: '✓ Spells imported to client!' };
     return { ok: true, message: `✓ Runes & Build Imported to Client${spells}` };
   }
   const reasons = failed.map(([n, r]) => `${n}: ${r.error ?? 'failed'}`).join(' · ');
