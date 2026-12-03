@@ -13,7 +13,7 @@ services:
     plan: free
     region: frankfurt
     healthCheckPath: /health
-    autoDeploy: false
+    autoDeploy: true
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -33,7 +33,7 @@ services:
       - key: QDRANT_API_KEY
         sync: false
       - key: SUPABASE_URL
-        sync: false
+        value: https://jczkzdbyaryhtjenmnji.supabase.co
       - key: JWT_SECRET
         sync: false
       - key: ADMIN_API_KEY

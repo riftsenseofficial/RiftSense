@@ -17,7 +17,7 @@ async def test_no_token_401(client):
     [
         "garbage",
         make_token(uuid.uuid4(), secret="another-secret-that-is-32-bytes-long"),
-        make_token(uuid.uuid4(), expires_in=-10),
+        make_token(uuid.uuid4(), expires_in=-120),  # beyond the 30 s clock leeway
         make_token(uuid.uuid4(), aud="anon"),
     ],
     ids=["malformed", "wrong-secret", "expired", "wrong-audience"],

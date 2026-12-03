@@ -26,6 +26,7 @@ def settings() -> Settings:
         _env_file=None,  # never read a developer's real backend/.env in tests
         database_url=TEST_DB,
         jwt_secret=SECRET,
+        supabase_url=None,  # tests set a project explicitly where they need one
         admin_api_key=ADMIN,
         meta_min_games=1,
         postgame_min_games=3,

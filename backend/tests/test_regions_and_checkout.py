@@ -142,9 +142,10 @@ async def test_es256_token_verified_with_jwks(client, app, monkeypatch):
             assert pyjwt.get_unverified_header(token)["kid"] == "k1"
             return jwk
 
-    monkeypatch.setattr(auth_mod, "_jwks", lambda url: FakeJWKS())
+    monkeypatch.setattr(auth_mod, "_jwks", lambda url, apikey=None: FakeJWKS())
     uid = uuid.uuid4()
-    token = pyjwt.encode({"sub": str(uid), "aud": "authenticated", "exp": int(time.time()) + 600}, key,
+    token = pyjwt.encode({"sub": str(uid), "aud": "authenticated", "exp": int(time.time()) + 600,
+                          "iss": "https://proj.supabase.co/auth/v1"}, key,
                          algorithm="ES256", headers={"kid": "k1"})
     hdr = {"Authorization": f"Bearer {token}"}
     # Without SUPABASE_URL an ES256 token is rejected.

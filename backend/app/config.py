@@ -31,8 +31,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_audience: str | None = "authenticated"
     # New Supabase projects (JWT signing keys): tokens are verified with the project's JWKS.
-    supabase_url: str | None = None  # https://<project>.supabase.co
+    # RiftSense's own project is the default, so a missing SUPABASE_URL on the host can't reject every login.
+    supabase_url: str | None = "https://jczkzdbyaryhtjenmnji.supabase.co"
     supabase_jwks_url: str | None = None  # override, normally derived from supabase_url
+    # Optional public (anon / publishable) key, sent as `apikey` when fetching the JWKS.
+    supabase_anon_key: str | None = None
+    # Allowed clock difference between Supabase and this server when checking exp / iat.
+    jwt_leeway_seconds: int = 30
 
     admin_api_key: str = "change-me-admin"
     riot_api_key: str | None = None  # server-side only, never shipped in the client

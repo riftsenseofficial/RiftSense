@@ -1,4 +1,5 @@
 import hmac
+import logging
 import uuid
 
 import jwt
@@ -6,19 +7,30 @@ from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.config import Settings
 
+log = logging.getLogger(__name__)
+
 
 class AuthError(Exception):
     pass
 
 
 ASYMMETRIC = ["ES256", "RS256", "EdDSA"]
-_jwks_clients: dict[str, jwt.PyJWKClient] = {}
+_jwks_clients: dict[tuple[str, str | None], jwt.PyJWKClient] = {}
 
 
-def _jwks(url: str) -> jwt.PyJWKClient:
-    if url not in _jwks_clients:
-        _jwks_clients[url] = jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=5)
-    return _jwks_clients[url]
+def _jwks(url: str, apikey: str | None = None) -> jwt.PyJWKClient:
+    """One cached JWKS client per project: keys are kept for an hour and refetched when a new `kid` shows up.
+
+    A browser-like User-Agent is sent because Supabase sits behind Cloudflare, which can refuse
+    Python's default "Python-urllib" agent; that refusal used to turn every ES256 login into a 401.
+    """
+    cache_key = (url, apikey)
+    if cache_key not in _jwks_clients:
+        headers = {"User-Agent": "RiftSense-API/1.0 (+https://riftsense.live)", "Accept": "application/json"}
+        if apikey:
+            headers["apikey"] = apikey
+        _jwks_clients[cache_key] = jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=10, headers=headers)
+    return _jwks_clients[cache_key]
 
 
 def jwks_url(settings: Settings) -> str | None:
@@ -29,11 +41,17 @@ def jwks_url(settings: Settings) -> str | None:
     return None
 
 
+def expected_issuer(settings: Settings) -> str | None:
+    """Supabase puts `https://<project>.supabase.co/auth/v1` in `iss`."""
+    return settings.supabase_url.rstrip("/") + "/auth/v1" if settings.supabase_url else None
+
+
 def decode_user_id(token: str, settings: Settings) -> uuid.UUID:
     """Validate a Supabase access token and return its user id (`sub`).
 
-    New Supabase projects sign with asymmetric keys (ES256/RS256): those are checked
-    against the project's JWKS (SUPABASE_URL). Legacy projects use the HS256 JWT secret.
+    New Supabase projects sign with asymmetric keys (ES256/RS256): those are checked against the
+    project's JWKS (SUPABASE_URL, which defaults to RiftSense's project), including `iss`, `aud`
+    and `exp`. Legacy projects use the HS256 JWT secret (JWT_SECRET).
     """
     options = {"require": ["sub", "exp"], "verify_aud": settings.jwt_audience is not None}
     try:
@@ -42,14 +60,15 @@ def decode_user_id(token: str, settings: Settings) -> uuid.UUID:
             url = jwks_url(settings)
             if url is None:
                 raise AuthError("asymmetric token but SUPABASE_URL is not set")
-            key = _jwks(url).get_signing_key_from_jwt(token).key
-            claims = jwt.decode(token, key, algorithms=ASYMMETRIC, audience=settings.jwt_audience, options=options)
+            key = _jwks(url, settings.supabase_anon_key).get_signing_key_from_jwt(token).key
+            claims = jwt.decode(token, key, algorithms=ASYMMETRIC, audience=settings.jwt_audience,
+                                issuer=expected_issuer(settings), leeway=settings.jwt_leeway_seconds, options=options)
         else:
             claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm],
-                                audience=settings.jwt_audience, options=options)
+                                audience=settings.jwt_audience, leeway=settings.jwt_leeway_seconds, options=options)
         return uuid.UUID(claims["sub"])
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
-        raise AuthError(str(exc)) from exc
+        raise AuthError(f"{type(exc).__name__}: {exc}") from exc
 
 
 def bearer_token(authorization: str | None) -> str | None:
@@ -74,7 +93,9 @@ async def current_user_id(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing_token")
     try:
         return decode_user_id(token, settings)
-    except AuthError:
+    except AuthError as exc:
+        # The reason goes to the server log (never the token itself), so a 401 can be diagnosed on Render.
+        log.warning("auth: token rejected (%s)", exc)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_token") from None
 
 
