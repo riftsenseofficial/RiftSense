@@ -157,8 +157,8 @@ export default function PaywallApp() {
 const AUTH_ERRORS: Record<string, string> = {
   invalid_credentials: 'Pogrešan email ili lozinka.',
   email_not_confirmed: 'Email još nije potvrđen. Otvori link koji ti je stigao, pa se prijavi.',
-  user_already_exists: 'Nalog sa ovim emailom već postoji, prijavi se.',
-  email_exists: 'Nalog sa ovim emailom već postoji, prijavi se.',
+  user_already_exists: 'Nalog sa ovim emailom već postoji. Prijavi se, ili klikni „Zaboravio sam lozinku“ ako je nemaš.',
+  email_exists: 'Nalog sa ovim emailom već postoji. Prijavi se, ili klikni „Zaboravio sam lozinku“ ako je nemaš.',
   weak_password: 'Lozinka je preslaba: mora imati bar 6 karaktera.',
   email_address_invalid: 'Email adresa nije ispravna.',
   validation_failed: 'Email ili lozinka nisu ispravni.',
@@ -189,10 +189,12 @@ function authMessage(err: { code?: string; message?: string; name?: string; stat
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Where the password-reset e-mail link leads (must be listed under Supabase Auth > URL Configuration > Redirect URLs). */
+const PASSWORD_RESET_REDIRECT = 'https://riftsense.live';
 
 function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: string) => void; onDone: () => void }) {
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'in' | 'up' | null>(null);
+  const [busy, setBusy] = useState<'in' | 'up' | 'reset' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -248,6 +250,26 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
     }
   };
 
+  /** Sends Supabase's password-reset link to the typed e-mail (also gives a password to accounts made without one). */
+  const forgotPassword = async () => {
+    const sb = supabase();
+    if (!sb || busy) return;
+    if (!EMAIL_RE.test(email.trim())) {
+      setInfo(null);
+      setError('Upiši svoj email iznad, pa klikni „Zaboravio sam lozinku“.');
+      return;
+    }
+    setBusy('reset');
+    setError(null);
+    setInfo(null);
+    const { error: err } = await sb.auth
+      .resetPasswordForEmail(email.trim(), { redirectTo: PASSWORD_RESET_REDIRECT })
+      .catch((e: Error) => ({ error: e }));
+    setBusy(null);
+    if (err) setError(authMessage(err));
+    else setInfo(`Link za promjenu lozinke je poslat na ${email.trim()}. Otvori ga, postavi novu lozinku, pa se prijavi.`);
+  };
+
   return (
     <section className="panel flex flex-col gap-3 px-5 py-5">
       <p className="text-[13px] font-semibold text-ink">1. Prijava</p>
@@ -261,6 +283,10 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
         <input className={INPUT} type="password" autoComplete="current-password" value={password}
           onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void signIn()} />
       </label>
+      <button type="button" onClick={() => void forgotPassword()} disabled={busy !== null}
+        className="self-start text-[11.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50">
+        {busy === 'reset' ? 'Šaljem link…' : 'Zaboravio sam lozinku'}
+      </button>
       <button type="button" className={PRIMARY} disabled={busy !== null || !ready} onClick={() => void signIn()}>
         {busy === 'in' && <Loader2 size={15} className="animate-spin" />} Prijavi se
       </button>
