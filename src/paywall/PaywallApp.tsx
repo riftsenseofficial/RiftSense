@@ -183,6 +183,7 @@ function authMessage(err: { code?: string; message?: string; name?: string; stat
   if (m.includes('password should be at least')) return AUTH_ERRORS.weak_password;
   if (m.includes('invalid format') || m.includes('is invalid')) return `${AUTH_ERRORS.email_address_invalid} (${raw})`;
   if (err.name === 'AuthRetryableFetchError' || m.includes('failed to fetch') || m.includes('network')) {
+    console.error('[RiftSense] Supabase auth request failed', err);
     return 'Nema veze sa serverom za prijavu (Supabase). Provjeri internet i pokušaj ponovo.';
   }
   return raw ? `Prijava nije uspjela: ${raw}` : 'Prijava nije uspjela, pokušaj ponovo.';

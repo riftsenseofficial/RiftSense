@@ -15,7 +15,9 @@ const env = import.meta.env as Record<string, string | undefined>;
 const LOCAL_API_URL = 'http://127.0.0.1:8000';
 /** Production RiftSense API: the default for release builds when VITE_API_URL is not set. */
 const PRODUCTION_API_URL = 'https://riftsense-api.onrender.com';
-const configuredApiUrl = (env.VITE_API_URL || env.VITE_COACH_API_URL || '').trim();
+const rawApiUrl = (env.VITE_API_URL || env.VITE_COACH_API_URL || '').trim().replace(/^['"]+|['"]+$/g, '').trim();
+/** Only a real http(s) address is taken from the build env; anything else falls back to the default. */
+const configuredApiUrl = /^https?:\/\/[^\s"']+$/i.test(rawApiUrl) ? rawApiUrl : '';
 export const COACH_API_URL = (configuredApiUrl || (import.meta.env.PROD ? PRODUCTION_API_URL : LOCAL_API_URL)).replace(/\/+$/, '');
 export const COACH_WS_URL = COACH_API_URL.replace(/^http/, 'ws');
 /** Dev builds only: when the cloud server can't be reached, try the local backend. */
@@ -41,9 +43,9 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
  */
 const FALLBACK_SUPABASE_URL = 'https://jczkzdbyaryhtjenmnji.supabase.co';
 const FALLBACK_SUPABASE_ANON_KEY = 'sb_publishable_bQQeVFummy4141DUSMehSg_kUDd8r7t';
-const clean = (v: string | undefined) => (v ?? '').trim();
+/** Trims spaces / line breaks and quotes that a CI secret or .env line can carry. */
+const clean = (v: string | undefined) => (v ?? '').trim().replace(/^['"]+|['"]+$/g, '').trim();
 
-export const SUPABASE_URL = (clean(env.VITE_SUPABASE_URL) || FALLBACK_SUPABASE_URL).replace(/\/+$/, '');
 /** A secret / service-role key must never be used by the app, even if a build puts one in the env. */
 function isSecretKey(k: string): boolean {
   if (k.startsWith('sb_secret_')) return true;
@@ -53,8 +55,26 @@ function isSecretKey(k: string): boolean {
     return false;
   }
 }
+/** Only a real project URL (https://<ref>.supabase.co) is accepted from the build env. */
+const isProjectUrl = (u: string) => /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u);
+/** Only a publishable key or a legacy anon JWT is accepted from the build env. */
+const isPublicKey = (k: string) =>
+  !isSecretKey(k) && (/^sb_publishable_[A-Za-z0-9_-]+$/.test(k) || /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(k));
+
+/**
+ * The build env (GitHub Actions secrets / .env.local) is used only when BOTH values look valid;
+ * otherwise (missing, empty, quoted, wrong URL, secret key, ...) the app uses RiftSense's own
+ * project, so a bad secret can never break the login in a release build. The pair is kept
+ * together so a URL from one project is never combined with a key from another.
+ */
+const envUrl = clean(env.VITE_SUPABASE_URL).replace(/\/+$/, '');
 const envKey = clean(env.VITE_SUPABASE_ANON_KEY);
-export const SUPABASE_ANON_KEY = envKey && !isSecretKey(envKey) ? envKey : FALLBACK_SUPABASE_ANON_KEY;
+const useEnv = isProjectUrl(envUrl) && isPublicKey(envKey);
+if (!useEnv && (envUrl || envKey)) {
+  console.warn('[RiftSense] VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not valid for this build; using the built-in RiftSense project');
+}
+export const SUPABASE_URL = useEnv ? envUrl : FALLBACK_SUPABASE_URL;
+export const SUPABASE_ANON_KEY = useEnv ? envKey : FALLBACK_SUPABASE_ANON_KEY;
 
 /** false = no Supabase project configured: the app works exactly as before, without the RiftSense Coach. */
 export const COACH_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
