@@ -30,6 +30,8 @@ class UserOut(BaseModel):
     subscription_tier: SubscriptionTier
     subscription_expires_at: datetime | None
     has_active_subscription: bool = False
+    # VIP / Tester flag from the website (Supabase user_flags): Premium unlocked.
+    is_vip: bool = False
 
 
 class MatchSummaryIn(BaseModel):

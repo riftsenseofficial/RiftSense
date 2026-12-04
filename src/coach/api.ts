@@ -16,6 +16,8 @@ export interface CoachUser {
   has_active_subscription: boolean;
   /** Supabase profiles.is_admin: every package unlocked. */
   is_admin?: boolean;
+  /** VIP / Tester flag from the website (user_flags): every Premium feature unlocked. */
+  is_vip?: boolean;
 }
 
 export interface Plan {
@@ -95,6 +97,7 @@ function fromProfile(p: Profile): CoachUser {
     subscription_expires_at: p.subscription_expires_at,
     has_active_subscription: isActive(p),
     is_admin: p.is_admin,
+    is_vip: p.is_vip,
   };
 }
 

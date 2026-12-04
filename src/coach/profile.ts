@@ -17,6 +17,8 @@ export interface Profile {
   subscription_tier: Tier;
   subscription_expires_at: string | null;
   is_admin: boolean;
+  /** VIP / Tester flag the site admin sets (table user_flags): every Premium feature (v2.1.1). */
+  is_vip: boolean;
 }
 
 export class ProfileError extends Error {
@@ -28,10 +30,26 @@ export class ProfileError extends Error {
 const TIERS: Tier[] = ['free', 'basic', 'standard', 'premium'];
 const asTier = (v: unknown): Tier => (TIERS.includes(v as Tier) ? (v as Tier) : 'free');
 
-/** Package still running (no end date = until cancelled). Admins always count as Premium. */
+/** Package still running (no end date = until cancelled). Admins and VIP / Tester always count as Premium. */
 export const isActive = (p: Profile) =>
-  p.is_admin || (p.subscription_tier !== 'free' && (!p.subscription_expires_at || new Date(p.subscription_expires_at).getTime() > Date.now()));
-export const effectiveTier = (p: Profile): Tier => (p.is_admin ? 'premium' : isActive(p) ? p.subscription_tier : 'free');
+  p.is_admin || p.is_vip ||
+  (p.subscription_tier !== 'free' && (!p.subscription_expires_at || new Date(p.subscription_expires_at).getTime() > Date.now()));
+export const effectiveTier = (p: Profile): Tier => (p.is_admin || p.is_vip ? 'premium' : isActive(p) ? p.subscription_tier : 'free');
+
+/**
+ * VIP / Tester flag (public.user_flags, RLS: a user reads only their own row). Fail-closed: any
+ * error (table missing, network) means no flag.
+ */
+async function readVipFlag(sb: NonNullable<ReturnType<typeof supabase>>, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await sb.from('user_flags').select('vip,tester').eq('user_id', userId).maybeSingle();
+    if (error || !data) return false;
+    const row = data as { vip?: unknown; tester?: unknown };
+    return row.vip === true || row.tester === true;
+  } catch {
+    return false;
+  }
+}
 
 let cache: { userId: string; at: number; profile: Profile } | null = null;
 export const clearProfileCache = () => {
@@ -59,6 +77,7 @@ export async function getProfile(force = false): Promise<Profile> {
     throw new ProfileError(missing ? 'table_missing' : 'failed', error.message);
   }
   const row = (data ?? {}) as Record<string, unknown>;
+  const isVip = await readVipFlag(sb, user.id);
   const profile: Profile = {
     id: user.id,
     email: (row.email as string | null) ?? user.email ?? null,
@@ -67,6 +86,7 @@ export async function getProfile(force = false): Promise<Profile> {
     subscription_tier: asTier(row.subscription_tier),
     subscription_expires_at: (row.subscription_expires_at as string | null) ?? null,
     is_admin: row.is_admin === true,
+    is_vip: isVip,
   };
   cache = { userId: user.id, at: Date.now(), profile };
   return profile;

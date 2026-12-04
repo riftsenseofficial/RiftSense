@@ -14,13 +14,19 @@ from app.riot import REGIONAL, RiotError
 from app.routers.riot_helpers import valid_platform
 from app.schemas import SubscriptionUpdate, UserOut, UserRegister, UserUpdate
 from app.subscription import is_subscription_active
+from app.user_flags import has_vip_or_tester
 
 router = APIRouter(prefix="/api/v1", tags=["users"])
 
 
-def _out(user: User) -> UserOut:
+def _out(user: User, vip: bool = False) -> UserOut:
     out = UserOut.model_validate(user)
     out.has_active_subscription = is_subscription_active(user.subscription_tier, user.subscription_expires_at)
+    if vip:
+        # VIP / Tester: every Premium feature, whatever the stored package says.
+        out.subscription_tier = SubscriptionTier.premium
+        out.has_active_subscription = True
+        out.is_vip = True
     return out
 
 
@@ -66,11 +72,14 @@ async def register_me(
 
 
 @router.get("/users/me", response_model=UserOut)
-async def get_me(user_id: uuid.UUID = Depends(current_user_id), session: AsyncSession = Depends(db_session)) -> UserOut:
+async def get_me(
+    request: Request, user_id: uuid.UUID = Depends(current_user_id), session: AsyncSession = Depends(db_session)
+) -> UserOut:
     user = await session.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user_not_registered")
-    return _out(user)
+    st = request.app.state
+    return _out(user, await has_vip_or_tester(user_id, st.settings, st.redis, st.http))
 
 
 @router.patch("/users/me", response_model=UserOut)

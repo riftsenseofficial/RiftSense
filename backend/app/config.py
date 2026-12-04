@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     paywalled_prefixes: tuple[str, ...] = ("/api/v1/coach",)
 
     subscription_cache_ttl: int = 60
+
+    # VIP / Tester flags (table public.user_flags, set by the site admin) unlock every Premium
+    # feature. Read server-side with the Supabase service role key (secret, never in the client).
+    # Without the key the flags are simply not checked.
+    supabase_service_role_key: str | None = None
+    user_flags_cache_ttl: int = 60
+    user_flags_timeout: float = 4.0
     meta_cache_ttl: int = 300
     meta_min_games: int = 20
 

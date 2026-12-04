@@ -65,6 +65,8 @@ pub struct Deltas {
 #[serde(rename_all = "camelCase")]
 pub struct MatchSummary {
     pub game_id: u64,
+    /// "EUW1": with game_id it makes the Match-V5 id ("EUW1_123") for the Riot timeline.
+    pub platform_id: String,
     /// epoch milliseconds
     pub created_at: u64,
     pub duration_sec: u32,
@@ -315,6 +317,7 @@ pub fn parse_game(game: &Value, my_puuid: &str, my_name: &str) -> Option<MatchSu
 
     Some(MatchSummary {
         game_id: game.get("gameId").and_then(Value::as_u64).unwrap_or(0),
+        platform_id: s(game, "platformId"),
         created_at: game
             .get("gameCreation")
             .and_then(Value::as_u64)
