@@ -60,15 +60,15 @@ const I = {
   // AD
   trinity: 3078, sterak: 3053, deathsDance: 6333, kraken: 6672, infinityEdge: 3031, eclipse: 6692,
   edgeOfNight: 3814, blackCleaver: 3071, lordDominik: 3036, botrk: 3153, mortalReminder: 3033,
-  executioner: 3123, chempunk: 6609, guardianAngel: 3026, maw: 3156,
+  executioner: 3123, chempunk: 6609, guardianAngel: 3026, maw: 3156, serylda: 6694,
   // AP
   luden: 6655, liandry: 6653, rabadon: 3089, voidStaff: 3135, zhonya: 3157, banshee: 3102,
   shadowflame: 4645, morello: 3165, oblivionOrb: 3916,
   // tank
   sunfire: 3068, heartsteel: 3084, warmog: 3083, thornmail: 3075, randuin: 3143, frozenHeart: 3110,
-  spiritVisage: 3065, forceOfNature: 4401,
+  spiritVisage: 3065, forceOfNature: 4401, kaenicRookern: 2504,
   // support
-  moonstone: 6617, redemption: 3107, locket: 3190, knightsVow: 3109, putrifier: 3011,
+  moonstone: 6617, redemption: 3107, locket: 3190, knightsVow: 3109,
 };
 
 type Slots = number[][];
@@ -238,12 +238,14 @@ export function generateAdaptiveBuild(
   // Tanks / engage supports start on Plated Steelcaps: swap them out against an AP-heavy team.
   else if (vsAP && core[0] === I.steelcaps) { core[0] = I.mercury; notes.push("Mercury's Treads vs AP"); }
   else if (vsAD && arch !== 'tank' && arch !== 'bruiser' && arch !== 'engageSupport') { core[0] = I.steelcaps; notes.push("Plated Steelcaps vs AD"); }
+  // v2.1.0: a lot of crowd control (4+ CC champions) and no physical threat: tenacity boots.
+  else if (m.enemy.ccCount >= 4 && !vsAD && arch !== 'marksman' && core[0] !== I.mercury) { core[0] = I.mercury; notes.push("Mercury's Treads vs heavy CC"); }
   core = core.slice(0, 3).filter(ok);
 
   const apChamp = profile.dmg[1] > profile.dmg[0];
   const tankish = arch === 'tank' || arch === 'engageSupport';
   const antiAD = tankish ? [I.thornmail, I.randuin, I.frozenHeart] : apChamp ? [I.zhonya, I.guardianAngel] : [I.deathsDance, I.guardianAngel];
-  const antiAP = tankish ? [I.spiritVisage, I.forceOfNature, I.banshee] : apChamp ? [I.banshee, I.maw] : [I.maw, I.banshee];
+  const antiAP = tankish ? [I.kaenicRookern, I.spiritVisage, I.forceOfNature] : apChamp ? [I.banshee, I.maw] : arch === 'bruiser' ? [I.maw, I.kaenicRookern] : [I.maw, I.banshee];
 
   // Which enemy picks each situational block answers. Built from the real draft, so the in-game
   // shop says e.g. "Anti-Burst vs Zed, Evelynn" instead of a generic list.
@@ -280,14 +282,15 @@ export function generateAdaptiveBuild(
   const heavyHealer = foes.some((e) => HEAVY_HEALERS.has(e.slug));
   const heal = Boolean(lane?.flags.includes('heal')) || m.enemy.healCount >= 2 || heavyHealer;
   if (heal) {
-    const pick = arch === 'marksman' ? I.mortalReminder : arch === 'enchanter' ? I.putrifier : tankish ? I.thornmail : apChamp ? I.oblivionOrb : arch === 'bruiser' ? I.chempunk : I.executioner;
-    situational.antiHeal = dedupe([pick, apChamp ? I.morello : I.executioner], core);
+    // Chemtech Putrifier is no longer sold (Data Dragon 16.x): enchanters take Oblivion Orb.
+    const pick = arch === 'marksman' ? I.mortalReminder : arch === 'enchanter' ? I.oblivionOrb : tankish ? I.thornmail : apChamp ? I.morello : arch === 'bruiser' ? I.chempunk : I.executioner;
+    situational.antiHeal = dedupe([pick, apChamp ? I.oblivionOrb : I.executioner], core);
     weight.antiHeal = 3 + m.enemy.healCount;
     notes.push('Anti-heal vs ' + (lane?.flags.includes('heal') && laneName ? laneName : 'their healing'));
   }
   if (m.enemy.tankCount >= 2 || m.enemyBalance.frontline.value >= HIGH_FRONT) {
     situational.antiTank = dedupe(
-      arch === 'marksman' ? [I.lordDominik, I.botrk] : arch === 'bruiser' || arch === 'assassin' ? (apChamp ? [I.voidStaff, I.liandry] : [I.blackCleaver, I.lordDominik]) : [I.voidStaff, I.liandry],
+      arch === 'marksman' ? [I.lordDominik, I.botrk] : arch === 'bruiser' ? (apChamp ? [I.voidStaff, I.liandry] : [I.blackCleaver, I.lordDominik]) : arch === 'assassin' ? (apChamp ? [I.voidStaff, I.liandry] : [I.serylda, I.lordDominik]) : [I.voidStaff, I.liandry],
       core,
     );
     weight.antiTank = 3 + m.enemy.tankCount;
@@ -354,7 +357,7 @@ export function generateAdaptiveBuild(
   const spells = chooseSpells(role, arch, Boolean(lane?.flags.includes('heal')), burst, notes);
 
   const label = laneName ? `${champ.name} vs ${laneName}` : `${champ.name} vs Comp`;
-  return {
+  const out: Build = {
     id: `${champ.id.toLowerCase()}-${(m.laneOpponent?.slug ?? 'comp').toLowerCase()}`,
     label,
     championId,
@@ -365,6 +368,8 @@ export function generateAdaptiveBuild(
     situationalOrder,
     note: notes.length ? `Auto-adjusted: ${notes.slice(0, 3).join(' · ')}` : 'Standard build (no strong matchup signals yet)',
   };
+  out.why = explainBuild(out, m, dd);
+  return out;
 }
 
 const HIGH_FRONT = 3.4;
@@ -381,4 +386,103 @@ function chooseSpells(role: Role, arch: Archetype, laneHeals: boolean, burst: bo
     case 'MIDDLE':
       return arch === 'burstMage' || arch === 'assassin' ? [SPELL.flash, SPELL.ignite] : [SPELL.flash, SPELL.teleport];
   }
+}
+
+// ---------------------------------------------------------------- v2.1.0: why this build
+
+type Why = { en: string; sr: string };
+const SIT_WHY: Record<SituationalKey, Why> = {
+  antiHeal: { en: 'Grievous Wounds cuts their healing by 40%', sr: 'Grievous Wounds smanjuje njihov heal za 40%' },
+  antiAD: { en: 'armor vs physical damage', sr: 'armor protiv fizičke štete' },
+  antiAP: { en: 'magic resist vs magic damage', sr: 'magic resist protiv magijske štete' },
+  antiBurst: { en: 'survive the burst / dive opener', sr: 'preživi burst / dive na početku borbe' },
+  antiTank: { en: 'penetration vs stacked health and armor', sr: 'penetracija protiv puno HP-a i armora' },
+};
+const SIT_LABEL: Record<SituationalKey, string> = { antiAD: 'Anti-AD', antiAP: 'Anti-AP', antiHeal: 'Anti-Heal', antiBurst: 'Anti-Burst', antiTank: 'Anti-Tank' };
+
+const list = (names: string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} +${names.length - 3}`);
+
+const isTier2Boots = (dd: DraftDD, id: number) => {
+  const it = dd.item(id) as { tags?: string[] } | undefined;
+  return id !== 1001 && Boolean(it?.tags?.includes('Boots'));
+};
+
+/**
+ * Short reasons for a build, from this draft: the enemy comp (AD / AP split, tanks, healing,
+ * crowd control), why these boots, and why the top situational items. Works on any final build
+ * (generator, or real meta items with the generator's situational blocks). Item names come from
+ * the current patch's Data Dragon (proper names stay in English in both languages).
+ */
+export function explainBuild(build: Build, m: DraftAnalysis['matchup'], dd: DraftDD): Why[] {
+  const why: Why[] = [];
+  const name = (id: number) => (dd.item(id) as { name?: string } | undefined)?.name ?? `Item ${id}`;
+  const b = m.enemyBalance;
+  const e = m.enemy;
+  const heavyCC = e.ccCount >= 3;
+  const foes = m.enemies ?? [];
+  const named = (pred: (p: TacticalProfile) => boolean) => foes.filter((x) => pred(x.profile)).map((x) => x.name);
+
+  // 1) The enemy comp in one line.
+  if (b.picked > 0) {
+    const en = [`${Math.round(b.adPercent)}% AD`, `${Math.round(b.apPercent)}% AP`];
+    const sr = [`${Math.round(b.adPercent)}% AD`, `${Math.round(b.apPercent)}% AP`];
+    if (e.tankCount > 0) { en.push(`${e.tankCount} tank${e.tankCount > 1 ? 's' : ''}`); sr.push(`tenkova: ${e.tankCount}`); }
+    if (e.healCount > 0) { en.push(`${e.healCount} healer${e.healCount > 1 ? 's' : ''}`); sr.push(`heal šampiona: ${e.healCount}`); }
+    if (e.ccCount > 0) { en.push(`${heavyCC ? 'heavy CC' : 'CC'} (${e.ccCount})`); sr.push(`${heavyCC ? 'puno CC-a' : 'CC'} (${e.ccCount})`); }
+    why.push({ en: `Enemy team (${b.picked}/5 picked): ${en.join(' · ')}.`, sr: `Protivnički tim (${b.picked}/5 izabrano): ${sr.join(' · ')}.` });
+  } else {
+    why.push({ en: 'No enemy picks yet: standard build, it adapts as they lock in.', sr: 'Protivnici još nisu izabrali: standardni build, prilagođava se čim zaključaju.' });
+  }
+
+  // 2) Boots (the first tier-2 boots of the build path).
+  const boots = build.items.core.find((id) => isTier2Boots(dd, id));
+  const adNames = named((p) => p.dmg[0] >= 60);
+  const apNames = named((p) => p.dmg[1] >= 60);
+  if (boots === I.steelcaps) {
+    why.push({
+      en: `${name(boots)}: armor and less basic-attack damage${adNames.length ? ` vs ${list(adNames)}` : ''}.`,
+      sr: `${name(boots)}: armor i manje štete od osnovnih napada${adNames.length ? ` protiv ${list(adNames)}` : ''}.`,
+    });
+  } else if (boots === I.mercury) {
+    const vs = apNames.length ? list(apNames) : null;
+    why.push({
+      en: `${name(boots)}: magic resist and tenacity${heavyCC ? ` vs heavy CC (${e.ccCount})` : ''}${vs ? `${heavyCC ? ' and' : ' vs'} ${vs}` : ''}.`,
+      sr: `${name(boots)}: magic resist i tenacity${heavyCC ? ` protiv puno CC-a (${e.ccCount})` : ''}${vs ? `${heavyCC ? ' i' : ' protiv'} ${vs}` : ''}.`,
+    });
+  } else if (boots !== undefined) {
+    why.push({
+      en: `${name(boots)}: the usual boots for your champion, the enemy damage and CC don't call for a swap.`,
+      sr: `${name(boots)}: uobičajene čizme za tvog šampiona, protivnička šteta i CC ne traže zamjenu.`,
+    });
+  }
+
+  // 3) The two biggest situational answers.
+  const order = [...(build.situationalOrder ?? []), ...(Object.keys(build.items.situational) as SituationalKey[])].filter((k, i, a) => a.indexOf(k) === i);
+  for (const k of order.slice(0, 2)) {
+    const ids = build.items.situational[k] ?? [];
+    if (!ids.length) continue;
+    const t = SIT_WHY[k];
+    const who = build.situationalVs?.[k] ?? [];
+    const items = ids.slice(0, 2).map(name).join(' / ');
+    why.push({
+      en: `${SIT_LABEL[k]} (${items}): ${t.en}${who.length ? ` (vs ${list(who)})` : ''}.`,
+      sr: `${SIT_LABEL[k]} (${items}): ${t.sr}${who.length ? ` (protiv ${list(who)})` : ''}.`,
+    });
+  }
+  return why;
+}
+
+/**
+ * The meta item path (real games) keeps its boots unless the enemy draft made the generator swap
+ * them (Plated Steelcaps vs AD, Mercury's Treads vs AP / CC): then the swap is applied to it too.
+ */
+export function withEnemyBoots(metaCore: number[], adaptiveCore: number[], standardCore: number[] | undefined, dd: DraftDD): number[] {
+  const want = adaptiveCore.find((id) => isTier2Boots(dd, id));
+  const usual = (standardCore ?? []).find((id) => isTier2Boots(dd, id));
+  if (!want || want === usual || metaCore.includes(want)) return metaCore;
+  const at = metaCore.findIndex((id) => isTier2Boots(dd, id));
+  if (at < 0) return metaCore;
+  const out = [...metaCore];
+  out[at] = want;
+  return out;
 }

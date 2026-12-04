@@ -5,6 +5,8 @@ import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
 import { useOverlayHotkeySync } from './overlay/hotkeys';
 import { useAutoBorderless } from './overlay/windowMode';
+import { useFullscreenWarning } from './overlay/fullscreenWarning';
+import { useTrayLanguage } from './lib/tray';
 import { useHudAutoScale } from './overlay/hudConfig';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
@@ -21,6 +23,10 @@ export default function App() {
   useOverlayHotkeySync();
   // League in exclusive Fullscreen hides every overlay: switch it to Borderless (setting, on by default).
   useAutoBorderless();
+  // v2.1.0: warn when League runs in exclusive Fullscreen (overlays can't draw over it).
+  useFullscreenWarning();
+  // v2.1.0: tray menu (X hides to the tray) follows the app language.
+  useTrayLanguage();
   // Skill Recommendations: League's HUD Scale straight from Config\game.cfg.
   useHudAutoScale();
   const goHome = () => nav.navigate('home');

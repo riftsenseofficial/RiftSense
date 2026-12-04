@@ -38,6 +38,11 @@ export interface Build {
    */
   situationalVs?: Partial<Record<SituationalKey, string[]>>;
   situationalOrder?: SituationalKey[];
+  /**
+   * v2.1.0 "Why this build": short reasons in English and Serbian (enemy comp summary, boots,
+   * the biggest situational answers). Optional: presets from real games have none.
+   */
+  why?: { en: string; sr: string }[];
 }
 
 export type SituationalKey = 'antiAD' | 'antiAP' | 'antiBurst' | 'antiHeal' | 'antiTank';

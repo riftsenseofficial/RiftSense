@@ -1,6 +1,6 @@
 import type { Build } from '../types/build';
 import { isOpggBuild, type BuildStats } from '../services/metaApi';
-import { generateAdaptiveBuild, type BuildFocus } from './buildGenerator';
+import { explainBuild, generateAdaptiveBuild, withEnemyBoots, type BuildFocus } from './buildGenerator';
 import { neutralAnalysis, ROLE_UI } from './championGuide';
 import { profileOf } from './draftEngine';
 import type { DraftAnalysis, DraftDD, EnemyTraits, Role } from './types';
@@ -180,6 +180,8 @@ export function makePresets(
   const out: BuildPreset[] = [];
   const seen = new Set<string>();
   const push = (p: BuildPreset) => {
+    // v2.1.0 "Why this build": explained against the REAL draft, whatever preset it is.
+    if (analysisOf) p = { ...p, build: { ...p.build, why: explainBuild(p.build, analysisOf.matchup, dd) } };
     const key = sig(p.build);
     if (seen.has(key)) return;
     seen.add(key);
@@ -202,7 +204,7 @@ export function makePresets(
   if (adaptive) {
     const meta = real && isOpggBuild(stats) ? real.build : null;
     const vsTeam: Build = meta
-      ? { ...adaptive, spells: meta.spells, items: { ...adaptive.items, starter: meta.items.starter, core: meta.items.core } }
+      ? { ...adaptive, spells: meta.spells, items: { ...adaptive.items, starter: meta.items.starter, core: withEnemyBoots(meta.items.core, adaptive.items.core, standard?.items.core, dd) } }
       : adaptive;
     push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: withReal(vsTeam, focusFor(analysisOf)) });
   }

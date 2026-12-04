@@ -12,6 +12,7 @@ import { ROLE_UI } from '../../engine/championGuide';
 import { computeTeamBalance, profileOf } from '../../engine/draftEngine';
 import { ROLES, type DraftAnalysis, type Role } from '../../engine/types';
 import { useAutoImport } from '../../hooks/useAutoImport';
+import { useAutoItemSet } from '../../hooks/useAutoItemSet';
 import { useBan } from '../../hooks/useBan';
 import { usePick } from '../../hooks/usePick';
 import { useDDragon } from '../../hooks/useDDragon';
@@ -188,6 +189,8 @@ export default function LiveDraft() {
 
   // Live Sync == Auto-Import on Lock-In (same persisted setting as before).
   const { enabled: liveSync, setEnabled: setLiveSync } = useAutoImport(build);
+  // v2.1.0: the confirmed build's item set lands in the League shop by itself (lock-in / build pick).
+  useAutoItemSet(build, liveSync, importBuild);
 
   // Loading screen / game start: open Builds of your champion (both tabs stay clickable).
   useEffect(() => {

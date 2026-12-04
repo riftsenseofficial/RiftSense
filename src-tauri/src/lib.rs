@@ -13,6 +13,7 @@ mod overlay;
 mod patch;
 mod perf;
 mod riot;
+mod tray;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -60,6 +61,9 @@ pub fn run() {
         .manage(lcu_state.clone())
         .manage(live_state.clone())
         .manage(overlay::OverlayState::new())
+        .manage(tray::TrayMenu::new())
+        // X on the main window hides it to the tray (v2.1.0); "Quit" in the tray menu exits.
+        .on_window_event(|window, event| tray::on_window_event(window, event))
         .invoke_handler(tauri::generate_handler![
             perf::get_app_memory_mb,
             lcu::lcu_snapshot,
@@ -93,7 +97,9 @@ pub fn run() {
             riot::riot_match_page,
             riot::riot_match,
             crash::log_frontend_error,
-            crash::crash_log_path
+            crash::crash_log_path,
+            tray::tray_set_lang,
+            tray::game_exclusive_fullscreen
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.
@@ -101,6 +107,10 @@ pub fn run() {
             // WebView2 renderer died (e.g. GPU reset after sleep): reload instead of a white window.
             if let Some(main) = app.get_webview_window("main") {
                 crash::watch_webview(&main);
+            }
+            // Tray icon next to the clock. A failure (no shell tray) must not stop the app.
+            if let Err(e) = tray::create(app.handle()) {
+                crash::log("tray", &format!("tray icon not created: {e}"));
             }
             lcu::poller::spawn(app.handle().clone(), lcu_state.clone());
             live::poller::spawn(app.handle().clone(), lcu_state.clone(), live_state.clone());

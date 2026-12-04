@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ChevronRight, Download, Loader2, Lock } from 'lucide-react';
 import DdIcon from '../DdIcon';
 import AbilityGrid from './AbilityGrid';
+import BuildWhy from './BuildWhy';
 import RuneReasons from './RuneReasons';
 import RuneTree from './RuneTree';
 import { ItemIcon } from './bits';
@@ -273,6 +274,12 @@ export default function BuildsView(props: Props) {
                 )}
               </Row>
             </div>
+
+            {build.why?.length ? (
+              <div className="rounded-xl bg-[#111318]/75 p-3">
+                <BuildWhy build={build} />
+              </div>
+            ) : null}
 
             <div className="rounded-xl bg-[#111318]/75 p-3">
               <AbilityGrid championId={championId} real={isOpggBuild(props.stats) ? props.stats.skills : null} />
