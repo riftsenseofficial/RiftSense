@@ -12,6 +12,10 @@
 export const PHRASES: [en: string, sr: string][] = [
   // ------------------------------------------------------------ v2.1.0: dynamic build, tray, fullscreen warning
   ['Why this build', 'Zašto ovaj build'],
+  ['Panels unlocked · drag a panel by its grip · F9 to lock and save', 'Paneli otključani · prevuci panel za ručku · F9 za zaključavanje i čuvanje'],
+  ['Lock', 'Zaključaj'],
+  ['Reset positions', 'Vrati pozicije'],
+  ['· F9 to move panels · Alt+Shift+O to hide', '· F9 za pomjeranje panela · Alt+Shift+O za sakrivanje'],
   ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. Switch to Borderless (Settings → Video → Window Mode).', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. Prebaci na Borderless (Settings → Video → Window Mode).'],
   ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense set Borderless for you, it applies from the next game start.', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. RiftSense je podesio Borderless umjesto tebe, važi od sljedećeg pokretanja igre.'],
   ['League is set to Fullscreen: in-game overlays won’t be visible. Use Borderless (Settings → Video → Window Mode) or turn on Auto Borderless in In-Game Overlays.', 'League je podešen na Fullscreen: overlayi u igri neće biti vidljivi. Koristi Borderless (Settings → Video → Window Mode) ili uključi Auto Borderless u In-Game Overlays.'],

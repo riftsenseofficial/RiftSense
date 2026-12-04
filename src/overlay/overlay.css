@@ -106,3 +106,44 @@ body { background-image: none !important; }
 @keyframes rs-next { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .rs-card[data-state='warn'] { border-color: rgba(245, 158, 11, 0.9); box-shadow: 0 0 12px rgba(245, 158, 11, 0.35), 0 6px 20px rgba(0, 0, 0, 0.45); }
 .rs-card[data-state='ready'] { border-color: #10B981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45); }
+
+/* ------------------------------------------------------------------ v2.1.0 HUD polish
+   Lighter, cleaner glass (Blitz / Porofessor style): a touch more see-through, a faint emerald
+   sheen on the top edge, crisper text. `.glass-hud` panels of the overlay get the same look, so
+   every module matches (the main window keeps its own .glass-hud). */
+.rs-card,
+#root .glass-hud {
+  background:
+    linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, rgba(16, 185, 129, 0) 38%),
+    rgba(8, 12, 19, 0.8);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(110, 231, 183, 0.1);
+  color: #F8FAFC;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+#root .glass-hud { border-radius: 12px; }
+.rs-tile { background: rgba(255, 255, 255, 0.03); border-color: rgba(148, 163, 184, 0.12); }
+.rs-chip { background: rgba(8, 12, 19, 0.82); border-color: rgba(16, 185, 129, 0.4); }
+
+/* Unlocked overlay (F9): grip + dashed emerald frame on every panel. */
+.rs-grip {
+  background: #10B981;
+  color: #04120C;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.5);
+  touch-action: none;
+}
+.rs-move-outline {
+  pointer-events: none;
+  border: 1.5px dashed rgba(110, 231, 183, 0.85);
+  border-radius: 12px;
+}
+.rs-move-outline-inline {
+  margin-top: 26px;
+  outline: 1.5px dashed rgba(110, 231, 183, 0.85);
+  outline-offset: 4px;
+  border-radius: 12px;
+}

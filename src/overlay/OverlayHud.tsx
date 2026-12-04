@@ -21,6 +21,9 @@ import SkillLevelUp from './widgets/SkillLevelUp';
 import { TftEconomyWidget, TftPivotWidget } from './widgets/TftHud';
 import { previewPopups, usePopups } from './popups';
 import { useDDragon } from '../hooks/useDDragon';
+import { invoke } from '@tauri-apps/api/core';
+import { isTauri } from '../lib/tauri';
+import { MovablePanel, resetPanelOffsets } from './panelPositions';
 
 const ANCHOR_CLASS: Record<Anchor, string> = {
   'top-left': 'left-6 top-6 items-start',
@@ -120,6 +123,10 @@ export default function OverlayHud() {
   // A live TFT game (if the client ever reports one) wins over the saved mode.
   const mode: GameKind = testDef ? testDef.game : game?.gameMode === 'TFT' ? 'tft' : savedMode;
 
+  // v2.1.0: F9 / Alt+O unlocks the overlay (interactive): panels can be dragged, positions saved.
+  const unlocked = !info.clickThrough && !testDef;
+  const titleOf = (id: ModuleId) => MODULES.find((m) => m.id === id)?.title ?? id;
+
   // Group widgets by anchor so several can share a corner without overlapping.
   const groups = new Map<Anchor, ReactNode[]>();
   const screenLayer: ReactNode[] = [];
@@ -137,7 +144,10 @@ export default function OverlayHud() {
     ) : (
       node
     );
-    groups.set(anchor, [...(groups.get(anchor) ?? []), <div key={id} style={{ opacity }}>{wrapped}</div>]);
+    groups.set(anchor, [
+      ...(groups.get(anchor) ?? []),
+      <MovablePanel key={id} id={id} title={titleOf(id)} unlocked={unlocked} opacity={opacity}>{wrapped}</MovablePanel>,
+    ]);
   };
   for (const m of MODULES) {
     if (m.game !== mode || !m.available) continue;
@@ -148,7 +158,7 @@ export default function OverlayHud() {
     else if (m.id === 'ai-coach') add(m.id, coachCards.length ? <CoachCards cards={coachCards} /> : null);
     else if (SCREEN_RENDERERS[m.id]) {
       const node = SCREEN_RENDERERS[m.id]!({ analysis, game, preview: info.preview });
-      if (node) screenLayer.push(<div key={m.id} style={{ opacity: settings.moduleOpacity[m.id] ?? 1 }}>{node}</div>);
+      if (node) screenLayer.push(<MovablePanel key={m.id} id={m.id} title={m.title} unlocked={unlocked} screen opacity={settings.moduleOpacity[m.id] ?? 1}>{node}</MovablePanel>);
     }
     else add(m.id, LOL_RENDERERS[m.id]?.({ analysis, game, preview: info.preview }));
   }
@@ -158,12 +168,22 @@ export default function OverlayHud() {
   return (
     <div className="relative h-full w-full" style={{ opacity: settings.opacity }}>
       {!info.clickThrough ? (
-        <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-brand-accent bg-obsidian/90 px-4 py-1.5 text-[12px] font-semibold text-brand-soft">
-          Overlay is interactive · Alt+O to return to click-through · Alt+Shift+O to hide
+        <div className="rs-card absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-1.5 text-[12px] font-semibold text-[#A7F3D0]">
+          <span>Panels unlocked · drag a panel by its grip · F9 to lock and save</span>
+          <button
+            type="button"
+            onClick={() => void (isTauri() ? invoke('overlay_set_click_through', { enabled: true }) : Promise.resolve()).catch(() => undefined)}
+            className="rounded-full bg-[#10B981] px-3 py-0.5 text-[11.5px] font-bold text-[#04120C] hover:brightness-110"
+          >
+            Lock
+          </button>
+          <button type="button" onClick={resetPanelOffsets} className="rounded-full border border-[#10B981]/50 px-3 py-0.5 text-[11.5px] font-bold text-[#6EE7B7] hover:bg-[#10B981]/10">
+            Reset positions
+          </button>
         </div>
       ) : hint ? (
         <div className={cx('glass-hud absolute left-1/2 top-3 -translate-x-1/2 rounded-full px-4 py-1.5 text-[12px] font-semibold text-brand-soft')}>
-          RiftSense overlay is on{groups.size === 0 && screenLayer.length === 0 && popups.length === 0 ? ' · waiting for game data' : ''} · Alt+Shift+O to hide
+          RiftSense overlay is on{groups.size === 0 && screenLayer.length === 0 && popups.length === 0 ? ' · waiting for game data' : ''} · F9 to move panels · Alt+Shift+O to hide
         </div>
       ) : null}
       {screenLayer}

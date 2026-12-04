@@ -29,6 +29,8 @@ pub fn run() {
     let alt_shift_o = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyO);
     // Alt+V (hold): AI Voice Coach push-to-talk. Press and release both go to the overlay window.
     let alt_v = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
+    // F9 (v2.1.0): lock / unlock the overlay panels (unlocked = drag them, positions are saved).
+    let f9 = Shortcut::new(None, Code::F9);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -47,7 +49,7 @@ pub fn run() {
                     }
                     // Window work goes to the async runtime: creating the overlay from this
                     // event-loop callback can hang on Windows in the installed app.
-                    if shortcut == &alt_o {
+                    if shortcut == &alt_o || shortcut == &f9 {
                         overlay::spawn_toggle_click_through(app);
                     } else if shortcut == &alt_shift_o {
                         overlay::spawn_toggle_visible(app);
@@ -120,6 +122,7 @@ pub fn run() {
             let _ = gs.register(Shortcut::new(Some(Modifiers::ALT), Code::KeyO));
             let _ = gs.register(Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyO));
             let _ = gs.register(Shortcut::new(Some(Modifiers::ALT), Code::KeyV));
+            let _ = gs.register(Shortcut::new(None, Code::F9));
             // While the overlay is visible, keep it above League (borderless re-orders on focus).
             overlay::spawn_keep_on_top(app.handle());
             Ok(())
