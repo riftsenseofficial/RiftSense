@@ -63,7 +63,12 @@ struct Poller {
     eog_attempts: u8,
     /// Last seen `crash::resume_epoch()`: changes when the PC woke up from sleep.
     resume_epoch: u64,
+    /// Last tick the client answered: a reconnect after a real absence opens the window (tray).
+    last_connected: Option<Instant>,
 }
+
+/// The client must have been gone this long before its return opens the main window.
+const CLIENT_AWAY: Duration = Duration::from_secs(20);
 
 impl Poller {
     fn new(app: AppHandle, state: Arc<LcuState>) -> Self {
@@ -83,6 +88,7 @@ impl Poller {
             last_profile: None,
             eog_attempts: 0,
             resume_epoch: crate::crash::resume_epoch(),
+            last_connected: None,
         }
     }
 
@@ -97,6 +103,8 @@ impl Poller {
             let epoch = crate::crash::resume_epoch();
             if epoch != self.resume_epoch {
                 self.resume_epoch = epoch;
+                // Waking up is not "the client was started": don't pop the window open.
+                self.last_connected = Some(Instant::now());
                 self.reset_data();
                 self.set_status(ClientStatus::Searching);
                 timer.reset();
@@ -180,6 +188,12 @@ impl Poller {
             Err(_) => return, // transient (5xx, bad JSON): try again next tick
         };
 
+        // v2.1.0: League client started while RiftSense sits in the tray / minimized -> open it.
+        let was_away = self.last_connected.map_or(true, |t| t.elapsed() >= CLIENT_AWAY);
+        self.last_connected = Some(Instant::now());
+        if was_away && self.emitted_status.is_some() && self.emitted_status != Some(ClientStatus::Connected) {
+            crate::tray::on_client_connected(&self.app);
+        }
         self.set_status(ClientStatus::Connected);
 
         let phase_changed = self.gameflow.as_deref() != Some(phase.as_str());

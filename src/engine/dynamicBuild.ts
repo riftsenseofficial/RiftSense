@@ -29,7 +29,7 @@ export interface DynamicPick {
   alts: { itemId: number; name: string }[];
   /** Gold still missing (components owned are credited). */
   cost: number;
-  kind: 'armorPen' | 'magicPen' | 'vsAp' | 'vsAd' | 'antiHeal' | 'antiShield' | 'antiCrit' | 'core';
+  kind: 'armorPen' | 'magicPen' | 'vsAp' | 'vsAd' | 'antiHeal' | 'antiShield' | 'antiCrit' | 'boots' | 'core';
   priority: number;
 }
 
@@ -78,11 +78,13 @@ const STYLE_WORD: Record<RuneStyle, string> = {
 const CANDIDATES: Record<DynamicPick['kind'], Partial<Record<MyClass, string[]>>> = {
   armorPen: { ad: ["Black Cleaver", "Serylda's Grudge", "Lord Dominik's Regards", 'Terminus', 'Mortal Reminder'], tank: ['Black Cleaver', 'Terminus'] },
   magicPen: { ap: ['Void Staff', 'Cryptbloom', 'Terminus'], tank: ['Terminus'] },
-  vsAp: { ad: ['Maw of Malmortius', "Wit's End", "Mercury's Treads"], ap: ["Banshee's Veil", "Mercury's Treads", 'Verdant Barrier'], tank: ['Kaenic Rookern', 'Force of Nature', 'Spirit Visage'] },
+  vsAp: { ad: ['Maw of Malmortius', 'Kaenic Rookern', "Wit's End"], ap: ["Banshee's Veil", "Mercury's Treads", 'Verdant Barrier'], tank: ['Kaenic Rookern', 'Force of Nature', 'Spirit Visage'] },
   vsAd: { ad: ["Death's Dance", "Guardian Angel", "Plated Steelcaps"], ap: ["Zhonya's Hourglass", "Seeker's Armguard", "Plated Steelcaps"], tank: ['Frozen Heart', "Randuin's Omen", 'Thornmail'] },
-  antiHeal: { ad: ["Executioner's Calling", 'Mortal Reminder', 'Chempunk Chainsword'], ap: ['Oblivion Orb', 'Morellonomicon', 'Bramble Vest'], tank: ['Bramble Vest', 'Thornmail', 'Oblivion Orb'] },
+  // Completed item first (components owned are credited in the cost), the cheap component after.
+  antiHeal: { ad: ['Mortal Reminder', "Executioner's Calling", 'Chempunk Chainsword'], ap: ['Morellonomicon', 'Oblivion Orb'], tank: ['Thornmail', 'Bramble Vest', 'Oblivion Orb'] },
   antiShield: { ad: ["Serpent's Fang", 'Black Cleaver', "Serylda's Grudge"], ap: ['Shadowflame', 'Void Staff', 'Cryptbloom'], tank: ["Serpent's Fang", 'Black Cleaver'] },
   antiCrit: { ad: ["Randuin's Omen", "Death's Dance", "Plated Steelcaps"], ap: ["Randuin's Omen", "Zhonya's Hourglass", "Plated Steelcaps"], tank: ["Randuin's Omen", 'Frozen Heart', 'Thornmail'] },
+  boots: {},
   core: {},
 };
 
@@ -128,13 +130,24 @@ interface Threats {
   crit: { score: number; who: string[] };
   fedAp: LivePlayer | null;
   fedAd: LivePlayer | null;
+  /** v2.1.0: the fed carry is an assassin / burst champion (one combo kills you). */
+  fedApAssassin: boolean;
+  fedAdAssassin: boolean;
+  /** Share of the enemy team's damage that is magic / physical (0-100, champion profiles). */
+  apShare: number;
+  adShare: number;
+  /** Enemy champions with crowd control. */
+  cc: string[];
 }
 
 function threats(enemies: LivePlayer[], dd: DraftDD): Threats {
   const idOf = (p: LivePlayer) => findLiveChampion(dd.allChampions(), p)?.key ?? 0;
   const shieldIds = new Set(SHIELD_ITEMS.map(itemIdByName).filter((x): x is number => x !== null));
   const healIds = new Set(HEAL_ITEMS.map(itemIdByName).filter((x): x is number => x !== null));
-  const t: Threats = { armor: { score: 0, who: [] }, mr: { score: 0, who: [] }, heal: { score: 0, who: [] }, shield: { score: 0, who: [] }, crit: { score: 0, who: [] }, fedAp: null, fedAd: null };
+  const t: Threats = { armor: { score: 0, who: [] }, mr: { score: 0, who: [] }, heal: { score: 0, who: [] }, shield: { score: 0, who: [] }, crit: { score: 0, who: [] }, fedAp: null, fedAd: null, fedApAssassin: false, fedAdAssassin: false, apShare: 0, adShare: 0, cc: [] };
+  let dmgAp = 0;
+  let dmgAd = 0;
+  let known = 0;
   const add = (k: 'armor' | 'mr' | 'heal' | 'shield' | 'crit', n: number, who: string) => {
     if (n <= 0) return;
     t[k].score += n;
@@ -155,10 +168,21 @@ function threats(enemies: LivePlayer[], dd: DraftDD): Threats {
     // Fed carry: ahead on kills or clearly more items than their team.
     const lead = p.kills - p.deaths + (value(p) - avgValue) / 1000;
     const apShare = prof ? prof.dmg[1] / 100 : 0.5;
+    const assassin = Boolean(prof && (prof.arch === 'assassin' || prof.flags.includes('burst')));
     if (lead >= 3 && p.kills >= 3) {
-      if (apShare >= 0.5 && lead > bestAp) [bestAp, t.fedAp] = [lead, p];
-      if (apShare < 0.5 && lead > bestAd) [bestAd, t.fedAd] = [lead, p];
+      if (apShare >= 0.5 && lead > bestAp) [bestAp, t.fedAp, t.fedApAssassin] = [lead, p, assassin];
+      if (apShare < 0.5 && lead > bestAd) [bestAd, t.fedAd, t.fedAdAssassin] = [lead, p, assassin];
     }
+    if (prof) {
+      dmgAd += prof.dmg[0];
+      dmgAp += prof.dmg[1];
+      known += 1;
+      if (prof.flags.includes('cc')) t.cc.push(p.championName);
+    }
+  }
+  if (known >= 3) {
+    t.adShare = Math.round(dmgAd / known);
+    t.apShare = Math.round(dmgAp / known);
   }
   return t;
 }
@@ -192,6 +216,10 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   owned.forEach((id) => have.set(id, (have.get(id) ?? 0) + 1));
   const t = threats(enemies, dd);
   const runeNote = '';
+  const meProf = profileOf(dd, findLiveChampion(dd.allChampions(), game.active)?.key ?? 0);
+  const marksman = meProf?.arch === 'marksman';
+  const bruiser = meProf?.arch === 'bruiser';
+  const hasTier2Boots = owned.some((id) => id !== 1001 && tagsOf(id).includes('Boots'));
 
   const picks: DynamicPick[] = [];
   const offer = (kind: DynamicPick['kind'], priority: number, reason: string, order?: string[]) => {
@@ -216,9 +244,40 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   const armorOrder = myClass === 'ad' ? (style === 'burst' || style === 'poke' ? ["Serylda's Grudge", "Lord Dominik's Regards", 'Black Cleaver', 'Terminus'] : ['Black Cleaver', 'Terminus', "Lord Dominik's Regards", "Serylda's Grudge"]) : undefined;
   const mrOrder = myClass === 'ap' ? (style === 'sustained' || style === 'tank' ? ['Cryptbloom', 'Void Staff', 'Terminus'] : ['Void Staff', 'Cryptbloom', 'Terminus']) : undefined;
 
-  if (t.heal.score >= 3) offer('antiHeal', 90, `${short(t.heal.who)} heal a lot (champions / items): Grievous Wounds cuts it by 40%.`);
-  if (t.fedAp) offer('vsAp', 85, `${t.fedAp.championName} is fed (${t.fedAp.kills}/${t.fedAp.deaths}/${t.fedAp.assists}) and deals magic damage: magic resist keeps you alive.`);
-  if (t.fedAd) offer('vsAd', 85, `${t.fedAd.championName} is fed (${t.fedAd.kills}/${t.fedAd.deaths}/${t.fedAd.assists}) and deals physical damage: armor keeps you alive.`);
+  // Anti-heal: marksmen go Mortal Reminder, bruisers Chempunk Chainsword (their own stats fit).
+  const healOrder = myClass === 'ad' ? (marksman ? ['Mortal Reminder', "Executioner's Calling"] : bruiser ? ['Chempunk Chainsword', "Executioner's Calling", 'Mortal Reminder'] : undefined) : undefined;
+  if (t.heal.score >= 3) offer('antiHeal', 90, `${short(t.heal.who)} heal a lot (champions / items): Grievous Wounds cuts it by 40%.`, healOrder);
+
+  // A fed assassin kills in one combo: the stasis / revive / spell-shield item comes first.
+  const kda = (p: LivePlayer) => `${p.kills}/${p.deaths}/${p.assists}`;
+  if (t.fedAp) {
+    if (t.fedApAssassin) offer('vsAp', 88, `${t.fedAp.championName} is a fed assassin (${kda(t.fedAp)}) with magic burst: magic resist and a spell shield keep you alive.`, myClass === 'ap' ? ["Banshee's Veil", "Zhonya's Hourglass", "Mercury's Treads"] : undefined);
+    else offer('vsAp', 85, `${t.fedAp.championName} is fed (${kda(t.fedAp)}) and deals magic damage: magic resist keeps you alive.`);
+  }
+  if (t.fedAd) {
+    if (t.fedAdAssassin) offer('vsAd', 88, `${t.fedAd.championName} is a fed assassin (${kda(t.fedAd)}) with physical burst: armor and a stasis / revive item stop the one-shot.`, myClass === 'ap' ? ["Zhonya's Hourglass", "Seeker's Armguard", 'Plated Steelcaps'] : myClass === 'ad' ? ['Guardian Angel', "Death's Dance", 'Plated Steelcaps'] : undefined);
+    else offer('vsAd', 85, `${t.fedAd.championName} is fed (${kda(t.fedAd)}) and deals physical damage: armor keeps you alive.`);
+  }
+
+  // Boots, while you still have none (tier 2): the damage type / CC of this game picks them.
+  if (!hasTier2Boots) {
+    const adThreat = Boolean(t.fedAd) || t.adShare >= 60;
+    const apThreat = Boolean(t.fedAp) || t.apShare >= 60;
+    if (adThreat && !apThreat) {
+      offer('boots', 78, t.fedAd ? `Boots: ${t.fedAd.championName} is fed on physical damage: Plated Steelcaps cut basic-attack damage.` : `Boots: their team deals mostly physical damage (${t.adShare}% AD): Plated Steelcaps.`, ['Plated Steelcaps', "Mercury's Treads"]);
+    } else if (apThreat || t.cc.length >= 3) {
+      const why = t.fedAp
+        ? `Boots: ${t.fedAp.championName} is fed on magic damage: Mercury's Treads for magic resist and tenacity.`
+        : apThreat
+          ? `Boots: their team deals mostly magic damage (${t.apShare}% AP): Mercury's Treads for magic resist and tenacity.`
+          : `Boots: ${short(t.cc)} have a lot of crowd control: Mercury's Treads for tenacity.`;
+      offer('boots', 78, why, ["Mercury's Treads", 'Plated Steelcaps']);
+    }
+  }
+
+  // No fed carry, but one damage type dominates their team.
+  if (!t.fedAp && t.apShare >= 65) offer('vsAp', 55, `Their team deals mostly magic damage (${t.apShare}% AP): a magic resist item.`);
+  if (!t.fedAd && t.adShare >= 65) offer('vsAd', 55, `Their team deals mostly physical damage (${t.adShare}% AD): an armor item.`);
   if (myClass !== 'ap' && t.armor.score >= 4) offer('armorPen', 80, `${short(t.armor.who)} stack armor (${t.armor.score} armor items / tanks): armor penetration.`, armorOrder);
   if (myClass === 'ap' && t.mr.score >= 4) offer('magicPen', 80, `${short(t.mr.who)} stack magic resist (${t.mr.score} MR items / tanks): magic penetration.`, mrOrder);
   if (t.shield.score >= 3) offer('antiShield', 70, `${short(t.shield.who)} shield a lot: this item cuts shields.`);

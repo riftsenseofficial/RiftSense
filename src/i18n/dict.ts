@@ -10,6 +10,11 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // ------------------------------------------------------------ v2.1.0: dynamic build, tray, fullscreen warning
+  ['Why this build', 'Zašto ovaj build'],
+  ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. Switch to Borderless (Settings → Video → Window Mode).', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. Prebaci na Borderless (Settings → Video → Window Mode).'],
+  ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense set Borderless for you, it applies from the next game start.', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. RiftSense je podesio Borderless umjesto tebe, važi od sljedećeg pokretanja igre.'],
+  ['League is set to Fullscreen: in-game overlays won’t be visible. Use Borderless (Settings → Video → Window Mode) or turn on Auto Borderless in In-Game Overlays.', 'League je podešen na Fullscreen: overlayi u igri neće biti vidljivi. Koristi Borderless (Settings → Video → Window Mode) ili uključi Auto Borderless u In-Game Overlays.'],
   // ------------------------------------------------------------ v2.0.4: first-time onboarding
   ['Welcome to RiftSense', 'Dobrodošao u RiftSense'],
   ['Skip', 'Preskoči'],
@@ -465,6 +470,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['AD-heavy enemy', 'Protivnik sa puno AD-a'],
   ['Health scaling shard vs one-sided damage', 'Shard za zdravlje protiv jednostrane štete'],
   ["Mercury's Treads vs AP + CC", "Mercury's Treads protiv AP + CC"],
+  ["Mercury's Treads vs heavy CC", "Mercury's Treads protiv puno CC-a"],
   ['Plated Steelcaps vs AD', 'Plated Steelcaps protiv AD-a'],
   ['Anti-tank penetration', 'Probijanje protiv tenkova'],
   ['Anti-AD', 'Protiv AD'],
@@ -1091,6 +1097,16 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  * (a number, a champion, an item...) and is put back as-is in the Serbian side ($1, $2...).
  */
 export const PATTERNS: [en: string, sr: string][] = [
+  // v2.1.0: live next-item suggestions (overlay Dynamic Build)
+  ['{} is a fed assassin ({}) with magic burst: magic resist and a spell shield keep you alive.', '$1 je nahranjen asasin ($2) sa magijskim burstom: magic resist i spell shield te drže u životu.'],
+  ['{} is a fed assassin ({}) with physical burst: armor and a stasis / revive item stop the one-shot.', '$1 je nahranjen asasin ($2) sa fizičkim burstom: armor i stasis / revive item sprečavaju one-shot.'],
+  ['Boots: {} is fed on physical damage: Plated Steelcaps cut basic-attack damage.', 'Čizme: $1 je nahranjen na fizičkoj šteti: Plated Steelcaps smanjuju štetu od osnovnih napada.'],
+  ['Boots: their team deals mostly physical damage ({}% AD): Plated Steelcaps.', 'Čizme: njihov tim nanosi uglavnom fizičku štetu ($1% AD): Plated Steelcaps.'],
+  ["Boots: {} is fed on magic damage: Mercury's Treads for magic resist and tenacity.", "Čizme: $1 je nahranjen na magijskoj šteti: Mercury's Treads za magic resist i tenacity."],
+  ["Boots: their team deals mostly magic damage ({}% AP): Mercury's Treads for magic resist and tenacity.", "Čizme: njihov tim nanosi uglavnom magijsku štetu ($1% AP): Mercury's Treads za magic resist i tenacity."],
+  ["Boots: {} have a lot of crowd control: Mercury's Treads for tenacity.", "Čizme: $1 imaju puno CC-a: Mercury's Treads za tenacity."],
+  ['Their team deals mostly magic damage ({}% AP): a magic resist item.', 'Njihov tim nanosi uglavnom magijsku štetu ($1% AP): item sa magic resistom.'],
+  ['Their team deals mostly physical damage ({}% AD): an armor item.', 'Njihov tim nanosi uglavnom fizičku štetu ($1% AD): item sa armorom.'],
   ['Live stats · {} average', 'Statistika uživo · prosjek $1'],
   ['Sign-in failed: {}', 'Prijava nije uspjela: $1'],
   ['{} heal a lot (champions / items): Grievous Wounds cuts it by 40%.', '$1 imaju jak heal (šampioni / itemi): Grievous Wounds ga smanjuje za 40%.'],

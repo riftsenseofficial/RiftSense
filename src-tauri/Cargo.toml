@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 # sections your create-tauri-app template generated (the lib name must match src-tauri/src/main.rs).
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }   # v2.1.0: system tray
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"      # Step 5: Alt+O / Alt+Shift+O overlay hotkeys
 tauri-plugin-updater = "2"              # Auto-update from GitHub Releases (latest.json)
