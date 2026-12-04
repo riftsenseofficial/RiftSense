@@ -138,7 +138,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
           <span>
             <b>League of Legends is set to Fullscreen.</b> Overlays cannot draw over exclusive fullscreen.
             Switch to Borderless: it looks exactly the same (full screen) but the overlays show.
-            {info?.gameRunning && ' The change applies from your next game.'}
+            {info?.clientRunning && ' Close League (client and game) first: game.cfg is only changed while League is not running.'}
           </span>
         </span>
       ) : ok ? (
@@ -166,7 +166,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
           }}
           className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
         >
-          {busy ? 'Switching…' : 'Switch to Borderless (1 click)'}
+          {busy ? 'Switching…' : 'Switch to Borderless automatically'}
         </button>
       )}
 

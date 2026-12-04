@@ -17,7 +17,19 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Reset positions', 'Vrati pozicije'],
   ['· F9 to move panels · Alt+Shift+O to hide', '· F9 za pomjeranje panela · Alt+Shift+O za sakrivanje'],
   ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. Switch to Borderless (Settings → Video → Window Mode).', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. Prebaci na Borderless (Settings → Video → Window Mode).'],
-  ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense set Borderless for you, it applies from the next game start.', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. RiftSense je podesio Borderless umjesto tebe, važi od sljedećeg pokretanja igre.'],
+  ['League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense switches it to Borderless as soon as League is closed (applies from the next game).', 'League radi u ekskluzivnom Fullscreen režimu: overlayi u igri ne mogu da se prikažu. RiftSense ga prebacuje na Borderless čim zatvoriš League (važi od sljedeće igre).'],
+  // ------------------------------------------------------------ v2.1.1: Auto-Borderless button, VIP, gold graph
+  ['Switch to Borderless automatically', 'Prebaci na Borderless automatski'],
+  ['League is set to Borderless. In-game overlays will show from the next game start.', 'League je podešen na Borderless. Overlayi u igri se prikazuju od sljedećeg pokretanja igre.'],
+  ['Auto Borderless is on: RiftSense switches League to Borderless as soon as you close League (client and game).', 'Automatski Borderless je uključen: RiftSense prebacuje League na Borderless čim zatvoriš League (klijent i igru).'],
+  ['Could not switch League to Borderless. Use Settings → Video → Window Mode in League.', 'League nije mogao da se prebaci na Borderless. Koristi Settings → Video → Window Mode u League-u.'],
+  ['Close League first (client and game): game.cfg can only be changed while League is not running. With Auto Borderless on, RiftSense switches it as soon as League is closed.', 'Prvo zatvori League (klijent i igru): game.cfg može da se mijenja samo dok League nije pokrenut. Uz uključen Automatski Borderless, RiftSense ga prebacuje čim se League zatvori.'],
+  [' Close League (client and game) first: game.cfg is only changed while League is not running.', ' Prvo zatvori League (klijent i igru): game.cfg se mijenja samo dok League nije pokrenut.'],
+  ['Gold Diff', 'Razlika u zlatu'],
+  ['Team gold difference per minute', 'Razlika u zlatu timova po minutu'],
+  ['Your team ahead', 'Tvoj tim vodi'],
+  ['Enemy team ahead', 'Protivnički tim vodi'],
+  ['gold', 'zlata'],
   ['League is set to Fullscreen: in-game overlays won’t be visible. Use Borderless (Settings → Video → Window Mode) or turn on Auto Borderless in In-Game Overlays.', 'League je podešen na Fullscreen: overlayi u igri neće biti vidljivi. Koristi Borderless (Settings → Video → Window Mode) ili uključi Auto Borderless u In-Game Overlays.'],
   // ------------------------------------------------------------ v2.0.4: first-time onboarding
   ['Welcome to RiftSense', 'Dobrodošao u RiftSense'],
@@ -1101,6 +1113,10 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  * (a number, a champion, an item...) and is put back as-is in the Serbian side ($1, $2...).
  */
 export const PATTERNS: [en: string, sr: string][] = [
+  // v2.1.1: Gold Diff chart (post-match)
+  ['Biggest team lead: {} gold at {}:00.', 'Najveća prednost tima: $1 zlata u $2:00.'],
+  ['Biggest deficit: {} gold at {}:00.', 'Najveći zaostatak: $1 zlata u $2:00.'],
+  ['Final gold difference: {}.', 'Razlika u zlatu na kraju: $1.'],
   // v2.1.0: live next-item suggestions (overlay Dynamic Build)
   ['{} is a fed assassin ({}) with magic burst: magic resist and a spell shield keep you alive.', '$1 je nahranjen asasin ($2) sa magijskim burstom: magic resist i spell shield te drže u životu.'],
   ['{} is a fed assassin ({}) with physical burst: armor and a stasis / revive item stop the one-shot.', '$1 je nahranjen asasin ($2) sa fizičkim burstom: armor i stasis / revive item sprečavaju one-shot.'],

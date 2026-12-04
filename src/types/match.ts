@@ -38,6 +38,8 @@ export type Lane = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | '';
 
 export interface MatchSummary {
   gameId: number;
+  /** "EUW1" (empty when unknown): with gameId it makes the Match-V5 id "EUW1_<gameId>". */
+  platformId?: string;
   /** epoch ms */
   createdAt: number;
   durationSec: number;

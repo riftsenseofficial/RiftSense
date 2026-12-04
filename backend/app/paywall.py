@@ -11,6 +11,8 @@ else is rejected before it reaches a route:
 
 WebSockets under the same prefix are closed before accept with 4401/4403/4402.
 
+Users with a VIP or Tester flag (Supabase `user_flags`, see app/user_flags.py) pass as Premium.
+
 The expiry is checked on every request, so a cached status can never
 extend a subscription past subscription_expires_at.
 """
@@ -22,6 +24,7 @@ from app.auth import AuthError, bearer_token, decode_user_id
 from app.cache import get_subscription
 from app.models import SubscriptionTier
 from app.subscription import is_subscription_active
+from app.user_flags import has_vip_or_tester
 
 
 class PaywallMiddleware:
@@ -56,7 +59,14 @@ class PaywallMiddleware:
         if status is None:
             return await _reject(scope, receive, send, 403, {"detail": "user_not_registered"})
 
-        if not is_subscription_active(status.tier, status.expires_at):
+        tier = status.tier
+        active = is_subscription_active(status.tier, status.expires_at)
+        if tier != SubscriptionTier.premium or not active:
+            # VIP / Tester (set by the site admin) = every Premium feature. Fail-closed lookup.
+            if await has_vip_or_tester(user_id, settings, state.redis, state.http):
+                tier, active = SubscriptionTier.premium, True
+
+        if not active:
             body = {
                 "detail": "subscription_required",
                 "tier": status.tier.value,
@@ -66,7 +76,7 @@ class PaywallMiddleware:
 
         scope.setdefault("state", {})
         scope["state"]["user_id"] = user_id
-        scope["state"]["subscription_tier"] = status.tier
+        scope["state"]["subscription_tier"] = tier
         return await self.app(scope, receive, send)
 
 

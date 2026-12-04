@@ -32,6 +32,12 @@ export interface CurvePoint {
   avg: number;
 }
 
+/** Team gold difference at one minute, from the player's team perspective (+ = ahead). */
+export interface GoldDiffPoint {
+  minute: number;
+  diff: number;
+}
+
 export interface SubScore {
   label: string;
   value: number;
@@ -46,6 +52,10 @@ export interface MatchAnalysis {
   goldCurve: CurvePoint[];
   /** Running CS per minute, you vs rank average. */
   csCurve: CurvePoint[];
+  /** Team gold lead per minute (Match-V5 timeline frames); empty without a timeline. */
+  goldDiffCurve: GoldDiffPoint[];
+  /** Short sentences about the gold lead (one text each, so every one is translated). */
+  goldDiffSummary: string[];
   goldSummary: string;
   csSummary: string;
   source: 'timeline' | 'estimate';
@@ -483,6 +493,29 @@ function estimatedTurningPoints(m: MatchSummary, tier: string | null | undefined
 
 // ---------------------------------------------------------------- public API
 
+/** Team gold lead (your team minus the enemy team) at every full minute of the timeline. */
+export function goldDiffCurve(tl: MatchTimeline | null | undefined, myTeam: number, durationSec: number): GoldDiffPoint[] {
+  if (!tl || tl.frames.length < 2) return [];
+  const end = Math.max(1, Math.round(durationSec / 60));
+  const out: GoldDiffPoint[] = [];
+  for (let min = 0; min <= end; min++) out.push({ minute: min, diff: Math.round(goldDiffAt(tl, min * 60000, myTeam)) });
+  return out;
+}
+
+const fmtLead = (v: number) => `${v >= 0 ? '+' : '-'}${(Math.abs(v) / 1000).toFixed(1)}k`;
+
+function goldDiffText(curve: GoldDiffPoint[]): string[] {
+  if (curve.length < 2) return [];
+  const best = curve.reduce((a, b) => (b.diff > a.diff ? b : a));
+  const worst = curve.reduce((a, b) => (b.diff < a.diff ? b : a));
+  const last = curve[curve.length - 1];
+  const parts: string[] = [];
+  if (best.diff >= 500) parts.push(`Biggest team lead: ${fmtLead(best.diff)} gold at ${best.minute}:00.`);
+  if (worst.diff <= -500) parts.push(`Biggest deficit: ${fmtLead(worst.diff)} gold at ${worst.minute}:00.`);
+  parts.push(`Final gold difference: ${fmtLead(last.diff)}.`);
+  return parts;
+}
+
 export function analyzeMatch(m: MatchSummary, opts: AnalyzeOptions = {}): MatchAnalysis {
   const { timeline, tier } = opts;
   const { score, subScores, team } = scoreMatch(m, tier);
@@ -519,6 +552,8 @@ export function analyzeMatch(m: MatchSummary, opts: AnalyzeOptions = {}): MatchA
     csCurve,
     goldSummary: text.gold,
     csSummary: text.cs,
+    goldDiffCurve: hasTimeline ? goldDiffCurve(timeline, m.teamId, m.durationSec) : [],
+    goldDiffSummary: hasTimeline ? goldDiffText(goldDiffCurve(timeline, m.teamId, m.durationSec)) : [],
     source: hasTimeline ? 'timeline' : 'estimate',
     baselineTier: TIERS[tierIndex(tier)],
     winProbability,

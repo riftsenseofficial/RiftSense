@@ -4,7 +4,7 @@ import { useLcu } from '../context/LcuContext';
 import { useToast } from '../context/ToastContext';
 import { isTauri } from '../lib/tauri';
 import { useOverlaySettings } from './settings';
-import { getWindowMode } from './windowMode';
+import { getWindowMode, switchBorderlessAutomatically } from './windowMode';
 
 /** While a game runs: how often we ask Windows whether it is in exclusive fullscreen. */
 const IN_GAME_CHECK_MS = 15_000;
@@ -12,7 +12,12 @@ const IN_GAME_CHECK_MS = 15_000;
 export const FS_IN_GAME =
   'League is running in exclusive Fullscreen: in-game overlays can’t be shown. Switch to Borderless (Settings → Video → Window Mode).';
 export const FS_IN_GAME_AUTO =
-  'League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense set Borderless for you, it applies from the next game start.';
+  'League is running in exclusive Fullscreen: in-game overlays can’t be shown. RiftSense switches it to Borderless as soon as League is closed (applies from the next game).';
+export const FS_SWITCH_LABEL = 'Switch to Borderless automatically';
+export const FS_SWITCH_DONE = 'League is set to Borderless. In-game overlays will show from the next game start.';
+export const FS_SWITCH_WAITING =
+  'Auto Borderless is on: RiftSense switches League to Borderless as soon as you close League (client and game).';
+export const FS_SWITCH_FAILED = 'Could not switch League to Borderless. Use Settings → Video → Window Mode in League.';
 export const FS_CONFIG =
   'League is set to Fullscreen: in-game overlays won’t be visible. Use Borderless (Settings → Video → Window Mode) or turn on Auto Borderless in In-Game Overlays.';
 
@@ -35,7 +40,19 @@ export function useFullscreenWarning(): void {
   const deliver = useRef<() => void>(() => undefined);
   deliver.current = () => {
     if (!pending.current || document.visibilityState !== 'visible') return;
-    toast('error', pending.current);
+    // v2.1.1: one button next to the warning that switches League to Borderless (now, or as
+    // soon as League is closed: game.cfg is never touched while client or game run).
+    toast('error', pending.current, {
+      label: FS_SWITCH_LABEL,
+      onClick: () => {
+        switchBorderlessAutomatically('lol')
+          .then((r) => toast(r === 'done' ? 'success' : 'info', r === 'done' ? FS_SWITCH_DONE : FS_SWITCH_WAITING))
+          .catch((e) => {
+            console.warn('[fullscreen] switch failed:', e);
+            toast('error', FS_SWITCH_FAILED);
+          });
+      },
+    });
     pending.current = null;
   };
 

@@ -8,8 +8,17 @@
 //! * `<install>\Config\game.cfg`, `[General] WindowMode=` 0 fullscreen, 1 windowed, 2 borderless
 //! * `<install>\Config\PersistedSettings.json` holds the same value; the client re-writes game.cfg
 //!   from it, so both are updated.
-//! Both files are backed up next to themselves (`*.riftsense-backup`, the first original is never
-//! overwritten) before the first change. The change applies the next time the game starts.
+//! Both files are backed up next to themselves before every change: `*.riftsense-backup` keeps the
+//! very first original (never overwritten), `*.riftsense-last` the version just before this change.
+//! A read-only config (players lock it on purpose) is written and then set read-only again.
+//!
+//! v2.1.1: the config is only changed while neither the League client nor the game runs (the
+//! client re-writes game.cfg from its own copy, and a running game ignores the file). Otherwise
+//! the change is refused with `LEAGUE_RUNNING`, so the app can say "close League first".
+//!
+//! Install folder, most reliable first: running client / game (`--install-directory=`, exe path),
+//! `LCU_LOCKFILE`, the Riot Client's product settings (ProgramData), the Windows uninstall entry
+//! (registry), then the default paths on drives C-F.
 
 use std::{
     ffi::OsStr,
@@ -29,7 +38,12 @@ pub struct WindowModeInfo {
     pub config_path: Option<String>,
     /// The game is running right now: a change only applies from the next start.
     pub game_running: bool,
+    /// The League client or the game is running: the config can't be changed now.
+    pub client_running: bool,
 }
+
+/// Error text of `game_set_borderless` while League (client or game) runs.
+pub const LEAGUE_RUNNING: &str = "LEAGUE_RUNNING";
 
 struct GameDef {
     ids: &'static [&'static str],
@@ -39,6 +53,8 @@ struct GameDef {
     /// Config file relative to the install folder.
     cfg_rel: &'static str,
     default_dirs: &'static [&'static str],
+    /// `ProgramData\Riot Games\Metadata\<id>\<id>.product_settings.yaml` (Riot Client).
+    riot_product: &'static str,
 }
 
 const GAMES: &[GameDef] = &[GameDef {
@@ -51,6 +67,7 @@ const GAMES: &[GameDef] = &[GameDef {
         r"Program Files\Riot Games\League of Legends",
         r"Program Files (x86)\Riot Games\League of Legends",
     ],
+    riot_product: "league_of_legends.live",
 }];
 
 fn def(game: &str) -> Result<&'static GameDef, String> {
@@ -94,6 +111,14 @@ fn install_dirs(g: &GameDef, sys: &System) -> Vec<PathBuf> {
             }
         }
     }
+    // Escape hatch shared with the LCU connector: the full lockfile path of a custom install.
+    if let Ok(lock) = std::env::var("LCU_LOCKFILE") {
+        if let Some(d) = Path::new(&lock).parent() {
+            dirs.push(d.to_path_buf());
+        }
+    }
+    dirs.extend(riot_product_dir(g.riot_product));
+    dirs.extend(registry_install_dir(g.riot_product));
     for drive in ['C', 'D', 'E', 'F'] {
         for base in g.default_dirs {
             dirs.push(PathBuf::from(format!(r"{drive}:\{base}")));
@@ -102,12 +127,67 @@ fn install_dirs(g: &GameDef, sys: &System) -> Vec<PathBuf> {
     dirs
 }
 
+/// `product_install_full_path: "C:/Riot Games/League of Legends"` from the Riot Client's settings.
+pub fn parse_product_install_path(yaml: &str) -> Option<PathBuf> {
+    yaml.lines().find_map(|l| {
+        let v = l.trim().strip_prefix("product_install_full_path:")?.trim().trim_matches(|c| c == '"' || c == '\'');
+        (!v.is_empty()).then(|| PathBuf::from(v.replace('/', "\\")))
+    })
+}
+
+fn riot_product_dir(product: &str) -> Option<PathBuf> {
+    let base = std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into());
+    let file = Path::new(&base).join(r"Riot Games\Metadata").join(product).join(format!("{product}.product_settings.yaml"));
+    parse_product_install_path(&std::fs::read_to_string(file).ok()?)
+}
+
+/// `InstallLocation` of the uninstall entry the Riot Client writes (`Riot Game <product>`).
+#[cfg(windows)]
+fn registry_install_dir(product: &str) -> Option<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    for hive in ["HKCU", "HKLM"] {
+        let key = format!(r"{hive}\Software\Microsoft\Windows\CurrentVersion\Uninstall\Riot Game {product}");
+        let Ok(out) = std::process::Command::new("reg")
+            .args(["query", &key, "/v", "InstallLocation"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&out.stdout);
+        if let Some(p) = parse_reg_install_location(&text) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn registry_install_dir(_product: &str) -> Option<PathBuf> {
+    None
+}
+
+/// Value of `InstallLocation    REG_SZ    C:\Riot Games\League of Legends` in `reg query` output.
+pub fn parse_reg_install_location(out: &str) -> Option<PathBuf> {
+    out.lines().find_map(|l| {
+        let (_, rest) = l.trim().split_once("InstallLocation")?;
+        let v = rest.trim().strip_prefix("REG_SZ")?.trim();
+        (!v.is_empty()).then(|| PathBuf::from(v))
+    })
+}
+
 fn find_cfg(g: &GameDef, sys: &System) -> Option<PathBuf> {
     install_dirs(g, sys).into_iter().map(|d| d.join(g.cfg_rel)).find(|p| p.is_file())
 }
 
 fn running(g: &GameDef, sys: &System) -> bool {
     sys.processes_by_exact_name(OsStr::new(g.game_exe)).next().is_some()
+}
+
+/// League client or game running (either one may re-write or ignore the config).
+fn client_running(g: &GameDef, sys: &System) -> bool {
+    running(g, sys) || g.client_exes.iter().any(|n| sys.processes_by_exact_name(OsStr::new(n)).next().is_some())
 }
 
 pub fn parse_window_mode(cfg: &str) -> Option<u8> {
@@ -192,14 +272,49 @@ pub fn persisted_with_borderless(json: &str) -> Option<String> {
     }
 }
 
-fn backup(path: &Path) -> Result<(), String> {
+fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".riftsense-backup");
-    let bak = path.with_file_name(name);
-    if !bak.exists() {
-        std::fs::copy(path, &bak).map_err(|e| format!("Could not back up {}: {e}", path.display()))?;
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Backs `path` up before a change: the very first original once, and the current version always.
+fn backup(path: &Path) -> Result<(), String> {
+    let first = sibling(path, ".riftsense-backup");
+    if !first.exists() {
+        std::fs::copy(path, &first).map_err(|e| format!("Could not back up {}: {e}", path.display()))?;
     }
+    let last = sibling(path, ".riftsense-last");
+    if last.exists() {
+        clear_readonly(&last);
+    }
+    std::fs::copy(path, &last).map_err(|e| format!("Could not back up {}: {e}", path.display()))?;
     Ok(())
+}
+
+fn clear_readonly(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else { return false };
+    let mut perms = meta.permissions();
+    if !perms.readonly() {
+        return false;
+    }
+    #[allow(clippy::permissions_set_readonly_false)]
+    perms.set_readonly(false);
+    std::fs::set_permissions(path, perms).is_ok()
+}
+
+/// Writes `text`, also when the file is read-only (it is set read-only again afterwards).
+pub fn write_config(path: &Path, text: &str) -> Result<(), String> {
+    let was_readonly = clear_readonly(path);
+    let res = std::fs::write(path, text).map_err(|e| format!("Could not write {}: {e}", path.display()));
+    if was_readonly {
+        if let Ok(meta) = std::fs::metadata(path) {
+            let mut perms = meta.permissions();
+            perms.set_readonly(true);
+            let _ = std::fs::set_permissions(path, perms);
+        }
+    }
+    res
 }
 
 fn mode_name(m: Option<u8>) -> &'static str {
@@ -215,6 +330,7 @@ fn read_mode(game: &str) -> Result<WindowModeInfo, String> {
     let g = def(game)?;
     let sys = processes();
     let game_running = running(g, &sys);
+    let client_running = client_running(g, &sys);
     Ok(match find_cfg(g, &sys) {
         Some(path) => {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -223,20 +339,31 @@ fn read_mode(game: &str) -> Result<WindowModeInfo, String> {
                 mode: mode_name(parse_window_mode(&text)).into(),
                 config_path: Some(path.display().to_string()),
                 game_running,
+                client_running,
             }
         }
-        None => WindowModeInfo { game: game.into(), mode: "unknown".into(), config_path: None, game_running },
+        None => WindowModeInfo { game: game.into(), mode: "unknown".into(), config_path: None, game_running, client_running },
     })
 }
 
 fn set_borderless(game: &str) -> Result<WindowModeInfo, String> {
     let g = def(game)?;
     let sys = processes();
+    if client_running(g, &sys) {
+        return Err(LEAGUE_RUNNING.into());
+    }
     let path = find_cfg(g, &sys).ok_or("League of Legends install folder not found (Config\\game.cfg).")?;
+    set_borderless_at(&path)?;
+    read_mode(game)
+}
+
+/// Sets `Config\game.cfg` (and PersistedSettings.json next to it) to Borderless, with backups.
+pub fn set_borderless_at(path: &Path) -> Result<(), String> {
+    let path = path.to_path_buf();
     let text = std::fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     if parse_window_mode(&text) != Some(2) {
         backup(&path)?;
-        std::fs::write(&path, with_borderless(&text)).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+        write_config(&path, &with_borderless(&text))?;
     }
     // The client re-creates game.cfg from PersistedSettings.json: keep both in sync.
     let persisted = path.with_file_name("PersistedSettings.json");
@@ -244,11 +371,11 @@ fn set_borderless(game: &str) -> Result<WindowModeInfo, String> {
         if let Some(next) = persisted_with_borderless(&json) {
             if next.trim() != json.trim() {
                 backup(&persisted)?;
-                std::fs::write(&persisted, next).map_err(|e| format!("Could not write {}: {e}", persisted.display()))?;
+                write_config(&persisted, &next)?;
             }
         }
     }
-    read_mode(game)
+    Ok(())
 }
 
 // ------------------------------------------------------------------ HUD layout (read only)
@@ -350,6 +477,37 @@ mod tests {
         assert_eq!(out, "[General]\r\nWindowMode=2\r\nHeight=1080\r\n[HUD]\r\nScale=1\r\n");
         assert_eq!(parse_window_mode(&with_borderless("[General]\nHeight=1080\n[HUD]\nX=1\n")), Some(2));
         assert_eq!(parse_window_mode(&with_borderless("[HUD]\nX=1\n")), Some(2));
+    }
+
+    #[test]
+    fn finds_install_path_from_riot_settings_and_registry() {
+        let y = "auto_patching_enabled_by_player: true\nproduct_install_full_path: \"C:/Riot Games/League of Legends\"\nproduct_install_root: \"C:/Riot Games\"\n";
+        assert_eq!(parse_product_install_path(y), Some(PathBuf::from(r"C:\Riot Games\League of Legends")));
+        assert_eq!(parse_product_install_path("x: 1\n"), None);
+        let reg = "\r\nHKEY_CURRENT_USER\\Software\\...\\Riot Game league_of_legends.live\r\n    InstallLocation    REG_SZ    D:\\Games\\League of Legends\r\n";
+        assert_eq!(parse_reg_install_location(reg), Some(PathBuf::from(r"D:\Games\League of Legends")));
+        assert_eq!(parse_reg_install_location("ERROR: not found"), None);
+    }
+
+    #[test]
+    fn writes_read_only_config_with_backups() {
+        let dir = std::env::temp_dir().join(format!("riftsense-gamecfg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = dir.join("game.cfg");
+        std::fs::write(&cfg, "[General]\r\nWindowMode=0\r\n").unwrap();
+        let mut p = std::fs::metadata(&cfg).unwrap().permissions();
+        p.set_readonly(true);
+        std::fs::set_permissions(&cfg, p).unwrap();
+
+        set_borderless_at(&cfg).unwrap();
+        assert_eq!(parse_window_mode(&std::fs::read_to_string(&cfg).unwrap()), Some(2));
+        assert!(std::fs::metadata(&cfg).unwrap().permissions().readonly(), "read-only flag is restored");
+        assert_eq!(std::fs::read_to_string(dir.join("game.cfg.riftsense-backup")).unwrap(), "[General]\r\nWindowMode=0\r\n");
+        assert_eq!(std::fs::read_to_string(dir.join("game.cfg.riftsense-last")).unwrap(), "[General]\r\nWindowMode=0\r\n");
+
+        clear_readonly(&cfg);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

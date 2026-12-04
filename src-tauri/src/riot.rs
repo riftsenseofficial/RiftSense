@@ -304,6 +304,7 @@ fn parse_match(m: &Value, puuid: &str) -> Option<PlayerMatch> {
 
     let summary = MatchSummary {
         game_id: info.get("gameId").and_then(Value::as_u64).unwrap_or(0),
+        platform_id: s(info, "platformId"),
         created_at: info.get("gameCreation").and_then(Value::as_u64).unwrap_or(0),
         duration_sec: duration.max(0) as u32,
         queue_id: n(info, "queueId") as i32,
