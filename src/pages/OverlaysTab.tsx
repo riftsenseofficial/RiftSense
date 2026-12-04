@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, Hammer, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, Timer, TrendingUp, Wand2 } from 'lucide-react';
+import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, Hammer, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, TrendingUp, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
@@ -22,7 +22,6 @@ const ICONS: Record<ModuleId, ReactNode> = {
   'skill-order': <Wand2 size={18} />,
   'jungle-pathing': <Route size={18} />,
   'trinket-alert': <Eye size={18} />,
-  'ult-tracker': <Timer size={18} />,
   'shop-overlay': <ShoppingBag size={18} />,
   'tft-pivot': <Compass size={18} />,
   'tft-economy': <Coins size={18} />,

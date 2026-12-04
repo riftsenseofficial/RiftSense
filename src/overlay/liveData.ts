@@ -2,7 +2,7 @@ import { getDDragonState } from '../services/ddragon';
 import type { GameEvent, LiveGame, LiveItem, LivePlayer, Team } from '../types/live';
 
 /**
- * Pure helpers for the in-game modules (Inhibitor Timers, Spell Tracker, Real-Time Stats, Gold &
+ * Pure helpers for the in-game modules (Inhibitor Timers, Real-Time Stats, Gold &
  * Item Comparison, Healing Tracker). Everything is derived from the ONE Live Client sample the
  * Rust poller sends every second (live:game-data): no module polls, fetches or keeps a timer of
  * its own, so ten modules cost the same as one. Only data the Live Client API really exposes is
@@ -64,46 +64,6 @@ export function inhibTimers(events: GameEvent[] | undefined, now: number): Inhib
   }
   return [...down.values()].filter((t) => t.respawnAt > now).sort((a, b) => a.respawnAt - b.respawnAt);
 }
-
-// ------------------------------------------------------------------ summoner spells
-
-/** Base cooldowns (seconds) by the Live Client display name. */
-const SPELL_CD: [RegExp, number][] = [
-  [/^flash/i, 300],
-  [/unleashed teleport/i, 330],
-  [/teleport/i, 360],
-  [/^ignite/i, 180],
-  [/^heal/i, 240],
-  [/^barrier/i, 180],
-  [/^exhaust/i, 240],
-  [/^cleanse/i, 240],
-  [/^ghost/i, 240],
-  [/smite/i, 90],
-  [/^clarity/i, 240],
-  [/^mark|^dash|snowball/i, 80],
-];
-const IONIAN_BOOTS = 3158;
-/** Howling Abyss gives every player 70 summoner spell haste. */
-const ARAM_SUMMONER_HASTE = 70;
-
-export function spellCooldown(name: string, p: LivePlayer, aram: boolean): number | null {
-  const base = SPELL_CD.find(([re]) => re.test(name))?.[1];
-  if (!base) return null;
-  const haste = (p.items.some((i) => i.id === IONIAN_BOOTS) ? 10 : 0) + (aram ? ARAM_SUMMONER_HASTE : 0);
-  return Math.round((base * 100) / (100 + haste));
-}
-
-/** Summoner spell icon by its Live Client display name ("Flash", "Unleashed Teleport"). */
-export function spellIcon(name: string): string | undefined {
-  const data = getDDragonState().data;
-  if (!data) return undefined;
-  const clean = name.replace(/^unleashed\s+/i, '').replace(/^primal\s+/i, '').toLowerCase();
-  const s = Object.values(data.spells).find((x) => x.name.toLowerCase() === clean);
-  return s ? `https://ddragon.leagueoflegends.com/cdn/${data.version}/img/spell/${s.icon}` : undefined;
-}
-
-/** Ultimate rank from champion level (6 / 11 / 16): the Live Client API doesn't give enemy ranks. */
-export const ultRank = (level: number) => (level >= 16 ? 3 : level >= 11 ? 2 : level >= 6 ? 1 : 0);
 
 // ------------------------------------------------------------------ healing
 

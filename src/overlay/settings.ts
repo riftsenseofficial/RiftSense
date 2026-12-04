@@ -6,7 +6,6 @@ export type ModuleId =
   | 'skill-order'
   | 'jungle-pathing'
   | 'trinket-alert'
-  | 'ult-tracker'
   | 'shop-overlay'
   | 'tft-pivot'
   | 'tft-economy'
@@ -51,7 +50,6 @@ export const MODULES: ModuleDef[] = [
   { id: 'jungle-pathing', game: 'lol', modes: RANKED, title: 'Jungle Pathing (Minimap)', blurb: 'Full-clear route and camp respawn timers drawn right on your minimap, the whole match. Calibrate it to your minimap below.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'jungle-timers', game: 'lol', modes: RANKED, title: 'Jungle Timers', blurb: 'Spawn and respawn timers of every camp and both Scuttlers right on the minimap, for any role. First spawns are exact; a respawn starts when the camp is marked cleared (hotkey, or a click in Alt+O mode).', available: true, defaultAnchor: 'bottom-right' },
   { id: 'inhib-timers', game: 'lol', modes: BOTH, title: 'Inhibitor Timers', blurb: 'Respawn countdown of every destroyed inhibitor, for both teams, straight from the game’s own events.', available: true, defaultAnchor: 'right-center' },
-  { id: 'ult-tracker', game: 'lol', modes: BOTH, title: 'Spell Tracker', blurb: 'Enemy Summoner Spells and Ultimates in a small panel. Alt+O, then click a spell when it is used: its cooldown counts down (summoner haste from boots included).', available: true, defaultAnchor: 'left-center' },
   { id: 'live-stats', game: 'lol', modes: RANKED, title: 'Real-Time Stats', blurb: 'Your CS/min and Gold/min live, next to the average of your rank in your role.', available: true, defaultAnchor: 'top-left' },
   { id: 'gold-diff', game: 'lol', modes: BOTH, title: 'Gold & Item Comparison', blurb: 'Total item value of both teams side by side, and the difference, updated every second.', available: true, defaultAnchor: 'center-top' },
   { id: 'heal-tracker', game: 'lol', modes: BOTH, title: 'Healing Item Tracker', blurb: 'How many enemy champions and items heal, and who on your team already has Grievous Wounds (anti-heal).', available: true, defaultAnchor: 'right-center' },
@@ -71,7 +69,6 @@ export const PRIMARY_MODULES: ModuleId[] = [
   'skill-order',
   'jungle-timers',
   'inhib-timers',
-  'ult-tracker',
   'live-stats',
   'gold-diff',
   'heal-tracker',
@@ -171,9 +168,9 @@ export interface OverlaySettings {
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
   minimal: ['minimap-objectives', 'inhib-timers'],
-  balanced: ['dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics'],
+  balanced: ['dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'aram-relics'],
   full: [
-    'dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'ult-tracker', 'aram-relics',
+    'dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'aram-relics',
     'jungle-timers', 'live-stats', 'gold-diff', 'heal-tracker',
   ],
 };

@@ -1,3 +1,4 @@
+import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
 import PageErrorBoundary from './components/PageErrorBoundary';
@@ -59,6 +60,7 @@ export default function App() {
       <MatchEndedToast onOpen={() => nav.navigate('lol')} />
       <UpdateBanner auto />
       <ScoutingWatcher />
+      <FirstRunGuide />
     </div>
   );
 }

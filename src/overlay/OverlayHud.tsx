@@ -14,7 +14,7 @@ import GoldCsStrip from './widgets/GoldCsStrip';
 import JunglePathing from './widgets/JunglePathing';
 import JungleTimers from './widgets/JungleTimers';
 import DynamicBuildWidget from './widgets/DynamicBuild';
-import { AramRelics, GoldItemComparison, HealingTracker, InhibitorTimers, RealTimeStats, SpellTracker } from './widgets/InGameModules';
+import { AramRelics, GoldItemComparison, HealingTracker, InhibitorTimers, RealTimeStats } from './widgets/InGameModules';
 import PopupStack from './widgets/PopupStack';
 import PreGameScoutingWidget from './widgets/PreGameScouting';
 import SkillLevelUp from './widgets/SkillLevelUp';
@@ -53,7 +53,6 @@ const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   // Runes, shop, recall and trinket are pop-ups only (no permanent boxes).
   // v1.0.4 modules: all read the same 1 s Live Client sample (no polling of their own).
   'inhib-timers': (c) => (c.game ? <InhibitorTimers game={c.game} preview={c.preview} /> : null),
-  'ult-tracker': (c) => (c.game ? <SpellTracker game={c.game} preview={c.preview} /> : null),
   'live-stats': (c) => (c.game ? <RealTimeStats game={c.game} preview={c.preview} /> : null),
   'gold-diff': (c) => (c.game ? <GoldItemComparison game={c.game} preview={c.preview} /> : null),
   'heal-tracker': (c) => (c.game ? <HealingTracker game={c.game} preview={c.preview} /> : null),

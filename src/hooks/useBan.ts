@@ -22,7 +22,7 @@ export function useBan(live: boolean) {
       setBusy(championId);
       try {
         const res = await invoke<{ locked: boolean } | null>('lcu_ban_champion', { championId });
-        toast('success', res && !res.locked ? `${name} hovered for your ban (it locks on your ban turn)` : `Banned ${name}`);
+        toast('success', res && !res.locked ? `${name} hovered for your ban (lock it in on your ban turn)` : `Banned ${name}`);
       } catch (e) {
         toast('error', typeof e === 'string' ? e : e instanceof Error ? e.message : 'Ban failed');
       } finally {

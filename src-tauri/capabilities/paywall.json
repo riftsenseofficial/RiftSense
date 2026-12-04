@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "paywall",
-  "description": "Permissions for the AI Coach paywall window (login, packages, Paddle checkout in the browser)",
+  "description": "Permissions for the Coach paywall window (login, packages, Paddle checkout in the browser)",
   "windows": [
     "paywall"
   ],

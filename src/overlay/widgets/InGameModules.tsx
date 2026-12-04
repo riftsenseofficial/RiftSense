@@ -1,9 +1,8 @@
-import { Coins, Droplets, HeartPulse, ShieldOff, Swords, TrendingUp } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Coins, Droplets, HeartPulse, ShieldOff, TrendingUp } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
 import { profileOf } from '../../engine/draftEngine';
 import { useDDragon } from '../../hooks/useDDragon';
 import { cx } from '../../lib/cx';
-import { getChampionDetail } from '../../services/ddragon';
 import { useScouting } from '../../scouting/store';
 import type { LiveGame, LivePlayer } from '../../types/live';
 import { findLiveChampion } from '../../lib/liveChampion';
@@ -18,11 +17,8 @@ import {
   inhibTimers,
   isAram,
   isHealingItem,
-  spellCooldown,
-  spellIcon,
   teamItemValue,
   teamOf,
-  ultRank,
 } from '../liveData';
 import { useOverlaySettings } from '../settings';
 import { useOverlayInfo } from '../useOverlayFeed';
@@ -90,88 +86,6 @@ export function InhibitorTimers({ game, preview }: P) {
         );
       })}
     </HudCard>
-  );
-}
-
-// ------------------------------------------------------------------ 3. Spell Tracker
-
-/** R cooldowns per champion slug (Data Dragon), loaded once per champion. */
-function useUltCooldowns(slugs: string[]): Record<string, number[]> {
-  const [map, setMap] = useState<Record<string, number[]>>({});
-  const key = slugs.join(',');
-  useEffect(() => {
-    let alive = true;
-    void Promise.all(slugs.map(async (s) => [s, (await getChampionDetail(s))?.abilities.find((a) => a.slot === 'R')?.cooldown ?? []] as const)).then(
-      (rows) => alive && setMap(Object.fromEntries(rows)),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return map;
-}
-
-function CdButton({ label, icon, until, now, onClick, interactive }: { label: string; icon?: string; until: number | undefined; now: number; onClick: () => void; interactive: boolean }) {
-  const left = until !== undefined ? until - now : 0;
-  const running = left > 0;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!interactive}
-      title={interactive ? (running ? `${label}: click to reset` : `${label} used: click to start its cooldown`) : 'Alt+O, then click a spell when it is used'}
-      className={cx('relative h-7 w-7 shrink-0 overflow-hidden rounded-md border text-[9px] font-bold', running ? 'border-status-danger/60' : 'border-line-strong', interactive && 'pointer-events-auto cursor-pointer')}
-    >
-      {icon ? <img src={icon} alt={label} className={cx('h-full w-full', running && 'opacity-35 grayscale')} /> : <span className="text-ink-muted">{label.slice(0, 2)}</span>}
-      {running && <span className="num absolute inset-0 flex items-center justify-center bg-black/40 text-[10px] text-white">{left >= 60 ? fmt(left) : Math.ceil(left)}</span>}
-    </button>
-  );
-}
-
-export function SpellTracker({ game, preview }: P) {
-  const dd = useDDragon();
-  const info = useOverlayInfo();
-  const mine = teamOf(game);
-  const enemies = game.players.filter((p) => p.team !== mine).slice(0, 5);
-  const champOf = (p: LivePlayer) => findLiveChampion(dd.allChampions(), p);
-  const slugs = enemies.map((p) => champOf(p)?.id).filter((s): s is string => Boolean(s));
-  const ults = useUltCooldowns(slugs);
-  const { marks, toggle } = useGameMarks('riftsense:spellTracker', preview ? undefined : game.gameTime);
-  const aram = isAram(game);
-  const now = game.gameTime;
-  const interactive = !info.clickThrough;
-  if (!enemies.length) return null;
-
-  return (
-    <Panel title="Enemy spells" icon={<Swords size={12} />} className="w-[230px]">
-      {enemies.map((p, i) => {
-        const c = champOf(p);
-        const spells = preview && !p.spells.length ? ['Flash', i % 2 ? 'Ignite' : 'Teleport'] : p.spells;
-        const rank = ultRank(p.level);
-        const ultCd = rank ? ults[c?.id ?? '']?.[rank - 1] : undefined;
-        const row = `${i}:${p.championName}`;
-        return (
-          <div key={row} className="flex items-center gap-1.5">
-            {c?.iconUrl ? <img src={c.iconUrl} alt={c.name} className="h-7 w-7 shrink-0 rounded-full border border-line-strong" /> : <span className="h-7 w-7 shrink-0 rounded-full bg-obsidian-raised" />}
-            {spells.map((s, k) => {
-              const cd = spellCooldown(s, p, aram);
-              const id = `${row}:s${k}`;
-              const until = marks[id] !== undefined && cd ? marks[id]! + cd : preview && k === 0 && i === 1 ? now + 143 : undefined;
-              return <CdButton key={id} label={s || '?'} icon={spellIcon(s)} until={until} now={now} interactive={interactive && Boolean(cd)} onClick={() => cd && toggle(id, until)} />;
-            })}
-            <CdButton
-              label={rank ? `R (rank ${rank})` : 'R (not learned)'}
-              until={marks[`${row}:r`] !== undefined && ultCd ? marks[`${row}:r`]! + ultCd : undefined}
-              now={now}
-              interactive={interactive && Boolean(ultCd)}
-              onClick={() => ultCd && toggle(`${row}:r`, marks[`${row}:r`] !== undefined ? marks[`${row}:r`]! + ultCd : undefined)}
-            />
-            <span className="num ml-auto text-[10.5px] text-ink-muted">{ultCd ? `R ${ultCd}s` : 'R –'}</span>
-          </div>
-        );
-      })}
-      <p className="text-[10px] text-ink-muted">{interactive ? 'Click a spell the moment it is used.' : 'Alt+O, then click a used spell. Ult = base cooldown.'}</p>
-    </Panel>
   );
 }
 

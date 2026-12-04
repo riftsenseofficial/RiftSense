@@ -289,13 +289,12 @@ pub struct PickOutcome {
 /// Pick a champion in the real client: PATCH /lol-champ-select/v1/session/actions/{id} on YOUR
 /// pick action (the in-progress one, else your next not completed pick) with
 /// `{ championId, completed: false }`: the champion is selected (hovered) in the client right
-/// away, at any point of the draft. Only when `lock` is true AND it is your pick turn is the pick
-/// also locked in (POST .../complete). The Live Draft sends `lock: false`.
+/// away, at any point of the draft. It is NEVER locked in from here: locking in stays the
+/// player's own click in the League client (Riot policy: no automated champion select actions).
 #[tauri::command]
 pub async fn lcu_pick_champion(
     state: State<'_, Arc<LcuState>>,
     champion_id: i32,
-    lock: bool,
 ) -> Result<PickOutcome, String> {
     if champion_id <= 0 {
         return Err("No champion selected".into());
@@ -313,15 +312,7 @@ pub async fn lcu_pick_champion(
         .send(Method::PATCH, &path, Some(&json!({ "championId": champion_id, "completed": false })))
         .await
         .map_err(|e| format!("The client refused the pick: {e}"))?;
-
-    if !(lock && action.in_progress) {
-        return Ok(PickOutcome { locked: false });
-    }
-    client
-        .send(Method::POST, &format!("{path}/complete"), None)
-        .await
-        .map_err(|e| format!("Champion hovered, but locking in failed: {e}"))?;
-    Ok(PickOutcome { locked: true })
+    Ok(PickOutcome { locked: false })
 }
 
 /// Read-only LCU endpoints the UI may ask for (loading-screen scouting of all 10 players).

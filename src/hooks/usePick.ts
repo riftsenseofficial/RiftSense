@@ -18,7 +18,7 @@ export function usePick(live: boolean) {
       if (!live || !isTauri()) return false;
       setBusy(championId);
       try {
-        const res = await invoke<{ locked: boolean }>('lcu_pick_champion', { championId, lock: false });
+        const res = await invoke<{ locked: boolean }>('lcu_pick_champion', { championId });
         toast('success', res.locked ? `Locked in ${name}` : `${name} selected in the client (lock it in when it’s your turn)`);
         return true;
       } catch (e) {

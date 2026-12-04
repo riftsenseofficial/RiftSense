@@ -57,20 +57,6 @@ function ModulePreview({ id }: { id: ModuleId }) {
         </div>
       );
       break;
-    case 'ult-tracker':
-      body = (
-        <div className="absolute left-2 top-2 flex flex-col gap-1">
-          {[0, 1, 2].map((r) => (
-            <div key={r} className="flex items-center gap-0.5">
-              <span className="h-3.5 w-3.5 rounded-full bg-white/25" />
-              <span className={cx('h-3.5 w-3.5 rounded-sm border', r === 1 ? 'border-status-danger/70 bg-black/60' : 'border-white/30 bg-[#F5C451]/40')} />
-              <span className="h-3.5 w-3.5 rounded-sm border border-white/30 bg-[#60A5FA]/40" />
-              <span className="h-3.5 w-3.5 rounded-sm border border-white/30 bg-white/15 text-center text-[7px] leading-[13px] text-white/70">R</span>
-            </div>
-          ))}
-        </div>
-      );
-      break;
     case 'live-stats':
       body = (
         <div className="absolute left-2 top-3 flex w-[110px] flex-col gap-1 text-[8px]">
