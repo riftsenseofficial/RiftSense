@@ -89,6 +89,12 @@ class Settings(BaseSettings):
     elevenlabs_voice_id: str = "21m00Tcm4TlvDzkqPrjk"
     elevenlabs_model: str = "eleven_flash_v2_5"
 
+    # Free Voice Alerts speech (POST /api/v1/tts, Microsoft Edge voices via edge-tts).
+    # tts_ssml_lang: send English names as SSML <lang>; Microsoft's free endpoint refuses it today,
+    # so it is off (the server then falls back to plain text on its own anyway).
+    tts_ssml_lang: bool = False
+    tts_cache_size: int = 300
+
     # In-game coach pacing
     live_card_cooldown: int = 120  # same card kind again after N seconds of game time
     live_min_gap: int = 15  # minimum game seconds between non-critical cards

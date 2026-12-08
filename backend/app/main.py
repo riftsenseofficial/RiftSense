@@ -14,10 +14,11 @@ from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import billing, coach, live, matches, meta_public, players, postgame, scouting, users, webhooks
+from app.routers import billing, coach, live, matches, meta_public, players, postgame, scouting, tts, users, webhooks
 from app.services.llm import GeminiClient
 from app.services.meta_collector import MetaCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
+from app.services.edge_voice import EdgeVoice
 from app.services.tts import ElevenLabsTTS, NullTTS
 
 log = logging.getLogger(__name__)
@@ -69,6 +70,7 @@ def create_app(
             if settings.elevenlabs_api_key
             else NullTTS()
         )
+        app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size, use_ssml=settings.tts_ssml_lang)
         app.state.llm = (
             GeminiClient(h, settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout)
             if settings.gemini_api_key
@@ -110,6 +112,7 @@ def create_app(
     app.include_router(billing.router)
     app.include_router(meta_public.router)
     app.include_router(players.router)
+    app.include_router(tts.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:
