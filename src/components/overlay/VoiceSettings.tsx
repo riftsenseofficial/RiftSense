@@ -19,7 +19,8 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 /**
  * Overlay Settings > Voice Alerts (v2.2.0): on / off, EN / SR, volume, what to announce and a Test
- * Voice button. Speech is the local Windows voice (SpeechSynthesis), free and offline.
+ * Voice button. Since v2.3.1 the lines are spoken by Microsoft neural voices from the RiftSense server
+ * (free); the local Windows voice (SpeechSynthesis) is the offline fallback.
  */
 export default function VoiceSettings() {
   const s = useVoiceSettings();
@@ -78,18 +79,23 @@ export default function VoiceSettings() {
           <input type="checkbox" checked={s.items} onChange={(e) => setVoiceSettings({ items: e.target.checked })} className="accent-brand-active" />
           Urgent item changes (Live Dynamic Build)
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.skills} onChange={(e) => setVoiceSettings({ skills: e.target.checked })} className="accent-brand-active" />
+          Skill level-up ({s.lang === 'sr' ? 'Pojačaj' : 'Level up'} Q / W / E / R)
+        </label>
       </div>
 
       <p className="text-[11px] leading-snug">
-        Uses the voice installed in Windows, free and offline.{' '}
+        Voice: Microsoft {s.lang === 'sr' ? 'Srećko (hr-HR)' : 'Andrew (en-US)'} from the RiftSense server, free. Without a connection the voice
+        installed in Windows speaks instead
         {voices.length === 0
-          ? 'No Windows voice found yet.'
+          ? ' (no Windows voice found yet).'
           : voice
-            ? `Voice: ${voice.name}.`
+            ? ` (${voice.name}).`
             : s.lang === 'sr'
-              ? 'No Serbian / Croatian voice is installed, so the default voice reads the Serbian text. Add one in Windows Settings > Time & language > Speech.'
-              : 'No English voice found; the default voice is used.'}{' '}
-        Only the game’s own objective timers and your own item advice are announced, never enemy cooldowns.
+              ? ' (no Serbian / Croatian voice is installed, so the default voice reads the Serbian text; add one in Windows Settings > Time & language > Speech).'
+              : ' (no English voice found; the default voice is used).'}{' '}
+        Only the game’s own objective timers, your own item advice and your own skill points are announced, never enemy cooldowns.
       </p>
     </section>
   );
