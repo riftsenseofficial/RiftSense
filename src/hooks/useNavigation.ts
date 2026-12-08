@@ -8,11 +8,13 @@ interface NavState {
 }
 
 const VIEW_KEY = 'riftsense:view';
-const VIEWS: View[] = ['home', 'lol', 'tft', 'player'];
+const VIEWS: View[] = ['home', 'live', 'champions', 'history', 'overlays', 'settings', 'tft', 'player'];
 
 function savedView(): View | null {
   try {
     const v = sessionStorage.getItem(VIEW_KEY) ?? localStorage.getItem(VIEW_KEY);
+    // v2.2 saved 'lol' for the old combined League page: its closest v2.3 view is Live Game.
+    if (v === 'lol') return 'live';
     return VIEWS.includes(v as View) ? (v as View) : null;
   } catch {
     return null;

@@ -191,10 +191,10 @@ async function lookup(p: PlayerQuery, fresh: boolean): Promise<LoadState> {
   const hit = cache.get(cacheKey(p));
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return { status: 'ready', profile: hit.profile };
   try {
-    const profile = await riotCall<PlayerProfile>(playerLookupPath(p.gameName, p.tagLine), 'riot_player_lookup', {
+    const profile = await riotCall<PlayerProfile>(playerLookupPath(p.gameName, p.tagLine, p.platform), 'riot_player_lookup', {
       gameName: p.gameName,
       tagLine: p.tagLine,
-      platform: null,
+      platform: p.platform ?? null,
     });
     cache.set(cacheKey(p), { at: Date.now(), profile });
     return { status: 'ready', profile };

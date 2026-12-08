@@ -1,14 +1,11 @@
 import { toggleLang, useLang } from '../i18n';
-import { version as APP_VERSION } from '../../package.json';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, Settings, X } from 'lucide-react';
-import { RiftSenseLogo } from './brand/RsEmblem';
-import PerfBadge from './PerfBadge';
+import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, X } from 'lucide-react';
 import SearchResults, { type SearchRow } from './SearchResults';
-import SummonerChip from './SummonerChip';
+import MiniProfile from './shell/MiniProfile';
 import WindowControls from './WindowControls';
+import { useLcu } from '../context/LcuContext';
 import { cx } from '../lib/cx';
-import { openPaywall } from '../coach/paywall';
 import { getDDragonState, getTftState, initDDragon, initTftDragon, subscribeDDragon, subscribeTft } from '../services/ddragon';
 import { searchGameData } from '../services/searchIndex';
 import { clearSearchHistory, rememberSearch, useSearchHistory } from '../state/searchHistory';
@@ -26,14 +23,35 @@ interface TitleBarProps {
   onSearch?: (query: string) => void;
   /** A result picked from the search dropdown (Enter or click). */
   onSelect?: (selection: SearchSelection) => void;
-  version?: string;
 }
+
+/** Region next to the search box: a hint for the lookup (the account's real region still wins). */
+const REGIONS: [id: string, label: string][] = [
+  ['', 'Auto'], ['euw1', 'EUW'], ['eun1', 'EUNE'], ['na1', 'NA'], ['kr', 'KR'], ['br1', 'BR'], ['la1', 'LAN'], ['la2', 'LAS'],
+  ['tr1', 'TR'], ['ru', 'RU'], ['me1', 'ME'], ['jp1', 'JP'], ['oc1', 'OCE'], ['ph2', 'PH'], ['sg2', 'SG'], ['th2', 'TH'], ['tw2', 'TW'], ['vn2', 'VN'],
+];
+const REGION_KEY = 'riftsense:search-region';
+const savedRegion = () => {
+  try {
+    const r = localStorage.getItem(REGION_KEY) ?? '';
+    return REGIONS.some(([id]) => id === r) ? r : '';
+  } catch {
+    return '';
+  }
+};
+
+const CLIENT_DOT = {
+  connected: { dot: 'bg-status-success-text shadow-[0_0_8px_rgba(52,211,153,0.8)]', label: 'LoL client connected' },
+  searching: { dot: 'bg-status-warning-text animate-pulse-soft', label: 'Looking for the LoL client…' },
+  disconnected: { dot: 'bg-status-danger-text shadow-[0_0_8px_rgba(248,113,113,0.7)]', label: 'LoL client not running' },
+} as const;
 
 const ICON_BTN =
   'flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-brand-primary/15 hover:text-ink disabled:pointer-events-none disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
 
 /**
- * Custom frameless 40px title bar.
+ * v2.3.0 top header (right of the sidebar): history buttons, player / game-data search with a
+ * region picker, LoL client dot, mini profile, language and the window controls.
  * Dragging: Tauri v2 only drags when the clicked element itself carries `data-tauri-drag-region`,
  * so the non-interactive children inside a drag region use `pointer-events-none`.
  */
@@ -42,13 +60,21 @@ export default function TitleBar({
   canForward,
   onBack,
   onForward,
-  onHome,
   onRefresh,
   onSearch,
   onSelect,
-  version = `v${APP_VERSION}`,
 }: TitleBarProps) {
   const lang = useLang();
+  const { status } = useLcu();
+  const [region, setRegionState] = useState(savedRegion);
+  const setRegion = (r: string) => {
+    setRegionState(r);
+    try {
+      localStorage.setItem(REGION_KEY, r);
+    } catch {
+      /* ignore */
+    }
+  };
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -94,7 +120,7 @@ export default function TitleBar({
 
   const pick = (row: SearchRow | undefined) => {
     if (!row) return;
-    if (row.type === 'player') onSelect?.({ type: 'player', player: row.player });
+    if (row.type === 'player') onSelect?.({ type: 'player', player: region ? { ...row.player, platform: region } : row.player });
     else if (row.hit.target) onSelect?.({ type: 'target', target: row.hit.target });
     else return; // info-only row (rune, summoner spell): its description is already shown
     rememberSearch(row.type === 'player' ? { type: 'player', key: '', player: row.player } : { type: 'hit', key: '', hit: row.hit });
@@ -133,27 +159,11 @@ export default function TitleBar({
     else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight + 6;
   }, [active, showResults]);
 
-  return (
-    <header
-      data-tauri-drag-region
-      className="grid h-titlebar shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-line bg-obsidian-bar"
-    >
-      {/* Left: RiftSense emblem + wordmark, version, performance badge */}
-      <div data-tauri-drag-region className="flex items-center gap-2.5 pl-4">
-        {/* Clicking the logo always returns to the Home hub. Same markup inside, so it looks identical. */}
-        <button type="button" aria-label="Home" onClick={onHome}>
-          <span className="pointer-events-none">
-            <RiftSenseLogo size={26} />
-          </span>
-        </button>
-        <span className="pointer-events-none text-xs text-ink-muted">{version}</span>
-        <span className="pointer-events-none">
-          <PerfBadge />
-        </span>
-      </div>
+  const dot = CLIENT_DOT[status];
 
-      {/* Center: history controls + global search */}
-      <div className="flex items-center gap-1">
+  return (
+    <header data-tauri-drag-region className="flex h-[56px] shrink-0 items-start border-b border-line bg-obsidian/80">
+      <div data-tauri-drag-region className="flex h-full min-w-0 flex-1 items-center gap-1 pl-4 pr-3">
         <button type="button" aria-label="Back" onClick={onBack} disabled={!canBack} className={ICON_BTN}>
           <ChevronLeft size={16} />
         </button>
@@ -167,9 +177,9 @@ export default function TitleBar({
         <form
           onSubmit={submit}
           role="search"
-          className="relative ml-2 flex h-7 w-[clamp(240px,30vw,540px)] items-center gap-2 rounded-lg border border-brand-primary/20 bg-obsidian pl-2.5 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(56,189,248,0.16)]"
+          className="relative ml-2 flex h-9 w-[clamp(260px,38vw,620px)] items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(56,189,248,0.16)]"
         >
-          <Search size={14} className="shrink-0 text-ink-muted" />
+          <Search size={15} className="shrink-0 text-ink-muted" />
           <input
             ref={inputRef}
             value={query}
@@ -187,8 +197,8 @@ export default function TitleBar({
             autoComplete="off"
             spellCheck={false}
             aria-label="Search"
-            placeholder="Search players (Name#Tag), champions, comps..."
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] font-medium text-ink outline-none placeholder:text-ink-muted"
+            placeholder="Search players (Name#TAG), champions, items..."
+            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-ink outline-none placeholder:text-ink-muted"
           />
           {query && (
             <button
@@ -205,13 +215,24 @@ export default function TitleBar({
               <X size={13} />
             </button>
           )}
-          <span className="flex gap-1">
-            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian-card px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-muted">
-              Ctrl
-            </kbd>
-            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian-card px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">
-              K
-            </kbd>
+          <select
+            aria-label="Region"
+            title="Region for player search"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            onMouseDown={(e) => e.stopPropagation()}
+            data-no-i18n
+            className="h-7 shrink-0 cursor-pointer rounded-lg border border-line bg-obsidian-raised px-1.5 text-[11.5px] font-semibold text-ink-body outline-none transition hover:border-line-strong focus-visible:border-brand-accent"
+          >
+            {REGIONS.map(([id, label]) => (
+              <option key={id || 'auto'} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <span className="hidden gap-1 min-[1300px]:flex">
+            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-muted">Ctrl</kbd>
+            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">K</kbd>
           </span>
           {showResults && (
             <SearchResults
@@ -229,16 +250,16 @@ export default function TitleBar({
         </form>
       </div>
 
-      {/* Right: Riot Client status, utilities, window controls */}
-      <div data-tauri-drag-region className="flex items-center justify-end gap-0.5">
-        <span className="pointer-events-none mr-2">
-          <SummonerChip />
+      <div data-tauri-drag-region className="flex h-full shrink-0 items-center gap-2 pr-2">
+        <span role="status" title={dot.label} aria-label={dot.label} className="pointer-events-none flex items-center gap-2 rounded-lg px-2 text-[11.5px] font-semibold text-ink-muted">
+          <span className={cx('h-2.5 w-2.5 rounded-full', dot.dot)} />
+          <span className="hidden min-[1250px]:inline">{status === 'connected' ? 'Client' : status === 'searching' ? 'Searching' : 'Offline'}</span>
         </span>
+        <MiniProfile />
         <button
           type="button"
           aria-label={lang === 'sr' ? 'Language: Srpski. Switch to English' : 'Language: English. Switch to Srpski'}
           title={lang === 'sr' ? 'Srpski · klikni za English' : 'English · click for Srpski'}
-          data-tauri-drag-region="false"
           data-no-i18n
           onMouseDown={(e) => e.stopPropagation()}
           onClick={toggleLang}
@@ -246,17 +267,8 @@ export default function TitleBar({
         >
           <Languages size={16} />
         </button>
-        <button
-          type="button"
-          aria-label="Settings"
-          data-tauri-drag-region="false"
-          style={{ position: 'relative', zIndex: 50 }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => void openPaywall('settings')}
-          className={cx(ICON_BTN, 'mr-1.5 h-[30px] w-[30px]')}
-        >
-          <Settings size={16} />
-        </button>
+      </div>
+      <div className="self-start">
         <WindowControls />
       </div>
     </header>

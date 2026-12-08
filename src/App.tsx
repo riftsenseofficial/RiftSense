@@ -1,6 +1,7 @@
 import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
+import Sidebar from './components/shell/Sidebar';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
 import { useOverlayHotkeySync } from './overlay/hotkeys';
@@ -9,9 +10,13 @@ import { useFullscreenWarning } from './overlay/fullscreenWarning';
 import { useTrayLanguage } from './lib/tray';
 import { useHudAutoScale } from './overlay/hudConfig';
 import { useVoiceAlerts } from './overlay/voice';
+import ChampionsPage from './pages/ChampionsPage';
+import HistoryPage from './pages/HistoryPage';
 import Home from './pages/Home';
-import LolPage from './pages/LolPage';
+import LivePage from './pages/LivePage';
+import OverlayVoicePage from './pages/OverlayVoicePage';
 import PlayerPage from './pages/PlayerPage';
+import SettingsPage from './pages/SettingsPage';
 import { useLoadingScreenAutoOpen } from './scouting/autoOpen';
 import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
@@ -34,7 +39,7 @@ export default function App() {
   useVoiceAlerts();
   const goHome = () => nav.navigate('home');
   // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
-  useLoadingScreenAutoOpen(() => nav.navigate('lol'));
+  useLoadingScreenAutoOpen(() => nav.navigate('live'));
 
   // Title bar search: hand the pick to the page that shows it, then switch to that page.
   const onSelect = (s: SearchSelection) => {
@@ -44,29 +49,36 @@ export default function App() {
       return;
     }
     openSearchTarget(s.target);
-    nav.navigate(s.target.kind === 'champion' || s.target.kind === 'lol-item' ? 'lol' : 'tft');
+    nav.navigate(s.target.kind === 'champion' || s.target.kind === 'lol-item' ? 'champions' : 'tft');
   };
 
   return (
-    <div className="flex h-full flex-col bg-obsidian">
-      <TitleBar
-        canBack={nav.canBack}
-        canForward={nav.canForward}
-        onBack={nav.back}
-        onForward={nav.forward}
-        onHome={goHome}
-        onRefresh={() => window.location.reload()}
-        onSelect={onSelect}
-      />
-      <main className="min-h-0 flex-1">
-        <PageErrorBoundary resetKey={nav.view} onHome={goHome}>
-          {nav.view === 'home' && <Home onNavigate={nav.navigate} />}
-          {nav.view === 'lol' && <LolPage onBack={goHome} />}
-          {nav.view === 'tft' && <TftPage onBack={goHome} />}
-          {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
-        </PageErrorBoundary>
-      </main>
-      <MatchEndedToast onOpen={() => nav.navigate('lol')} />
+    <div className="flex h-full bg-obsidian">
+      <Sidebar view={nav.view} onNavigate={nav.navigate} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TitleBar
+          canBack={nav.canBack}
+          canForward={nav.canForward}
+          onBack={nav.back}
+          onForward={nav.forward}
+          onHome={goHome}
+          onRefresh={() => window.location.reload()}
+          onSelect={onSelect}
+        />
+        <main className="min-h-0 flex-1">
+          <PageErrorBoundary resetKey={nav.view} onHome={goHome}>
+            {nav.view === 'home' && <Home onNavigate={nav.navigate} />}
+            {(nav.view === 'live' || nav.view === 'lol') && <LivePage onNavigate={nav.navigate} />}
+            {nav.view === 'champions' && <ChampionsPage />}
+            {nav.view === 'history' && <HistoryPage />}
+            {nav.view === 'overlays' && <OverlayVoicePage />}
+            {nav.view === 'settings' && <SettingsPage onNavigate={nav.navigate} />}
+            {nav.view === 'tft' && <TftPage onBack={goHome} />}
+            {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
+          </PageErrorBoundary>
+        </main>
+      </div>
+      <MatchEndedToast onOpen={() => nav.navigate('history')} />
       <UpdateBanner auto />
       <ScoutingWatcher />
       <FirstRunGuide />

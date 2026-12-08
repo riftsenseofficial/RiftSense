@@ -17,6 +17,8 @@ export type SearchTarget =
 export interface PlayerQuery {
   gameName: string;
   tagLine: string;
+  /** v2.3.0: region picked next to the search box (euw1, na1...). Only a hint: the account's real region wins. */
+  platform?: string;
 }
 
 export interface SearchNav {
@@ -32,7 +34,9 @@ function savedPlayer(): PlayerQuery | null {
   try {
     const raw = localStorage.getItem(PLAYER_KEY);
     const p = raw ? (JSON.parse(raw) as Partial<PlayerQuery>) : null;
-    return p && typeof p.gameName === 'string' && typeof p.tagLine === 'string' ? { gameName: p.gameName, tagLine: p.tagLine } : null;
+    return p && typeof p.gameName === 'string' && typeof p.tagLine === 'string'
+      ? { gameName: p.gameName, tagLine: p.tagLine, ...(typeof p.platform === 'string' ? { platform: p.platform } : {}) }
+      : null;
   } catch {
     return null;
   }
