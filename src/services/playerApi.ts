@@ -41,7 +41,9 @@ const q = (params: Record<string, string | number | null | undefined>) => {
   return s.toString();
 };
 
-export const playerLookupPath = (gameName: string, tagLine: string) => `/api/v1/players/lookup?${q({ game_name: gameName, tag_line: tagLine })}`;
+/** `platform` (euw1, na1...) is a hint only: the server / Rust lookup finds the account's real region. */
+export const playerLookupPath = (gameName: string, tagLine: string, platform?: string | null) =>
+  `/api/v1/players/lookup?${q({ game_name: gameName, tag_line: tagLine, platform })}`;
 
 export function matchPagePath(puuid: string, platform: string, start: number, count: number, queues: number[] | null): string {
   const base = q({ puuid, platform, start, count });
