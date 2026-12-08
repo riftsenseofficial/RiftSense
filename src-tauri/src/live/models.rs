@@ -45,6 +45,12 @@ pub struct LivePlayer {
     pub ward_score: f64,
     pub items: Vec<LiveItem>,
     pub spells: Vec<String>,
+    /// Data Dragon ids of both summoner spells ("SummonerFlash"), from rawDisplayName: the same in
+    /// every client language. Icons only (v2.2.0 Live Game cards); RiftSense never times enemy spells.
+    pub spell_ids: Vec<String>,
+    /// Keystone rune id and secondary tree id of this player (allplayerdata `runes`), 0 when absent.
+    pub keystone_id: i32,
+    pub secondary_tree_id: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]

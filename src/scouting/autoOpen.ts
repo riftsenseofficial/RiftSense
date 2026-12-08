@@ -3,13 +3,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { useLcu } from '../context/LcuContext';
 import { isTauri } from '../lib/tauri';
 import { getOverlaySettings } from '../overlay/settings';
-import { openLiveDraft } from '../state/draftFocus';
+import { openLiveGame } from '../state/liveGameFocus';
 
 const LOADING = new Set(['GameStart', 'InProgress', 'Reconnect']);
 const OVER = new Set(['EndOfGame', 'PreEndOfGame', 'WaitingForStats', 'None', 'Lobby']);
 
 /**
- * When champion select ends and the loading screen starts: open League > Live Draft in the main
+ * When champion select ends and the loading screen starts: open League > Live Game in the main
  * window (Pre-Game Scouting of all 10 players) and bring up the in-game overlay, where the
  * Pre-Game Scouting module draws over the loading screen. When the game is over, the overlay is
  * hidden again (only if this hook showed it). Mount once in the main window.
@@ -29,7 +29,9 @@ export function useLoadingScreenAutoOpen(navigateToLol: () => void): void {
     const entering = LOADING.has(phase) && !LOADING.has(was);
     if (entering) {
       nav.current();
-      openLiveDraft();
+      openLiveGame();
+      // v2.2.0: a new match always starts click-through (clicks go to the game) until F9 unlocks the panels.
+      if (isTauri()) void invoke('overlay_set_click_through', { enabled: true }).catch(() => undefined);
       const st = getOverlaySettings();
       if (isTauri() && st.enabled['tactical-loading']) {
         void (async () => {

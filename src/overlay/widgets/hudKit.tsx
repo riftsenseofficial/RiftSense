@@ -58,6 +58,39 @@ export function TimerText({ left, short, className }: { left: number; short?: bo
   return <span className={cx('rs-num font-bold', st === 'warn' ? 'text-[#FBBF24]' : 'text-white', className)}>{clock(left, short)}</span>;
 }
 
+/**
+ * v2.2.0 circular countdown: the ring fills up as the spawn gets closer (full = up). Same colour
+ * code as TimerText (white, gold-orange in the last 15 s, green when ready). Inline colours only,
+ * so it looks the same in the overlay and in the main window.
+ */
+export function RingTimer({ left, total, size = 34, color = '#10B981', children }: { left: number; total: number; size?: number; color?: string; children?: ReactNode }) {
+  const st = timerState(left);
+  const r = (size - 4) / 2;
+  const c = 2 * Math.PI * r;
+  const done = total > 0 ? Math.min(1, Math.max(0, 1 - left / total)) : 1;
+  const stroke = st === 'ready' ? '#10B981' : st === 'warn' ? '#FBBF24' : color;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="rgba(8,12,19,0.55)" stroke="rgba(148,163,184,0.22)" strokeWidth={2.5} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - done)}
+          style={{ transition: 'stroke-dashoffset 0.9s linear, stroke 0.3s' }}
+        />
+      </svg>
+      <span className="relative flex items-center justify-center">{children}</span>
+    </span>
+  );
+}
+
 // ------------------------------------------------------------------ icons (inline SVG, 24x24 grid)
 
 type IconProps = { size?: number; className?: string; color?: string };

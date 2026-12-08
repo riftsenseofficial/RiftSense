@@ -6,7 +6,7 @@ import { CAMPS, CAMP_LABEL, minimapRect, timersFor, toMinimap } from '../jungle'
 import { fmt } from '../liveData';
 import { useOverlaySettings } from '../settings';
 import { useOverlayInfo } from '../useOverlayFeed';
-import { CampIcon, ObjectiveIcon, TimerText, clock, timerState } from './hudKit';
+import { CampIcon, ObjectiveIcon, RingTimer, TimerText, clock, timerState } from './hudKit';
 
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -20,7 +20,9 @@ function useViewport() {
 
 const OBJ_ORDER: Objective['kind'][] = ['Dragon', 'Elder Dragon', 'Baron', 'Herald', 'Voidgrubs'];
 const OBJ_LABEL: Record<Objective['kind'], string> = { Dragon: 'Dragon', 'Elder Dragon': 'Elder', Baron: 'Baron', Herald: 'Herald', Voidgrubs: 'Grubs' };
-const OBJ_COLOR: Record<Objective['kind'], string> = { Dragon: '#F97316', 'Elder Dragon': '#E9D5FF', Baron: '#A855F7', Herald: '#C084FC', Voidgrubs: '#818CF8' };
+export const OBJ_COLOR: Record<Objective['kind'], string> = { Dragon: '#F97316', 'Elder Dragon': '#E9D5FF', Baron: '#A855F7', Herald: '#C084FC', Voidgrubs: '#818CF8' };
+/** Length of a full ring (respawn / first-spawn window), seconds. */
+export const OBJ_RESPAWN: Record<Objective['kind'], number> = { Dragon: 300, 'Elder Dragon': 360, Baron: 360, Herald: 360, Voidgrubs: 240 };
 
 /** Compact objective cards right above the minimap: icon, tabular countdown, gold-orange at 15 s, READY. */
 function ObjectiveStrip({ objectives, now, left, top, width, alignRight }: { objectives: Objective[]; now: number; left: number; top: number; width: number; alignRight: boolean }) {
@@ -44,7 +46,10 @@ function ObjectiveStrip({ objectives, now, left, top, width, alignRight }: { obj
               className={cx('rs-card flex min-w-[60px] shrink-0 flex-col gap-0.5 px-2 py-1.5', taken && 'opacity-60')}
             >
               <div className="flex items-center gap-1.5">
-                <ObjectiveIcon kind={o.kind} size={15} color={OBJ_COLOR[o.kind]} />
+                {/* v2.2.0: circular countdown around the objective icon */}
+                <RingTimer left={taken ? OBJ_RESPAWN[o.kind] : ready ? 0 : (until ?? OBJ_RESPAWN[o.kind])} total={OBJ_RESPAWN[o.kind]} size={24} color={OBJ_COLOR[o.kind]}>
+                  <ObjectiveIcon kind={o.kind} size={13} color={OBJ_COLOR[o.kind]} />
+                </RingTimer>
                 <span className="text-[13px] leading-none">
                   {taken ? (
                     <span className="text-[10px] font-bold uppercase tracking-wide text-[#94A3B8]">Taken</span>

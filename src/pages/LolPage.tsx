@@ -3,10 +3,12 @@ import { ChevronLeft } from 'lucide-react';
 import ChampionsTab from '../components/champions/ChampionsTab';
 import TierListTab from '../components/champions/TierListTab';
 import LiveDraft from '../components/livedraft/LiveDraft';
+import LiveGameTab from '../components/livegame/LiveGameTab';
 import RiotStatus from '../components/RiotStatus';
 import { useLcu } from '../context/LcuContext';
 import { cx } from '../lib/cx';
 import { useDraftFocus } from '../state/draftFocus';
+import { useLiveGameFocus } from '../state/liveGameFocus';
 import { useProfileFocus } from '../state/profileFocus';
 import { useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
@@ -16,7 +18,7 @@ interface LolPageProps {
   onBack: () => void;
 }
 
-const TAB_LABEL = { draft: 'Live Draft', tiers: 'Tier List', champions: 'Champions', overlays: 'In-Game Overlays', profile: 'My Profile' } as const;
+const TAB_LABEL = { draft: 'Live Draft', live: 'Live Game', tiers: 'Tier List', champions: 'Champions', overlays: 'In-Game Overlays', profile: 'My Profile' } as const;
 type Tab = keyof typeof TAB_LABEL;
 
 /**
@@ -40,6 +42,11 @@ export default function LolPage({ onBack }: LolPageProps) {
       /* ignore */
     }
   }, [tab]);
+  // v2.2.0: loading screen started: show Live Game (win chance + all 10 players).
+  const liveFocus = useLiveGameFocus();
+  useEffect(() => {
+    if (liveFocus > 0) setTab('live');
+  }, [liveFocus]);
   // "Match Insight" (Home) or the match-ended toast opens My Profile directly.
   const focus = useProfileFocus();
   useEffect(() => {
@@ -90,7 +97,7 @@ export default function LolPage({ onBack }: LolPageProps) {
           </div>
         </div>
 
-        {tab === 'profile' ? <ProfileTab /> : tab === 'tiers' ? <TierListTab /> : tab === 'champions' ? <ChampionsTab /> : tab === 'overlays' ? <OverlaysTab /> : <LiveDraft />}
+        {tab === 'profile' ? <ProfileTab /> : tab === 'tiers' ? <TierListTab /> : tab === 'champions' ? <ChampionsTab /> : tab === 'overlays' ? <OverlaysTab /> : tab === 'live' ? <LiveGameTab onOpenOverlaySettings={() => setTab('overlays')} /> : <LiveDraft />}
       </div>
     </div>
   );

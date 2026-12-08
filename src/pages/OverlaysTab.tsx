@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
 import SkillHudSettings from '../components/overlay/SkillHudSettings';
+import VoiceSettings from '../components/overlay/VoiceSettings';
 import ModuleCard from '../components/overlay/ModuleCard';
 import { HotkeyButton } from '../components/overlay/OverlayModuleRow';
 import OverlayModuleTile from '../components/overlay/OverlayModuleTile';
@@ -262,6 +263,9 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
 
       <WindowModePanel game={game} />
 
+      {/* v2.2.0: Voice Alerts (local Windows voice) */}
+      {game === 'lol' && <VoiceSettings />}
+
       {error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
 
       {/* Main modules: switch, live test, position, opacity, hotkey */}
@@ -340,7 +344,8 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
 
         <span className="ml-auto">
           <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+Shift+O</kbd> show / hide ·{' '}
-          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+O</kbd> click-through
+          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">F9</kbd> /{' '}
+          <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+O</kbd> unlock / lock panels
           {game === 'lol' && (
             <>
               {' '}· <kbd className="rounded border border-line px-1.5 py-0.5 text-ink-body">Alt+V</kbd> Voice coach (hold)

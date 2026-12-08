@@ -8,6 +8,7 @@ import { useAutoBorderless } from './overlay/windowMode';
 import { useFullscreenWarning } from './overlay/fullscreenWarning';
 import { useTrayLanguage } from './lib/tray';
 import { useHudAutoScale } from './overlay/hudConfig';
+import { useVoiceAlerts } from './overlay/voice';
 import Home from './pages/Home';
 import LolPage from './pages/LolPage';
 import PlayerPage from './pages/PlayerPage';
@@ -29,8 +30,10 @@ export default function App() {
   useTrayLanguage();
   // Skill Recommendations: League's HUD Scale straight from Config\game.cfg.
   useHudAutoScale();
+  // v2.2.0 Voice Alerts: Dragon / Baron in 30 s and urgent item changes, spoken by the local Windows voice.
+  useVoiceAlerts();
   const goHome = () => nav.navigate('home');
-  // Champion select over, loading screen starts: open Live Draft (Pre-Game Scouting) + the overlay.
+  // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
   useLoadingScreenAutoOpen(() => nav.navigate('lol'));
 
   // Title bar search: hand the pick to the page that shows it, then switch to that page.

@@ -198,6 +198,17 @@ fn parse_player(p: &Value) -> LivePlayer {
                 .collect()
         })
         .unwrap_or_default();
+    let spell_ids = p
+        .get("summonerSpells")
+        .map(|sp| {
+            ["summonerSpellOne", "summonerSpellTwo"]
+                .iter()
+                .map(|k| sp.get(*k).map(|x| spell_id(&s(x, "rawDisplayName"))).unwrap_or_default())
+                .collect()
+        })
+        .unwrap_or_default();
+    let runes = p.get("runes");
+    let rune_id = |k: &str| runes.and_then(|r| r.get(k)).map(|x| n(x, "id") as i32).unwrap_or(0);
 
     LivePlayer {
         summoner_name: s(p, "summonerName"),
@@ -233,6 +244,26 @@ fn parse_player(p: &Value) -> LivePlayer {
             })
             .unwrap_or_default(),
         spells,
+        spell_ids,
+        keystone_id: rune_id("keystone"),
+        secondary_tree_id: rune_id("secondaryRuneTree"),
+    }
+}
+
+/// "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" -> "SummonerFlash" (Data Dragon id).
+fn spell_id(raw: &str) -> String {
+    raw.strip_prefix("GeneratedTip_SummonerSpell_")
+        .and_then(|r| r.strip_suffix("_DisplayName"))
+        .unwrap_or("")
+        .to_string()
+}
+
+#[cfg(test)]
+mod spell_id_tests {
+    #[test]
+    fn strips_the_raw_spell_name() {
+        assert_eq!(super::spell_id("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"), "SummonerFlash");
+        assert_eq!(super::spell_id("Flash"), "");
     }
 }
 

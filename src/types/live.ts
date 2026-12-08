@@ -38,6 +38,11 @@ export interface LivePlayer {
   wardScore: number;
   items: LiveItem[];
   spells: string[];
+  /** Data Dragon spell ids ("SummonerFlash"), icons only. Missing in older builds / mocks. */
+  spellIds?: string[];
+  /** Keystone rune id / secondary tree id (0 = unknown). Missing in older builds / mocks. */
+  keystoneId?: number;
+  secondaryTreeId?: number;
 }
 
 export interface ActivePlayer {
