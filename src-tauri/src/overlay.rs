@@ -35,6 +35,10 @@ pub const LABEL: &str = "overlay";
 
 /// How long a single-module "Test live on screen" stays up.
 const TEST_SECONDS: u64 = 15;
+/// v2.5.0 "Testiraj overlay" sandbox (all In-Game Overlay paket components, draggable).
+const PACK_TEST: &str = "pack";
+/// The sandbox is stopped by the user; this is only a safety net.
+const PACK_SECONDS: u64 = 600;
 
 /// Fixed app hotkeys (registered in lib.rs); a module hotkey may not reuse them.
 pub const RESERVED_HOTKEYS: [&str; 3] = ["Alt+O", "Alt+Shift+O", "Alt+V"];
@@ -194,12 +198,20 @@ fn set_preview(app: &AppHandle, enabled: bool, module: Option<String>) -> Result
         *p = enabled;
     }
     let is_test = enabled && module.is_some();
+    let is_pack = enabled && module.as_deref() == Some(PACK_TEST);
+    let was_pack = st.preview_module.lock().map(|m| m.as_deref() == Some(PACK_TEST)).unwrap_or(false);
     if let Ok(mut m) = st.preview_module.lock() {
         *m = if enabled { module } else { None };
     }
 
     if enabled {
         show(app)?;
+        // Sandbox: panels must take the mouse so they can be dragged.
+        if is_pack {
+            apply_click_through(app, false)?;
+        } else if was_pack {
+            apply_click_through(app, true)?;
+        }
     } else if st.visible_before_test.lock().map(|v| *v).unwrap_or(false) {
         // The overlay was already up for a real game: leave it up.
         broadcast(app);
@@ -207,11 +219,17 @@ fn set_preview(app: &AppHandle, enabled: bool, module: Option<String>) -> Result
         hide(app)?;
     }
 
-    // A single-module test ends by itself.
+    // Leaving the sandbox: back to click-through, so the game gets the mouse again.
+    if !enabled && was_pack {
+        let _ = apply_click_through(app, true);
+    }
+
+    // A single-module test ends by itself (the sandbox after PACK_SECONDS, normally the user stops it).
     if is_test {
+        let secs = if is_pack { PACK_SECONDS } else { TEST_SECONDS };
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(TEST_SECONDS)).await;
+            tokio::time::sleep(Duration::from_secs(secs)).await;
             if app.state::<OverlayState>().preview_gen.load(Ordering::SeqCst) == gen {
                 let _ = set_preview(&app, false, None);
             }

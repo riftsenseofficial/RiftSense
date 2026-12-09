@@ -16,7 +16,14 @@ export type ModuleId =
   | 'gold-diff'
   | 'heal-tracker'
   | 'aram-relics'
-  | 'dynamic-build';
+  | 'dynamic-build'
+  // v2.5.0 In-Game Overlay paket
+  | 'tactical-advisor'
+  | 'objective-strip'
+  | 'augment-tiers'
+  | 'relic-timer'
+  | 'control-wards'
+  | 'matchup-cards';
 
 /** Queue types a LoL module is meant for (the "Ranked / ARAM" tags on its card). */
 export type ModuleMode = 'ranked' | 'aram';
@@ -58,11 +65,24 @@ export const MODULES: ModuleDef[] = [
   { id: 'shop-overlay', game: 'lol', modes: BOTH, title: 'Runes, Shop & Recall Pop-Ups', blurb: 'Your runes once at the start, the next item in order (Starter → Boots → 1st core → 2nd core → situational) when you have the gold, and a recall pop-up at the right moment for an item spike.', available: true, defaultAnchor: 'bottom-right' },
   { id: 'tft-pivot', game: 'tft', title: 'Auto-Pivot & Hex Copilot', blurb: 'Top pivots from your board and components, plus hex positioning.', available: true, defaultAnchor: 'top-right' },
   { id: 'tft-economy', game: 'tft', title: 'Economy & Leveling Advisor', blurb: 'Level / roll / save advice and your next opponent.', available: true, defaultAnchor: 'bottom-right' },
+  // v2.5.0 In-Game Overlay paket (widgets/TacticalPack.tsx). Blurbs say plainly what the Live Client API really gives.
+  { id: 'tactical-advisor', game: 'lol', modes: BOTH, title: 'Taktički Savetnik & Draft Advisor', blurb: 'Champ select / loading: your pick and your lane opponent with W-L on the champion and win rate (match history). In game: up to 3 tactical calls from the live game data (objectives, gold, enemy items) plus Coach cards. powered by RiftSense.', available: true, defaultAnchor: 'left-center' },
+  { id: 'objective-strip', game: 'lol', modes: RANKED, title: 'Jungle & Objective Tracker', blurb: 'Vertical strip next to the minimap: Dragon, Baron, Herald, Grubs and your camps + Scuttlers with seconds to spawn. Objectives come from the game events; camp respawns need the camp marked cleared (Jungle Timers hotkey).', available: true, defaultAnchor: 'bottom-right' },
+  { id: 'augment-tiers', game: 'lol', modes: ARAM, title: 'ARAM / Arena Augment Tiers', blurb: 'S+ / A / D badge and a 0-150 score over the 3 augments on offer. Preview only for now: the Live Client API does not tell which augments are offered.', available: true, defaultAnchor: 'center-top' },
+  { id: 'relic-timer', game: 'lol', modes: ARAM, title: 'ARAM Health Relic Pill', blurb: 'Dark 1:05 pill with a stopwatch on screen and small pills on the minimap. First spawn exact; a respawn starts when the relic is marked taken (ARAM Health Timers panel). Minimap spots are approximate.', available: true, defaultAnchor: 'center-top' },
+  { id: 'control-wards', game: 'lol', modes: BOTH, title: 'Enemy Control Wards', blurb: 'Portraits of the 5 enemies with how many Control Wards each one carries. Real data, but only wards in their inventory: placed wards are not visible to the API.', available: true, defaultAnchor: 'right-center' },
+  { id: 'matchup-cards', game: 'lol', modes: BOTH, title: 'Loading Screen Matchup Cards', blurb: 'One card per enemy on the loading screen: splash, rank, tags (Autofilled, Main, Lako za gank), WR, KDA and the AD / AP / True damage bar. "Lako za gank" is an estimate from the champion profile.', available: true, defaultAnchor: 'center-top' },
   { id: 'ai-coach', game: 'lol', modes: BOTH, title: 'Coach Live Cards', blurb: 'Critical-moment calls from the RiftSense Coach (Basic+ package, voice on Standard+).', available: true, defaultAnchor: 'top-left' },
 ];
 
 /** LoL modules in the order the In-Game Overlays tab shows their cards. */
 export const PRIMARY_MODULES: ModuleId[] = [
+  'tactical-advisor',
+  'matchup-cards',
+  'control-wards',
+  'objective-strip',
+  'relic-timer',
+  'augment-tiers',
   'dynamic-build',
   'tactical-loading',
   'ai-coach',
@@ -168,12 +188,22 @@ export interface OverlaySettings {
 
 export const PRESETS: Record<Exclude<Preset, 'custom'>, ModuleId[]> = {
   minimal: ['minimap-objectives', 'inhib-timers'],
-  balanced: ['dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'aram-relics'],
+  balanced: ['dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'aram-relics', 'tactical-advisor', 'control-wards', 'matchup-cards'],
   full: [
     'dynamic-build', 'minimap-objectives', 'shop-overlay', 'trinket-alert', 'skill-order', 'inhib-timers', 'aram-relics',
     'jungle-timers', 'live-stats', 'gold-diff', 'heal-tracker',
+    'tactical-advisor', 'objective-strip', 'relic-timer', 'control-wards', 'matchup-cards',
   ],
 };
+
+/**
+ * v2.5.0 "Testiraj overlay" sandbox: all 8 components of the In-Game Overlay paket at once, with
+ * sample data, draggable (positions saved for the real game). Sent as the test module id.
+ */
+export const PACK_TEST = 'pack';
+export const PACK_MODULES: ModuleId[] = [
+  'tactical-advisor', 'jungle-timers', 'objective-strip', 'augment-tiers', 'relic-timer', 'control-wards', 'matchup-cards', 'skill-order',
+];
 
 const KEY = 'overlaySettings';
 

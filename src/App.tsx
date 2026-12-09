@@ -1,3 +1,4 @@
+import { useAccountBoot } from './coach/useAccountBoot';
 import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
@@ -38,6 +39,8 @@ export default function App() {
   // v2.2.0 Voice Alerts: Dragon / Baron in 30 s and urgent item changes, spoken by the local Windows voice.
   useVoiceAlerts();
   const goHome = () => nav.navigate('home');
+  // v2.5.0: profile saved -> Dashboard, Riot ID from the League client, local match history.
+  useAccountBoot(goHome);
   // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
   useLoadingScreenAutoOpen(() => nav.navigate('live'));
 

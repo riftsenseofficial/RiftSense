@@ -103,14 +103,13 @@ function fromProfile(p: Profile): CoachUser {
 
 /**
  * The signed-in player: package + is_admin straight from Supabase `profiles` (works on every PC,
- * no local server). 401 = signed out, 404 = no Riot ID linked yet. Only when the profiles table
- * doesn't exist yet does it ask the RiftSense server, as before.
+ * no local server). 401 = signed out. Since v2.5.0 a missing Riot ID is no longer an error (riot_id is ''):
+ * the League client links it by itself. Only when the profiles table doesn't exist yet does it ask
+ * the RiftSense server, as before.
  */
 export async function getMe(): Promise<CoachUser> {
   try {
-    const p = await getProfile();
-    if (!p.riot_id) throw new CoachApiError(404, 'user_not_registered');
-    return fromProfile(p);
+    return fromProfile(await getProfile());
   } catch (e) {
     if (e instanceof CoachApiError) throw e;
     if (e instanceof ProfileError) {
@@ -166,14 +165,16 @@ export function postGame(gameId: number, _platform?: string | null) {
   return request<PostGameReport>('/api/v1/coach/postgame', { method: 'POST', body: { game_id: gameId } });
 }
 
-/** GET me; when not registered yet and a Riot ID is known, register it (server auto-detected). */
-export async function ensureRegistered(riotId?: string | null): Promise<CoachUser> {
+/** GET me; when no Riot ID is linked yet and one is known, link it (server auto-detected). */
+export async function ensureRegistered(riotId?: string | null, platform?: string | null): Promise<CoachUser> {
   try {
-    return await getMe();
+    const me = await getMe();
+    if (!me.riot_id && riotId) return await registerMe(riotId, platform);
+    return me;
   } catch (e) {
     if (e instanceof CoachApiError && e.status === 404 && riotId) {
       try {
-        return await registerMe(riotId);
+        return await registerMe(riotId, platform);
       } catch (e2) {
         if (e2 instanceof CoachApiError && e2.status === 409 && e2.detail === 'already_registered') return getMe();
         throw e2;
@@ -182,3 +183,10 @@ export async function ensureRegistered(riotId?: string | null): Promise<CoachUse
     throw e;
   }
 }
+
+/**
+ * v2.5.0: welcome e-mail after the first "Personalizuj svoje okruženje" (backend/app/routers/welcome.py).
+ * Sent to the e-mail of the signed-in account, once per account. Never blocks sign-up.
+ */
+export const sendWelcomeEmail = (fullName: string, lang: 'sr' | 'en' = 'sr') =>
+  request<{ sent: boolean; reason: string | null }>('/api/v1/welcome-email', { method: 'POST', body: { full_name: fullName || null, lang } });

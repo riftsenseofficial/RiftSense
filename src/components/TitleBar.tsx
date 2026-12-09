@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, X } from 'lucide-react';
 import SearchResults, { type SearchRow } from './SearchResults';
 import MiniProfile from './shell/MiniProfile';
+import RiotIdChip from './shell/RiotIdChip';
 import WindowControls from './WindowControls';
 import { useLcu } from '../context/LcuContext';
 import { cx } from '../lib/cx';
@@ -255,6 +256,7 @@ export default function TitleBar({
           <span className={cx('h-2.5 w-2.5 rounded-full', dot.dot)} />
           <span className="hidden min-[1250px]:inline">{status === 'connected' ? 'Client' : status === 'searching' ? 'Searching' : 'Offline'}</span>
         </span>
+        <RiotIdChip />
         <MiniProfile />
         <button
           type="button"

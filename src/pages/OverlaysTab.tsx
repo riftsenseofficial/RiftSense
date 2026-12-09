@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { AlertTriangle, Castle, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, Hammer, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, TrendingUp, Wand2 } from 'lucide-react';
+import { AlertTriangle, Castle, Shield, Timer, LayoutGrid, Layers, CheckCircle2, Clock, Coins, Compass, Cross, Eye, Gauge, Hammer, HeartPulse, Map as MapIcon, MonitorCheck, MousePointerClick, Play, Route, Scale, ShoppingBag, Sparkles, Swords, TrendingUp, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { requireCoachAccess } from '../coach/paywall';
 import JungleSettings from '../components/overlay/JungleSettings';
@@ -12,7 +12,7 @@ import { usePerfStats } from '../hooks/usePerfStats';
 import { cx } from '../lib/cx';
 import { isTauri } from '../lib/tauri';
 import { useHotkeyErrors } from '../overlay/hotkeys';
-import { MODULES, PRIMARY_MODULES, activeCount, overlayActions, useOverlaySettings, type GameKind, type ModuleId, type Preset } from '../overlay/settings';
+import { MODULES, PACK_TEST, PRIMARY_MODULES, activeCount, overlayActions, useOverlaySettings, type GameKind, type ModuleId, type Preset } from '../overlay/settings';
 import { setOverlayMode } from '../overlay/tftState';
 import { useOverlayInfo } from '../overlay/useOverlayFeed';
 import { useLastAutoSwitch, useWindowMode } from '../overlay/windowMode';
@@ -34,6 +34,12 @@ const ICONS: Record<ModuleId, ReactNode> = {
   'heal-tracker': <HeartPulse size={18} />,
   'aram-relics': <Cross size={18} />,
   'dynamic-build': <Hammer size={18} />,
+  'tactical-advisor': <Sparkles size={18} />,
+  'objective-strip': <LayoutGrid size={18} />,
+  'augment-tiers': <Layers size={18} />,
+  'relic-timer': <Timer size={18} />,
+  'control-wards': <Eye size={18} />,
+  'matchup-cards': <Shield size={18} />,
 };
 
 /** ARAM Health Relic timers (Riot retimes them now and then). */
@@ -219,6 +225,17 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
     void run('overlay_test_module', { module: info.previewModule === id ? null : id });
   };
 
+  /** v2.5.0 "Testiraj overlay": all 8 components of the In-Game Overlay paket with sample data, draggable. */
+  const packTesting = info.preview && info.previewModule === PACK_TEST;
+  const testPack = () => {
+    setOverlayMode('lol');
+    if (!isTauri()) {
+      window.open(`/overlay.html?test=${PACK_TEST}`, '_blank', 'width=1600,height=900');
+      return;
+    }
+    void run('overlay_test_module', { module: packTesting ? null : PACK_TEST });
+  };
+
   const primary = game === 'lol' ? PRIMARY_MODULES.map((id) => MODULES.find((m) => m.id === id)!).filter(Boolean) : [];
   const others = MODULES.filter((m) => m.game === game && !primary.some((p) => p.id === m.id));
   const fullPreview = info.preview && !info.previewModule;
@@ -251,6 +268,16 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          {game === 'lol' && (
+            <button
+              type="button"
+              onClick={testPack}
+              title="Svih 8 komponenti In-Game Overlay paketa sa primjerom podataka. Prevuci panele: pozicije se čuvaju za pravu igru."
+              className="flex items-center gap-1.5 rounded-lg border border-brand-active/60 bg-obsidian-card px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-brand-active hover:bg-brand-primary/10"
+            >
+              <MousePointerClick size={14} /> {packTesting ? 'Završi test' : 'Testiraj overlay'}
+            </button>
+          )}
           <button
             type="button"
             onClick={togglePreview}

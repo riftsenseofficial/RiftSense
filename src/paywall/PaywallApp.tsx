@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { Check, Eye, EyeOff, Loader2, Sparkles, X } from 'lucide-react';
 import { RsEmblem } from '../components/brand/RsEmblem';
-import { CoachApiError, checkout, getMe, getPlans, registerMe, type CoachUser, type Plan } from '../coach/api';
+import type { User } from '@supabase/supabase-js';
+import { CoachApiError, checkout, getMe, getPlans, type CoachUser, type Plan } from '../coach/api';
 import { PLATFORMS, coachConfigured } from '../coach/config';
 import { emitAccessChanged } from '../coach/paywall';
 import { clearProfileCache } from '../coach/profile';
 import { getSession, onAuthChange, supabase } from '../coach/supabase';
 import { GoogleSignInError, cancelGoogleSignIn, signInWithGoogle, type GoogleAuthError } from '../coach/googleAuth';
+import { GAMES, SERVERS, isOnboarded, loadUserProfile, saveUserProfile, type GameId, type ServerId } from '../coach/userProfile';
 import { cx } from '../lib/cx';
 import PlanPicker from './PlanPicker';
 import UpdateBanner, { CheckUpdatesButton } from '../updater/UpdateBanner';
 import { isTauri } from '../lib/tauri';
-import type { LcuSnapshot } from '../types/lcu';
 
 /**
- * Paywall window (label "paywall"): login (Google, or e-mail + password), link the Riot ID, pick a package
+ * Paywall window (label "paywall"): login (Google, or e-mail + password), the one-time
+ * "Personalizuj svoje okruženje" profile after the first sign-in (v2.5.0, replaces the blocking
+ * "Poveži Riot nalog" step: the Riot ID now comes from the League client), pick a package
  * (Basic / Standard / Premium) and pay through Paddle in the system browser.
  */
-type Step = 'loading' | 'login' | 'register' | 'plans' | 'success';
+type Step = 'loading' | 'login' | 'onboard' | 'plans' | 'success';
+
+/** Main window listens for this (src/coach/useAccountBoot.ts) and opens the Dashboard. */
+export const OPEN_DASHBOARD_EVENT = 'app:open-dashboard';
+/** Why the window was opened (openPaywall(reason)). A package gate continues to the packages after onboarding. */
+const REASON = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('reason') : null;
+const PURCHASE_REASONS = new Set(['coach', 'overlay', 'insight', 'postgame', 'scouting', 'voice', 'builds']);
 
 const TIER_LABEL: Record<string, string> = { free: 'Free', basic: 'Basic', standard: 'Standard', premium: 'Premium' };
 
@@ -53,15 +62,23 @@ const SECONDARY = 'flex h-9 items-center justify-center gap-2 rounded-lg border 
 export default function PaywallApp() {
   const [step, setStep] = useState<Step>('loading');
   const [user, setUser] = useState<CoachUser | null>(null);
+  const [authUser, setAuthUser] = useState<User | null>(null);
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // Where are we? No login -> login, login but no RiftSense account -> register, else the packages.
+  // Where are we? No login -> login, first sign-in -> "Personalizuj svoje okruženje", else the packages.
   const refresh = useCallback(async () => {
     setError(null);
-    if (!(await getSession())) {
+    const session = await getSession();
+    if (!session) {
       setUser(null);
+      setAuthUser(null);
       setStep('login');
+      return;
+    }
+    setAuthUser(session.user);
+    if (!isOnboarded(await loadUserProfile(session.user))) {
+      setStep((s) => (s === 'success' ? s : 'onboard'));
       return;
     }
     try {
@@ -69,8 +86,7 @@ export default function PaywallApp() {
       setUser(me);
       setStep((s) => (s === 'success' ? s : 'plans'));
     } catch (e) {
-      if (e instanceof CoachApiError && e.status === 404) setStep('register');
-      else if (e instanceof CoachApiError && e.status === 401) setStep('login');
+      if (e instanceof CoachApiError && e.status === 401) setStep('login');
       else {
         setError(message(e));
         setStep('plans');
@@ -92,6 +108,18 @@ export default function PaywallApp() {
     setStep('login');
   };
 
+  /** Profile saved: the main window opens the Dashboard; this window closes (or shows the packages when opened for one). */
+  const finishOnboarding = async () => {
+    emitAccessChanged();
+    if (isTauri()) await emit(OPEN_DASHBOARD_EVENT).catch(() => {});
+    if (isTauri() && !(REASON && PURCHASE_REASONS.has(REASON))) {
+      closeWindow();
+      return;
+    }
+    setStep('plans');
+    void refresh();
+  };
+
   let body: ReactNode;
   if (!coachConfigured) {
     body = <p className="panel px-4 py-4 text-[13px] text-ink-body">RiftSense Coach još nije podešen.</p>;
@@ -99,8 +127,8 @@ export default function PaywallApp() {
     body = <p className="flex items-center gap-2 text-[13px] text-ink-muted"><Loader2 size={15} className="animate-spin" /> Učitavanje…</p>;
   } else if (step === 'login') {
     body = <LoginStep email={email} setEmail={setEmail} onDone={refresh} />;
-  } else if (step === 'register') {
-    body = <RegisterStep onDone={(me) => { setUser(me); setStep('plans'); emitAccessChanged(); }} />;
+  } else if (step === 'onboard' && authUser) {
+    body = <OnboardingStep user={authUser} onDone={() => void finishOnboarding()} />;
   } else if (step === 'success') {
     body = (
       <div className="panel flex flex-col items-center gap-3 px-6 py-8 text-center">
@@ -128,19 +156,21 @@ export default function PaywallApp() {
         <div className={cx('mx-auto w-full', step === 'plans' ? 'max-w-[1320px]' : 'max-w-md')}>
         <div className="mb-3 flex items-center gap-2">
           <Sparkles size={18} className="text-brand-accent" />
-          <h1 className={cx('font-display font-bold', step === 'plans' ? 'text-[24px]' : 'text-[18px]')}>Otključaj RiftSense Coach</h1>
+          <h1 className={cx('font-display font-bold', step === 'plans' ? 'text-[24px]' : 'text-[18px]')}>
+            {step === 'onboard' ? 'Dobrodošao u RiftSense' : 'Otključaj RiftSense Coach'}
+          </h1>
         </div>
         {error && <p className="mb-3 rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
         {body}
         {coachConfigured && user && step !== 'loading' && (
           <p className={cx('mt-3 text-ink-muted', step === 'plans' ? 'text-[13.5px]' : 'text-[11.5px]')}>
-            Prijavljen kao <b className="text-ink-body">{user.riot_id}</b>
+            Prijavljen kao <b className="text-ink-body" data-no-i18n>{user.riot_id || authUser?.email || ''}</b>
             {user.riot_platform && ` · ${PLATFORMS.find((p) => p.id === user.riot_platform)?.label ?? user.riot_platform.toUpperCase()}`}
             {' · '}
             <button type="button" onClick={() => void signOut()} className="font-semibold text-brand-soft hover:underline">Odjavi se</button>
           </p>
         )}
-        {coachConfigured && !user && (step === 'register') && (
+        {coachConfigured && !user && (step === 'onboard') && (
           <button type="button" onClick={() => void signOut()} className="mt-4 text-[11.5px] font-semibold text-brand-soft hover:underline">Odjavi se</button>
         )}
         <p className="mt-4">
@@ -423,35 +453,56 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
   );
 }
 
-// ------------------------------------------------------------------ step 2: Riot ID
+// ------------------------------------------------------------------ step 2: Personalizuj svoje okruženje (v2.5.0)
 
-function RegisterStep({ onDone }: { onDone: (me: CoachUser) => void }) {
-  const [riotId, setRiotId] = useState('');
-  const [platform, setPlatform] = useState('');
+const LABEL = 'text-[11px] font-semibold uppercase tracking-wide text-ink-muted';
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * One-time profile after the first sign-in. Nothing here is about Riot: the Riot ID is recognised
+ * from the League client (or typed in the header later). Saved in the local database at once and in
+ * Supabase user_profiles; the welcome e-mail goes out the first time.
+ */
+function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const [fullName, setFullName] = useState(typeof meta.full_name === 'string' ? meta.full_name : typeof meta.name === 'string' ? meta.name : '');
+  const [birth, setBirth] = useState('');
+  const [games, setGames] = useState<GameId[]>(['lol']);
+  const [server, setServer] = useState<ServerId>('EUNE');
+  const [promo, setPromo] = useState('');
+  const [optIn, setOptIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
 
-  // Prefill from the League client, the same snapshot the main window uses.
-  useEffect(() => {
-    if (!isTauri()) return;
-    void invoke<LcuSnapshot>('lcu_snapshot')
-      .then((s) => {
-        const p = s?.summoner;
-        if (p?.gameName && p.tagLine) setRiotId((cur) => cur || `${p.gameName}#${p.tagLine}`);
-      })
-      .catch(() => {});
-  }, []);
+  const toggleGame = (g: GameId) => setGames((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
+  const ready = fullName.trim().length >= 2 && Boolean(birth) && games.length > 0;
 
-  const valid = /^.+#.+$/.test(riotId.trim());
   const submit = async () => {
-    if (!valid) return;
+    if (busy) return;
+    if (fullName.trim().length < 2) return setError('Upiši ime i prezime.');
+    if (!birth || birth > today() || birth < '1900-01-01') return setError('Upiši ispravan datum rođenja.');
+    if (!games.length) return setError('Štikliraj bar jednu igru koju pratiš.');
     setBusy(true);
     setError(null);
     try {
-      onDone(await registerMe(riotId.trim(), platform || null));
+      const { synced } = await saveUserProfile(user, {
+        full_name: fullName,
+        birth_date: birth,
+        games,
+        primary_server: server,
+        promo_code: promo.trim() || null,
+        marketing_opt_in: optIn,
+      });
+      if (!synced) {
+        // Saved on this PC; Supabase gets it on the next start. Don't block the player for that.
+        setOffline(true);
+        window.setTimeout(onDone, 1500);
+        return;
+      }
+      onDone();
     } catch (e) {
-      if (e instanceof CoachApiError && e.detail === 'already_registered') onDone(await getMe());
-      else setError(message(e));
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -459,22 +510,55 @@ function RegisterStep({ onDone }: { onDone: (me: CoachUser) => void }) {
 
   return (
     <section className="panel flex flex-col gap-3 px-5 py-5">
-      <p className="text-[13px] font-semibold text-ink">2. Poveži Riot nalog</p>
+      <div>
+        <p className="text-[13px] font-semibold text-ink">2. Personalizuj svoje okruženje</p>
+        <p className="mt-0.5 text-[11.5px] text-ink-muted">Samo jednom. Riot ID se prepoznaje sam kad pokreneš League klijent.</p>
+      </div>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Riot ID</span>
-        <input className={INPUT} value={riotId} placeholder="Ime#TAG" onChange={(e) => setRiotId(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void submit()} />
+        <span className={LABEL}>Ime i prezime</span>
+        <input className={INPUT} autoComplete="name" autoFocus value={fullName} placeholder="Marko Marković" maxLength={120}
+          onChange={(e) => setFullName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void submit()} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Server</span>
-        <select className={INPUT} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-          <option value="">Automatski (prepoznaj iz Riot ID-a)</option>
-          {PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label} ({p.id})</option>)}
-        </select>
+        <span className={LABEL}>E-mail</span>
+        <input className={cx(INPUT, 'opacity-70')} value={user.email ?? ''} readOnly tabIndex={-1} data-no-i18n />
       </label>
-      <button type="button" className={PRIMARY} disabled={busy || !valid} onClick={() => void submit()}>
-        {busy && <Loader2 size={15} className="animate-spin" />} Nastavi
+      <label className="flex flex-col gap-1.5">
+        <span className={LABEL}>Datum rođenja</span>
+        <input className={INPUT} type="date" value={birth} min="1900-01-01" max={today()} onChange={(e) => setBirth(e.target.value)} />
+      </label>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className={cx(LABEL, 'mb-1.5')}>Igre koje pratiš</legend>
+        <div className="grid grid-cols-2 gap-1.5">
+          {GAMES.map((g) => (
+            <label key={g.id} className={cx('flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[12.5px] transition',
+              games.includes(g.id) ? 'border-brand-active bg-brand-primary/10 text-ink' : 'border-line bg-obsidian-bar text-ink-body hover:border-line-strong')}>
+              <input type="checkbox" className="accent-[#2563EB]" checked={games.includes(g.id)} onChange={() => toggleGame(g.id)} />
+              <span data-no-i18n>{g.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1.5">
+          <span className={LABEL}>Primarni server</span>
+          <select className={INPUT} value={server} onChange={(e) => setServer(e.target.value as ServerId)} data-no-i18n>
+            {SERVERS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={LABEL}>Promo kôd (opciono)</span>
+          <input className={cx(INPUT, 'uppercase')} value={promo} placeholder="DUKELA" maxLength={32} onChange={(e) => setPromo(e.target.value)} data-no-i18n />
+        </label>
+      </div>
+      <label className="flex cursor-pointer items-start gap-2 text-[12px] text-ink-body">
+        <input type="checkbox" className="mt-0.5 accent-[#2563EB]" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
+        <span>Želim obavještenja o popustima i novim funkcijama na email (možeš se odjaviti bilo kada).</span>
+      </label>
+      <button type="button" className={PRIMARY} disabled={busy || !ready} onClick={() => void submit()}>
+        {busy && <Loader2 size={15} className="animate-spin" />} Sačuvaj i uđi u RiftSense
       </button>
+      {offline && <p className="text-[12px] text-status-success-text">Profil je sačuvan na ovom računaru. Server će ga dobiti čim bude dostupan.</p>}
       {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
     </section>
   );

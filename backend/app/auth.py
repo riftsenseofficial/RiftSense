@@ -47,7 +47,12 @@ def expected_issuer(settings: Settings) -> str | None:
 
 
 def decode_user_id(token: str, settings: Settings) -> uuid.UUID:
-    """Validate a Supabase access token and return its user id (`sub`).
+    """Validate a Supabase access token and return its user id (`sub`)."""
+    return uuid.UUID(decode_claims(token, settings)["sub"])
+
+
+def decode_claims(token: str, settings: Settings) -> dict:
+    """Validate a Supabase access token and return all of its claims (`sub` is a valid UUID).
 
     New Supabase projects sign with asymmetric keys (ES256/RS256): those are checked against the
     project's JWKS (SUPABASE_URL, which defaults to RiftSense's project), including `iss`, `aud`
@@ -66,7 +71,8 @@ def decode_user_id(token: str, settings: Settings) -> uuid.UUID:
         else:
             claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm],
                                 audience=settings.jwt_audience, leeway=settings.jwt_leeway_seconds, options=options)
-        return uuid.UUID(claims["sub"])
+        uuid.UUID(claims["sub"])
+        return claims
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise AuthError(f"{type(exc).__name__}: {exc}") from exc
 
@@ -95,6 +101,21 @@ async def current_user_id(
         return decode_user_id(token, settings)
     except AuthError as exc:
         # The reason goes to the server log (never the token itself), so a 401 can be diagnosed on Render.
+        log.warning("auth: token rejected (%s)", exc)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_token") from None
+
+
+async def current_claims(
+    authorization: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings_dep),
+) -> dict:
+    """Like current_user_id, but returns every claim of the token (e.g. `email`)."""
+    token = bearer_token(authorization)
+    if token is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing_token")
+    try:
+        return decode_claims(token, settings)
+    except AuthError as exc:
         log.warning("auth: token rejected (%s)", exc)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_token") from None
 

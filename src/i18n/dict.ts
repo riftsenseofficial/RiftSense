@@ -995,6 +995,15 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Pravila', 'Pravila'],
   ['Savjet', 'Savjet'],
   ['Imena protivnika su skrivena do loading ekrana.', 'Imena protivnika su skrivena do loading ekrana.'],
+  // v2.5.0: optional Riot ID in the header, In-Game Overlay paket titles
+  ['Optional. With the League client running, your Riot ID is recognised automatically.', 'Opciono. Kad je League klijent pokrenut, Riot ID se prepoznaje sam.'],
+  ['Format: Name#TAG', 'Format: Ime#TAG'],
+  ['Sign in first', 'Prvo se prijavi'],
+  ['Jungle & Objective Tracker', 'Jungle & Objective traka'],
+  ['ARAM / Arena Augment Tiers', 'ARAM / Arena augment tierovi'],
+  ['ARAM Health Relic Pill', 'ARAM Health Relic tajmer'],
+  ['Enemy Control Wards', 'Brojač Control Wardova protivnika'],
+  ['Loading Screen Matchup Cards', 'Matchup kartice (loading screen)'],
 ]
 
 /**
@@ -1228,6 +1237,35 @@ export const SR_SOURCE: [sr: string, en: string][] = [
   ['Ažuriranja rade samo u instaliranoj aplikaciji.', 'Updates only work in the installed app.'],
   ['Provjera ažuriranja nije uspjela. Provjeri internet i pokušaj ponovo.', 'The update check failed. Check your internet and try again.'],
   ['Ažuriranje nije uspjelo. Pokušaj ponovo.', 'The update failed. Try again.'],
+  // v2.5.0: "Personalizuj svoje okruženje" + In-Game Overlay paket
+  ['Dobrodošao u RiftSense', 'Welcome to RiftSense'],
+  ['2. Personalizuj svoje okruženje', '2. Personalize your setup'],
+  ['Samo jednom. Riot ID se prepoznaje sam kad pokreneš League klijent.', 'Only once. Your Riot ID is recognised automatically when you start the League client.'],
+  ['Ime i prezime', 'Full name'],
+  ['Datum rođenja', 'Date of birth'],
+  ['Igre koje pratiš', 'Games you follow'],
+  ['Primarni server', 'Primary server'],
+  ['Promo kôd (opciono)', 'Promo code (optional)'],
+  ['Želim obavještenja o popustima i novim funkcijama na email (možeš se odjaviti bilo kada).', 'Email me about discounts and new features (unsubscribe any time).'],
+  ['Sačuvaj i uđi u RiftSense', 'Save and enter RiftSense'],
+  ['Profil je sačuvan na ovom računaru. Server će ga dobiti čim bude dostupan.', 'Profile saved on this PC. The server gets it as soon as it is reachable.'],
+  ['Upiši ime i prezime.', 'Enter your full name.'],
+  ['Upiši ispravan datum rođenja.', 'Enter a valid date of birth.'],
+  ['Štikliraj bar jednu igru koju pratiš.', 'Tick at least one game you follow.'],
+  ['Taktički Savetnik', 'Tactical Advisor'],
+  ['Tvoj pik', 'Your pick'],
+  ['Protivnik u liniji', 'Lane opponent'],
+  ['Postavi vision oko pita i grupiši se sa timom 20 s ranije.', 'Ward the pit and group with your team 20 s early.'],
+  ['Vrati se u bazu', 'Back to base'],
+  ['Control Wardovi', 'Control Wards'],
+  ['Broj u inventaru protivnika (postavljeni wardovi se ne vide).', 'Count in the enemy inventory (placed wards are not visible).'],
+  ['Matchup · protivnici', 'Matchup · enemies'],
+  ['Lako za gank', 'Easy to gank'],
+  ['Dobar vision', 'Good vision'],
+  ['Skor', 'Score'],
+  ['Testiraj overlay', 'Test overlay'],
+  ['Završi test', 'End test'],
+  ['Resetuj pozicije', 'Reset positions'],
 ]
 
 /**

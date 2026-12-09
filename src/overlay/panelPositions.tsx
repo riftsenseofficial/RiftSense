@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { GripVertical } from 'lucide-react';
 import { cx } from '../lib/cx';
+import { readLocal, writeLocal } from '../lib/localDb';
 import type { ModuleId } from './settings';
 
 /**
@@ -8,6 +9,8 @@ import type { ModuleId } from './settings';
  * grip, drag it anywhere on the screen; F9 / "Lock" locks it again (click-through) and the
  * position stays saved (offset from the panel's default spot, per module, in localStorage, so it
  * survives restarts and is shared with the main window's settings).
+ * v2.5.0: every save is mirrored to the local database (collection overlay_positions, app data
+ * folder), and restored from there when localStorage was cleared (WebView reset, reinstall).
  */
 
 export type Offset = { x: number; y: number };
@@ -35,14 +38,26 @@ if (typeof window !== 'undefined') {
   });
 }
 
-function write(next: Record<string, Offset>) {
+function write(next: Record<string, Offset>, mirror = true) {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
-    /* storage unavailable: the position just won't persist */
+    /* storage unavailable: the local database copy below still keeps it */
   }
+  if (mirror) void writeLocal('overlay_positions', next);
   notify();
+}
+
+const isOffsets = (v: unknown): v is Record<string, Offset> =>
+  Boolean(v) && typeof v === 'object' && !Array.isArray(v) &&
+  Object.values(v as object).every((o) => o && typeof (o as Offset).x === 'number' && typeof (o as Offset).y === 'number');
+
+// Nothing in localStorage (first start after a WebView reset): take the copy from the local database.
+if (typeof window !== 'undefined' && Object.keys(state).length === 0 && localStorage.getItem(KEY) === null) {
+  void readLocal<Record<string, Offset>>('overlay_positions').then((saved) => {
+    if (isOffsets(saved) && Object.keys(saved).length && Object.keys(state).length === 0) write(saved, false);
+  });
 }
 
 export const usePanelOffsets = () =>

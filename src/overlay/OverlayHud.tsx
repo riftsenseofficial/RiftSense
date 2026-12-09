@@ -5,7 +5,7 @@ import { useTftAdvice, type TftAdvice } from '../hooks/useTftAdvice';
 import { cx } from '../lib/cx';
 import type { LiveGame } from '../types/live';
 import { loadCurrentBuild } from './buildStore';
-import { MODULES, moduleFitsMap, useOverlaySettings, type Anchor, type GameKind, type ModuleId } from './settings';
+import { MODULES, PACK_MODULES, PACK_TEST, moduleFitsMap, useOverlaySettings, type Anchor, type GameKind, type ModuleId } from './settings';
 import { useOverlayMode, useTftState, type TftState } from './tftState';
 import { useOverlayFeed, useOverlayInfo } from './useOverlayFeed';
 import { useCoachLive, type CoachCard } from './useCoachLive';
@@ -24,6 +24,7 @@ import { useDDragon } from '../hooks/useDDragon';
 import { invoke } from '@tauri-apps/api/core';
 import { isTauri } from '../lib/tauri';
 import { MovablePanel, resetPanelOffsets } from './panelPositions';
+import { AugmentTiers, ControlWards, MatchupCards, ObjectiveTracker, RelicTimer, TacticalAdvisor } from './widgets/TacticalPack';
 
 const ANCHOR_CLASS: Record<Anchor, string> = {
   'top-left': 'left-6 top-6 items-start',
@@ -42,7 +43,7 @@ const SAMPLE_COACH_CARDS: CoachCard[] = [
   { kind: 'card', severity: 'info', title: 'Back now', text: '1,300 gold = Lost Chapter. Your wave is pushing, safe recall.' },
 ];
 
-interface LolCtx { analysis: LiveAnalysis | null; game: LiveGame | null; preview: boolean }
+interface LolCtx { analysis: LiveAnalysis | null; game: LiveGame | null; preview: boolean; coachCards: CoachCard[] }
 
 /**
  * Widget registries, one per game: module id -> render function. The window, hotkeys, anchors,
@@ -62,6 +63,10 @@ const LOL_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'aram-relics': (c) => (c.game ? <AramRelics game={c.game} preview={c.preview} /> : null),
   // v1.0.5: Live Dynamic Build (Alt+B / pop-up when the gold is there).
   'dynamic-build': (c) => (c.game ? <DynamicBuildWidget game={c.game} preview={c.preview} /> : null),
+  // v2.5.0 In-Game Overlay paket
+  'tactical-advisor': (c) => <TacticalAdvisor analysis={c.analysis} coachCards={c.coachCards} preview={c.preview} />,
+  'control-wards': (c) => (c.game ? <ControlWards game={c.game} preview={c.preview} /> : null),
+  'matchup-cards': (c) => <MatchupCards game={c.game} preview={c.preview} />,
 };
 
 /** Modules drawn at a fixed spot of the screen (not in an anchor corner): minimap and HUD ones. */
@@ -70,6 +75,10 @@ const SCREEN_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
   'jungle-timers': (c) => (c.game ? <JungleTimers game={c.game} preview={c.preview} /> : null),
   // Emerald frame + arrow (and the 18-level bar) over the game's own Q/W/E/R icon while a skill point is unspent.
   'skill-order': (c) => (c.game?.active ? <SkillLevelUp game={c.game} preview={c.preview} /> : null),
+  // v2.5.0 In-Game Overlay paket
+  'objective-strip': (c) => (c.game ? <ObjectiveTracker game={c.game} preview={c.preview} /> : null),
+  'augment-tiers': (c) => <AugmentTiers preview={c.preview} />,
+  'relic-timer': (c) => (c.game ? <RelicTimer game={c.game} preview={c.preview} /> : null),
 };
 /** Modules that only draw pop-ups (they have no box of their own). */
 const POPUP_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>(['shop-overlay', 'trinket-alert', 'minimap-objectives']);
@@ -97,9 +106,11 @@ export default function OverlayHud() {
   const settings = useOverlaySettings();
   const savedMode = useOverlayMode();
 
+  // v2.5.0 "Testiraj overlay": every component of the In-Game Overlay paket at once, draggable.
+  const pack = info.preview && info.previewModule === PACK_TEST;
   // "Test live on screen" of one module: only that one is drawn, with sample data.
   const testDef = useMemo(() => MODULES.find((m) => m.id === info.previewModule) ?? null, [info.previewModule]);
-  const previewGame: GameKind = testDef ? testDef.game : savedMode;
+  const previewGame: GameKind = pack ? 'lol' : testDef ? testDef.game : savedMode;
   const lolPreview = info.preview && previewGame === 'lol';
 
   // The LoL mock game only runs in LoL preview; in TFT mode the TFT state drives the HUD.
@@ -121,10 +132,11 @@ export default function OverlayHud() {
   const popups = testDef && game && POPUP_MODULES.has(testDef.id) ? previewPopups(testDef.id, game, analysis, build, dd) : livePopups;
 
   // A live TFT game (if the client ever reports one) wins over the saved mode.
-  const mode: GameKind = testDef ? testDef.game : game?.gameMode === 'TFT' ? 'tft' : savedMode;
+  const mode: GameKind = pack ? 'lol' : testDef ? testDef.game : game?.gameMode === 'TFT' ? 'tft' : savedMode;
 
   // v2.1.0: F9 / Alt+O unlocks the overlay (interactive): panels can be dragged, positions saved.
-  const unlocked = !info.clickThrough && !testDef;
+  // In the sandbox the panels are always draggable; the positions are the ones the real game uses.
+  const unlocked = pack || (!info.clickThrough && !testDef);
   const titleOf = (id: ModuleId) => MODULES.find((m) => m.id === id)?.title ?? id;
 
   // Group widgets by anchor so several can share a corner without overlapping.
@@ -149,25 +161,40 @@ export default function OverlayHud() {
       <MovablePanel key={id} id={id} title={titleOf(id)} unlocked={unlocked} opacity={opacity}>{wrapped}</MovablePanel>,
     ]);
   };
-  for (const m of MODULES) {
+  const drawList = pack ? MODULES.filter((m) => PACK_MODULES.includes(m.id)) : MODULES;
+  for (const m of drawList) {
     if (m.game !== mode || !m.available) continue;
-    if (testDef ? m.id !== testDef.id : !settings.enabled[m.id]) continue;
+    if (!pack && (testDef ? m.id !== testDef.id : !settings.enabled[m.id])) continue;
     // ARAM-only modules stay off Summoner's Rift and Rift-only ones off Howling Abyss.
-    if (!testDef && !info.preview && game && !moduleFitsMap(m, game.mapNumber)) continue;
+    if (!pack && !testDef && !info.preview && game && !moduleFitsMap(m, game.mapNumber)) continue;
     if (mode === 'tft') add(m.id, TFT_RENDERERS[m.id]?.({ advice: tftAdvice, state: tftState }));
     else if (m.id === 'ai-coach') add(m.id, coachCards.length ? <CoachCards cards={coachCards} /> : null);
     else if (SCREEN_RENDERERS[m.id]) {
-      const node = SCREEN_RENDERERS[m.id]!({ analysis, game, preview: info.preview });
+      const node = SCREEN_RENDERERS[m.id]!({ analysis, game, preview: info.preview, coachCards });
       if (node) screenLayer.push(<MovablePanel key={m.id} id={m.id} title={m.title} unlocked={unlocked} screen opacity={settings.moduleOpacity[m.id] ?? 1}>{node}</MovablePanel>);
     }
-    else add(m.id, LOL_RENDERERS[m.id]?.({ analysis, game, preview: info.preview }));
+    else add(m.id, LOL_RENDERERS[m.id]?.({ analysis, game, preview: info.preview, coachCards }));
   }
 
   const hint = useShownHint(info.visible && !info.preview);
 
   return (
     <div className="relative h-full w-full" style={{ opacity: settings.opacity }}>
-      {!info.clickThrough ? (
+      {pack ? (
+        <div className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-[#0B0F19]/85 px-4 py-1.5 text-[12px] font-semibold text-slate-200 backdrop-blur-md">
+          <span><b className="text-[#60A5FA]">Testiraj overlay</b> · primjer podataka · prevuci panel za ručicu, pozicija se čuva za pravu igru</span>
+          <button type="button" onClick={resetPanelOffsets} className="rounded-full border border-white/15 px-3 py-0.5 text-[11.5px] font-bold text-slate-200 hover:bg-white/10">
+            Resetuj pozicije
+          </button>
+          <button
+            type="button"
+            onClick={() => void (isTauri() ? invoke('overlay_test_module', { module: null }) : Promise.resolve(window.close())).catch(() => undefined)}
+            className="rounded-full bg-[#2563EB] px-3 py-0.5 text-[11.5px] font-bold text-white hover:brightness-110"
+          >
+            Završi test
+          </button>
+        </div>
+      ) : !info.clickThrough ? (
         <div className="rs-card absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-1.5 text-[12px] font-semibold text-[#A7F3D0]">
           <span>Panels unlocked · drag a panel by its grip · F9 to lock and save</span>
           <button

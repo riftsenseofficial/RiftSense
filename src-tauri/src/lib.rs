@@ -7,6 +7,7 @@ mod crash;
 mod gamecfg;
 mod lcu;
 mod live;
+mod localdb;
 mod meta;
 mod oauth;
 mod mic;
@@ -106,7 +107,10 @@ pub fn run() {
             tray::game_exclusive_fullscreen,
             oauth::oauth_listen,
             oauth::oauth_cancel,
-            tts::fetch_tts_audio
+            tts::fetch_tts_audio,
+            localdb::local_db_read,
+            localdb::local_db_write,
+            localdb::local_db_path
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.

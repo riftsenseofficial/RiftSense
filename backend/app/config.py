@@ -59,6 +59,12 @@ class Settings(BaseSettings):
     supabase_service_role_key: str | None = None
     user_flags_cache_ttl: int = 60
     user_flags_timeout: float = 4.0
+    # v2.5.0 welcome e-mail after the first sign-up (POST /api/v1/welcome-email), sent through Resend
+    # (https://resend.com). Without RESEND_API_KEY the endpoint answers {"sent": false} and nothing is sent.
+    resend_api_key: str | None = None
+    welcome_email_from: str = "RiftSense <welcome@riftsense.live>"
+    welcome_email_timeout: float = 8.0
+
     meta_cache_ttl: int = 300
     meta_min_games: int = 20
 
