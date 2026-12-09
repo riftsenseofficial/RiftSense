@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { Check, Loader2, Sparkles, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, Sparkles, X } from 'lucide-react';
 import { RsEmblem } from '../components/brand/RsEmblem';
 import { CoachApiError, checkout, getMe, getPlans, registerMe, type CoachUser, type Plan } from '../coach/api';
 import { PLATFORMS, coachConfigured } from '../coach/config';
 import { emitAccessChanged } from '../coach/paywall';
 import { clearProfileCache } from '../coach/profile';
 import { getSession, onAuthChange, supabase } from '../coach/supabase';
+import { GoogleSignInError, cancelGoogleSignIn, signInWithGoogle, type GoogleAuthError } from '../coach/googleAuth';
 import { cx } from '../lib/cx';
 import PlanPicker from './PlanPicker';
 import UpdateBanner, { CheckUpdatesButton } from '../updater/UpdateBanner';
@@ -16,7 +17,7 @@ import { isTauri } from '../lib/tauri';
 import type { LcuSnapshot } from '../types/lcu';
 
 /**
- * Paywall window (label "paywall"): login with an e-mail code, link the Riot ID, pick a package
+ * Paywall window (label "paywall"): login (Google, or e-mail + password), link the Riot ID, pick a package
  * (Basic / Standard / Premium) and pay through Paddle in the system browser.
  */
 type Step = 'loading' | 'login' | 'register' | 'plans' | 'success';
@@ -155,7 +156,7 @@ export default function PaywallApp() {
 // ------------------------------------------------------------------ step 1: e-mail + password login
 
 const AUTH_ERRORS: Record<string, string> = {
-  invalid_credentials: 'Pogrešan email ili lozinka.',
+  invalid_credentials: 'Pogrešan email ili lozinka. Ako si nalog napravio preko Google-a, klikni „Nastavi sa Google-om“.',
   email_not_confirmed: 'Email još nije potvrđen. Otvori link koji ti je stigao, pa se prijavi.',
   user_already_exists: 'Nalog sa ovim emailom već postoji. Prijavi se, ili klikni „Zaboravio sam lozinku“ ako je nemaš.',
   email_exists: 'Nalog sa ovim emailom već postoji. Prijavi se, ili klikni „Zaboravio sam lozinku“ ako je nemaš.',
@@ -192,26 +193,91 @@ function authMessage(err: { code?: string; message?: string; name?: string; stat
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Where the password-reset e-mail link leads (must be listed under Supabase Auth > URL Configuration > Redirect URLs). */
 const PASSWORD_RESET_REDIRECT = 'https://riftsense.live';
+const MIN_PASSWORD = 6;
+
+/** E-mail as Supabase stores it: no spaces around it, lower case. */
+const normEmail = (v: string) => v.trim().toLowerCase();
+
+const GOOGLE_ERRORS: Record<GoogleAuthError, string> = {
+  google_not_desktop: 'Prijava sa Google-om radi u RiftSense desktop aplikaciji.',
+  google_disabled: 'Prijava sa Google-om još nije uključena na serveru. Za sada se prijavi emailom i lozinkom.',
+  google_ports_busy: 'Ne mogu da otvorim lokalni port za Google prijavu (47821-47823). Zatvori drugu RiftSense prijavu pa pokušaj ponovo.',
+  google_timeout: 'Google prijava nije završena u roku od 5 minuta. Pokušaj ponovo.',
+  google_cancelled: 'Google prijava je otkazana.',
+  google_denied: 'Google prijava je odbijena u browseru.',
+  google_failed: 'Google prijava nije uspjela. Pokušaj ponovo ili se prijavi emailom.',
+};
+
+/** Google's "G" in its own colours (brand asset, kept as is). */
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+function PasswordInput({ value, onChange, onEnter, autoComplete, placeholder }: {
+  value: string;
+  onChange: (v: string) => void;
+  onEnter?: () => void;
+  autoComplete: string;
+  placeholder?: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input className={cx(INPUT, 'pr-10')} type={show ? 'text' : 'password'} autoComplete={autoComplete} value={value}
+        placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && onEnter?.()} />
+      <button type="button" onClick={() => setShow((v) => !v)} tabIndex={-1}
+        aria-label={show ? 'Sakrij lozinku' : 'Prikaži lozinku'} title={show ? 'Sakrij lozinku' : 'Prikaži lozinku'}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-muted transition hover:text-ink">
+        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
+  );
+}
+
+type Mode = 'signin' | 'signup';
 
 function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: string) => void; onDone: () => void }) {
+  const [mode, setMode] = useState<Mode>('signin');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'in' | 'up' | 'reset' | null>(null);
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState<'in' | 'up' | 'reset' | 'google' | null>(null);
+  const [googleWaiting, setGoogleWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const ready = email.includes('@') && password.length > 0;
+  const clean = normEmail(email);
+  const ready = clean.length > 0 && password.length > 0 && (mode === 'signin' || confirm.length > 0);
+
+  const switchMode = (m: Mode) => {
+    if (busy && busy !== 'google') return;
+    setMode(m);
+    setError(null);
+    setInfo(null);
+    setConfirm('');
+  };
+
+  const fail = (text: string) => {
+    setInfo(null);
+    setError(text);
+  };
 
   const signIn = async () => {
     const sb = supabase();
-    if (!sb || !ready || busy) return;
-    if (!EMAIL_RE.test(email.trim())) {
-      setError(AUTH_ERRORS.email_address_invalid);
-      return;
-    }
+    if (!sb || busy) return;
+    if (!clean) return fail('Upiši svoj email.');
+    if (!EMAIL_RE.test(clean)) return fail(AUTH_ERRORS.email_address_invalid);
+    if (!password) return fail('Upiši lozinku.');
     setBusy('in');
     setError(null);
     setInfo(null);
-    const { error: err } = await sb.auth.signInWithPassword({ email: email.trim(), password }).catch((e: Error) => ({ error: e }));
+    const { error: err } = await sb.auth.signInWithPassword({ email: clean, password }).catch((e: Error) => ({ error: e }));
     setBusy(null);
     if (err) setError(authMessage(err));
     else {
@@ -222,20 +288,16 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
 
   const signUp = async () => {
     const sb = supabase();
-    if (!sb || !ready || busy) return;
-    if (!EMAIL_RE.test(email.trim())) {
-      setError(AUTH_ERRORS.email_address_invalid);
-      return;
-    }
-    if (password.length < 6) {
-      setError(AUTH_ERRORS.weak_password);
-      return;
-    }
+    if (!sb || busy) return;
+    if (!clean) return fail('Upiši svoj email.');
+    if (!EMAIL_RE.test(clean)) return fail(AUTH_ERRORS.email_address_invalid);
+    if (password.length < MIN_PASSWORD) return fail(AUTH_ERRORS.weak_password);
+    if (password !== confirm) return fail('Lozinke se ne poklapaju. Upiši istu lozinku dva puta.');
     setBusy('up');
     setError(null);
     setInfo(null);
     const { data, error: err } = await sb.auth
-      .signUp({ email: email.trim(), password })
+      .signUp({ email: clean, password })
       .catch((e: Error) => ({ data: { user: null, session: null }, error: e }));
     setBusy(null);
     if (err) {
@@ -247,6 +309,9 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
       // Supabase hides existing accounts when e-mail confirmation is on: no error, no identities.
       setError(AUTH_ERRORS.user_already_exists);
     } else {
+      setPassword('');
+      setConfirm('');
+      setMode('signin');
       setInfo('Nalog je napravljen. Potvrdi email preko linka koji ti je stigao, pa se prijavi.');
     }
   };
@@ -255,45 +320,103 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
   const forgotPassword = async () => {
     const sb = supabase();
     if (!sb || busy) return;
-    if (!EMAIL_RE.test(email.trim())) {
-      setInfo(null);
-      setError('Upiši svoj email iznad, pa klikni „Zaboravio sam lozinku“.');
-      return;
-    }
+    if (!EMAIL_RE.test(clean)) return fail('Upiši svoj email iznad, pa klikni „Zaboravio sam lozinku“.');
     setBusy('reset');
     setError(null);
     setInfo(null);
     const { error: err } = await sb.auth
-      .resetPasswordForEmail(email.trim(), { redirectTo: PASSWORD_RESET_REDIRECT })
+      .resetPasswordForEmail(clean, { redirectTo: PASSWORD_RESET_REDIRECT })
       .catch((e: Error) => ({ error: e }));
     setBusy(null);
     if (err) setError(authMessage(err));
-    else setInfo(`Link za promjenu lozinke je poslat na ${email.trim()}. Otvori ga, postavi novu lozinku, pa se prijavi.`);
+    else setInfo('Link za promjenu lozinke je poslat na tvoj email. Otvori ga, postavi novu lozinku, pa se prijavi. Ako ga ne vidiš, provjeri Spam.');
   };
+
+  const google = async () => {
+    if (busy) return;
+    setBusy('google');
+    setGoogleWaiting(false);
+    setError(null);
+    setInfo(null);
+    try {
+      await signInWithGoogle(() => setGoogleWaiting(true));
+      emitAccessChanged();
+      onDone();
+    } catch (e) {
+      const code = e instanceof GoogleSignInError ? e.code : 'google_failed';
+      if (code !== 'google_cancelled') {
+        if (e instanceof GoogleSignInError && e.detail) console.error('[RiftSense] Google sign-in failed', e.detail);
+        setError(GOOGLE_ERRORS[code]);
+      }
+    } finally {
+      setBusy(null);
+      setGoogleWaiting(false);
+    }
+  };
+
+  const submit = () => void (mode === 'signin' ? signIn() : signUp());
+  const tab = (m: Mode) => cx(
+    'flex h-9 flex-1 items-center justify-center rounded-md text-[12.5px] font-semibold transition',
+    mode === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
+  );
 
   return (
     <section className="panel flex flex-col gap-3 px-5 py-5">
-      <p className="text-[13px] font-semibold text-ink">1. Prijava</p>
+      <p className="text-[13px] font-semibold text-ink">{mode === 'signin' ? '1. Prijava' : '1. Napravi nalog'}</p>
+
+      <div className="flex gap-1 rounded-lg border border-line bg-obsidian-bar p-1" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'signin'} className={tab('signin')} onClick={() => switchMode('signin')}>Prijavi se</button>
+        <button type="button" role="tab" aria-selected={mode === 'signup'} className={tab('signup')} onClick={() => switchMode('signup')}>Napravi nalog</button>
+      </div>
+
+      <button type="button" onClick={() => void google()} disabled={busy !== null}
+        className="flex h-11 items-center justify-center gap-2.5 rounded-lg border border-line-strong bg-obsidian-card px-4 text-[13.5px] font-semibold text-ink transition hover:border-brand-active hover:bg-obsidian-bar disabled:opacity-50">
+        {busy === 'google' ? <Loader2 size={17} className="animate-spin" /> : <GoogleLogo />} Nastavi sa Google-om
+      </button>
+      {googleWaiting && (
+        <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[12px] text-brand-soft">
+          <span className="flex-1">Završi prijavu u browseru. RiftSense će te prijaviti čim se vratiš.</span>
+          <button type="button" onClick={cancelGoogleSignIn} className="font-semibold hover:underline">Otkaži</button>
+        </p>
+      )}
+
+      <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+        <span className="h-px flex-1 bg-line" /><span>ili emailom</span><span className="h-px flex-1 bg-line" />
+      </div>
+
       <label className="flex flex-col gap-1.5">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">E-mail</span>
         <input className={INPUT} type="email" autoComplete="email" autoFocus value={email} placeholder="ime@primjer.com"
-          onChange={(e) => setEmail(e.target.value)} />
+          onChange={(e) => setEmail(e.target.value)} onBlur={() => setEmail(normEmail(email))} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Lozinka</span>
-        <input className={INPUT} type="password" autoComplete="current-password" value={password}
-          onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void signIn()} />
+        <PasswordInput value={password} onChange={setPassword} onEnter={submit}
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          placeholder={mode === 'signup' ? 'Najmanje 6 karaktera' : undefined} />
       </label>
-      <button type="button" onClick={() => void forgotPassword()} disabled={busy !== null}
-        className="self-start text-[11.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50">
-        {busy === 'reset' ? 'Šaljem link…' : 'Zaboravio sam lozinku'}
+      {mode === 'signup' && (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Potvrdi lozinku</span>
+          <PasswordInput value={confirm} onChange={setConfirm} onEnter={submit} autoComplete="new-password" />
+        </label>
+      )}
+      {mode === 'signin' && (
+        <button type="button" onClick={() => void forgotPassword()} disabled={busy !== null}
+          className="self-start text-[11.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50">
+          {busy === 'reset' ? 'Šaljem link…' : 'Zaboravio sam lozinku'}
+        </button>
+      )}
+      <button type="button" className={PRIMARY} disabled={busy !== null || !ready} onClick={submit}>
+        {(busy === 'in' || busy === 'up') && <Loader2 size={15} className="animate-spin" />}
+        {mode === 'signin' ? 'Prijavi se' : 'Napravi nalog'}
       </button>
-      <button type="button" className={PRIMARY} disabled={busy !== null || !ready} onClick={() => void signIn()}>
-        {busy === 'in' && <Loader2 size={15} className="animate-spin" />} Prijavi se
-      </button>
-      <button type="button" className={SECONDARY} disabled={busy !== null || !ready} onClick={() => void signUp()}>
-        {busy === 'up' && <Loader2 size={15} className="animate-spin" />} Registruj se
-      </button>
+      <p className="text-[11.5px] text-ink-muted">
+        {mode === 'signin' ? 'Nemaš nalog?' : 'Već imaš nalog?'}{' '}
+        <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="font-semibold text-brand-soft hover:underline">
+          {mode === 'signin' ? 'Napravi nalog' : 'Prijavi se'}
+        </button>
+      </p>
       {info && <p className="text-[12px] text-status-success-text">{info}</p>}
       {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
     </section>

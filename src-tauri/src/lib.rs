@@ -8,6 +8,7 @@ mod gamecfg;
 mod lcu;
 mod live;
 mod meta;
+mod oauth;
 mod mic;
 mod overlay;
 mod patch;
@@ -101,7 +102,9 @@ pub fn run() {
             crash::log_frontend_error,
             crash::crash_log_path,
             tray::tray_set_lang,
-            tray::game_exclusive_fullscreen
+            tray::game_exclusive_fullscreen,
+            oauth::oauth_listen,
+            oauth::oauth_cancel
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.
