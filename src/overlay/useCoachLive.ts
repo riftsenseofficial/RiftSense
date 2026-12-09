@@ -5,6 +5,7 @@ import { COACH_WS_URL, coachConfigured } from '../coach/config';
 import { getAccessToken } from '../coach/supabase';
 import { onSystemResume } from '../lib/resume';
 import { isTauri } from '../lib/tauri';
+import { getVoiceSettings, speak as speakNeural } from './voice';
 import type { LiveGame, LivePlayer } from '../types/live';
 
 /**
@@ -85,22 +86,32 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-/** Coach answer without server audio: the system voice, Serbian / Croatian / Bosnian if installed. */
-function speak(text: string) {
-  if (typeof speechSynthesis === 'undefined' || !text) return;
-  try {
-    const u = new SpeechSynthesisUtterance(text);
-    const voices = speechSynthesis.getVoices();
-    const v = voices.find((x) => /^(sr|hr|bs)(-|_|$)/i.test(x.lang)) ?? null;
-    if (v) {
-      u.voice = v;
-      u.lang = v.lang;
-    }
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  } catch {
-    /* no speech engine */
+/** At most this much text per line for the neural voice (the server's limit is 300 characters). */
+const COACH_LINE_MAX = 290;
+
+/** Cuts a long coach answer into short lines at sentence (or word) boundaries. */
+export function coachLines(text: string): string[] {
+  const out: string[] = [];
+  let rest = text.replace(/\s+/g, ' ').trim();
+  while (rest.length > COACH_LINE_MAX) {
+    const head = rest.slice(0, COACH_LINE_MAX);
+    const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+    const at = cut > 80 ? cut + 1 : head.lastIndexOf(' ') > 80 ? head.lastIndexOf(' ') : COACH_LINE_MAX;
+    out.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
   }
+  if (rest) out.push(rest);
+  return out;
+}
+
+/**
+ * Coach answer without server audio: the Microsoft neural voice Srećko (the coach answers in
+ * Serbian), never the robotic Windows voice (v2.3.3). Volume follows the Voice Alerts setting.
+ */
+function speak(text: string) {
+  if (!text) return;
+  const s = { ...getVoiceSettings(), lang: 'sr' as const };
+  for (const line of coachLines(text)) speakNeural(line, s);
 }
 
 function play(audioB64: string | null | undefined, mime: string | undefined, fallbackText: string) {

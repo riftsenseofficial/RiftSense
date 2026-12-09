@@ -11,7 +11,7 @@ import { loadCurrentBuild } from '../../overlay/buildStore';
 import { INHIB_RESPAWN, inhibTimers, teamOf } from '../../overlay/liveData';
 import { mockGame } from '../../overlay/mockLive';
 import { useOverlayInfo } from '../../overlay/useOverlayFeed';
-import { speak, testPhrase, useVoiceSettings } from '../../overlay/voice';
+import { testVoice, useVoiceSettings } from '../../overlay/voice';
 import { OBJ_COLOR, OBJ_RESPAWN } from '../../overlay/widgets/JungleTimers';
 import { ObjectiveIcon, RingTimer, InhibitorIcon, clock } from '../../overlay/widgets/hudKit';
 import type { LiveGame, Objective } from '../../types/live';
@@ -211,7 +211,7 @@ export default function LiveOverlayPanel({ live, onOpenSettings }: { live: LiveG
           >
             <MousePointerClick size={13} /> {info.clickThrough ? 'Unlock panels (F9)' : 'Lock (F9)'}
           </button>
-          <button type="button" onClick={() => speak(testPhrase(voice.lang), voice)} className="rounded-lg border border-[#10B981]/50 px-3 py-1 font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10">
+          <button type="button" onClick={() => void testVoice(voice)} className="rounded-lg border border-[#10B981]/50 px-3 py-1 font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10">
             Test Voice
           </button>
           <button type="button" onClick={onOpenSettings} className="rounded-lg bg-[#10B981] px-3 py-1 font-bold text-[#04130D] transition hover:brightness-110">

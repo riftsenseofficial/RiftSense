@@ -70,7 +70,7 @@ def create_app(
             if settings.elevenlabs_api_key
             else NullTTS()
         )
-        app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size, use_ssml=settings.tts_ssml_lang)
+        app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size)
         app.state.llm = (
             GeminiClient(h, settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout)
             if settings.gemini_api_key

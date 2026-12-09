@@ -15,7 +15,7 @@ import { formatRank } from '../lib/rank';
 import { isTauri } from '../lib/tauri';
 import { setOverlayMode } from '../overlay/tftState';
 import { useOverlayInfo } from '../overlay/useOverlayFeed';
-import { speak, testPhrase, useVoiceSettings } from '../overlay/voice';
+import { testVoice as runVoiceTest, useVoiceSettings } from '../overlay/voice';
 import { DDRAGON_CDN } from '../services/ddragon';
 import { META_ROLES, META_ROLE_LABEL, tierRows, useTierList, type MetaRole, type MetaRow, type Tier } from '../services/metaApi';
 import { requestCoachInsight } from '../state/coachInsight';
@@ -138,7 +138,8 @@ export default function Home({ onNavigate }: HomeProps) {
     }
   };
   const testVoice = () => {
-    setTestMsg(speak(testPhrase(voice.lang), voice) ? null : 'No Windows voice is available on this PC.');
+    setTestMsg(null);
+    void runVoiceTest(voice).then(setTestMsg);
   };
   const previewOn = overlay.preview && !overlay.previewModule;
 

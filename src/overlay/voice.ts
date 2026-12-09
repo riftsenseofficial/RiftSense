@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { dynamicBuild, type DynamicPick } from '../engine/dynamicBuild';
-import { apiFetch } from '../coach/config';
+import { invoke } from '@tauri-apps/api/core';
+import { COACH_API_URL, apiFetch } from '../coach/config';
 import { skillPlan } from '../engine/championGuide';
 import { useChampionAbilities } from '../hooks/useChampionAbilities';
 import { useDDragon } from '../hooks/useDDragon';
 import { useLiveGame } from '../hooks/useLiveGame';
 import { findLiveChampion } from '../lib/liveChampion';
+import { isTauri } from '../lib/tauri';
 import type { LiveGame, ObjectiveKind } from '../types/live';
 import { loadCurrentBuild } from './buildStore';
 import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } from './skillOrder';
@@ -13,8 +15,9 @@ import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } f
 /**
  * Voice Alerts (v2.2.0, natural voices since v2.3.1): each line is spoken by a Microsoft Edge neural
  * voice from the RiftSense server (POST /api/v1/tts, free, no login: hr-HR-SreckoNeural for SR,
- * en-US-AndrewNeural for EN). Only the alert text is sent. When the server can't be reached the
- * WebView's SpeechSynthesis (the Windows voices installed on this PC) speaks instead.
+ * en-US-AndrewNeural for EN). Only the alert text is sent, as plain text. Since v2.3.3 the Windows
+ * voices are never used: when the server can't deliver, the line is skipped and the Voice settings
+ * say why.
  *
  * Riot-safe by design, it only speaks about:
  *  - Dragon / Elder / Baron spawning in 30 s: the game's own objective timers (Live Client API);
@@ -90,74 +93,116 @@ export const getVoiceSettings = (): VoiceSettings => current;
 
 // ------------------------------------------------------------------ speech
 
-const hasSpeech = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-
-/** Serbian, then Croatian / Bosnian (same language for the listener); English for EN. */
-export function pickVoice(lang: VoiceLang): SpeechSynthesisVoice | null {
-  if (!hasSpeech()) return null;
-  const voices = speechSynthesis.getVoices();
-  const re = lang === 'sr' ? [/^sr(-|_|$)/i, /^(hr|bs)(-|_|$)/i] : [/^en-(US|GB)/i, /^en(-|_|$)/i];
-  for (const r of re) {
-    const v = voices.find((x) => r.test(x.lang));
-    if (v) return v;
-  }
-  return null;
-}
-
-/** The voices list fills in asynchronously; re-render when it does. */
-export function useVoices(): SpeechSynthesisVoice[] {
-  const sub = (l: () => void) => {
-    if (!hasSpeech()) return () => undefined;
-    speechSynthesis.addEventListener('voiceschanged', l);
-    return () => speechSynthesis.removeEventListener('voiceschanged', l);
-  };
-  const snap = () => (hasSpeech() ? speechSynthesis.getVoices().length : 0);
-  const n = useSyncExternalStore(sub, snap, snap);
-  return useMemo(() => (hasSpeech() ? speechSynthesis.getVoices() : []), [n]); // eslint-disable-line react-hooks/exhaustive-deps
-}
-
 /**
- * Marks an English name (item, objective, Q / W / E / R) inside a Serbian line. The server's
- * Croatian voice then says it the English way; the Windows fallback just reads the name.
+ * Since v2.3.3 every line is spoken ONLY by the Microsoft neural voice (Srećko for SR, Andrew for
+ * EN): never the Windows SpeechSynthesis voice. In the desktop app the MP3 is fetched by Rust
+ * (`fetch_tts_audio`, 25 s timeout), so the WebView's CORS / CSP never block it; in a plain browser
+ * (npm run dev) it is a normal fetch. Plain text only: names and "Pojačaj Q" go to the voice as written.
  */
-export const en = (name: string) => `<lang xml:lang="en-US">${name}</lang>`;
-/** The line without the markup (what the Windows voice reads). */
-export const plainText = (text: string) => text.replace(/<lang xml:lang="en-US">([^<>]*)<\/lang>/g, '$1');
+export const neuralVoiceName = (lang: VoiceLang) => (lang === 'sr' ? 'Srećko Neural (HD)' : 'Andrew Neural (HD)');
 
-/** The Windows voice (SpeechSynthesis): the fallback when the RiftSense server can't be reached. */
-function speakLocal(text: string, s: VoiceSettings): boolean {
-  if (!hasSpeech() || !text) return false;
-  try {
-    const u = new SpeechSynthesisUtterance(plainText(text));
-    const v = pickVoice(s.lang);
-    if (v) {
-      u.voice = v;
-      u.lang = v.lang;
-    } else {
-      u.lang = s.lang === 'sr' ? 'sr-RS' : 'en-US';
-    }
-    u.volume = s.volume;
-    u.rate = 1.05;
-    speechSynthesis.speak(u);
-    return true;
-  } catch {
-    return false;
+export type VoiceStatus =
+  | { state: 'idle' }
+  | { state: 'loading'; message: string }
+  | { state: 'ok'; lang: VoiceLang }
+  | { state: 'error'; message: string };
+
+let status: VoiceStatus = { state: 'idle' };
+const statusListeners = new Set<() => void>();
+function setStatus(next: VoiceStatus): void {
+  status = next;
+  statusListeners.forEach((l) => l());
+}
+const subscribeStatus = (l: () => void) => {
+  statusListeners.add(l);
+  return () => statusListeners.delete(l);
+};
+/** Last result of the neural voice: what the Voice settings show ("Glas: Srećko Neural (HD)" or the error). */
+export const useVoiceStatus = (): VoiceStatus => useSyncExternalStore(subscribeStatus, () => status, () => status);
+
+/** Error codes from Rust `fetch_tts_audio` (and the browser path), as a sentence for the settings. */
+export function voiceErrorMessage(code: string): string {
+  if (code === 'timeout') return 'Server se budi (besplatni Render server treba ~30 s posle pauze). Pokušaj ponovo za pola minuta.';
+  if (code === 'offline') return 'Nema veze sa RiftSense serverom. Proveri internet konekciju.';
+  if (code === 'empty') return 'Server nije poslao zvuk. Pokušaj ponovo.';
+  if (code === 'play') return 'Zvuk je stigao, ali ga Windows nije pustio (proveri izlazni uređaj i jačinu).';
+  const http = /^http_(\d+)$/.exec(code);
+  if (http) {
+    const n = Number(http[1]);
+    if (n === 404) return 'Server još nema glasovni servis (čeka se novo puštanje servera na Render). Greška 404.';
+    if (n === 429) return 'Previše novih rečenica za kratko vreme. Pokušaj ponovo za minut. Greška 429.';
+    if (n === 503) return 'Microsoftov glasovni servis trenutno ne odgovara. Pokušaj ponovo kasnije. Greška 503.';
+    if (n === 502 || n === 504) return `Server se budi ili je preopterećen (Render). Pokušaj ponovo za pola minuta. Greška ${n}.`;
+    return `Server je vratio grešku ${n}.`;
+  }
+  return `Glas nije dostupan (${code}).`;
+}
+
+class TtsError extends Error {
+  constructor(public code: string) {
+    super(code);
   }
 }
 
-/** Speech rate sent to the server, in percent (+5 % = the old 1.05). */
+/** Speech rate sent to the server, in percent. */
 const TTS_RATE = 5;
-/** An alert must not wait long: after this the Windows voice speaks instead. */
-const TTS_TIMEOUT_MS = 6000;
-/** After a failure the server is skipped for a minute (no 6 s delay on every alert). */
-const TTS_OFFLINE_MS = 60_000;
+/** An in-game alert must not wait long; the request keeps running and its MP3 is kept for next time. */
+const ALERT_WAIT_MS = 12_000;
+/** Test Voice waits for the full Rust timeout (25 s) plus the trip back. */
+const TEST_WAIT_MS = 28_000;
 const AUDIO_CACHE_MAX = 60;
-let ttsOfflineUntil = 0;
 /** `${lang}|${text}` -> object URL of the MP3, oldest first. */
 const audioCache = new Map<string, string>();
+/** Requests on their way: the same line asked twice shares one request. */
+const inflight = new Map<string, Promise<string>>();
 
-/** MP3 of one line from POST /api/v1/tts (Microsoft Edge voices on the RiftSense server), or null. */
-async function fetchSpeech(text: string, lang: VoiceLang, timeoutMs = TTS_TIMEOUT_MS): Promise<string | null> {
+function remember(key: string, url: string): void {
+  audioCache.set(key, url);
+  while (audioCache.size > AUDIO_CACHE_MAX) {
+    const [oldKey, oldUrl] = audioCache.entries().next().value as [string, string];
+    audioCache.delete(oldKey);
+    URL.revokeObjectURL(oldUrl);
+  }
+}
+
+/** MP3 bytes of one line: Rust in the desktop app, fetch() in a browser. Throws TtsError. */
+async function requestAudio(text: string, lang: VoiceLang): Promise<Blob> {
+  if (isTauri()) {
+    let data: ArrayBuffer | number[];
+    try {
+      data = await invoke<ArrayBuffer | number[]>('fetch_tts_audio', { text, lang, rate: TTS_RATE, api: COACH_API_URL });
+    } catch (e) {
+      throw new TtsError(String(e ?? 'offline'));
+    }
+    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : Uint8Array.from(data);
+    if (!bytes.length) throw new TtsError('empty');
+    return new Blob([bytes], { type: 'audio/mpeg' });
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25_000);
+  try {
+    let r: Response;
+    try {
+      r = await apiFetch('/api/v1/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, lang, rate: TTS_RATE }),
+        signal: ctrl.signal,
+      });
+    } catch {
+      throw new TtsError(ctrl.signal.aborted ? 'timeout' : 'offline');
+    }
+    if (!r.ok) throw new TtsError(`http_${r.status}`);
+    const blob = await r.blob();
+    if (!blob.size) throw new TtsError('empty');
+    return blob;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Object URL of one line's MP3 (cached). Throws TtsError ('timeout' when `waitMs` passes first). */
+async function fetchSpeech(text: string, lang: VoiceLang, waitMs: number): Promise<string> {
   const key = `${lang}|${text}`;
   const hit = audioCache.get(key);
   if (hit) {
@@ -165,34 +210,23 @@ async function fetchSpeech(text: string, lang: VoiceLang, timeoutMs = TTS_TIMEOU
     audioCache.set(key, hit);
     return hit;
   }
-  if (Date.now() < ttsOfflineUntil || typeof fetch !== 'function') return null;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let p = inflight.get(key);
+  if (!p) {
+    p = requestAudio(text, lang)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        remember(key, url);
+        return url;
+      })
+      .finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TtsError('timeout')), waitMs);
+  });
   try {
-    const r = await apiFetch('/api/v1/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, lang, rate: TTS_RATE }),
-      signal: ctrl.signal,
-    });
-    if (!r.ok) {
-      // 404 (server not updated yet) / 5xx: Windows voice for a while. 429 / 422: only this line.
-      if (r.status === 404 || r.status >= 500) ttsOfflineUntil = Date.now() + TTS_OFFLINE_MS;
-      return null;
-    }
-    const blob = await r.blob();
-    if (!blob.size) return null;
-    const url = URL.createObjectURL(blob);
-    audioCache.set(key, url);
-    while (audioCache.size > AUDIO_CACHE_MAX) {
-      const [oldKey, oldUrl] = audioCache.entries().next().value as [string, string];
-      audioCache.delete(oldKey);
-      URL.revokeObjectURL(oldUrl);
-    }
-    return url;
-  } catch {
-    ttsOfflineUntil = Date.now() + TTS_OFFLINE_MS;
-    return null;
+    return await Promise.race([p, wait]);
   } finally {
     clearTimeout(timer);
   }
@@ -209,7 +243,7 @@ function playAudio(url: string, volume: number): Promise<boolean> {
       resolve(ok);
     };
     // A stuck player must not block the alerts after it.
-    const guard = setTimeout(() => finish(true), 20_000);
+    const guard = setTimeout(() => finish(true), 30_000);
     try {
       const a = new Audio(url);
       a.volume = Math.min(1, Math.max(0, volume));
@@ -222,33 +256,82 @@ function playAudio(url: string, volume: number): Promise<boolean> {
   });
 }
 
+const codeOf = (e: unknown) => (e instanceof TtsError ? e.code : 'offline');
+
 /** Alerts play one after another, never on top of each other. */
 let chain: Promise<void> = Promise.resolve();
 
 /**
- * Speak now (queued after anything already speaking): the Microsoft neural voice from the RiftSense
- * server (Srećko for SR, Andrew for EN), or the Windows voice when the server can't be reached.
- * Returns false only when neither is possible.
+ * Speak with the neural voice (queued after anything already speaking). When the server can't
+ * deliver in time the line is skipped (no robotic Windows voice) and the reason is shown in the
+ * Voice settings. Returns false only when audio can't play in this window at all.
  */
 export function speak(text: string, s: VoiceSettings = current): boolean {
-  if (!text) return false;
-  if (typeof Audio === 'undefined' && !hasSpeech()) return false;
+  if (!text || typeof Audio === 'undefined') return false;
   chain = chain
     .then(async () => {
-      const url = typeof Audio === 'undefined' ? null : await fetchSpeech(text, s.lang);
-      if (url && (await playAudio(url, s.volume))) return;
-      speakLocal(text, s);
+      try {
+        const url = await fetchSpeech(text, s.lang, ALERT_WAIT_MS);
+        if (!(await playAudio(url, s.volume))) throw new TtsError('play');
+        setStatus({ state: 'ok', lang: s.lang });
+      } catch (e) {
+        setStatus({ state: 'error', message: voiceErrorMessage(codeOf(e)) });
+      }
     })
     .catch(() => undefined);
   return true;
+}
+
+/**
+ * Test Voice: waits for a sleeping server (one retry after a timeout, ~55 s at most) and reports
+ * every step in the Voice settings. Resolves to null when it was spoken, else the error message.
+ */
+export async function testVoice(s: VoiceSettings = current): Promise<string | null> {
+  if (typeof Audio === 'undefined') {
+    const message = 'Ovaj prozor ne može da pusti zvuk.';
+    setStatus({ state: 'error', message });
+    return message;
+  }
+  const text = testPhrase(s.lang);
+  setStatus({ state: 'loading', message: `Povezujem se sa glasom ${neuralVoiceName(s.lang)}...` });
+  let result: string | null = null;
+  const run = chain.then(async () => {
+    try {
+      let url: string;
+      try {
+        url = await fetchSpeech(text, s.lang, TEST_WAIT_MS);
+      } catch (e) {
+        if (codeOf(e) !== 'timeout' && !/^http_50[24]$/.test(codeOf(e))) throw e;
+        setStatus({ state: 'loading', message: 'Server se budi (besplatni Render server, ~30 s). Sačekaj još malo...' });
+        url = await fetchSpeech(text, s.lang, TEST_WAIT_MS);
+      }
+      if (!(await playAudio(url, s.volume))) throw new TtsError('play');
+      setStatus({ state: 'ok', lang: s.lang });
+    } catch (e) {
+      result = voiceErrorMessage(codeOf(e));
+      setStatus({ state: 'error', message: result });
+    }
+  });
+  chain = run.catch(() => undefined);
+  await run.catch(() => undefined);
+  return result;
 }
 
 /** Fetch lines ahead of time (not played), so the first call in a game is instant. */
 export function prefetchSpeech(lines: string[], lang: VoiceLang): void {
   if (typeof Audio === 'undefined') return;
   void (async () => {
-    // One at a time; a sleeping server gets a longer first wait.
-    for (const [i, line] of lines.entries()) if (!(await fetchSpeech(line, lang, i === 0 ? 45_000 : TTS_TIMEOUT_MS))) return;
+    // One at a time; the first line gets a second try, which wakes a sleeping server (~30 s).
+    for (const [i, line] of lines.entries()) {
+      try {
+        await fetchSpeech(line, lang, TEST_WAIT_MS).catch((e) => {
+          if (i === 0 && codeOf(e) === 'timeout') return fetchSpeech(line, lang, TEST_WAIT_MS);
+          throw e;
+        });
+      } catch {
+        return;
+      }
+    }
   })();
 }
 
@@ -256,7 +339,7 @@ export function prefetchSpeech(lines: string[], lang: VoiceLang): void {
 
 /** Objective names stay in English in both languages. */
 export const objectivePhrase = (lang: VoiceLang, kind: ObjectiveKind) =>
-  lang === 'sr' ? `${en(kind)} se pojavljuje za 30 sekundi.` : `${kind} spawns in 30 seconds.`;
+  lang === 'sr' ? `${kind} se pojavljuje za 30 sekundi.` : `${kind} spawns in 30 seconds.`;
 
 type CounterKind = Exclude<DynamicPick['kind'], 'core' | 'boots'>;
 const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
@@ -272,7 +355,7 @@ const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
   sr: {
     antiHeal: 'protivnici se mnogo leče',
     antiShield: 'protivnici imaju jake štitove',
-    antiCrit: `protivnički ${en('carry')} gradi kritične udarce`,
+    antiCrit: 'protivnički carry gradi kritične udarce',
     vsAd: 'njihova šteta je uglavnom fizička',
     vsAp: 'njihova magijska šteta je opasna',
     armorPen: 'protivnici skupljaju oklop',
@@ -284,14 +367,14 @@ export const isCounterPick = (p: DynamicPick | undefined): p is DynamicPick & { 
 
 /** Item names stay in English (Data Dragon en_US). */
 export const itemPhrase = (lang: VoiceLang, p: DynamicPick & { kind: CounterKind }) =>
-  lang === 'sr' ? `Promena itema: kupi ${en(p.name)}, ${WHY.sr[p.kind]}.` : `Item change: buy ${p.name}, ${WHY.en[p.kind]}.`;
+  lang === 'sr' ? `Promena itema: kupi ${p.name}, ${WHY.sr[p.kind]}.` : `Item change: buy ${p.name}, ${WHY.en[p.kind]}.`;
 
 /** Skill level-up: "Pojačaj Q" / "Level up Q", the letter stays a letter. */
-export const skillPhrase = (lang: VoiceLang, key: SkillKey) => (lang === 'sr' ? `Pojačaj ${en(key)}.` : `Level up ${key}.`);
+export const skillPhrase = (lang: VoiceLang, key: SkillKey) => (lang === 'sr' ? `Pojačaj ${key}.` : `Level up ${key}.`);
 
 export const testPhrase = (lang: VoiceLang) =>
   lang === 'sr'
-    ? `${en('RiftSense')} glasovna obaveštenja su uključena. ${en('Baron')} se pojavljuje za 30 sekundi. Pojačaj ${en('Q')}.`
+    ? 'RiftSense glasovna obaveštenja su uključena. Baron se pojavljuje za 30 sekundi. Pojačaj Q.'
     : 'RiftSense voice alerts are on. Baron spawns in 30 seconds. Level up Q.';
 
 // ------------------------------------------------------------------ live hook

@@ -1,6 +1,6 @@
 import { Volume2 } from 'lucide-react';
 import { cx } from '../../lib/cx';
-import { pickVoice, setVoiceSettings, speak, testPhrase, useVoiceSettings, useVoices, type VoiceLang } from '../../overlay/voice';
+import { neuralVoiceName, setVoiceSettings, testVoice, useVoiceSettings, useVoiceStatus, type VoiceLang } from '../../overlay/voice';
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -20,12 +20,12 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 /**
  * Overlay Settings > Voice Alerts (v2.2.0): on / off, EN / SR, volume, what to announce and a Test
  * Voice button. Since v2.3.1 the lines are spoken by Microsoft neural voices from the RiftSense server
- * (free); the local Windows voice (SpeechSynthesis) is the offline fallback.
+ * (free); since v2.3.3 only those (never the Windows voice), with the voice's status shown below.
  */
 export default function VoiceSettings() {
   const s = useVoiceSettings();
-  const voices = useVoices();
-  const voice = voices.length ? pickVoice(s.lang) : null;
+  const status = useVoiceStatus();
+  const busy = status.state === 'loading';
 
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[12px] text-ink-muted">
@@ -63,8 +63,9 @@ export default function VoiceSettings() {
 
         <button
           type="button"
-          onClick={() => speak(testPhrase(s.lang), s)}
-          className="ml-auto rounded-lg border border-[#10B981]/50 px-3 py-1.5 text-[12px] font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10"
+          onClick={() => void testVoice(s)}
+          disabled={busy}
+          className="ml-auto rounded-lg disabled:opacity-60 border border-[#10B981]/50 px-3 py-1.5 text-[12px] font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10"
         >
           Test Voice
         </button>
@@ -85,16 +86,16 @@ export default function VoiceSettings() {
         </label>
       </div>
 
-      <p className="text-[11px] leading-snug">
-        Voice: Microsoft {s.lang === 'sr' ? 'Srećko (hr-HR)' : 'Andrew (en-US)'} from the RiftSense server, free. Without a connection the voice
-        installed in Windows speaks instead
-        {voices.length === 0
-          ? ' (no Windows voice found yet).'
-          : voice
-            ? ` (${voice.name}).`
-            : s.lang === 'sr'
-              ? ' (no Serbian / Croatian voice is installed, so the default voice reads the Serbian text; add one in Windows Settings > Time & language > Speech).'
-              : ' (no English voice found; the default voice is used).'}{' '}
+      <p className="text-[11px] leading-snug" role="status" aria-live="polite">
+        {status.state === 'ok' && status.lang === s.lang ? (
+          <span className="font-semibold text-[#6EE7B7]">Glas: {neuralVoiceName(status.lang)}</span>
+        ) : status.state === 'error' ? (
+          <span className="font-semibold text-status-warning-text">Glas nije dostupan: {status.message}</span>
+        ) : status.state === 'loading' ? (
+          <span className="font-semibold text-ink-body">{status.message}</span>
+        ) : (
+          <span>Glas: {neuralVoiceName(s.lang)}, Microsoft neural glas sa RiftSense servera (besplatno). Pritisni Test Voice za proveru.</span>
+        )}{' '}
         Only the game’s own objective timers, your own item advice and your own skill points are announced, never enemy cooldowns.
       </p>
     </section>

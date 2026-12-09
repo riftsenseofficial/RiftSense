@@ -2,8 +2,8 @@
 
 POST /api/v1/tts  {"text": "...", "lang": "sr" | "en", "rate": -50..50}  ->  audio/mpeg
 
-`text` is one short alert line (at most 300 characters). English names may be marked as
-<lang xml:lang="en-US">...</lang>; no other markup is read. A light per-IP limit keeps the free
+`text` is one short alert line (at most 300 characters), plain text with č, ć, ž, š, đ. Tags such as
+<lang xml:lang="en-US">...</lang> (sent by app 2.3.1) are removed before the voice reads it. A light per-IP limit keeps the free
 endpoint from being used as a general TTS service; lines served from the cache are not counted.
 503 tts_unavailable when Microsoft's service fails: the app then speaks with the Windows voice.
 """
@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.routers.players import _client_ip
-from app.services.edge_voice import MAX_TEXT_CHARS, display_text, parse
+from app.services.edge_voice import MAX_TEXT_CHARS, clean_text
 
 router = APIRouter(prefix="/api/v1", tags=["tts"])
 
@@ -43,7 +43,7 @@ async def _limit(request: Request) -> None:
 @router.post("/tts", response_class=Response,
              responses={200: {"content": {"audio/mpeg": {}}, "description": "MP3 audio"}})
 async def tts(body: TTSRequest, request: Request) -> Response:
-    if not display_text(parse(body.text)):
+    if not clean_text(body.text):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "empty_text")
     voice = request.app.state.edge_voice
     key = voice.key(body.text, body.lang, body.rate)

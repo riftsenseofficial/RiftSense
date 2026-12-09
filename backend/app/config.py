@@ -90,9 +90,7 @@ class Settings(BaseSettings):
     elevenlabs_model: str = "eleven_flash_v2_5"
 
     # Free Voice Alerts speech (POST /api/v1/tts, Microsoft Edge voices via edge-tts).
-    # tts_ssml_lang: send English names as SSML <lang>; Microsoft's free endpoint refuses it today,
-    # so it is off (the server then falls back to plain text on its own anyway).
-    tts_ssml_lang: bool = False
+    # Only clean plain text is sent (Microsoft's free endpoint refuses any SSML); see edge_voice.py.
     tts_cache_size: int = 300
 
     # In-game coach pacing

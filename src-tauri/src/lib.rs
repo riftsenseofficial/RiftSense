@@ -15,6 +15,7 @@ mod patch;
 mod perf;
 mod riot;
 mod tray;
+mod tts;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -104,7 +105,8 @@ pub fn run() {
             tray::tray_set_lang,
             tray::game_exclusive_fullscreen,
             oauth::oauth_listen,
-            oauth::oauth_cancel
+            oauth::oauth_cancel,
+            tts::fetch_tts_audio
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.
