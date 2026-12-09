@@ -3,6 +3,7 @@ import type { Build } from '../types/build';
 import type { ActiveRunes, LiveGame, LivePlayer } from '../types/live';
 import { findLiveChampion } from '../lib/liveChampion';
 import { profileOf } from './draftEngine';
+import { ITEM_TAGS, itemTags, TAG_LABEL, type ItemTag, type TagWeights } from './itemScore';
 import { remainingCost, type LiveDD } from './liveGameEngine';
 import type { DraftDD } from './types';
 
@@ -13,7 +14,9 @@ import type { DraftDD } from './types';
  *    tank-engage. The API gives the runes of the active player only, never the enemies'.
  *  - The 5 enemies: bought items (armor / magic resist / crit / healing / shield items, read from
  *    Data Dragon item tags), KDA, level and item value (who is the fed carry).
- * Each suggestion carries the concrete reason from THIS game and 2 alternatives. Items are looked
+ * Each suggestion carries the concrete reason from THIS game and 2 alternatives.
+ * v2.4.0: every enemy's share of the enemy team's gold + KDA weighs the item tags live
+ * (engine/itemScore.ts), and each pick gets a 0-100 fit with the percentages behind it. Items are looked
  * up by name in the current patch's Data Dragon, so a renamed / removed item is simply skipped.
  */
 
@@ -31,6 +34,25 @@ export interface DynamicPick {
   cost: number;
   kind: 'armorPen' | 'magicPen' | 'vsAp' | 'vsAd' | 'antiHeal' | 'antiShield' | 'antiCrit' | 'boots' | 'core';
   priority: number;
+  /**
+   * v2.4.0: how well the item fits THIS game right now (0-100): the live threat weight of the
+   * enemy problem it answers (gold + KDA share of the enemies behind it) plus its Bayesian
+   * win-rate delta from the meta sample.
+   */
+  fit: number;
+  /** v2.4.0: the percentages behind `fit`, in words ("Zed 38% of enemy power · armor need 76% · +1.2 pp WR"). */
+  math: string;
+}
+
+/** v2.4.0: one enemy's share of the enemy team's power (60% gold share + 40% KDA share). */
+export interface LiveThreat {
+  championName: string;
+  /** 0-100 */
+  threat: number;
+  /** 0-100, share of the enemy team's item gold */
+  goldShare: number;
+  gold: number;
+  kda: string;
 }
 
 export interface DynamicBuild {
@@ -40,6 +62,12 @@ export interface DynamicBuild {
   /** "Fits your Conqueror (sustained fight) runes." or null without a known rune style. */
   runeNote: string | null;
   picks: DynamicPick[];
+  /** v2.4.0: enemies by share of their team's gold + KDA, biggest threat first. */
+  threats: LiveThreat[];
+  /** v2.4.0: live weight (0-1) of every item tag in this game. */
+  weights: TagWeights;
+  /** v2.4.0: "Zed holds 38% of enemy power (31% of their gold, 9/1/2)." or null early on. */
+  threatNote: string | null;
 }
 
 // ------------------------------------------------------------------ rune style (your page)
@@ -187,6 +215,68 @@ function threats(enemies: LivePlayer[], dd: DraftDD): Threats {
   return t;
 }
 
+// ------------------------------------------------------------------ v2.4.0 live threat shares
+
+/** Item gold of one player (components count, consumables are cheap enough not to matter). */
+export function itemGold(p: LivePlayer): number {
+  return p.items.reduce((s, i) => s + goldOf(i.id) * Math.max(1, i.count), 0);
+}
+
+/**
+ * Every enemy's share of the enemy team's power: 60% their share of the team's item gold, 40%
+ * their share of the team's KDA ((K + A/2 + 1) / (D + 1)). Sums to 100.
+ */
+export function liveThreats(enemies: LivePlayer[]): LiveThreat[] {
+  if (!enemies.length) return [];
+  const gold = enemies.map(itemGold);
+  const goldTotal = gold.reduce((a, b) => a + b, 0);
+  const kda = enemies.map((p) => (p.kills + 0.5 * p.assists + 1) / (p.deaths + 1));
+  const kdaTotal = kda.reduce((a, b) => a + b, 0) || 1;
+  return enemies
+    .map((p, i) => {
+      const gs = goldTotal > 0 ? gold[i] / goldTotal : 1 / enemies.length;
+      return {
+        championName: p.championName,
+        threat: Math.round(1000 * (0.6 * gs + 0.4 * (kda[i] / kdaTotal))) / 10,
+        goldShare: Math.round(1000 * gs) / 10,
+        gold: gold[i],
+        kda: `${p.kills}/${p.deaths}/${p.assists}`,
+      };
+    })
+    .sort((a, b) => b.threat - a.threat);
+}
+
+/** Live weight of every item tag: each enemy counts with its share of the enemy team's power. */
+function liveWeights(enemies: LivePlayer[], shares: LiveThreat[], dd: DraftDD, healers: Set<string>): TagWeights {
+  const w: TagWeights = { 'anti-heal': 0, 'anti-tank': 0, 'magic-resist': 0, armor: 0, 'anti-burst': 0, mobility: 0 };
+  const share = new Map(shares.map((s) => [s.championName, s.threat / 100]));
+  for (const p of enemies) {
+    const s = share.get(p.championName) ?? 0;
+    const prof = profileOf(dd, findLiveChampion(dd.allChampions(), p)?.key ?? 0);
+    const ap = prof ? prof.dmg[1] / 100 : 0.5;
+    const armorItems = p.items.filter((i) => isBig(i.id) && (tagsOf(i.id).includes('Armor') || tagsOf(i.id).includes('Health'))).length;
+    w['magic-resist'] += s * ap;
+    w.armor += s * (1 - ap);
+    if (healers.has(p.championName) || prof?.flags.includes('heal')) w['anti-heal'] += s;
+    if (prof?.arch === 'tank' || prof?.flags.includes('tank') || armorItems >= 2) w['anti-tank'] += s;
+    if (prof?.arch === 'assassin' || prof?.flags.includes('burst')) w['anti-burst'] += s;
+    if (prof?.flags.includes('dive')) w.mobility += s;
+  }
+  // A tag carried by about half of the enemy power is full weight (one in five is "normal").
+  for (const t of ITEM_TAGS) w[t] = Math.round(Math.min(1, w[t] * 2) * 1000) / 1000;
+  return w;
+}
+
+/** Which item tag a pick kind answers (boots: the one its item has). */
+const KIND_TAG: Partial<Record<DynamicPick['kind'], ItemTag>> = {
+  armorPen: 'anti-tank',
+  magicPen: 'anti-tank',
+  vsAp: 'magic-resist',
+  vsAd: 'armor',
+  antiHeal: 'anti-heal',
+  antiCrit: 'armor',
+};
+
 // ------------------------------------------------------------------ engine
 
 export function myClassOf(game: LiveGame, dd: DraftDD): MyClass {
@@ -216,6 +306,11 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   owned.forEach((id) => have.set(id, (have.get(id) ?? 0) + 1));
   const t = threats(enemies, dd);
   const runeNote = '';
+  // v2.4.0: who holds the enemy team's gold / KDA right now, and what that asks for.
+  const shares = liveThreats(enemies);
+  const weights = liveWeights(enemies, shares, dd, new Set(t.heal.who));
+  const edgeOf = (id: number) => build?.itemEdge?.[id] ?? null;
+  const shareOf = (name: string | undefined) => shares.find((x) => x.championName === name);
   const meProf = profileOf(dd, findLiveChampion(dd.allChampions(), game.active)?.key ?? 0);
   const marksman = meProf?.arch === 'marksman';
   const bruiser = meProf?.arch === 'bruiser';
@@ -236,8 +331,31 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
       cost: remainingCost(main.id, new Map(have), dd),
       kind,
       priority,
+      ...fitOf(kind, main.id, focus),
     });
   };
+
+  /**
+   * v2.4.0 fit (0-100): the live weight of the tag the item answers (from the enemies' gold / KDA
+   * shares) + 5 points per percentage point of Bayesian win-rate delta from the meta sample.
+   * `focus` = the enemy the reason is about, so the math can name their share.
+   */
+  function fitOf(kind: DynamicPick['kind'], itemId: number, focus?: LivePlayer | null): { fit: number; math: string } {
+    const tags = itemTags(itemId, tagsOf(itemId));
+    const want = KIND_TAG[kind];
+    const tag = want && tags.includes(want) ? want : [...tags].sort((a, b) => weights[b] - weights[a])[0] ?? want;
+    const w = tag ? weights[tag] : 0;
+    const edge = edgeOf(itemId);
+    const deltaPts = edge ? edge.delta * 100 * 5 : 0;
+    const fit = Math.round(Math.min(100, Math.max(0, (kind === 'core' ? 30 : 100 * w) + deltaPts)));
+    const parts: string[] = [];
+    const sh = shareOf(focus?.championName);
+    if (sh) parts.push(`${sh.championName} ${Math.round(sh.threat)}% of enemy power (${Math.round(sh.goldShare)}% of their gold, ${sh.kda})`);
+    if (tag && kind !== 'core') parts.push(`${TAG_LABEL[tag].en} need ${Math.round(w * 100)}%`);
+    if (edge) parts.push(`${edge.delta >= 0 ? '+' : ''}${(edge.delta * 100).toFixed(1)} pp WR (Bayes, ${edge.games.toLocaleString('en-US')} games)`);
+    return { fit, math: parts.join(' · ') };
+  }
+  let focus: LivePlayer | null = null;
 
   // Rune style decides which pen item leads: burst wants the flat / % pen spike, sustained the
   // stacking ones.
@@ -246,20 +364,24 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
 
   // Anti-heal: marksmen go Mortal Reminder, bruisers Chempunk Chainsword (their own stats fit).
   const healOrder = myClass === 'ad' ? (marksman ? ['Mortal Reminder', "Executioner's Calling"] : bruiser ? ['Chempunk Chainsword', "Executioner's Calling", 'Mortal Reminder'] : undefined) : undefined;
+  focus = enemies.find((p) => p.championName === t.heal.who[0]) ?? null;
   if (t.heal.score >= 3) offer('antiHeal', 90, `${short(t.heal.who)} heal a lot (champions / items): Grievous Wounds cuts it by 40%.`, healOrder);
 
   // A fed assassin kills in one combo: the stasis / revive / spell-shield item comes first.
   const kda = (p: LivePlayer) => `${p.kills}/${p.deaths}/${p.assists}`;
+  focus = t.fedAp;
   if (t.fedAp) {
     if (t.fedApAssassin) offer('vsAp', 88, `${t.fedAp.championName} is a fed assassin (${kda(t.fedAp)}) with magic burst: magic resist and a spell shield keep you alive.`, myClass === 'ap' ? ["Banshee's Veil", "Zhonya's Hourglass", "Mercury's Treads"] : undefined);
     else offer('vsAp', 85, `${t.fedAp.championName} is fed (${kda(t.fedAp)}) and deals magic damage: magic resist keeps you alive.`);
   }
+  focus = t.fedAd;
   if (t.fedAd) {
     if (t.fedAdAssassin) offer('vsAd', 88, `${t.fedAd.championName} is a fed assassin (${kda(t.fedAd)}) with physical burst: armor and a stasis / revive item stop the one-shot.`, myClass === 'ap' ? ["Zhonya's Hourglass", "Seeker's Armguard", 'Plated Steelcaps'] : myClass === 'ad' ? ['Guardian Angel', "Death's Dance", 'Plated Steelcaps'] : undefined);
     else offer('vsAd', 85, `${t.fedAd.championName} is fed (${kda(t.fedAd)}) and deals physical damage: armor keeps you alive.`);
   }
 
   // Boots, while you still have none (tier 2): the damage type / CC of this game picks them.
+  focus = t.fedAd ?? t.fedAp ?? null;
   if (!hasTier2Boots) {
     const adThreat = Boolean(t.fedAd) || t.adShare >= 60;
     const apThreat = Boolean(t.fedAp) || t.apShare >= 60;
@@ -276,6 +398,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   }
 
   // No fed carry, but one damage type dominates their team.
+  focus = null;
   if (!t.fedAp && t.apShare >= 65) offer('vsAp', 55, `Their team deals mostly magic damage (${t.apShare}% AP): a magic resist item.`);
   if (!t.fedAd && t.adShare >= 65) offer('vsAd', 55, `Their team deals mostly physical damage (${t.adShare}% AD): an armor item.`);
   if (myClass !== 'ap' && t.armor.score >= 4) offer('armorPen', 80, `${short(t.armor.who)} stack armor (${t.armor.score} armor items / tanks): armor penetration.`, armorOrder);
@@ -283,7 +406,9 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   if (t.shield.score >= 3) offer('antiShield', 70, `${short(t.shield.who)} shield a lot: this item cuts shields.`);
   if (t.crit.score >= 3) offer('antiCrit', 65, `${short(t.crit.who)} build crit (${t.crit.score} crit items): Randuin's Omen lowers critical damage.`);
 
-  picks.sort((a, b) => b.priority - a.priority);
+  // v2.4.0: rule priority and live fit count half each, so the top 2 follow who is fed right now.
+  const rank = (p: DynamicPick) => 0.5 * p.priority + 0.5 * p.fit;
+  picks.sort((a, b) => rank(b) - rank(a));
 
   // Nothing to react to (or room left): the next meta core item of your build.
   const nextCore = (build?.items.core ?? []).find((id) => !ownedSet.has(id) && !picks.some((p) => p.itemId === id) && getDDragonState().data?.items[id]);
@@ -297,13 +422,20 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
       cost: remainingCost(nextCore, new Map(have), dd),
       kind: 'core',
       priority: 10,
+      ...fitOf('core', nextCore, null),
     });
   }
+  const top = shares[0];
+  // Only call someone the threat once the game has some gold in it (after the first back).
+  const threatNote = top && top.gold >= 1500 && top.threat >= 25 ? `${top.championName} holds ${Math.round(top.threat)}% of enemy power (${Math.round(top.goldShare)}% of their gold, ${top.kda}).` : null;
   return {
     myClass,
     style,
     keystone,
     runeNote: keystone && style !== 'neutral' ? `Fits your ${keystone} (${STYLE_WORD[style]}) runes.` : null,
     picks: picks.slice(0, 4),
+    threats: shares,
+    weights,
+    threatNote,
   };
 }

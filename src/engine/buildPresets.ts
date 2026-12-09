@@ -1,6 +1,7 @@
 import type { Build } from '../types/build';
 import { isOpggBuild, type BuildStats } from '../services/metaApi';
 import { explainBuild, generateAdaptiveBuild, withEnemyBoots, type BuildFocus } from './buildGenerator';
+import { bayesDelta, baseWinRate, itemEdges, smartCore, withSmartScore } from './itemScore';
 import { neutralAnalysis, ROLE_UI } from './championGuide';
 import { profileOf } from './draftEngine';
 import type { DraftAnalysis, DraftDD, EnemyTraits, Role } from './types';
@@ -14,6 +15,8 @@ import type { DraftAnalysis, DraftDD, EnemyTraits, Role } from './types';
  *  - four situational builds (Vs AD-heavy, Vs AP-heavy, Vs Burst/Dive, Vs Tanks + Healing), each
  *    with different boots, core items, secondary runes and shards.
  * No invented win rates: only the Highest Win Rate preset carries numbers, and they are real.
+ * v2.4.0: "Vs this enemy team" ranks the meta items by Bayesian win-rate delta + enemy threat
+ * matrix (engine/itemScore.ts) and explains the percentages in "Why this build".
  */
 
 export type PresetKind = 'adaptive' | 'real' | 'variant';
@@ -130,8 +133,11 @@ export function realBuild(championId: number, role: Role, stats: BuildStats | nu
   const items = stats.items.filter((i) => finished(i.id));
   const boots = items.filter((i) => isBoots(i.id)).sort((a, b) => b.games - a.games)[0];
   const legendaries = items.filter((i) => !isBoots(i.id) && (info(i.id)?.gold ?? 0) >= 2000);
-  // Most built legendaries first (that's the core), then the best win rate among them.
-  const core = legendaries.sort((a, b) => b.games - a.games).slice(0, 5).sort((a, b) => b.score - a.score).slice(0, 3).map((i) => i.id);
+  // Most built legendaries first (that's the core), then the biggest real edge among them:
+  // v2.4.0 Bayesian win-rate delta vs the champion's own base win rate (small samples shrunk).
+  const champBase = baseWinRate(stats);
+  const edge = (i: { wins: number; games: number }) => bayesDelta(i.wins, i.games, champBase).delta;
+  const core = legendaries.sort((a, b) => b.games - a.games).slice(0, 5).sort((a, b) => edge(b) - edge(a)).slice(0, 3).map((i) => i.id);
   const pages = stats.runes.filter((p) => p.games >= Math.max(20, (stats.runes[0]?.games ?? 0) * 0.02));
   const runes = [...pages].sort((a, b) => b.score - a.score)[0] ?? stats.runes[0];
   const spells = [...stats.spells].sort((a, b) => b.score - a.score)[0];
@@ -179,9 +185,12 @@ export function makePresets(
   if (!champ || !profileOf(dd, championId)) return [];
   const out: BuildPreset[] = [];
   const seen = new Set<string>();
+  const edges = itemEdges(stats);
   const push = (p: BuildPreset) => {
     // v2.1.0 "Why this build": explained against the REAL draft, whatever preset it is.
-    if (analysisOf) p = { ...p, build: { ...p.build, why: explainBuild(p.build, analysisOf.matchup, dd) } };
+    if (analysisOf) p = { ...p, build: { ...p.build, why: [...explainBuild(p.build, analysisOf.matchup, dd), ...(p.build.scoreWhy ?? [])] } };
+    // v2.4.0: every preset carries the item edges, so the live overlay can use them whatever is picked.
+    if (!p.build.itemEdge && Object.keys(edges).length) p = { ...p, build: { ...p.build, itemEdge: edges } };
     const key = sig(p.build);
     if (seen.has(key)) return;
     seen.add(key);
@@ -203,9 +212,12 @@ export function makePresets(
   // generator alone only knows archetypes, so its items are used only when there is no meta data.
   if (adaptive) {
     const meta = real && isOpggBuild(stats) ? real.build : null;
-    const vsTeam: Build = meta
+    const metaTeam: Build | null = meta
       ? { ...adaptive, spells: meta.spells, items: { ...adaptive.items, starter: meta.items.starter, core: withEnemyBoots(meta.items.core, adaptive.items.core, standard?.items.core, dd) } }
-      : adaptive;
+      : null;
+    // v2.4.0: the core slots after the first item follow the smart score (Bayesian WR delta +
+    // enemy threat matrix) among the champion's most built legendaries.
+    const vsTeam: Build = metaTeam ? withSmartScore(metaTeam, smartCore(metaTeam.items.core, stats, analysisOf?.matchup ?? null, dd)) : adaptive;
     push({ id: 'adaptive', title: 'Vs this enemy team', subtitle: adaptive.note ?? 'Follows the enemy picks live', kind: 'adaptive', build: withReal(vsTeam, focusFor(analysisOf)) });
   }
   if (real) push(real);

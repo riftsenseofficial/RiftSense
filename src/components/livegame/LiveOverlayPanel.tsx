@@ -135,7 +135,8 @@ function ItemAdvice({ game }: { game: LiveGame }) {
   if (!result?.picks.length) return <p className="text-[12px] text-ink-muted">Item advice appears once the match has data.</p>;
   return (
     <div className="flex flex-col gap-1.5">
-      {result.picks.slice(0, 3).map((p, i) => {
+      {result.threatNote && <p className="text-[11px] leading-snug text-ink-muted">{result.threatNote}</p>}
+      {result.picks.slice(0, 2).map((p, i) => {
         const icon = dd.item(p.itemId)?.iconUrl;
         return (
           <div key={p.itemId} className={cx('flex items-center gap-2.5 rounded-lg border px-2 py-1.5', i === 0 ? 'border-[#10B981]/60 bg-[#10B981]/10' : 'border-[#2A2F3D] bg-[#20242E]')}>
@@ -146,7 +147,9 @@ function ItemAdvice({ game }: { game: LiveGame }) {
                 {p.kind !== 'core' && p.kind !== 'boots' && <span className="ml-1.5 rounded bg-[#F59E0B]/15 px-1 text-[9.5px] font-bold uppercase text-[#FBBF24]">adapt</span>}
               </p>
               <p className="truncate text-[11px] text-ink-muted" title={p.reason}>{p.reason}</p>
+              {p.math && <p className="num truncate text-[10.5px] text-ink-muted" title={p.math}>{p.math}</p>}
             </div>
+            <span className="num shrink-0 text-[11px] font-semibold text-[#34D399]" title="Fit for this game right now (enemy gold / KDA shares + meta win-rate delta)">{p.fit}%</span>
             <span className={cx('num shrink-0 text-[11px] font-semibold', gold >= p.cost ? 'text-[#34D399]' : 'text-ink-muted')}>
               {gold >= p.cost ? 'Ready' : `${Math.ceil(p.cost - gold)}g`}
             </span>

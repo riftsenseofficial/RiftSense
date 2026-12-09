@@ -126,6 +126,21 @@ async def test_collector_and_tierlist(app, client, settings, http_routes):
     assert b["runes"][0]["perks"][0] == 8112 and b["runes"][0]["primary_style"] == 8100
     assert {i["id"] for i in b["items"]} == {3020, 6655, 3089}
 
+    # v2.4.0 smart items: Bayesian delta vs Ahri's base win rate (3/4), threat matrix from the draft.
+    smart = (await client.post("/api/v1/meta/smart-items", json={
+        "champion_key": CHAMPS["Ahri"], "role": "MIDDLE",
+        "enemy": {"picked": 5, "ad_share": 30, "ap_share": 70, "burst": 2}})).json()
+    assert smart["layer"] == "draft" and smart["base_win_rate"] == 0.75 and smart["games"] == 4
+    assert {i["id"] for i in smart["items"]} == {3020, 6655, 3089}
+    assert all(abs(i["delta"]) < 1e-9 for i in smart["items"])  # every item was in every game
+    assert len(smart["next_two"]) == 2 and "pp WR vs base" in smart["next_two"][0]["reason"]
+    live = (await client.post("/api/v1/meta/smart-items", json={
+        "champion_key": CHAMPS["Ahri"], "owned": [3020],
+        "live": [{"champion": "Zed", "gold": 9000, "kills": 8, "burst": True, "ap_share": 0},
+                 {"champion": "Lux", "gold": 3000, "deaths": 4, "ap_share": 100}]})).json()
+    assert live["layer"] == "live" and live["threats"][0]["champion"] == "Zed"
+    assert 3020 not in {i["id"] for i in live["items"]}
+
     # ARAM has no sampled games yet: an empty list for "ALL"; Arena 3v3 has no queue configured.
     aram = (await client.get("/api/v1/meta/tierlist", params={"mode": "aram"})).json()
     assert aram["mode"] == "aram" and aram["games"] == 0 and list(aram["roles"]) == ["ALL"] and aram["available"]

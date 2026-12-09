@@ -43,6 +43,14 @@ export interface Build {
    * the biggest situational answers). Optional: presets from real games have none.
    */
   why?: { en: string; sr: string }[];
+  /**
+   * v2.4.0 smart scoring: Bayesian win-rate delta of every meta item of this champion (item win
+   * rate minus the champion's base, small samples shrunk). Saved with the build so the in-game
+   * overlay can weigh its live picks with it.
+   */
+  itemEdge?: Record<number, { delta: number; games: number }>;
+  /** v2.4.0: "Why this build" lines for the smart-scored items (percentages), appended to `why`. */
+  scoreWhy?: { en: string; sr: string }[];
 }
 
 export type SituationalKey = 'antiAD' | 'antiAP' | 'antiBurst' | 'antiHeal' | 'antiTank';

@@ -5,6 +5,8 @@ GET  /api/v1/meta/tierlist    tier list (per role for ranked, per mode otherwise
 GET  /api/v1/meta/modes       the modes and whether each one has a queue configured
 GET  /api/v1/meta/builds      real spells / rune pages / finished items of one champion (ranked solo)
 GET  /api/v1/meta/status      how much has been sampled so far
+POST /api/v1/meta/smart-items v2.4.0 item ranking: Bayesian WR delta + enemy threat matrix
+                              (+ live gold / KDA of the enemies when given)
 POST /api/v1/meta/patch-tip   short AI tip for one patch change
 """
 
@@ -20,6 +22,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session
 from app.models import MetaGame
+from app.services.item_scoring import (
+    EnemyComp,
+    LiveEnemy,
+    explain,
+    live_threat_shares,
+    live_weights,
+    score_items,
+    threat_weights,
+)
 from app.services.meta_collector import ROLES, STATUS_KEY
 from app.services.patch_tips import patch_tip
 from app.services.tierlist import build_stats, build_tierlist, display_patch
@@ -166,3 +177,70 @@ async def tip(body: TipIn, request: Request, session: AsyncSession = Depends(db_
     out = await patch_tip(body.model_dump(), stats, redis=request.app.state.redis, llm=request.app.state.llm,
                           daily_limit=s.meta_tip_daily_limit, cache_days=s.meta_tip_cache_days)
     return TipOut(**out)
+
+
+# ------------------------------------------------------------------------- v2.4.0 smart items
+
+
+class EnemyCompIn(BaseModel):
+    picked: int = Field(0, ge=0, le=5)
+    ad_share: float = Field(50, ge=0, le=100)
+    ap_share: float = Field(50, ge=0, le=100)
+    tanks: int = Field(0, ge=0, le=5)
+    healers: int = Field(0, ge=0, le=5)
+    burst: int = Field(0, ge=0, le=5)
+    mobile: int = Field(0, ge=0, le=5)
+
+
+class LiveEnemyIn(BaseModel):
+    champion: str = Field(min_length=1, max_length=40)
+    gold: float = Field(0, ge=0, le=100000)
+    kills: int = Field(0, ge=0, le=200)
+    deaths: int = Field(0, ge=0, le=200)
+    assists: int = Field(0, ge=0, le=200)
+    ap_share: float = Field(50, ge=0, le=100)
+    healer: bool = False
+    tank: bool = False
+    burst: bool = False
+    mobile: bool = False
+
+
+class SmartItemsIn(BaseModel):
+    champion_key: int = Field(ge=1, le=100000)
+    role: Role | None = None
+    patch: str | None = Field(None, max_length=10, pattern=r"^\d+\.\d+$")
+    enemy: EnemyCompIn = EnemyCompIn()
+    live: list[LiveEnemyIn] = Field(default_factory=list, max_length=5)
+    owned: list[int] = Field(default_factory=list, max_length=7)
+
+
+@router.post("/smart-items")
+async def smart_items(body: SmartItemsIn, request: Request, session: AsyncSession = Depends(db_session)) -> dict:
+    """Meta items of one champion ranked by real contribution to winning, adapted to the enemy."""
+    s = request.app.state.settings
+    stats = await build_stats(session, champion_key=body.champion_key, role=body.role, patch=body.patch,
+                              min_games=1, queues=s.meta_modes.get("ranked", [420]))
+    base = stats["wins"] / stats["games"] if stats["games"] else 0.5
+    if body.live:
+        live = [LiveEnemy(**e.model_dump()) for e in body.live]
+        weights, threats, layer = live_weights(live), live_threat_shares(live), "live"
+    else:
+        weights, threats, layer = threat_weights(EnemyComp(**body.enemy.model_dump())), [], "draft"
+    owned = set(body.owned)
+    rows = [r for r in score_items(stats["items"], base_wr=base, weights=weights) if r["id"] not in owned]
+    for r in rows:
+        r["reason"] = explain(r, weights)
+    return {
+        "champion_key": body.champion_key,
+        "role": body.role,
+        "patch": stats["patch"],
+        "display_patch": stats["display_patch"],
+        "games": stats["games"],
+        "base_win_rate": round(base, 4),
+        "source": "Riot Match-V5, Challenger + Grandmaster games (RiftSense sample)",
+        "layer": layer,
+        "weights": weights,
+        "threats": threats,
+        "items": rows[:15],
+        "next_two": rows[:2],
+    }

@@ -50,7 +50,10 @@ function Pick({ p, gold, top, runeNote }: { p: DynamicPick; gold: number; top: b
       <div className="flex items-center gap-2">
         {icon(p.itemId) ? <img src={icon(p.itemId)} alt={p.name} className="h-8 w-8 shrink-0 rounded border border-line-strong" /> : <span className="h-8 w-8 shrink-0 rounded bg-obsidian-raised" />}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] font-bold text-ink">{p.name}</p>
+          <p className="truncate text-[12.5px] font-bold text-ink">
+            {p.name}
+            <span className="num ml-1.5 text-[10.5px] font-semibold text-brand-soft" title="Fit for this game right now (enemy gold / KDA shares + meta win-rate delta)">{p.fit}%</span>
+          </p>
           <p className={cx('num flex items-center gap-1 text-[10.5px]', ready ? 'text-status-success-text' : 'text-ink-muted')}>
             <Coins size={10} /> {ready ? 'Ready to buy' : `${Math.max(0, Math.ceil(p.cost - gold))}g missing`}
           </p>
@@ -63,6 +66,7 @@ function Pick({ p, gold, top, runeNote }: { p: DynamicPick; gold: number; top: b
         )}
       </div>
       <p className="text-[11px] leading-snug text-ink-body">{p.reason}</p>
+      {p.math && <p className="num text-[10.5px] leading-snug text-ink-muted">{p.math}</p>}
       {runeNote && <p className="text-[10.5px] leading-snug text-brand-soft">{runeNote}</p>}
       {p.alts.length > 0 && <p className="truncate text-[10px] text-ink-muted">{`Alternatives: ${p.alts.map((a) => a.name).join(' · ')}`}</p>}
     </div>
@@ -129,7 +133,7 @@ export default function DynamicBuildWidget({ game, preview }: { game: LiveGame; 
   if (!result || !result.picks.length) return null;
   const popup = popUntil > Date.now();
   if (!preview && !open && !popup) return null;
-  const picks = popup && !open ? result.picks.slice(0, 1) : result.picks;
+  const picks = popup && !open ? result.picks.slice(0, 1) : result.picks.slice(0, 2);
 
   return (
     <div className="glass-hud flex w-[330px] flex-col gap-1.5 rounded-xl px-3 py-2.5">
@@ -143,6 +147,7 @@ export default function DynamicBuildWidget({ game, preview }: { game: LiveGame; 
           </span>
         )}
       </div>
+      {result.threatNote && <p className="text-[10.5px] leading-snug text-ink-muted">{result.threatNote}</p>}
       {picks.map((p, i) => <Pick key={p.itemId} p={p} gold={gold} top={i === 0} runeNote={result.runeNote} />)}
       {open && <p className="text-[10px] text-ink-muted">{`${settings.actionHotkeys['build:toggle'] || 'Alt+B'} to close · enemy runes are not shared by the game, only yours are used`}</p>}
     </div>
