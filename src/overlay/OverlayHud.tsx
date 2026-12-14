@@ -148,7 +148,7 @@ export default function OverlayHud() {
     const opacity = settings.moduleOpacity[id] ?? 1;
     const wrapped = testDef ? (
       <div className="relative mt-8 rounded-2xl outline-dashed outline-2 outline-offset-4 outline-brand-accent">
-        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-brand-primary px-2.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-brand-primary px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
           TEST · {testDef.title}
         </span>
         {node}
@@ -189,7 +189,7 @@ export default function OverlayHud() {
           <button
             type="button"
             onClick={() => void (isTauri() ? invoke('overlay_test_module', { module: null }) : Promise.resolve(window.close())).catch(() => undefined)}
-            className="rounded-full bg-[#2563EB] px-3 py-0.5 text-[11.5px] font-bold text-white hover:brightness-110"
+            className="rounded-full bg-[#10B981] px-3 py-0.5 text-[11.5px] font-bold text-obsidian hover:brightness-110"
           >
             Završi test
           </button>

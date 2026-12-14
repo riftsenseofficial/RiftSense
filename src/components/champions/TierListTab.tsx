@@ -17,9 +17,9 @@ type ViewMode = 'grid' | 'table';
 
 /** v2.3.0 grid view: one band per tier (colour of the tier pill). */
 const TIER_BAND: Record<Tier, string> = {
-  'S+': 'from-[#F59E0B]/35 to-[#F59E0B]/5 border-[#F59E0B]/40 text-[#FBBF24]',
+  'S+': 'from-[#D4AF37]/35 to-[#D4AF37]/5 border-[#D4AF37]/40 text-[#E8CC6A]',
   S: 'from-status-success/30 to-status-success/5 border-status-success/40 text-status-success-text',
-  A: 'from-brand-primary/35 to-brand-primary/5 border-brand-active/40 text-brand-soft',
+  A: 'from-[#38BDF8]/25 to-[#38BDF8]/5 border-[#38BDF8]/35 text-[#7DD3FC]',
   B: 'from-white/10 to-white/[0.02] border-line text-ink-body',
   C: 'from-white/[0.07] to-transparent border-line text-ink-muted',
   D: 'from-status-danger/20 to-transparent border-status-danger/30 text-status-danger-text',
@@ -184,7 +184,7 @@ export default function TierListTab() {
               aria-label={label}
               title={label}
               onClick={() => setView(id)}
-              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
             >
               <Icon size={14} />
             </button>

@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { cx } from '../../lib/cx';
+import type { GameId, View } from '../../types';
+
+interface Game {
+  id: GameId;
+  name: string;
+  short: string;
+  color: string;
+  view?: View;
+  note?: string;
+}
+
+const GAMES: Game[] = [
+  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#10B981', view: 'home' },
+  // The TFT tools of v2.5.0 stay reachable while full TFT support is on its way.
+  { id: 'tft', name: 'Teamfight Tactics', short: 'TFT', color: '#94A3B8', view: 'tft', note: 'Comps and items already work' },
+  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#94A3B8' },
+  { id: 'cs2', name: 'CS2', short: 'CS2', color: '#94A3B8' },
+];
+
+const Mark = ({ game }: { game: Game }) => (
+  <span data-no-i18n className="flex h-6 w-8 shrink-0 items-center justify-center rounded-md text-[10.5px] font-extrabold" style={{ color: game.color, background: `${game.color}1F` }}>
+    {game.short}
+  </span>
+);
+
+/** Header game picker (v2.6.0): League of Legends is live, the other games are marked as coming soon. */
+export default function GameSelector({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const current = view === 'tft' ? GAMES[1] : GAMES[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Choose a game"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-10 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-2 pr-2.5 text-[12.5px] font-semibold text-ink transition hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
+      >
+        <Mark game={current} />
+        <span className="hidden min-[1340px]:inline" data-no-i18n>
+          {current.name}
+        </span>
+        <ChevronDown size={14} className={cx('text-ink-muted transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-[284px] rounded-xl border border-line-strong bg-obsidian-card p-1.5 shadow-card-hover">
+          {GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              disabled={!g.view}
+              onClick={() => {
+                setOpen(false);
+                if (g.view) onNavigate(g.view);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition enabled:hover:bg-obsidian-raised disabled:cursor-default disabled:opacity-60"
+            >
+              <Mark game={g} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12.5px] font-semibold text-ink" data-no-i18n>
+                  {g.name}
+                </span>
+                {g.note && <span className="block text-[11px] text-ink-muted">{g.note}</span>}
+              </span>
+              {g.id === 'lol' ? (
+                current.id === 'lol' && <Check size={15} className="text-brand-primary" />
+              ) : (
+                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">Soon</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

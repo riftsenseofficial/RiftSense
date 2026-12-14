@@ -35,9 +35,9 @@ function ChangeRow({ game, entry, onOpen }: { game: PatchGame; entry: PatchEntry
 }
 
 const TIER_STYLE: Record<TierEntry['tier'], string> = {
-  'S+': 'border-[#F59E0B]/60 bg-[#F59E0B]/20 text-[#FBBF24]',
+  'S+': 'border-[#D4AF37]/60 bg-[#D4AF37]/20 text-[#E8CC6A]',
   S: 'border-status-success/50 bg-status-success/15 text-status-success-text',
-  A: 'border-brand-active/50 bg-brand-primary/20 text-brand-soft',
+  A: 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#7DD3FC]',
   B: 'border-line bg-white/5 text-ink-muted',
   C: 'border-line bg-white/5 text-ink-muted',
   D: 'border-line bg-white/5 text-ink-muted',
@@ -168,7 +168,7 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
             >
               {t.label} <span className="num opacity-70">{t.count}</span>
             </button>

@@ -2,7 +2,8 @@ import { toggleLang, useLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, X } from 'lucide-react';
 import SearchResults, { type SearchRow } from './SearchResults';
-import MiniProfile from './shell/MiniProfile';
+import GameSelector from './shell/GameSelector';
+import NotificationBell from './shell/NotificationBell';
 import RiotIdChip from './shell/RiotIdChip';
 import WindowControls from './WindowControls';
 import { useLcu } from '../context/LcuContext';
@@ -11,10 +12,13 @@ import { getDDragonState, getTftState, initDDragon, initTftDragon, subscribeDDra
 import { searchGameData } from '../services/searchIndex';
 import { clearSearchHistory, rememberSearch, useSearchHistory } from '../state/searchHistory';
 import { parseRiotId, type PlayerQuery, type SearchTarget } from '../state/searchNav';
+import type { View } from '../types';
 
 export type SearchSelection = { type: 'player'; player: PlayerQuery } | { type: 'target'; target: SearchTarget };
 
 interface TitleBarProps {
+  view: View;
+  onNavigate: (view: View) => void;
   canBack: boolean;
   canForward: boolean;
   onBack: () => void;
@@ -51,12 +55,14 @@ const ICON_BTN =
   'flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-brand-primary/15 hover:text-ink disabled:pointer-events-none disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
 
 /**
- * v2.3.0 top header (right of the sidebar): history buttons, player / game-data search with a
- * region picker, LoL client dot, mini profile, language and the window controls.
+ * Top header (right of the left rail): history buttons, game selector, player / game-data search
+ * with a region picker, LoL client light, Riot ID, language, notifications and the window controls.
  * Dragging: Tauri v2 only drags when the clicked element itself carries `data-tauri-drag-region`,
  * so the non-interactive children inside a drag region use `pointer-events-none`.
  */
 export default function TitleBar({
+  view,
+  onNavigate,
   canBack,
   canForward,
   onBack,
@@ -163,7 +169,7 @@ export default function TitleBar({
   const dot = CLIENT_DOT[status];
 
   return (
-    <header data-tauri-drag-region className="flex h-[56px] shrink-0 items-start border-b border-line bg-obsidian/80">
+    <header data-tauri-drag-region className="relative z-40 flex h-[60px] shrink-0 items-start">
       <div data-tauri-drag-region className="flex h-full min-w-0 flex-1 items-center gap-1 pl-4 pr-3">
         <button type="button" aria-label="Back" onClick={onBack} disabled={!canBack} className={ICON_BTN}>
           <ChevronLeft size={16} />
@@ -174,11 +180,14 @@ export default function TitleBar({
         <button type="button" aria-label="Refresh" onClick={onRefresh} className={ICON_BTN}>
           <RotateCw size={15} />
         </button>
+        <div className="ml-2">
+          <GameSelector view={view} onNavigate={onNavigate} />
+        </div>
 
         <form
           onSubmit={submit}
           role="search"
-          className="relative ml-2 flex h-9 w-[clamp(260px,38vw,620px)] items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(56,189,248,0.16)]"
+          className="relative ml-2 flex h-10 min-w-[220px] max-w-[520px] flex-1 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
         >
           <Search size={15} className="shrink-0 text-ink-muted" />
           <input
@@ -254,10 +263,9 @@ export default function TitleBar({
       <div data-tauri-drag-region className="flex h-full shrink-0 items-center gap-2 pr-2">
         <span role="status" title={dot.label} aria-label={dot.label} className="pointer-events-none flex items-center gap-2 rounded-lg px-2 text-[11.5px] font-semibold text-ink-muted">
           <span className={cx('h-2.5 w-2.5 rounded-full', dot.dot)} />
-          <span className="hidden min-[1250px]:inline">{status === 'connected' ? 'Client' : status === 'searching' ? 'Searching' : 'Offline'}</span>
+          <span className="hidden min-[1120px]:inline">{status === 'connected' ? 'Client' : status === 'searching' ? 'Searching' : 'Offline'}</span>
         </span>
         <RiotIdChip />
-        <MiniProfile />
         <button
           type="button"
           aria-label={lang === 'sr' ? 'Language: Srpski. Switch to English' : 'Language: English. Switch to Srpski'}
@@ -269,6 +277,7 @@ export default function TitleBar({
         >
           <Languages size={16} />
         </button>
+        <NotificationBell />
       </div>
       <div className="self-start">
         <WindowControls />

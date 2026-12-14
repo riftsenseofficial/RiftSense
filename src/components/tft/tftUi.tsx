@@ -6,8 +6,8 @@ import { cx } from '../../lib/cx';
 
 export const COST_COLOR: Record<Cost, string> = { 1: '#9CA3AF', 2: '#22C55E', 3: '#3B82F6', 4: '#A855F7', 5: '#F59E0B' };
 const TIER_STYLE: Record<Tier, string> = {
-  S: 'bg-[#F59E0B]/20 text-[#FBBF24] border-[#F59E0B]/50',
-  A: 'bg-brand-primary/20 text-brand-soft border-brand-active/50',
+  S: 'bg-[#D4AF37]/20 text-[#E8CC6A] border-[#D4AF37]/50',
+  A: 'bg-[#38BDF8]/10 text-[#7DD3FC] border-[#38BDF8]/40',
   B: 'bg-white/10 text-ink-muted border-line',
 };
 

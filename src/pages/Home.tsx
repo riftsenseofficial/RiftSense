@@ -1,21 +1,23 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { invoke } from '@tauri-apps/api/core';
-import { ArrowRight, BarChart3, Layers, Loader2, Mic, MonitorPlay, Radio, Sparkles, Swords, Trophy } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { ArrowRight, Loader2, Sparkles, Swords, Trophy } from 'lucide-react';
 import DdIcon from '../components/DdIcon';
 import PatchHighlights from '../components/PatchHighlights';
 import { TierPill } from '../components/champions/ui';
-import { crestUrl } from '../components/shell/MiniProfile';
+import Hero from '../components/home/Hero';
+import OverlayGallery from '../components/home/OverlayGallery';
+import PackageCard from '../components/home/PackageCard';
+import VoicePlayer from '../components/home/VoicePlayer';
 import { requireCoachAccess } from '../coach/paywall';
 import { useLcu } from '../context/LcuContext';
 import { useDDragon } from '../hooks/useDDragon';
+import { useLiveGame } from '../hooks/useLiveGame';
 import { useMatchHistory } from '../hooks/useMatchHistory';
+import { useOverlaySandbox } from '../hooks/useOverlaySandbox';
 import { cx } from '../lib/cx';
+import { savedFavourites, topPlayed } from '../lib/favourites';
+import { findLiveChampion } from '../lib/liveChampion';
 import { LANE_LABEL, ago, duration, kdaRatio, queueName } from '../lib/matchFormat';
 import { formatRank } from '../lib/rank';
-import { isTauri } from '../lib/tauri';
-import { setOverlayMode } from '../overlay/tftState';
-import { useOverlayInfo } from '../overlay/useOverlayFeed';
-import { testVoice as runVoiceTest, useVoiceSettings } from '../overlay/voice';
 import { DDRAGON_CDN } from '../services/ddragon';
 import { META_ROLES, META_ROLE_LABEL, tierRows, useTierList, type MetaRole, type MetaRow, type Tier } from '../services/metaApi';
 import { requestCoachInsight } from '../state/coachInsight';
@@ -26,7 +28,6 @@ import type { MatchSummary } from '../types/match';
 
 const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
 const TIER_RANK: Record<Tier, number> = { 'S+': 0, S: 1, A: 2, B: 3, C: 4, D: 5 };
-const splashUrl = (slug: string) => `${DDRAGON_CDN}/cdn/img/champion/splash/${slug}_0.jpg`;
 
 /** Lane the player queued most in these games (ignores games without a lane, e.g. ARAM). */
 function mainRole(matches: MatchSummary[]): MetaRole | null {
@@ -34,15 +35,6 @@ function mainRole(matches: MatchSummary[]): MetaRole | null {
   for (const m of matches) if (m.lane) n.set(m.lane, (n.get(m.lane) ?? 0) + 1);
   let best: MetaRole | null = null;
   for (const [role, c] of n) if (!best || c > (n.get(best) ?? 0)) best = role;
-  return best;
-}
-
-/** Champion played most often in these games (ties: the more recent one). */
-function mostPlayed(matches: MatchSummary[]): number | null {
-  const n = new Map<number, number>();
-  for (const m of matches) if (m.championId) n.set(m.championId, (n.get(m.championId) ?? 0) + 1);
-  let best: number | null = null;
-  for (const [id, c] of n) if (best === null || c > (n.get(best) ?? 0)) best = id;
   return best;
 }
 
@@ -69,9 +61,12 @@ interface HomeProps {
   onNavigate: (view: View) => void;
 }
 
-/** v2.3.0 Home dashboard: hero, last match, win rate, recommended champions, overlay & voice test. */
+/**
+ * v2.6.0 launcher Home: hero + 3 feature cards, overlay gallery + Voice Coach player next to the
+ * package card; below the fold the last match, win rate, recommended champions and the patch.
+ */
 export default function Home({ onNavigate }: HomeProps) {
-  const { status, summoner, ranked, gameflow } = useLcu();
+  const { status, ranked, gameflow, champSelect } = useLcu();
   const connected = status === 'connected';
   const dd = useDDragon();
   const history = useMatchHistory(20);
@@ -81,17 +76,22 @@ export default function Home({ onNavigate }: HomeProps) {
   const games = useMemo(() => history.matches.filter((m) => !m.remake), [history.matches]);
   const last = history.matches[0] ?? null;
   const role = useMemo(() => mainRole(games), [games]);
-  const favourite = useMemo(() => mostPlayed(games), [games]);
 
-  // Hero art: the champion you play most; before any games, the top champion of the tier list.
-  const heroSlug = useMemo(() => {
-    const fav = dd.champion(favourite);
-    if (fav) return fav.id;
-    const top = [...meta].sort(byTier)[0];
-    return top && dd.championBySlug(top.slug) ? top.slug : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [favourite, meta, dd.ready, dd.version]);
-  const [heroBroken, setHeroBroken] = useState<string | null>(null);
+  // Title + art: the champion you play or pick right now; otherwise your most played one (remembered
+  // while League is closed), and before any games the top champion of the tier list.
+  const { game } = useLiveGame();
+  const active = useMemo(() => {
+    if (game && game.gameMode !== 'TFT') {
+      const me = game.players.find((p) => p.isActive) ?? game.players.find((p) => p.riotId && p.riotId === game.active?.riotId);
+      return me && findLiveChampion(dd.allChampions(), me);
+    }
+    const mine = gameflow === 'ChampSelect' ? champSelect?.myTeam.find((p) => p.isLocal) : undefined;
+    return mine && dd.champion(mine.championId || mine.hoveredChampionId);
+  }, [game, gameflow, champSelect, dd]);
+  const art = useMemo(() => {
+    const top = [...meta].sort(byTier).find((r) => dd.championBySlug(r.slug));
+    return active ?? dd.champion(topPlayed(history.matches, 1)[0] ?? savedFavourites()[0]) ?? (top && dd.championBySlug(top.slug));
+  }, [active, history.matches, meta, dd]);
 
   // Recommended: best tiers of your main role; without a known role, the best champion of each role.
   const picks = useMemo(() => {
@@ -108,7 +108,6 @@ export default function Home({ onNavigate }: HomeProps) {
   const recentWr = games.length ? Math.round((recentWins / games.length) * 100) : null;
 
   const inGame = IN_GAME.has(gameflow);
-  const inDraft = gameflow === 'ChampSelect';
 
   const openReview = (m: MatchSummary) => {
     openMatchInsight(m.gameId);
@@ -120,99 +119,23 @@ export default function Home({ onNavigate }: HomeProps) {
     onNavigate('champions');
   };
 
-  // ------------------------------------------------------------ overlay & voice test
-  const overlay = useOverlayInfo();
-  const voice = useVoiceSettings();
-  const [testMsg, setTestMsg] = useState<string | null>(null);
-  const testOverlay = async () => {
-    setOverlayMode('lol');
-    if (!isTauri()) {
-      window.open('/overlay.html?preview=1', '_blank', 'width=1280,height=720');
-      return;
-    }
-    try {
-      await invoke('overlay_set_preview', { enabled: !(overlay.preview && !overlay.previewModule) });
-      setTestMsg(null);
-    } catch (e) {
-      setTestMsg(e instanceof Error ? e.message : String(e));
-    }
-  };
-  const testVoice = () => {
-    setTestMsg(null);
-    void runVoiceTest(voice).then(setTestMsg);
-  };
-  const previewOn = overlay.preview && !overlay.previewModule;
-
-  const heroChamp = heroSlug ? dd.championBySlug(heroSlug) : undefined;
-  const showSplash = heroSlug && heroBroken !== heroSlug;
+  const sandbox = useOverlaySandbox();
 
   return (
     <div className="h-full overflow-y-auto bg-hub-glow">
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-5 pb-8 pt-6 min-[1150px]:px-8">
-        {/* ---------------------------------------------------------------- hero */}
-        <section className="relative isolate overflow-hidden rounded-2xl border border-line bg-obsidian-card">
-          {showSplash && (
-            <img
-              src={splashUrl(heroSlug)}
-              alt=""
-              draggable={false}
-              onError={() => setHeroBroken(heroSlug)}
-              className="absolute inset-0 -z-10 h-full w-full object-cover object-[center_20%] opacity-90"
-            />
-          )}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-obsidian via-obsidian/85 to-obsidian/10" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-obsidian/90 via-transparent to-transparent" />
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 px-4 pb-6 pt-1">
+        <Hero active={active} art={art} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
 
-          <div className="flex min-h-[230px] flex-col justify-end gap-4 p-7">
-            {(inGame || inDraft) && (
-              <span className="flex w-fit items-center gap-2 rounded-full border border-status-danger/50 bg-status-danger/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-status-danger-text">
-                <span className="h-1.5 w-1.5 rounded-full bg-status-danger-text animate-pulse-soft" />
-                {inGame ? 'Game in progress' : 'Champion select'}
-              </span>
-            )}
-            <div>
-              <p className="text-[12.5px] font-semibold uppercase tracking-[0.14em] text-brand-soft">{connected && summoner ? 'Welcome back' : 'Welcome to RiftSense'}</p>
-              <h1 className="mt-1 font-display text-[34px] font-bold leading-tight text-ink text-glow">
-                {connected && summoner ? <span data-no-i18n>{summoner.gameName}</span> : 'Your League companion'}
-              </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px] text-ink-body">
-                {connected ? (
-                  <span className="flex items-center gap-1.5">
-                    <img src={crestUrl(solo?.tier)} alt="" className="h-6 w-6 object-contain" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                    <span className="num font-semibold">{formatRank(solo)}</span>
-                  </span>
-                ) : (
-                  <span>Start the League client: your rank, games and live help appear here.</span>
-                )}
-                {heroChamp && favourite !== null && (
-                  <span className="text-ink-muted">
-                    · Most played: <span className="font-semibold text-ink-body" data-no-i18n>{heroChamp.name}</span>
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
-              {inGame || inDraft ? (
-                <button type="button" onClick={() => onNavigate('live')} className="flex items-center gap-2 rounded-lg bg-status-danger px-4 py-2.5 text-[13px] font-bold text-white transition hover:brightness-110">
-                  <Radio size={15} />
-                  {inGame ? 'View Live Game' : 'Open Live Draft'}
-                </button>
-              ) : (
-                <button type="button" onClick={() => onNavigate('champions')} className="flex items-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-[13px] font-bold text-white transition hover:bg-brand-primary-hover">
-                  <BarChart3 size={15} />
-                  Open Tier List
-                </button>
-              )}
-              <button type="button" onClick={() => onNavigate('history')} className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/30 px-4 py-2.5 text-[13px] font-semibold text-ink backdrop-blur-sm transition hover:bg-black/50">
-                Match History
-                <ArrowRight size={14} />
-              </button>
-            </div>
+        <div className="grid gap-4 [grid-template-columns:minmax(0,1fr)_250px] min-[1340px]:[grid-template-columns:minmax(0,1fr)_290px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <OverlayGallery onOpen={sandbox.open} />
+            <VoicePlayer />
           </div>
-        </section>
+          <PackageCard />
+        </div>
 
         {/* ---------------------------------------------------------------- stats row */}
-        <div className="grid gap-5 min-[1100px]:grid-cols-3">
+        <div className="grid gap-4 grid-cols-2">
           <Card title="Last match" Icon={Swords}>
             {last ? (
               <div className="flex flex-1 flex-col gap-4">
@@ -292,36 +215,10 @@ export default function Home({ onNavigate }: HomeProps) {
             )}
           </Card>
 
-          <Card title="Overlay & Voice test" Icon={MonitorPlay}>
-            <div className="flex flex-1 flex-col gap-3">
-              <p className="text-[12.5px] text-ink-body">Check your in-game overlay and spoken alerts before the next game, with one click.</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => void testOverlay()}
-                  className={cx(
-                    'flex flex-col items-center gap-1.5 rounded-xl border py-3.5 text-[12.5px] font-semibold transition',
-                    previewOn ? 'border-brand-accent bg-brand-primary/25 text-ink shadow-glow-accent' : 'border-line bg-obsidian-raised text-ink-body hover:border-line-strong hover:text-ink',
-                  )}
-                >
-                  <Layers size={20} className="text-brand-accent" />
-                  {previewOn ? 'Stop overlay test' : 'Test overlay'}
-                </button>
-                <button type="button" onClick={testVoice} className="flex flex-col items-center gap-1.5 rounded-xl border border-line bg-obsidian-raised py-3.5 text-[12.5px] font-semibold text-ink-body transition hover:border-line-strong hover:text-ink">
-                  <Mic size={20} className="text-brand-accent" />
-                  Test voice
-                </button>
-              </div>
-              {testMsg && <p className="text-[11.5px] text-status-warning-text">{testMsg}</p>}
-              <button type="button" onClick={() => onNavigate('overlays')} className="mt-auto flex items-center gap-1.5 text-[12px] font-semibold text-brand-soft hover:text-ink">
-                Overlay & Voice settings <ArrowRight size={13} />
-              </button>
-            </div>
-          </Card>
         </div>
 
         {/* ---------------------------------------------------------------- recommended + patch */}
-        <div className="grid gap-5 min-[1100px]:grid-cols-[2fr_1fr]">
+        <div className="grid gap-4 min-[1100px]:grid-cols-[2fr_1fr]">
           <Card
             title={role ? `Recommended for you · ${META_ROLE_LABEL[role]}` : 'Recommended for you'}
             Icon={Sparkles}

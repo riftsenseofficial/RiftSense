@@ -6,19 +6,21 @@ export default {
       colors: {
         // Surfaces
         obsidian: {
-          DEFAULT: '#0A0D14', // main window background
-          bar: '#0F141F', // title bar, sub-bars, inputs
-          card: '#141B29', // cards and panels
-          raised: '#101725', // rows inside cards
+          DEFAULT: '#0B0F19', // main window background
+          bar: '#0E131F', // title bar, sub-bars, inputs
+          card: '#111622', // cards and panels
+          raised: '#161D2E', // rows inside cards
           slate: '#1E293B', // secondary buttons, disabled toggles
         },
         // Brand
         brand: {
-          primary: '#2563EB', // Electric Blue
-          'primary-hover': '#1D4ED8',
-          accent: '#38BDF8', // Cyan-Blue highlights
-          soft: '#7DD3FC', // text on tinted accent fills
-          active: '#3B82F6', // glowing active borders
+          primary: '#10B981', // Emerald (v2.6.0)
+          'primary-hover': '#34D399',
+          accent: '#2DD4BF', // Turquoise highlights
+          soft: '#99F6E4', // text on tinted accent fills
+          active: '#10B981', // glowing active borders
+          gold: '#D4AF37', // PRO / Elite and S+ badges only
+          'gold-text': '#E8CC6A',
         },
         // Status (fills) + lighter "-text" tints that stay readable on dark
         status: {
@@ -38,10 +40,10 @@ export default {
       },
       borderColor: {
         // `border` alone = the standard 1px card border
-        DEFAULT: 'rgba(59, 130, 246, 0.16)',
+        DEFAULT: 'rgba(148, 178, 200, 0.12)',
         line: {
-          DEFAULT: 'rgba(59, 130, 246, 0.16)',
-          strong: 'rgba(59, 130, 246, 0.35)',
+          DEFAULT: 'rgba(148, 178, 200, 0.12)',
+          strong: 'rgba(16, 185, 129, 0.4)',
           subtle: 'rgba(148, 163, 184, 0.14)',
         },
       },
@@ -59,16 +61,16 @@ export default {
         statusbar: '1.875rem', // 30px
       },
       boxShadow: {
-        'glow-primary': '0 0 0 1px #3B82F6, 0 0 40px rgba(59, 130, 246, 0.5)',
-        'glow-accent': '0 0 12px 1px rgba(56, 189, 248, 0.5)',
+        'glow-primary': '0 0 0 1px #10B981, 0 0 40px rgba(16, 185, 129, 0.4)',
+        'glow-accent': '0 0 12px 1px rgba(16, 185, 129, 0.4)',
         'glow-success': '0 0 16px rgba(52, 211, 153, 0.25)',
-        'card-hover': '0 16px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(56, 189, 248, 0.18)',
+        'card-hover': '0 16px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(16, 185, 129, 0.14)',
       },
       backgroundImage: {
         'hub-glow':
-          'radial-gradient(ellipse 820px 360px at 50% 30%, rgba(37, 99, 235, 0.16), transparent 70%)',
+          'radial-gradient(ellipse 820px 360px at 50% 30%, rgba(16, 185, 129, 0.07), transparent 70%)',
         'strip-glow':
-          'linear-gradient(90deg, rgba(37, 99, 235, 0.06), rgba(37, 99, 235, 0.2) 50%, rgba(37, 99, 235, 0.06))',
+          'linear-gradient(90deg, rgba(16, 185, 129, 0.05), rgba(16, 185, 129, 0.14) 50%, rgba(16, 185, 129, 0.05))',
       },
       keyframes: {
         'pulse-soft': {

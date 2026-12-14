@@ -40,7 +40,7 @@ export default function TurningPointCards({ points, selectedId, onSelect, estima
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-white">{i + 1}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-obsidian">{i + 1}</span>
                 <span className="num text-[12px] font-semibold text-ink-body">{p.approx ? '≈' : ''}{p.clock}</span>
                 <span className="pill ml-auto gap-1 border border-line bg-obsidian-raised text-ink-body">{ICON[p.category]} {p.category}</span>
               </div>

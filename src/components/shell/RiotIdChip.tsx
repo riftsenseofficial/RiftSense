@@ -93,7 +93,7 @@ export default function RiotIdChip() {
               disabled={busy}
               onClick={() => void save()}
               aria-label="Save Riot ID"
-              className={cx('flex h-8 w-8 items-center justify-center rounded-lg bg-brand-primary text-white transition hover:bg-brand-primary-hover disabled:opacity-50')}
+              className={cx('flex h-8 w-8 items-center justify-center rounded-lg bg-brand-primary text-obsidian transition hover:bg-brand-primary-hover disabled:opacity-50')}
             >
               <Check size={15} />
             </button>

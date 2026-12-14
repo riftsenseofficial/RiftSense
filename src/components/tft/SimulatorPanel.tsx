@@ -47,7 +47,7 @@ export default function SimulatorPanel({ state, previewing, onPreview }: Props) 
         <button
           type="button"
           onClick={onPreview}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-[13px] font-semibold text-white transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-[13px] font-semibold text-obsidian transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
         >
           <Play size={14} /> {previewing ? 'Stop TFT Overlay Preview' : 'Preview TFT Overlay HUD'}
         </button>

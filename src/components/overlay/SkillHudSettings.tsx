@@ -67,7 +67,7 @@ export default function SkillHudSettings() {
           role="switch"
           aria-checked={h.auto}
           onClick={() => set({ auto: !h.auto })}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', h.auto ? 'bg-[#10B981] text-white' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', h.auto ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
         >
           {h.auto ? 'ON' : 'OFF'}
         </button>

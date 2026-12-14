@@ -61,7 +61,7 @@ export default function ChampionsTab() {
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold capitalize transition', view === v ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold capitalize transition', view === v ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
             >
               {v}
             </button>

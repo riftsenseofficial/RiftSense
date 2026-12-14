@@ -60,7 +60,7 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
         <div className="ml-auto flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Metric">
           {metrics.map((m) => (
             <button key={m} type="button" aria-pressed={metric === m} onClick={() => { setPicked(m); setHover(null); }}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', metric === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', metric === m ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}>
               {LABEL[m]}
             </button>
           ))}
@@ -77,8 +77,8 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
            aria-label={`${metric === 'gold' ? 'Cumulative gold' : 'CS per minute'} compared with the rank average`}>
         <defs>
           <linearGradient id="youFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#2563EB" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#34D399" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#34D399" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -94,7 +94,7 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
 
         <path d={area} fill="url(#youFill)" />
         <path d={line('avg')} fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeDasharray="5 4" />
-        <path d={line('you')} fill="none" stroke="#38BDF8" strokeWidth="2.4" strokeLinejoin="round" />
+        <path d={line('you')} fill="none" stroke="#34D399" strokeWidth="2.4" strokeLinejoin="round" />
 
         {analysis.turningPoints.map((p, i) => {
           const min = Math.min(maxMin, p.tMs / 60000);
@@ -112,7 +112,7 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
         {h && (
           <g pointerEvents="none">
             <line x1={x(h.minute)} x2={x(h.minute)} y1={PAD.t} y2={H - PAD.b} stroke="rgba(248,250,252,0.35)" />
-            <circle cx={x(h.minute)} cy={y(h.you)} r="4" fill="#38BDF8" />
+            <circle cx={x(h.minute)} cy={y(h.you)} r="4" fill="#34D399" />
             <circle cx={x(h.minute)} cy={y(h.avg)} r="4" fill="#94A3B8" />
           </g>
         )}

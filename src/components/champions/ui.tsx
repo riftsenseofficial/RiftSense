@@ -4,9 +4,9 @@ import type { Tier } from '../../services/metaApi';
 import { cx } from '../../lib/cx';
 
 const TIER_STYLE: Record<Tier, string> = {
-  'S+': 'border-[#F59E0B]/60 bg-[#F59E0B]/20 text-[#FBBF24] shadow-[0_0_12px_rgba(245,158,11,0.35)]',
+  'S+': 'border-[#D4AF37]/60 bg-[#D4AF37]/20 text-[#E8CC6A] shadow-[0_0_12px_rgba(212,175,55,0.35)]',
   S: 'border-status-success/50 bg-status-success/15 text-status-success-text',
-  A: 'border-brand-active/50 bg-brand-primary/20 text-brand-soft',
+  A: 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#7DD3FC]',
   B: 'border-line bg-white/5 text-ink-body',
   C: 'border-line bg-white/5 text-ink-muted',
   D: 'border-status-danger/30 bg-status-danger/10 text-status-danger-text',
@@ -31,7 +31,7 @@ export function RoleChips({ value, onChange, available }: { value: Role | null; 
   const chip = (active: boolean) =>
     cx(
       'rounded-md px-3 py-1 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
-      active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
+      active ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
     );
   return (
     <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Role filter">

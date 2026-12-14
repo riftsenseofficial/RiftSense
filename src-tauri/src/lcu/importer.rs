@@ -316,7 +316,7 @@ pub async fn lcu_pick_champion(
 }
 
 /// Read-only LCU endpoints the UI may ask for (loading-screen scouting of all 10 players).
-const READ_PREFIXES: [&str; 7] = [
+const READ_PREFIXES: [&str; 8] = [
     // Riot id -> puuid of an in-game player (Live Client list), for loading-screen scouting.
     "/lol-summoner/v1/alias/lookup?",
     "/lol-gameflow/v1/session",
@@ -325,6 +325,8 @@ const READ_PREFIXES: [&str; 7] = [
     "/lol-summoner/v2/summoners/puuid/",
     "/lol-summoner/v1/summoners/",
     "/lol-champion-mastery/v1/",
+    // Party members for the teammates rail (v2.6.0).
+    "/lol-lobby/v2/lobby/members",
 ];
 
 pub(crate) fn read_allowed(path: &str) -> bool {
@@ -357,6 +359,8 @@ mod read_tests {
         assert!(read_allowed("/lol-ranked/v1/ranked-stats/abc-123"));
         assert!(read_allowed("/lol-match-history/v1/products/lol/abc/matches?begIndex=0&endIndex=19"));
         assert!(read_allowed("/lol-summoner/v1/alias/lookup?gameName=Faker%20Jr&tagLine=KR1"));
+        assert!(read_allowed("/lol-lobby/v2/lobby/members"));
+        assert!(!read_allowed("/lol-lobby/v2/lobby/matchmaking/search"));
         assert!(!read_allowed("/lol-summoner/v1/alias/other"));
         assert!(!read_allowed("/lol-login/v1/session"));
         assert!(!read_allowed("/lol-ranked/v1/ranked-stats/../../lol-login"));

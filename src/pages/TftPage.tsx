@@ -118,7 +118,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
+                className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}>
                 {t.label}
               </button>
             ))}

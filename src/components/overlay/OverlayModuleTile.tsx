@@ -159,7 +159,7 @@ export default function OverlayModuleTile({ module: m, icon, enabled, anchor, op
           aria-checked={enabled}
           aria-label={`${m.title}: ${enabled ? 'On' : 'Off'}`}
           onClick={toggle}
-          className={cx('shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent', enabled ? 'bg-[#10B981] text-white' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent', enabled ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
         >
           {enabled ? 'ON' : 'OFF'}
         </button>
@@ -170,7 +170,7 @@ export default function OverlayModuleTile({ module: m, icon, enabled, anchor, op
         <button
           type="button"
           onClick={onTest}
-          className={cx('flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition', testing ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-white hover:brightness-110')}
+          className={cx('flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition', testing ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-obsidian hover:brightness-110')}
         >
           {testing ? <><Square size={12} /> Stop test</> : <><MonitorPlay size={13} /> Test on screen</>}
         </button>

@@ -25,7 +25,7 @@ interface Props {
   onOpenChampion?: (slug: string, role?: Role) => void;
 }
 
-const SKILL_COLOR: Record<string, string> = { Q: 'bg-brand-primary', W: 'bg-status-success', E: 'bg-[#F59E0B]', R: 'bg-[#A855F7]' };
+const SKILL_COLOR: Record<string, string> = { Q: 'bg-[#3B82F6]', W: 'bg-status-success', E: 'bg-[#F59E0B]', R: 'bg-[#A855F7]' };
 
 function ItemRow({ label, ids }: { label: string; ids: number[] | undefined }) {
   const dd = useDDragon();
@@ -171,7 +171,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
             disabled={!build || !canImport || busy}
             title={canImport ? `Import runes + item set for ${champ.name} ${ROLE_UI[role]}` : 'Start the League client first'}
             onClick={() => build && void importBuild(build)}
-            className="flex h-10 items-center gap-2 rounded-lg bg-brand-primary px-5 text-[13px] font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+            className="flex h-10 items-center gap-2 rounded-lg bg-brand-primary px-5 text-[13px] font-semibold text-obsidian transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
             Import Build to Client

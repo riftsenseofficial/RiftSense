@@ -94,7 +94,7 @@ export default function PlanPicker({ plans, active, busy, onBuy }: Props) {
               style={{ '--pw-delay': `${80 + i * 90}ms` } as CSSProperties}
             >
               {copy.ribbon && (
-                <span className="pw-ribbon absolute -top-3 right-5 flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-wide text-white">
+                <span className="pw-ribbon absolute -top-3 right-5 flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-wide text-obsidian">
                   <Crown size={12} /> {copy.ribbon}
                 </span>
               )}
@@ -128,7 +128,7 @@ export default function PlanPicker({ plans, active, busy, onBuy }: Props) {
                   current
                     ? 'border border-status-success/40 bg-status-success/10 text-status-success-text'
                     : premium
-                      ? 'pw-btn--premium text-white'
+                      ? 'pw-btn--premium text-obsidian'
                       : 'border border-brand-accent/35 bg-brand-primary/25 text-white hover:bg-brand-primary',
                 )}
                 disabled={!available || busy !== null || current}

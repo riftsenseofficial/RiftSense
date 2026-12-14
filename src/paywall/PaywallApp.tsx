@@ -56,7 +56,7 @@ const closeWindow = () => {
 };
 
 const INPUT = 'h-10 w-full rounded-lg border border-line bg-obsidian-bar px-3 text-[13px] text-ink outline-none transition placeholder:text-ink-muted focus:border-brand-active';
-const PRIMARY = 'flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 text-[13px] font-semibold text-white transition hover:bg-brand-primary-hover disabled:opacity-50';
+const PRIMARY = 'flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 text-[13px] font-semibold text-obsidian transition hover:bg-brand-primary-hover disabled:opacity-50';
 const SECONDARY = 'flex h-9 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[12px] font-semibold text-ink-body transition hover:border-line-strong hover:text-ink disabled:opacity-50';
 
 export default function PaywallApp() {
@@ -387,7 +387,7 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
   const submit = () => void (mode === 'signin' ? signIn() : signUp());
   const tab = (m: Mode) => cx(
     'flex h-9 flex-1 items-center justify-center rounded-md text-[12.5px] font-semibold transition',
-    mode === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
+    mode === m ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
   );
 
   return (
@@ -533,7 +533,7 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
           {GAMES.map((g) => (
             <label key={g.id} className={cx('flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[12.5px] transition',
               games.includes(g.id) ? 'border-brand-active bg-brand-primary/10 text-ink' : 'border-line bg-obsidian-bar text-ink-body hover:border-line-strong')}>
-              <input type="checkbox" className="accent-[#2563EB]" checked={games.includes(g.id)} onChange={() => toggleGame(g.id)} />
+              <input type="checkbox" className="accent-[#10B981]" checked={games.includes(g.id)} onChange={() => toggleGame(g.id)} />
               <span data-no-i18n>{g.label}</span>
             </label>
           ))}
@@ -552,7 +552,7 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
         </label>
       </div>
       <label className="flex cursor-pointer items-start gap-2 text-[12px] text-ink-body">
-        <input type="checkbox" className="mt-0.5 accent-[#2563EB]" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 accent-[#10B981]" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
         <span>Želim obavještenja o popustima i novim funkcijama na email (možeš se odjaviti bilo kada).</span>
       </label>
       <button type="button" className={PRIMARY} disabled={busy || !ready} onClick={() => void submit()}>

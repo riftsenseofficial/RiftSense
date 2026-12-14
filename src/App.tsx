@@ -3,8 +3,10 @@ import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
 import Sidebar from './components/shell/Sidebar';
+import SquadRail from './components/shell/SquadRail';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
+import { useNotificationFeed } from './hooks/useNotificationFeed';
 import { useOverlayHotkeySync } from './overlay/hotkeys';
 import { useAutoBorderless } from './overlay/windowMode';
 import { useFullscreenWarning } from './overlay/fullscreenWarning';
@@ -44,6 +46,9 @@ export default function App() {
   // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
   useLoadingScreenAutoOpen(() => nav.navigate('live'));
 
+  // v2.6.0: the bell in the header (updates, match reviews, champion select, broken hotkeys).
+  useNotificationFeed(nav.navigate);
+
   // Title bar search: hand the pick to the page that shows it, then switch to that page.
   const onSelect = (s: SearchSelection) => {
     if (s.type === 'player') {
@@ -60,6 +65,8 @@ export default function App() {
       <Sidebar view={nav.view} onNavigate={nav.navigate} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TitleBar
+          view={nav.view}
+          onNavigate={nav.navigate}
           canBack={nav.canBack}
           canForward={nav.canForward}
           onBack={nav.back}
@@ -68,18 +75,21 @@ export default function App() {
           onRefresh={() => window.location.reload()}
           onSelect={onSelect}
         />
-        <main className="min-h-0 flex-1">
-          <PageErrorBoundary resetKey={nav.view} onHome={goHome}>
-            {nav.view === 'home' && <Home onNavigate={nav.navigate} />}
-            {(nav.view === 'live' || nav.view === 'lol') && <LivePage onNavigate={nav.navigate} />}
-            {nav.view === 'champions' && <ChampionsPage />}
-            {nav.view === 'history' && <HistoryPage />}
-            {nav.view === 'overlays' && <OverlayVoicePage />}
-            {nav.view === 'settings' && <SettingsPage onNavigate={nav.navigate} />}
-            {nav.view === 'tft' && <TftPage onBack={goHome} />}
-            {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
-          </PageErrorBoundary>
-        </main>
+        <div className="flex min-h-0 flex-1">
+          <main className="min-w-0 flex-1">
+            <PageErrorBoundary resetKey={nav.view} onHome={goHome}>
+              {nav.view === 'home' && <Home onNavigate={nav.navigate} />}
+              {(nav.view === 'live' || nav.view === 'lol') && <LivePage onNavigate={nav.navigate} />}
+              {nav.view === 'champions' && <ChampionsPage />}
+              {nav.view === 'history' && <HistoryPage />}
+              {nav.view === 'overlays' && <OverlayVoicePage />}
+              {nav.view === 'settings' && <SettingsPage onNavigate={nav.navigate} />}
+              {nav.view === 'tft' && <TftPage onBack={goHome} />}
+              {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
+            </PageErrorBoundary>
+          </main>
+          <SquadRail onNavigate={nav.navigate} />
+        </div>
       </div>
       <MatchEndedToast onOpen={() => nav.navigate('history')} />
       <UpdateBanner auto />

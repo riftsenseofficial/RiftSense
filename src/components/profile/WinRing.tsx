@@ -15,7 +15,7 @@ export default function WinRing({ wins, losses, size = 132 }: Props) {
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth={9} />
         <circle
-          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#38BDF8" strokeWidth={9} strokeLinecap="round"
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#34D399" strokeWidth={9} strokeLinecap="round"
           strokeDasharray={`${c * rate} ${c}`} style={{ filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.55))' }}
         />
       </svg>

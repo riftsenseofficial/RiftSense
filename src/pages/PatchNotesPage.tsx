@@ -168,7 +168,7 @@ function EntryCard({ entry, highlight }: { entry: PatchEntry; highlight: boolean
       id={`patch-${entry.id}`}
       className={cx(
         'panel scroll-mt-4 flex flex-col gap-4 px-5 py-4 transition-shadow duration-700',
-        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(59,130,246,0.6),0_0_24px_rgba(59,130,246,0.25)]',
+        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(16,185,129,0.6),0_0_24px_rgba(16,185,129,0.25)]',
       )}
     >
       <header className="flex items-center gap-3">
@@ -363,7 +363,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                     ? 'Patch notes are downloaded by the desktop app. Start RiftSense with "npm run tauri dev" (not the plain browser preview).'
                     : 'Check your internet connection and try again.'}
                 </p>
-                <button type="button" onClick={reload} className="rounded-lg bg-brand-primary px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-brand-primary-hover">
+                <button type="button" onClick={reload} className="rounded-lg bg-brand-primary px-4 py-1.5 text-[12.5px] font-semibold text-obsidian hover:bg-brand-primary-hover">
                   Try again
                 </button>
               </>
@@ -440,7 +440,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                       onClick={() => setFilter(f)}
                       className={cx(
                         'rounded-md px-3 py-1 text-[12px] font-semibold transition',
-                        filter === f ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
+                        filter === f ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
                       )}
                     >
                       {FILTER_LABEL[f]}

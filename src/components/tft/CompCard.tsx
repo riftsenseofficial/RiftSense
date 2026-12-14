@@ -59,7 +59,7 @@ export default function CompCard({ fit, contested, tracked, showFit, onToggleTra
           aria-pressed={tracked}
           className={cx(
             'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
-            tracked ? 'bg-status-success text-white' : 'bg-brand-primary text-white hover:brightness-110',
+            tracked ? 'bg-status-success text-obsidian' : 'bg-brand-primary text-obsidian hover:brightness-110',
           )}
         >
           <Radar size={13} /> {tracked ? 'Tracked' : 'Track in Overlay'}

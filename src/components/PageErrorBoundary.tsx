@@ -64,7 +64,7 @@ export default class PageErrorBoundary extends Component<Props, State> {
             <button
               type="button"
               onClick={this.props.onHome}
-              className="rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-brand-primary-hover"
+              className="rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-obsidian transition hover:bg-brand-primary-hover"
             >
               Back to home
             </button>

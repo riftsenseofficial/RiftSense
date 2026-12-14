@@ -34,7 +34,7 @@ export default function ItemBrowser({ query }: { query: string }) {
       <div className="flex items-center gap-3">
         <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Item type">
           {(['legendary', 'epic', 'basic', 'all'] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cx('rounded-md px-3 py-1 text-[12px] font-semibold capitalize transition', kind === k ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cx('rounded-md px-3 py-1 text-[12px] font-semibold capitalize transition', kind === k ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}>
               {k}
             </button>
           ))}

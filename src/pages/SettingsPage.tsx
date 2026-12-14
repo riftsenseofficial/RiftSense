@@ -24,7 +24,7 @@ function Card({ Icon, title, children }: { Icon: typeof Settings; title: string;
 }
 
 const BTN = 'rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
-const PRIMARY = cx(BTN, 'bg-brand-primary text-white hover:bg-brand-primary-hover');
+const PRIMARY = cx(BTN, 'bg-brand-primary text-obsidian hover:bg-brand-primary-hover');
 const SECONDARY = cx(BTN, 'border border-line bg-obsidian-raised text-ink-body hover:border-line-strong hover:text-ink');
 
 /** v2.3.0 Settings: language, RiftSense account, League client, updates. Overlay settings live in Overlay & Voice. */

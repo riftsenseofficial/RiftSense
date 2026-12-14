@@ -3,7 +3,7 @@ import { Check, Download, Loader2, RefreshCw, X } from 'lucide-react';
 import { checkForUpdates, dismissUpdate, installUpdate, startAutoUpdateChecks, useUpdateState } from './updater';
 
 const PRIMARY =
-  'flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60';
+  'flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110 disabled:opacity-60';
 
 /**
  * Small update card in the bottom-left corner (toasts use the bottom-right). Renders nothing until
@@ -19,7 +19,7 @@ export default function UpdateBanner({ auto = false }: { auto?: boolean }) {
 
   if (s.status === 'checking' || s.status === 'latest') {
     return (
-      <div role="status" className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-xl border border-line bg-obsidian-card px-3.5 py-2.5 text-[12.5px] font-semibold text-ink shadow-card-hover">
+      <div role="status" className="fixed bottom-5 left-[var(--rail-l,20px)] z-50 flex items-center gap-2 rounded-xl border border-line bg-obsidian-card px-3.5 py-2.5 text-[12.5px] font-semibold text-ink shadow-card-hover">
         {s.status === 'checking' ? (
           <><Loader2 size={15} className="animate-spin text-brand-accent" /> Provjeravam ažuriranja…</>
         ) : (
@@ -31,7 +31,7 @@ export default function UpdateBanner({ auto = false }: { auto?: boolean }) {
 
   if (s.status === 'error') {
     return (
-      <div role="alert" className="fixed bottom-5 left-5 z-50 flex w-[360px] max-w-[calc(100vw-40px)] items-start gap-3 rounded-xl border border-status-danger/50 bg-obsidian-card px-4 py-3 shadow-card-hover">
+      <div role="alert" className="fixed bottom-5 left-[var(--rail-l,20px)] z-50 flex w-[360px] max-w-[calc(100vw-40px)] items-start gap-3 rounded-xl border border-status-danger/50 bg-obsidian-card px-4 py-3 shadow-card-hover">
         <p className="flex-1 text-[12.5px] font-semibold text-status-danger-text">{s.message}</p>
         {s.canRetryInstall && (
           <button type="button" className={PRIMARY} onClick={() => void installUpdate()}>
@@ -48,7 +48,7 @@ export default function UpdateBanner({ auto = false }: { auto?: boolean }) {
   const notes = s.status === 'restarting' ? '' : s.notes;
 
   return (
-    <div role="status" className="fixed bottom-5 left-5 z-50 flex w-[380px] max-w-[calc(100vw-40px)] flex-col gap-2.5 rounded-xl border border-brand-accent/50 bg-obsidian-card px-4 py-3 shadow-glow-accent">
+    <div role="status" className="fixed bottom-5 left-[var(--rail-l,20px)] z-50 flex w-[380px] max-w-[calc(100vw-40px)] flex-col gap-2.5 rounded-xl border border-brand-accent/50 bg-obsidian-card px-4 py-3 shadow-glow-accent">
       <div className="flex items-start gap-3">
         <Download size={18} className="mt-0.5 shrink-0 text-brand-accent" />
         <div className="min-w-0 flex-1">
