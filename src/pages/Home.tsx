@@ -3,7 +3,7 @@ import { ArrowRight, Loader2, Sparkles, Swords, Trophy } from 'lucide-react';
 import DdIcon from '../components/DdIcon';
 import PatchHighlights from '../components/PatchHighlights';
 import { TierPill } from '../components/champions/ui';
-import Hero from '../components/home/Hero';
+import GameHub from '../components/home/GameHub';
 import OverlayGallery from '../components/home/OverlayGallery';
 import PackageCard from '../components/home/PackageCard';
 import VoicePlayer from '../components/home/VoicePlayer';
@@ -124,7 +124,7 @@ export default function Home({ onNavigate }: HomeProps) {
   return (
     <div className="h-full overflow-y-auto bg-hub-glow">
       <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 px-4 pb-6 pt-1">
-        <Hero active={active} art={art} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
+        <GameHub art={art} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
 
         <div className="grid gap-4 [grid-template-columns:minmax(0,1fr)_250px] min-[1340px]:[grid-template-columns:minmax(0,1fr)_290px]">
           <div className="flex min-w-0 flex-col gap-4">

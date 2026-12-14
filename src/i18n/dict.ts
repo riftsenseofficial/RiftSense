@@ -10,6 +10,23 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // v2.6.1 Game Hub
+  ['Match Review', 'Analiza meča'],
+  ['RIFTSENSE • TACTICAL ANALYTICS', 'RIFTSENSE • TAKTIČKA ANALITIKA'],
+  ['ANALYZE & IMPROVE', 'ANALIZIRAJ & NAPREDUJ'],
+  ['LIVE GAME', 'MEČ UŽIVO'],
+  ['TEST OVERLAY', 'TESTIRAJ OVERLAY'],
+  ['END OVERLAY TEST', 'ZAVRŠI TEST'],
+  ['CHOOSE YOUR', 'IZABERI SVOJU'],
+  ['Game', 'Igru'],
+  ['Previous game', 'Prethodna igra'],
+  ['Next game', 'Sljedeća igra'],
+  ['ACTIVE • OPEN', 'AKTIVNO • OTVORI'],
+  ['SOON', 'USKORO'],
+  ['Profile & package', 'Profil i paket'],
+  ['LOL CLIENT • CONNECTED', 'LOL KLIJENT • POVEZAN'],
+  ['LOL CLIENT • SEARCHING', 'LOL KLIJENT • TRAŽIM'],
+  ['LOL CLIENT • OFFLINE', 'LOL KLIJENT • NIJE POKRENUT'],
   // v2.6.0 launcher shell + Home
   ['Tier List & Builds', 'Tier Lista i Buildovi'],
   ['Post-match review', 'Analiza posle meča'],
@@ -349,7 +366,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Beta', 'Beta'],
   ['Coming Soon', 'Uskoro'],
   ['Live Draft', 'Live Draft'],
-  ['Tier List', 'Tier lista'],
+  ['Tier List', 'Tier Lista'],
   ['In-Game Overlays', 'Overlay u igri'],
   ['My Profile', 'Moj profil'],
   ['Patch Notes', 'Patch bilješke'],

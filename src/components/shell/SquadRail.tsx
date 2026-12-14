@@ -24,7 +24,7 @@ const HEAD = {
 
 /** Same public support address as the RiftSense website (riftsense-web/src/config.ts). */
 const FEEDBACK_URL = `mailto:dusanboljevic29@gmail.com?subject=${encodeURIComponent(`RiftSense v${APP_VERSION} feedback`)}`;
-async function sendFeedback() {
+export async function sendFeedback() {
   if (!isTauri()) {
     window.location.href = FEEDBACK_URL;
     return;

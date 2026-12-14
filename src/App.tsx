@@ -62,7 +62,8 @@ export default function App() {
 
   return (
     <div className="flex h-full bg-obsidian">
-      <Sidebar view={nav.view} onNavigate={nav.navigate} />
+      {/* v2.6.1: Home is the Game Hub, with its own tabs and edge bar. */}
+      {nav.view !== 'home' && <Sidebar view={nav.view} onNavigate={nav.navigate} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <TitleBar
           view={nav.view}
@@ -88,7 +89,7 @@ export default function App() {
               {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
             </PageErrorBoundary>
           </main>
-          <SquadRail onNavigate={nav.navigate} />
+          {nav.view !== 'home' && <SquadRail onNavigate={nav.navigate} />}
         </div>
       </div>
       <MatchEndedToast onOpen={() => nav.navigate('history')} />
