@@ -94,13 +94,6 @@ export default function Home({ onNavigate }: HomeProps) {
     const top = [...meta].sort(byTier).find((r) => dd.championBySlug(r.slug));
     return active ?? dd.champion(topPlayed(history.matches, 1)[0] ?? savedFavourites()[0]) ?? (top && dd.championBySlug(top.slug));
   }, [active, history.matches, meta, dd]);
-  // TFT card: another champion you play (or a strong one this patch), never the same as the hero.
-  const art2 = useMemo(() => {
-    const ids = [...topPlayed(history.matches, 4), ...savedFavourites()];
-    const mine = ids.map((id) => dd.champion(id)).find((c) => c && c.id !== art?.id);
-    const top = [...meta].sort(byTier).map((r) => dd.championBySlug(r.slug)).find((c) => c && c.id !== art?.id);
-    return mine ?? top;
-  }, [art, history.matches, meta, dd]);
 
   // Recommended: best tiers of your main role; without a known role, the best champion of each role.
   const picks = useMemo(() => {
@@ -133,7 +126,7 @@ export default function Home({ onNavigate }: HomeProps) {
   return (
     <div className="h-full overflow-y-auto bg-hub-glow">
       <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-4 px-4 pb-6 pt-1">
-        <GameHub art={art} art2={art2} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
+        <GameHub art={art} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
 
         <CommunityRow />
 

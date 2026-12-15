@@ -40,7 +40,7 @@ interface CardDef {
 }
 const CARDS: CardDef[] = [
   { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: 'champion' },
-  { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: 'champion' },
+  { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: '/games/tft-card.jpg', focus: '79% 30%' },
   { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: false, art: '/games/val-card.jpg', focus: '50% 15%' },
   { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2.png', iconFill: true, live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
 ];
@@ -193,16 +193,6 @@ function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash:
             <span className="block h-full w-full rounded-t-[32px] bg-gradient-to-b from-brand-primary/30 to-obsidian" />
           )}
         </span>
-        {card.id === 'tft' && (
-          <svg aria-hidden className="absolute inset-0 h-full w-full opacity-25" preserveAspectRatio="none">
-            <defs>
-              <pattern id="hex" width="28" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(.9)">
-                <path d="M14 0 28 8v16L14 32 0 24V8zM14 32v16" fill="none" stroke="#99F6E4" strokeWidth="1" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#hex)" />
-          </svg>
-        )}
         <span className="absolute inset-0 rounded-b-2xl rounded-t-[32px] bg-gradient-to-t from-obsidian via-obsidian/30 to-transparent" />
       </span>
       <span
@@ -240,15 +230,13 @@ function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash:
 
 interface GameHubProps {
   art: ResolvedChampion | undefined;
-  /** Second champion, for the TFT card (TFT units are League champions). */
-  art2: ResolvedChampion | undefined;
   inGame: boolean;
   sandbox: { running: boolean; error: string | null; toggle: () => void };
   onNavigate: (view: View) => void;
 }
 
 /** v2.6.1 Home / Game Hub: one rounded stage over a Riot splash, laid out like a game launcher. */
-export default function GameHub({ art, art2, inGame, sandbox, onNavigate }: GameHubProps) {
+export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubProps) {
   const [game, setGame] = useState(0);
   const [splashFailed, setSplashFailed] = useState<string | null>(null);
   const step = (d: number) => setGame((g) => (g + d + CARDS.length) % CARDS.length);
@@ -356,7 +344,7 @@ export default function GameHub({ art, art2, inGame, sandbox, onNavigate }: Game
             </div>
             <div className="mt-10 flex min-h-0 flex-1 gap-3 min-[1340px]:gap-4">
               {CARDS.map((c, i) => (
-                <GameCard key={c.id} card={c} splash={centered(c.id === 'lol' ? art : art2)} selected={i === game} onSelect={() => open(i)} />
+                <GameCard key={c.id} card={c} splash={centered(art)} selected={i === game} onSelect={() => open(i)} />
               ))}
             </div>
           </div>
