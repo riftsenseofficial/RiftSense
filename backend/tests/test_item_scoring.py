@@ -6,6 +6,7 @@ from app.services.item_scoring import (
     EnemyComp,
     LiveEnemy,
     bayes_delta,
+    corrected_edges,
     explain,
     item_tags,
     live_threat_shares,
@@ -92,3 +93,21 @@ def test_live_threat_follows_the_fed_enemy():
         weights=w,
     )
     assert ranked[0]["id"] == 6333  # Death's Dance (armor + anti-burst) vs fed Zed
+
+
+def test_corrected_edges_removes_shared_lift_and_snowball():
+    # Same numbers as the TypeScript test (scripts/tests/itemCoach.test.ts): both sides must agree.
+    raw = {3031: {"delta": 0.03, "games": 9000}, 6672: {"delta": 0.02, "games": 9000},
+           3041: {"delta": 0.12, "games": 500}, 1036: {"delta": 0.01, "games": 100}}
+    legendary = {3031, 6672, 3041}
+    edges, lift = corrected_edges(raw, lambda i: i in legendary)
+    assert lift == pytest.approx(0.025)
+    assert edges[3031]["corrected"] == pytest.approx(0.005)
+    assert edges[6672]["corrected"] == pytest.approx(-0.005)
+    assert edges[3041]["corrected"] == 0.0  # Mejai's: snowball, no credit
+    assert edges[1036]["corrected"] == pytest.approx(0.01)  # component: untouched
+
+
+def test_corrected_edges_without_legendaries_changes_nothing():
+    edges, lift = corrected_edges({1036: {"delta": 0.01, "games": 50}}, lambda i: False)
+    assert lift == 0.0 and edges[1036]["corrected"] == pytest.approx(0.01)

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { dynamicBuild, type DynamicPick } from '../engine/dynamicBuild';
+import { dynamicBuild, gamePlanFor, macroSnapshotOf, type DynamicPick } from '../engine/dynamicBuild';
+import { planPhrase } from '../engine/coach/gamePlan';
+import { macroCall, newMacroState, type MacroState } from '../engine/coach/macro';
 import { invoke } from '@tauri-apps/api/core';
 import { COACH_API_URL, apiFetch } from '../coach/config';
 import { skillPlan } from '../engine/championGuide';
@@ -23,6 +25,11 @@ import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } f
  *  - Dragon / Elder / Baron spawning in 30 s: the game's own objective timers (Live Client API);
  *  - an urgent change of YOUR next item (Live Dynamic Build: enemy healing, armor, magic damage...);
  *  - YOUR unspent skill point ("Pojačaj Q"), the same advice as the HUD Skill Level-Up highlight.
+ * v2.8.2: nothing is said before the match clock runs (loading screen), skill points only when
+ * forgotten, item calls only with a cause in this game, the gold to buy it and a stable pick.
+ * v2.9.0: the game plan once at 0:20 (core items + the main "if they ..." swap), the defensive
+ * item when YOU are being hit hard (your HP drops / deaths), and map calls from who is dead and the
+ * objective state (engine/coach/macro.ts), each with its own cooldown.
  * Never enemy summoner spell / ultimate cooldowns, never anything that plays the game for you.
  */
 
@@ -351,6 +358,7 @@ const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
     vsAp: 'their magic damage is a threat',
     armorPen: 'the enemies are stacking armor',
     magicPen: 'the enemies are stacking magic resist',
+    survive: 'you are taking too much damage',
   },
   sr: {
     antiHeal: 'protivnici se mnogo leče',
@@ -360,14 +368,23 @@ const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
     vsAp: 'njihova magijska šteta je opasna',
     armorPen: 'protivnici skupljaju oklop',
     magicPen: 'protivnici skupljaju magijski otpor',
+    survive: 'primaš previše štete',
   },
 };
 
 export const isCounterPick = (p: DynamicPick | undefined): p is DynamicPick & { kind: CounterKind } => Boolean(p && p.kind !== 'core' && p.kind !== 'boots');
 
-/** Item names stay in English (Data Dragon en_US). */
-export const itemPhrase = (lang: VoiceLang, p: DynamicPick & { kind: CounterKind }) =>
-  lang === 'sr' ? `Promena itema: kupi ${p.name}, ${WHY.sr[p.kind]}.` : `Item change: buy ${p.name}, ${WHY.en[p.kind]}.`;
+/** Item names stay in English (Data Dragon en_US). v2.8.2: names the enemies the item answers. */
+export function itemPhrase(lang: VoiceLang, p: DynamicPick & { kind: CounterKind }): string {
+  const who = (p.who ?? []).slice(0, 2);
+  const names = who.length ? (lang === 'sr' ? ` (${who.join(' i ')})` : ` (${who.join(' and ')})`) : '';
+  // v2.9.0: the defensive item when YOU are being hit hard names who is killing you.
+  if (p.kind === 'survive')
+    return lang === 'sr' ? `Prvo kupi ${p.name}, ${WHY.sr.survive}${names}.` : `Buy ${p.name} first, ${WHY.en.survive}${names}.`;
+  return lang === 'sr'
+    ? `Sledeći item: ${p.name}, ${WHY.sr[p.kind]}${names}.`
+    : `Next item: ${p.name}, ${WHY.en[p.kind]}${names}.`;
+}
 
 /** Skill level-up: "Pojačaj Q" / "Level up Q", the letter stays a letter. */
 export const skillPhrase = (lang: VoiceLang, key: SkillKey) => (lang === 'sr' ? `Pojačaj ${key}.` : `Level up ${key}.`);
@@ -380,9 +397,79 @@ export const testPhrase = (lang: VoiceLang) =>
 // ------------------------------------------------------------------ live hook
 
 const SPOKEN_OBJECTIVES: ObjectiveKind[] = ['Dragon', 'Elder Dragon', 'Baron'];
-/** Item calls: not in the first minutes, at most one per ITEM_GAP_S of game time. */
+
+/**
+ * v2.8.2: the match is really running, not the loading screen. During loading the Live Client
+ * already answers with the champions, level 1 and an unspent skill point, but its clock stands at
+ * 0 and there is no GameStart event yet.
+ */
+export function gameStarted(game: LiveGame | null | undefined): boolean {
+  if (!game || game.gameMode === 'TFT' || !game.active) return false;
+  if (game.gameTime < 3) return false;
+  return Boolean(game.events?.some((e) => e.name === 'GameStart')) || game.gameTime >= 15;
+}
+
+/** Level 1: everyone takes the first point before the minions meet, remind only if it is still unspent. */
+const SKILL_LEVEL1_AT_S = 75;
+/** Later levels: only when the point stays unspent this long (most players spend it at once). */
+const SKILL_GRACE_S = 8;
+
+/** Pure: is a "Pojačaj X" reminder due? `pendingSince` = game time the unspent point was first seen. */
+export function skillCallDue(level: number, gameTime: number, pendingSince: number): boolean {
+  if (level <= 1) return gameTime >= SKILL_LEVEL1_AT_S;
+  return gameTime - pendingSince >= SKILL_GRACE_S;
+}
+
+/**
+ * Item calls (v2.8.2): not "random" any more. A call needs all of:
+ *  - a counter pick from the Live Dynamic Build with a real cause in THIS game (priority >= 70:
+ *    enemy healing / shields / crit stacked, a fed carry, armor or MR stacking), never the generic
+ *    "their team is mostly AD" guess from champion profiles;
+ *  - the same pick on top for ITEM_STABLE_S of game time (no flip-flop as KDA changes);
+ *  - gold to act on it now: the item, or at least ITEM_GOLD_STEP for a big component of it;
+ *  - not said before in this game, and ITEM_GAP_S since the last item call.
+ */
 const ITEM_MIN_TIME_S = 180;
-const ITEM_GAP_S = 90;
+const ITEM_GAP_S = 150;
+const ITEM_STABLE_S = 20;
+const ITEM_MIN_PRIORITY = 70;
+const ITEM_GOLD_STEP = 1100;
+
+export interface ItemCallState {
+  /** Item on top and the game time it got there. */
+  topId: number;
+  topSince: number;
+  lastAt: number;
+  said: Set<number>;
+}
+
+export const newItemCallState = (): ItemCallState => ({ topId: 0, topSince: 0, lastAt: -Infinity, said: new Set() });
+
+/** Pure: the pick to speak now (and updates `st`), or null. */
+export function itemCallDue(
+  st: ItemCallState,
+  top: DynamicPick | undefined,
+  gameTime: number,
+  gold: number,
+): (DynamicPick & { kind: CounterKind }) | null {
+  if (!isCounterPick(top) || top.priority < ITEM_MIN_PRIORITY) {
+    st.topId = 0;
+    return null;
+  }
+  if (top.itemId !== st.topId) {
+    st.topId = top.itemId;
+    st.topSince = gameTime;
+  }
+  if (gameTime < ITEM_MIN_TIME_S || gameTime - st.topSince < ITEM_STABLE_S) return null;
+  if (gameTime - st.lastAt < ITEM_GAP_S || st.said.has(top.itemId)) return null;
+  if (gold < Math.min(top.cost, ITEM_GOLD_STEP)) return null;
+  st.said.add(top.itemId);
+  st.lastAt = gameTime;
+  return top;
+}
+
+/** v2.9.0: the plan line comes after the first minion wave talk, once. */
+const PLAN_CALL_AT_S = 20;
 
 /** Pure: which objectives cross the "30 s to spawn" line in this sample. */
 export function objectivesDue(game: LiveGame): { key: string; kind: ObjectiveKind }[] {
@@ -405,7 +492,9 @@ export function useVoiceAlerts(): void {
   const s = useVoiceSettings();
   const dd = useDDragon();
   const said = useRef<Set<string>>(new Set());
-  const lastItem = useRef<{ id: number; at: number }>({ id: 0, at: -Infinity });
+  const items = useRef<ItemCallState>(newItemCallState());
+  const macro = useRef<MacroState>(newMacroState());
+  const skillPending = useRef<{ level: number; since: number }>({ level: 0, since: 0 });
   const lastTime = useRef(0);
   const build = useMemo(() => loadCurrentBuild(), [game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
   const champ = useMemo(
@@ -417,7 +506,8 @@ export function useVoiceAlerts(): void {
 
   // A game is running: fetch the usual lines now, so the first call is instant (and a sleeping
   // server wakes up long before Dragon spawns).
-  const inGame = Boolean(game) && game?.gameMode !== 'TFT';
+  // (Loading screen included: nothing is spoken there, but the lines are ready when the match starts.)
+  const inGame = Boolean(game?.active) && game?.gameMode !== 'TFT';
   useEffect(() => {
     if (!inGame || !s.enabled || prefetched.current === s.lang) return;
     prefetched.current = s.lang;
@@ -433,14 +523,19 @@ export function useVoiceAlerts(): void {
     // A new game (clock went back): forget what was said.
     if (game.gameTime + 5 < lastTime.current) {
       said.current.clear();
-      lastItem.current = { id: 0, at: -Infinity };
+      items.current = newItemCallState();
+      macro.current = newMacroState();
+      skillPending.current = { level: 0, since: 0 };
     }
     lastTime.current = game.gameTime;
-    if (!s.enabled || game.gameMode === 'TFT') return;
+    // v2.8.2: silent in the loading screen and until the match clock really runs.
+    if (!s.enabled || !gameStarted(game)) return;
 
-    // Unspent skill point: the same planner as the HUD Skill Level-Up highlight, once per level.
+    // Unspent skill point: the same planner as the HUD Skill Level-Up highlight, once per level,
+    // and only when it was forgotten (not the second you level up).
     const me = game.active;
-    if (s.skills && me && champ) {
+    const meDead = game.players.find((p) => p.isActive)?.isDead ?? false;
+    if (s.skills && me && champ && !meDead) {
       const plan = skillPlan(dd, champ.key);
       if (plan) {
         const ranks: Ranks = { Q: 0, W: 0, E: 0, R: 0 };
@@ -453,9 +548,14 @@ export function useVoiceAlerts(): void {
         };
         const advice = adviseSkills(plan.priority, ranks, max, me.level, 0);
         const key = `skill@${me.level}`;
-        if (advice.unspent > 0 && advice.next && !said.current.has(key)) {
-          said.current.add(key);
-          speak(skillPhrase(s.lang, advice.next), s);
+        if (advice.unspent > 0 && advice.next) {
+          if (skillPending.current.level !== me.level) skillPending.current = { level: me.level, since: game.gameTime };
+          if (!said.current.has(key) && skillCallDue(me.level, game.gameTime, skillPending.current.since)) {
+            said.current.add(key);
+            speak(skillPhrase(s.lang, advice.next), s);
+          }
+        } else {
+          skillPending.current = { level: 0, since: 0 };
         }
       }
     }
@@ -468,11 +568,22 @@ export function useVoiceAlerts(): void {
       }
     }
 
-    if (s.items && dd.ready && game.active && game.gameTime >= ITEM_MIN_TIME_S) {
+    if (dd.ready && game.active) {
       const top = dynamicBuild(game, dd, build)?.picks[0];
-      if (isCounterPick(top) && top.itemId !== lastItem.current.id && game.gameTime - lastItem.current.at >= ITEM_GAP_S) {
-        lastItem.current = { id: top.itemId, at: game.gameTime };
-        speak(itemPhrase(s.lang, top), s);
+      // v2.9.0: the plan decided before the match, said once when the match has started.
+      if (s.items && !said.current.has('plan') && game.gameTime >= PLAN_CALL_AT_S && game.gameTime < PLAN_CALL_AT_S + 60) {
+        said.current.add('plan');
+        const plan = gamePlanFor(game, dd, build);
+        const line = plan ? planPhrase(plan, { item: (id) => { const it = dd.item(id); return it ? { id, name: it.name, gold: it.gold, from: it.from, tags: it.tags } : undefined; }, idByName: () => null }, s.lang) : null;
+        if (line) speak(line, s);
+      }
+      const due = s.items ? itemCallDue(items.current, top, game.gameTime, game.active.currentGold) : null;
+      if (due) speak(itemPhrase(s.lang, due), s);
+      // v2.9.0: map calls (numbers / regroup / split push / back), each with its own cooldown.
+      else if (s.objectives) {
+        const snap = macroSnapshotOf(game, top);
+        const call = snap ? macroCall(macro.current, snap) : null;
+        if (call) speak(s.lang === 'sr' ? call.sr : call.en, s);
       }
     }
   }, [game, s, dd, build, champ, abilities]);
