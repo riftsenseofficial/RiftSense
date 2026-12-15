@@ -16,7 +16,8 @@ const GAMES: Game[] = [
   { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#10B981', view: 'home' },
   // The TFT tools of v2.5.0 stay reachable while full TFT support is on its way.
   { id: 'tft', name: 'Teamfight Tactics', short: 'TFT', color: '#94A3B8', view: 'tft', note: 'Comps and items already work' },
-  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#94A3B8' },
+  // v2.8.0: the VALORANT module (statistics, agents, lineups, player profiles).
+  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#10B981', view: 'valorant', note: 'Stats, agents, lineups and profiles' },
   { id: 'cs2', name: 'CS2', short: 'CS2', color: '#94A3B8' },
 ];
 
@@ -48,11 +49,11 @@ function Mark({ game }: { game: Game }) {
   );
 }
 
-/** Header game picker (v2.6.0): League of Legends is live, the other games are marked as coming soon. */
+/** Header game picker (v2.6.0): League of Legends and VALORANT (v2.8.0) are live, the other games are marked as coming soon. */
 export default function GameSelector({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const current = view === 'tft' ? GAMES[1] : GAMES[0];
+  const current = view === 'tft' ? GAMES[1] : view === 'valorant' ? GAMES[2] : GAMES[0];
 
   useEffect(() => {
     if (!open) return;
@@ -105,8 +106,8 @@ export default function GameSelector({ view, onNavigate }: { view: View; onNavig
                 </span>
                 {g.note && <span className="block text-[11px] text-ink-muted">{g.note}</span>}
               </span>
-              {g.id === 'lol' ? (
-                current.id === 'lol' && <Check size={15} className="text-brand-primary" />
+              {g.id === 'lol' || g.id === 'valorant' ? (
+                current.id === g.id && <Check size={15} className="text-brand-primary" />
               ) : (
                 <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">Soon</span>
               )}

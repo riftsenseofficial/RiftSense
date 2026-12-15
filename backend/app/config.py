@@ -41,6 +41,8 @@ class Settings(BaseSettings):
 
     admin_api_key: str = "change-me-admin"
     riot_api_key: str | None = None  # server-side only, never shipped in the client
+    # v2.8.0 VALORANT production API key (server-side only). Without it /api/v1/valorant serves preview data.
+    valorant_api_key: str | None = None
 
     # Origins of the RiftSense desktop app webview (Tauri dev server and production) and the website.
     cors_origins: list[str] = [

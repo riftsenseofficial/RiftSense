@@ -23,6 +23,7 @@ import SettingsPage from './pages/SettingsPage';
 import { useLoadingScreenAutoOpen } from './scouting/autoOpen';
 import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
+import ValorantPage from './pages/ValorantPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
 import UpdateBanner from './updater/UpdateBanner';
 
@@ -86,6 +87,7 @@ export default function App() {
               {nav.view === 'overlays' && <OverlayVoicePage />}
               {nav.view === 'settings' && <SettingsPage onNavigate={nav.navigate} />}
               {nav.view === 'tft' && <TftPage onBack={goHome} />}
+              {nav.view === 'valorant' && <ValorantPage />}
               {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
             </PageErrorBoundary>
           </main>

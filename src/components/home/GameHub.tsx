@@ -39,7 +39,7 @@ interface CardDef {
 const CARDS: CardDef[] = [
   { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: '/games/lol-card.jpg', focus: '44% 20%' },
   { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: '/games/tft-card.jpg', focus: '79% 30%' },
-  { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: false, art: '/games/val-card.jpg', focus: '50% 15%' },
+  { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: true, view: 'valorant', art: '/games/val-card.jpg', focus: '50% 15%' },
   { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2-mark.png', live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
 ];
 

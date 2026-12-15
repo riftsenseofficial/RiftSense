@@ -2,10 +2,10 @@ export type GameId = 'lol' | 'tft' | 'valorant' | 'cs2';
 
 /**
  * Top-level views of the app (v2.3.0 sidebar): Home, Live Game (Live Draft + Live Game),
- * Tier List & Champions, Match History, Overlay & Voice, Settings, plus TFT and the Player page.
+ * Tier List & Champions, Match History, Overlay & Voice, Settings, plus TFT, VALORANT (v2.8.0) and the Player page.
  * 'lol' is the old combined League page: still accepted so a saved view from v2.2 reopens Live.
  */
-export type View = 'home' | 'live' | 'champions' | 'history' | 'overlays' | 'settings' | 'tft' | 'player' | 'lol';
+export type View = 'home' | 'live' | 'champions' | 'history' | 'overlays' | 'settings' | 'tft' | 'player' | 'valorant' | 'lol';
 
 export type GameStatus = 'available' | 'beta' | 'coming-soon';
 

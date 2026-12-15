@@ -8,7 +8,7 @@ interface NavState {
 }
 
 const VIEW_KEY = 'riftsense:view';
-const VIEWS: View[] = ['home', 'live', 'champions', 'history', 'overlays', 'settings', 'tft', 'player'];
+const VIEWS: View[] = ['home', 'live', 'champions', 'history', 'overlays', 'settings', 'tft', 'player', 'valorant'];
 
 function savedView(): View | null {
   try {
