@@ -190,3 +190,22 @@ export async function ensureRegistered(riotId?: string | null, platform?: string
  */
 export const sendWelcomeEmail = (fullName: string, lang: 'sr' | 'en' = 'sr') =>
   request<{ sent: boolean; reason: string | null }>('/api/v1/welcome-email', { method: 'POST', body: { full_name: fullName || null, lang } });
+
+/**
+ * v2.8.1 FOUNDER 100: the server checks the Riot account (level, not used for a spot yet) and asks
+ * for a starter profile icon as proof of ownership; verify then claims the spot in Supabase.
+ * Errors come back as CoachApiError with the server's `detail` (see backend/app/routers/founder.py).
+ */
+export interface FounderChallenge {
+  icon_id: number;
+  riot_id: string;
+  platform: string;
+  level: number;
+  expires_in: number;
+}
+
+export const founderChallenge = (riotId: string, platform?: string | null) =>
+  request<FounderChallenge>('/api/v1/founder/challenge', { method: 'POST', body: platform ? { riot_id: riotId, platform } : { riot_id: riotId } });
+
+export const founderVerify = () =>
+  request<{ number: number; pro_until: string; already: boolean }>('/api/v1/founder/verify', { method: 'POST' });

@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     supabase_service_role_key: str | None = None
     user_flags_cache_ttl: int = 60
     user_flags_timeout: float = 4.0
+    # v2.8.1 FOUNDER 100 guard (app/founder.py): a spot needs a real League account (this level or
+    # higher) proven by setting a given profile icon, a confirmed e-mail, and the service role key.
+    founder_min_level: int = 30
+    founder_attempts_per_hour: int = 20
+    founder_challenge_ttl: int = 900
     # v2.5.0 welcome e-mail after the first sign-up (POST /api/v1/welcome-email), sent through Resend
     # (https://resend.com). Without RESEND_API_KEY the endpoint answers {"sent": false} and nothing is sent.
     resend_api_key: str | None = None

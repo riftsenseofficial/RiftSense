@@ -11,7 +11,8 @@ else is rejected before it reaches a route:
 
 WebSockets under the same prefix are closed before accept with 4401/4403/4402.
 
-Users with a VIP or Tester flag (Supabase `user_flags`, see app/user_flags.py) pass as Premium.
+Users with a VIP or Tester flag (Supabase `user_flags`, see app/user_flags.py) pass as Premium,
+and so does a FOUNDER 100 player during the free month (founder_claims.pro_until, app/founder.py).
 
 The expiry is checked on every request, so a cached status can never
 extend a subscription past subscription_expires_at.
@@ -22,6 +23,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.auth import AuthError, bearer_token, decode_user_id
 from app.cache import get_subscription
+from app.founder import has_founder_pro
 from app.models import SubscriptionTier
 from app.subscription import is_subscription_active
 from app.user_flags import has_vip_or_tester
@@ -63,7 +65,9 @@ class PaywallMiddleware:
         active = is_subscription_active(status.tier, status.expires_at)
         if tier != SubscriptionTier.premium or not active:
             # VIP / Tester (set by the site admin) = every Premium feature. Fail-closed lookup.
-            if await has_vip_or_tester(user_id, settings, state.redis, state.http):
+            if await has_vip_or_tester(user_id, settings, state.redis, state.http) or await has_founder_pro(
+                user_id, settings, state.redis, state.http
+            ):
                 tier, active = SubscriptionTier.premium, True
 
         if not active:

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import current_user_id, require_admin
 from app.cache import invalidate_subscription
 from app.deps import db_session, redis_client
+from app.founder import has_founder_pro
 from app.models import SubscriptionTier, User
 from app.riot import REGIONAL, RiotError
 from app.routers.riot_helpers import valid_platform
@@ -19,9 +20,13 @@ from app.user_flags import has_vip_or_tester
 router = APIRouter(prefix="/api/v1", tags=["users"])
 
 
-def _out(user: User, vip: bool = False) -> UserOut:
+def _out(user: User, vip: bool = False, founder: bool = False) -> UserOut:
     out = UserOut.model_validate(user)
     out.has_active_subscription = is_subscription_active(user.subscription_tier, user.subscription_expires_at)
+    if founder and not vip:
+        # FOUNDER 100 free month: Premium until founder_claims.pro_until.
+        out.subscription_tier = SubscriptionTier.premium
+        out.has_active_subscription = True
     if vip:
         # VIP / Tester: every Premium feature, whatever the stored package says.
         out.subscription_tier = SubscriptionTier.premium
@@ -79,7 +84,12 @@ async def get_me(
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user_not_registered")
     st = request.app.state
-    return _out(user, await has_vip_or_tester(user_id, st.settings, st.redis, st.http))
+    vip = await has_vip_or_tester(user_id, st.settings, st.redis, st.http)
+    paid = user.subscription_tier == SubscriptionTier.premium and is_subscription_active(
+        user.subscription_tier, user.subscription_expires_at
+    )
+    founder = not vip and not paid and await has_founder_pro(user_id, st.settings, st.redis, st.http)
+    return _out(user, vip, founder)
 
 
 @router.patch("/users/me", response_model=UserOut)

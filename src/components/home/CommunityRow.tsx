@@ -1,9 +1,14 @@
 import { useState } from 'react';
-import { Crown, Gem, Loader2, MessagesSquare, Sparkles, Users } from 'lucide-react';
+import { Check, Crown, Gem, Loader2, MessagesSquare, Sparkles, Users } from 'lucide-react';
+import type { FounderChallenge } from '../../coach/api';
 import { useFounder } from '../../coach/founder';
 import { openPaywall } from '../../coach/paywall';
 import { useAccount } from '../../coach/useAccount';
 import { hasDiscord, openDiscord } from '../../config/community';
+import { useLcu } from '../../context/LcuContext';
+import { useDDragon } from '../../hooks/useDDragon';
+import { useRiotAvatar } from '../../lib/riotAvatar';
+import { DDRAGON_CDN } from '../../services/ddragon';
 import { cx } from '../../lib/cx';
 import { DiscordIcon } from '../brand/GameEmblems';
 
@@ -13,20 +18,52 @@ const PERKS: { text: string; Icon: typeof Crown }[] = [
   { text: 'Founder role on the Discord server', Icon: Gem },
 ];
 
-/** FOUNDER 100: the first 100 players who activate it (spots counted by Supabase). */
+/**
+ * FOUNDER 100: the first 100 players who activate it (spots counted by Supabase).
+ * v2.8.1: Riot ID -> set the starter profile icon the server asks for -> Verify (src/coach/founder.ts).
+ */
 function FounderCard() {
   const account = useAccount();
-  const { state, claiming, claim } = useFounder();
+  const { state, claiming, start, verify } = useFounder();
+  const linked = useRiotAvatar().riotId;
+  const { status: lcu, summoner } = useLcu();
+  const dd = useDDragon();
   const [msg, setMsg] = useState<string | null>(null);
+  const [step, setStep] = useState<'idle' | 'riot' | 'icon'>('idle');
+  const [riotId, setRiotId] = useState('');
+  const [chal, setChal] = useState<FounderChallenge | null>(null);
   const ready = state.status === 'ready';
   const left = ready ? Math.max(0, state.total - state.taken) : null;
   const mine = ready ? state.number : null;
   const full = left === 0 && !mine;
+  const iconSet = Boolean(chal && lcu === 'connected' && summoner && summoner.profileIconId === chal.icon_id);
 
-  const activate = async () => {
+  const activate = () => {
     setMsg(null);
     if (account.status !== 'ready') return void openPaywall('settings');
-    setMsg(await claim());
+    setRiotId((v) => v || linked || '');
+    setStep('riot');
+  };
+
+  const ask = async () => {
+    setMsg(null);
+    const r = await start(riotId);
+    if ('error' in r) return void setMsg(r.error);
+    setChal(r.challenge);
+    setStep('icon');
+  };
+
+  const check = async () => {
+    setMsg(null);
+    const err = await verify();
+    if (err === null) {
+      setStep('idle');
+      setChal(null);
+    } else if (err.startsWith('The check expired')) {
+      setStep('riot');
+      setChal(null);
+    }
+    setMsg(err);
   };
 
   return (
@@ -75,14 +112,79 @@ function FounderCard() {
               Founder <span className="num" data-no-i18n>#{mine}</span>
             </span>
           </p>
+        ) : step === 'riot' && !full ? (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask();
+            }}
+          >
+            <label className="text-[11.5px] text-ink-muted" htmlFor="founder-riot-id">
+              Your Riot ID (League account, level 30+)
+            </label>
+            <input
+              id="founder-riot-id"
+              data-no-i18n
+              value={riotId}
+              onChange={(e) => setRiotId(e.target.value)}
+              placeholder="Name#TAG"
+              maxLength={40}
+              autoComplete="off"
+              className="h-10 rounded-xl border border-white/15 bg-white/5 px-3 text-[13px] text-ink outline-none focus:border-gold/70"
+            />
+            <button
+              type="submit"
+              disabled={claiming || !riotId.includes('#')}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              {claiming && <Loader2 size={15} className="animate-spin" />}
+              Continue
+            </button>
+          </form>
+        ) : step === 'icon' && chal && !full ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/[0.07] p-2.5">
+              {dd.version ? (
+                <img
+                  src={`${DDRAGON_CDN}/cdn/${dd.version}/img/profileicon/${chal.icon_id}.png`}
+                  alt=""
+                  className="h-12 w-12 shrink-0 rounded-lg border border-gold/50"
+                />
+              ) : (
+                <span className="num flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-gold/50 text-[12px] text-gold-text" data-no-i18n>
+                  #{chal.icon_id}
+                </span>
+              )}
+              <p className="text-[11.5px] leading-snug text-ink-body">
+                To prove <span data-no-i18n className="font-semibold text-ink">{chal.riot_id}</span> is yours, set this profile icon in the League client, then press Verify. You can change it back right after.
+              </p>
+            </div>
+            {iconSet && (
+              <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-status-success-text">
+                <Check size={13} /> Icon set in the League client
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={claiming}
+              onClick={() => void check()}
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              {claiming && <Loader2 size={15} className="animate-spin" />}
+              Verify
+            </button>
+            <button type="button" onClick={() => { setStep('riot'); setChal(null); setMsg(null); }} className="text-[11.5px] text-ink-muted underline-offset-2 hover:underline">
+              Use a different Riot ID
+            </button>
+          </div>
         ) : (
           <button
             type="button"
             disabled={claiming || full || state.status !== 'ready'}
-            onClick={() => void activate()}
+            onClick={activate}
             className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:border disabled:border-gold/40 disabled:bg-transparent disabled:text-gold-text/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
-            {claiming && <Loader2 size={15} className="animate-spin" />}
             {full ? 'All spots are taken' : account.status === 'signed_out' ? 'Sign in to activate' : 'Activate Founder status'}
           </button>
         )}

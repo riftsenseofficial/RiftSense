@@ -79,6 +79,10 @@ class RiotClient:
         region = str((data or {}).get("region") or "").lower()
         return region if region in REGIONAL else None
 
+    async def summoner_by_puuid(self, platform: str, puuid: str) -> dict:
+        """summoner-v4: profileIconId and summonerLevel of the account on that LoL server."""
+        return await self._get(platform, f"/lol/summoner/v4/summoners/by-puuid/{quote(puuid)}")
+
     async def active_game(self, platform: str, puuid: str) -> dict:
         return await self._get(platform, f"/lol/spectator/v5/active-games/by-summoner/{puuid}")
 

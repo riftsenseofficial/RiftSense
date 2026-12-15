@@ -10,6 +10,26 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // v2.8.1 FOUNDER 100 guard: Riot account check
+  ['Your Riot ID (League account, level 30+)', 'Tvoj Riot ID (League nalog, nivo 30+)'],
+  ['Continue', 'Nastavi'],
+  ['Verify', 'Provjeri'],
+  ['To prove', 'Da potvrdiš da je'],
+  ['is yours, set this profile icon in the League client, then press Verify. You can change it back right after.', 'tvoj, postavi ovu ikonicu profila u League klijentu, pa pritisni Provjeri. Odmah poslije je možeš vratiti.'],
+  ['Icon set in the League client', 'Ikonica je postavljena u League klijentu'],
+  ['Use a different Riot ID', 'Koristi drugi Riot ID'],
+  ['Enter your Riot ID as Name#TAG.', 'Unesi Riot ID u obliku Ime#TAG.'],
+  ['No League account with this Riot ID was found.', 'Nije pronađen League nalog sa ovim Riot ID-jem.'],
+  ['Founder status needs a League account of level 30 or higher.', 'Za Founder status treba League nalog nivoa 30 ili više.'],
+  ['This Riot account was already used for a Founder spot.', 'Ovaj Riot nalog je već iskorišćen za Founder mjesto.'],
+  ['The profile icon isn’t set yet. Set it in the League client, wait a moment and press Verify again.', 'Ikonica profila još nije postavljena. Postavi je u League klijentu, sačekaj trenutak i ponovo pritisni Provjeri.'],
+  ['The check expired. Start again.', 'Provjera je istekla. Počni ponovo.'],
+  ['Too many attempts. Try again in an hour.', 'Previše pokušaja. Pokušaj ponovo za sat vremena.'],
+  ['Confirm your e-mail address first (check your inbox), then try again.', 'Prvo potvrdi e-mail adresu (provjeri inbox), pa pokušaj ponovo.'],
+  ['Temporary e-mail addresses can’t get Founder status.', 'Privremene e-mail adrese ne mogu dobiti Founder status.'],
+  ['This account can’t get Founder status.', 'Ovaj nalog ne može dobiti Founder status.'],
+  ['Riot’s servers are busy. Try again in a minute.', 'Riot serveri su zauzeti. Pokušaj ponovo za minut.'],
+  ['Sign in again, then try once more.', 'Prijavi se ponovo, pa pokušaj još jednom.'],
   // v2.8.0 VALORANT module
   ['Statistics & Leaderboard', 'Statistika i rang lista'],
   ['Guides & Lineups', 'Vodiči i lineup-ovi'],
