@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LifeBuoy, MonitorPlay, Radio, Settings, Square, UserRound, Crown } from 'lucide-react';
 import { openPaywall } from '../../coach/paywall';
 import { useAccount } from '../../coach/useAccount';
@@ -10,7 +10,7 @@ import type { ResolvedChampion } from '../../types/ddragon';
 import type { View } from '../../types';
 import { RiftSenseLogo } from '../brand/RsEmblem';
 import { DISCORD_URL, hasDiscord, openDiscord } from '../../config/community';
-import { Cs2Emblem, DiscordIcon, LolEmblem, TftEmblem, ValorantEmblem } from '../brand/GameEmblems';
+import { DiscordIcon } from '../brand/GameEmblems';
 import { sendFeedback } from '../shell/SquadRail';
 
 const TABS: { view: View; label: string }[] = [
@@ -21,25 +21,28 @@ const TABS: { view: View; label: string }[] = [
   { view: 'history', label: 'Match Review' },
 ];
 
-type Emblem = ComponentType<{ size?: number; className?: string }>;
-
 interface CardDef {
   id: string;
   /** Strip label (caps) and card title */
   strip: string;
   title: string;
-  Emblem: Emblem;
+  /** The game's own emblem (public/games/icons), shown in a round glass badge. */
+  icon: string;
+  /** CS2's icon is a filled square: it fills the badge instead of sitting inside it. */
+  iconFill?: boolean;
   live: boolean;
   /** Page the card opens; the TFT tools from v2.5.0 still work while full support is coming. */
   view?: View;
-  /** Card art: a Riot splash (LoL, TFT) or a drawn scene (VALORANT, CS2). Never art with lettering. */
-  scene: 'splash' | 'val' | 'cs2';
+  /** Card art: a Riot champion (LoL, TFT) or key art cropped so no lettering is cut. */
+  art: 'champion' | string;
+  /** object-position of the key art */
+  focus?: string;
 }
 const CARDS: CardDef[] = [
-  { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', Emblem: LolEmblem, live: true, view: 'live', scene: 'splash' },
-  { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', Emblem: TftEmblem, live: false, view: 'tft', scene: 'splash' },
-  { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', Emblem: ValorantEmblem, live: false, scene: 'val' },
-  { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', Emblem: Cs2Emblem, live: false, scene: 'cs2' },
+  { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: 'champion' },
+  { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: 'champion' },
+  { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: false, art: '/games/val-card.jpg', focus: '50% 15%' },
+  { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2.png', iconFill: true, live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
 ];
 
 const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[13px] font-extrabold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
@@ -154,49 +157,9 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
   );
 }
 
-/** Drawn scenes for the games without Riot art: sharp shapes in our colours, no lettering. */
-function Scene({ kind }: { kind: 'val' | 'cs2' }) {
-  if (kind === 'val')
-    return (
-      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden>
-        <defs>
-          <linearGradient id="sv" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#0F766E" />
-            <stop offset="1" stopColor="#0B0F19" />
-          </linearGradient>
-        </defs>
-        <rect width="200" height="300" fill="url(#sv)" />
-        <path d="M-20 40 120 300H40L-20 190z" fill="#10B981" opacity=".22" />
-        <path d="M220 20 130 170h-50L220-10z" fill="#2DD4BF" opacity=".28" />
-        <path d="M30 70 105 165H72L30 112z" fill="#ECFDF5" opacity=".9" />
-        <path d="M172 70 128 126H95l77-56z" fill="#ECFDF5" opacity=".9" />
-        <path d="M0 230h200v2H0zM0 246h200v1H0z" fill="#99F6E4" opacity=".25" />
-      </svg>
-    );
-  return (
-    <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden>
-      <defs>
-        <radialGradient id="sc" cx=".5" cy=".38" r=".7">
-          <stop offset="0" stopColor="#3F3418" />
-          <stop offset="1" stopColor="#0B0F19" />
-        </radialGradient>
-      </defs>
-      <rect width="200" height="300" fill="url(#sc)" />
-      <g fill="none" stroke="#D4AF37" strokeLinecap="round">
-        <circle cx="100" cy="112" r="58" strokeWidth="3" opacity=".9" />
-        <circle cx="100" cy="112" r="34" strokeWidth="1.5" opacity=".5" />
-        <path d="M100 30v40M100 154v40M18 112h40M142 112h40" strokeWidth="3" />
-      </g>
-      <circle cx="100" cy="112" r="6" fill="#E8CC6A" />
-      <path d="M0 250 60 205l40 30 50-45 50 40v70H0z" fill="#111622" />
-      <path d="M0 268 70 228l45 25 45-30 40 25v52H0z" fill="#161D2E" />
-    </svg>
-  );
-}
-
 function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash: string | null; selected: boolean; onSelect: () => void }) {
   const [broken, setBroken] = useState(false);
-  const { Emblem } = card;
+  const src = card.art === 'champion' ? splash : card.art;
   return (
     <button
       type="button"
@@ -215,25 +178,20 @@ function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash:
       {/* Art: clipped at the sides and the bottom only, so it rises out of the top on hover */}
       <span className="absolute inset-0 [clip-path:inset(-48px_0_0_0_round_32px_32px_16px_16px)]">
         <span className="absolute inset-0 transition duration-300 ease-out group-hover:-translate-y-5 group-hover:scale-[1.06] motion-reduce:transform-none">
-          {card.scene === 'splash' ? (
-            splash && !broken ? (
-              <img
-                src={splash}
-                alt=""
-                draggable={false}
-                onError={() => setBroken(true)}
-                className={cx(
-                  'h-full w-full rounded-t-[32px] object-cover object-[50%_20%] contrast-[1.1] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent,black_10%)]',
-                  !card.live && 'saturate-[0.6] group-hover:saturate-[1.15]',
-                )}
-              />
-            ) : (
-              <span className="block h-full w-full rounded-t-[32px] bg-gradient-to-b from-brand-primary/30 to-obsidian" />
-            )
+          {src && !broken ? (
+            <img
+              src={src}
+              alt=""
+              draggable={false}
+              onError={() => setBroken(true)}
+              style={card.focus ? { objectPosition: card.focus } : undefined}
+              className={cx(
+                'h-full w-full rounded-t-[32px] object-cover object-[50%_20%] contrast-[1.1] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent,black_10%)]',
+                !card.live && 'saturate-[0.75] group-hover:saturate-[1.15]',
+              )}
+            />
           ) : (
-            <span className="block h-full w-full overflow-hidden rounded-t-[32px] [mask-image:linear-gradient(to_bottom,transparent,black_10%)]">
-              <Scene kind={card.scene} />
-            </span>
+            <span className="block h-full w-full rounded-t-[32px] bg-gradient-to-b from-brand-primary/30 to-obsidian" />
           )}
         </span>
         {card.id === 'tft' && (
@@ -248,8 +206,21 @@ function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash:
         )}
         <span className="absolute inset-0 rounded-b-2xl rounded-t-[32px] bg-gradient-to-t from-obsidian via-obsidian/30 to-transparent" />
       </span>
-      <span className={cx('absolute left-3.5 top-4 flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-md', card.live ? 'border-brand-primary/60 bg-obsidian/60 text-brand-primary' : 'border-white/15 bg-obsidian/60 text-ink')}>
-        <Emblem size={22} />
+      <span
+        className={cx(
+          'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
+          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(16,185,129,0.6)]',
+          card.live ? 'border-brand-primary/60' : 'border-white/25',
+          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(16,185,129,0.5)]',
+        )}
+      >
+        <img
+          src={card.icon}
+          alt=""
+          draggable={false}
+          className={card.iconFill ? 'h-full w-full object-cover' : 'h-7 w-7 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]'}
+        />
+        <span aria-hidden className="pointer-events-none absolute inset-x-1 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/25 to-transparent" />
       </span>
       <span className="relative px-3.5 pb-4">
         <span className="block font-display text-[13.5px] font-bold leading-tight text-ink min-[1340px]:text-[15px]" data-no-i18n>

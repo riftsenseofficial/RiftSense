@@ -136,7 +136,6 @@ export default function Home({ onNavigate }: HomeProps) {
         <GameHub art={art} art2={art2} inGame={inGame} sandbox={sandbox} onNavigate={onNavigate} />
 
         <CommunityRow />
-        <PromoBanner inMatch={inGame || gameflow === 'ChampSelect'} />
 
         <div className="grid gap-4 [grid-template-columns:minmax(0,1fr)_250px] min-[1340px]:[grid-template-columns:minmax(0,1fr)_290px]">
           <div className="flex min-w-0 flex-col gap-4">
@@ -296,6 +295,9 @@ export default function Home({ onNavigate }: HomeProps) {
 
           <PatchHighlights changes={[]} />
         </div>
+
+        {/* Free (Starter) players only, never in a match */}
+        <PromoBanner />
       </div>
     </div>
   );

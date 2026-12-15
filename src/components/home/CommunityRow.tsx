@@ -86,6 +86,16 @@ function FounderCard() {
             {full ? 'All spots are taken' : account.status === 'signed_out' ? 'Sign in to activate' : 'Activate Founder status'}
           </button>
         )}
+        {hasDiscord() && (
+          <button
+            type="button"
+            onClick={() => void openDiscord()}
+            className="flex h-9 items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 text-[12.5px] font-semibold text-[#C7D2FE] transition hover:bg-[#5865F2]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5865F2]"
+          >
+            <DiscordIcon size={15} />
+            Founder role on Discord
+          </button>
+        )}
         {msg && <p role="alert" className="text-[11.5px] text-status-warning-text">{msg}</p>}
       </div>
     </section>

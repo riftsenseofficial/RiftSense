@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     riot_timeout: float = 8.0
     ddragon_base: str = "https://ddragon.leagueoflegends.com"
 
+    # v2.7.1 outside sponsors for GET /api/v1/ads: JSON list of {id,title,text,cta,url,image_url,sponsor}.
+    ads_sponsors: list[dict] = []
+
     # Paddle Billing (radi i za Crnu Goru). Notifications -> destination secret key.
     paddle_webhook_secret: str = ""
     paddle_api_key: str | None = None  # server-side API key, for creating checkouts

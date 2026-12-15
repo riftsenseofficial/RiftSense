@@ -10,6 +10,9 @@
  * the same way and get their English text in English mode.
  */
 export const PHRASES: [en: string, sr: string][] = [
+  // v2.7.1 ads + Discord
+  ['No ads in any paid plan — Upgrade your account', 'Bez reklama u bilo kojoj plaćenoj verziji — Nadogradi nalog'],
+  ['Founder role on Discord', 'Founder uloga na Discordu'],
   // v2.7.0 Game Hub: Discord, FOUNDER 100, promotions
   ['RiftSense Discord: link coming soon', 'RiftSense Discord: link stiže uskoro'],
   ['30 days of RiftSense Pro free', '30 dana RiftSense Pro besplatno'],

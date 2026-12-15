@@ -1,4 +1,5 @@
 import { History } from 'lucide-react';
+import PromoBanner from '../components/home/PromoBanner';
 import PageShell from '../components/shell/PageShell';
 import ProfileTab from './ProfileTab';
 
@@ -7,6 +8,9 @@ export default function HistoryPage() {
   return (
     <PageShell Icon={History} title="Match History" subtitle="Your games this season. Pick one for its review, turning points and gold curve." wide>
       <ProfileTab />
+      <div className="mt-4">
+        <PromoBanner />
+      </div>
     </PageShell>
   );
 }

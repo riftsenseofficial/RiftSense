@@ -1,10 +1,7 @@
 import { isTauri } from '../lib/tauri';
 
-/**
- * Official RiftSense Discord invite. Empty until the real link is known: every Discord button then
- * says the link is coming instead of opening a made-up address. Paste the invite here (https only).
- */
-export const DISCORD_URL = '';
+/** Official RiftSense Discord invite (an empty value turns the Discord buttons into "coming soon"). */
+export const DISCORD_URL = 'https://discord.gg/fED4kQzA6';
 
 export const hasDiscord = () => /^https:\/\//.test(DISCORD_URL);
 

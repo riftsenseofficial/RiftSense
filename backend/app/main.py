@@ -14,7 +14,7 @@ from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import billing, coach, live, matches, meta_public, players, postgame, scouting, tts, users, webhooks, welcome
+from app.routers import ads, billing, coach, live, matches, meta_public, players, postgame, scouting, tts, users, webhooks, welcome
 from app.services.llm import GeminiClient
 from app.services.meta_collector import MetaCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
@@ -114,6 +114,7 @@ def create_app(
     app.include_router(players.router)
     app.include_router(tts.router)
     app.include_router(welcome.router)
+    app.include_router(ads.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:

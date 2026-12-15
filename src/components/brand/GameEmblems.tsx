@@ -1,38 +1,5 @@
-/**
- * Small RiftSense-drawn marks for the game cards (not the games' official logos) and the Discord
- * glyph used for the community link.
- */
+/** The Discord glyph for the RiftSense Discord links. */
 type P = { size?: number; className?: string };
-
-export const LolEmblem = ({ size = 28, className }: P) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-    <path d="M16 2.5 27.5 9v14L16 29.5 4.5 23V9z" />
-    <path d="M12 9v14h8.5" strokeWidth="2.6" strokeLinecap="round" />
-  </svg>
-);
-
-export const TftEmblem = ({ size = 28, className }: P) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-    <path d="M16 2.5 27.5 9v14L16 29.5 4.5 23V9z" />
-    <path d="M16 9.5 21.5 12.7v6.6L16 22.5l-5.5-3.2v-6.6z" fill="currentColor" fillOpacity=".25" />
-    <path d="M16 2.5v7M27.5 9l-6 3.7M27.5 23l-6-3.7M16 29.5v-7M4.5 23l6-3.7M4.5 9l6 3.7" />
-  </svg>
-);
-
-export const ValorantEmblem = ({ size = 28, className }: P) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden fill="currentColor">
-    <path d="M3 6.5 17.5 25H11L3 15z" />
-    <path d="M29 6.5 20.5 17.2h-6.3L29 6.5z" />
-  </svg>
-);
-
-export const Cs2Emblem = ({ size = 28, className }: P) => (
-  <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="16" cy="16" r="10.5" />
-    <circle cx="16" cy="16" r="2.2" fill="currentColor" stroke="none" />
-    <path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" />
-  </svg>
-);
 
 /** Discord glyph (brand mark, used only to point to the RiftSense Discord server). */
 export const DiscordIcon = ({ size = 20, className }: P) => (
