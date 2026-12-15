@@ -33,13 +33,13 @@ interface CardDef {
   live: boolean;
   /** Page the card opens; the TFT tools from v2.5.0 still work while full support is coming. */
   view?: View;
-  /** Card art: a Riot champion (LoL, TFT) or key art cropped so no lettering is cut. */
-  art: 'champion' | string;
+  /** Card art: the game's key art, cropped so no lettering is cut. */
+  art: string;
   /** object-position of the key art */
   focus?: string;
 }
 const CARDS: CardDef[] = [
-  { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: 'champion' },
+  { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: '/games/lol-card.jpg', focus: '44% 20%' },
   { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: '/games/tft-card.jpg', focus: '79% 30%' },
   { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: false, art: '/games/val-card.jpg', focus: '50% 15%' },
   { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2.png', iconFill: true, live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
@@ -156,9 +156,9 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
   );
 }
 
-function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash: string | null; selected: boolean; onSelect: () => void }) {
+function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boolean; onSelect: () => void }) {
   const [broken, setBroken] = useState(false);
-  const src = card.art === 'champion' ? splash : card.art;
+  const src = card.art;
   return (
     <button
       type="button"
@@ -240,7 +240,6 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
   const [game, setGame] = useState(0);
   const [splashFailed, setSplashFailed] = useState<string | null>(null);
   const step = (d: number) => setGame((g) => (g + d + CARDS.length) % CARDS.length);
-  const centered = (c: ResolvedChampion | undefined) => (c ? `${DDRAGON_CDN}/cdn/img/champion/centered/${c.id}_0.jpg` : null);
   const open = (i: number) => {
     setGame(i);
     const v = CARDS[i].view;
@@ -344,7 +343,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
             </div>
             <div className="mt-10 flex min-h-0 flex-1 gap-3 min-[1340px]:gap-4">
               {CARDS.map((c, i) => (
-                <GameCard key={c.id} card={c} splash={centered(art)} selected={i === game} onSelect={() => open(i)} />
+                <GameCard key={c.id} card={c} selected={i === game} onSelect={() => open(i)} />
               ))}
             </div>
           </div>
