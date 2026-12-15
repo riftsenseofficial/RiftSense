@@ -13,7 +13,7 @@ export type AccountState =
   | { status: 'loading' }
   | { status: 'signed_out' }
   | { status: 'unavailable' }
-  | { status: 'ready'; email: string | null; tier: Tier; badge: AccountBadge };
+  | { status: 'ready'; email: string | null; tier: Tier; badge: AccountBadge; founder: number | null };
 
 export type AccountBadge = 'Free' | 'Basic' | 'Standard' | 'Premium' | 'VIP' | 'Admin';
 
@@ -29,7 +29,7 @@ export function useAccount(): AccountState {
         const p = await getProfile(force);
         if (!alive) return;
         const tier = effectiveTier(p);
-        setState({ status: 'ready', email: p.email, tier, badge: p.is_admin ? 'Admin' : p.is_vip ? 'VIP' : TIER_BADGE[tier] });
+        setState({ status: 'ready', email: p.email, tier, badge: p.is_admin ? 'Admin' : p.is_vip ? 'VIP' : TIER_BADGE[tier], founder: p.founder_number });
       } catch (e) {
         if (!alive) return;
         if (e instanceof ProfileError && e.code === 'signed_out') setState({ status: 'signed_out' });

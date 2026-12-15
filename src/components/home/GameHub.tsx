@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { ChevronLeft, ChevronRight, LifeBuoy, MonitorPlay, Radio, Settings, Square, UserRound, Crown } from 'lucide-react';
 import { openPaywall } from '../../coach/paywall';
 import { useAccount } from '../../coach/useAccount';
@@ -9,6 +9,8 @@ import { DDRAGON_CDN } from '../../services/ddragon';
 import type { ResolvedChampion } from '../../types/ddragon';
 import type { View } from '../../types';
 import { RiftSenseLogo } from '../brand/RsEmblem';
+import { DISCORD_URL, hasDiscord, openDiscord } from '../../config/community';
+import { Cs2Emblem, DiscordIcon, LolEmblem, TftEmblem, ValorantEmblem } from '../brand/GameEmblems';
 import { sendFeedback } from '../shell/SquadRail';
 
 const TABS: { view: View; label: string }[] = [
@@ -19,30 +21,25 @@ const TABS: { view: View; label: string }[] = [
   { view: 'history', label: 'Match Review' },
 ];
 
-interface Game {
-  id: string;
-  name: string;
-  /** index of the card that shows this game */
-  card: number;
-}
-const GAMES: Game[] = [
-  { id: 'lol', name: 'LEAGUE OF LEGENDS', card: 0 },
-  { id: 'tft', name: 'TEAMFIGHT TACTICS', card: 1 },
-  { id: 'valorant', name: 'VALORANT', card: 2 },
-  { id: 'cs2', name: 'CS2', card: 2 },
-];
+type Emblem = ComponentType<{ size?: number; className?: string }>;
 
 interface CardDef {
+  id: string;
+  /** Strip label (caps) and card title */
+  strip: string;
   title: string;
-  art: string[];
+  Emblem: Emblem;
   live: boolean;
-  /** Page the card opens; TFT tools from v2.5.0 still work while full support is coming. */
+  /** Page the card opens; the TFT tools from v2.5.0 still work while full support is coming. */
   view?: View;
+  /** Card art: a Riot splash (LoL, TFT) or a drawn scene (VALORANT, CS2). Never art with lettering. */
+  scene: 'splash' | 'val' | 'cs2';
 }
 const CARDS: CardDef[] = [
-  { title: 'League of Legends', art: ['/games/lol.jpg'], live: true, view: 'live' },
-  { title: 'Teamfight Tactics', art: ['/games/tft.jpg'], live: false, view: 'tft' },
-  { title: 'VALORANT / CS2', art: ['/games/val.jpg', '/games/cs2.jpg'], live: false },
+  { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', Emblem: LolEmblem, live: true, view: 'live', scene: 'splash' },
+  { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', Emblem: TftEmblem, live: false, view: 'tft', scene: 'splash' },
+  { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', Emblem: ValorantEmblem, live: false, scene: 'val' },
+  { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', Emblem: Cs2Emblem, live: false, scene: 'cs2' },
 ];
 
 const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[13px] font-extrabold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
@@ -89,6 +86,11 @@ function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
           <p className="truncate px-3 pb-1.5 pt-1 text-[12px] text-ink-muted" data-no-i18n={summoner ? true : undefined}>
             {status === 'connected' && summoner ? `${summoner.gameName}#${summoner.tagLine}` : account.status === 'ready' ? account.badge : 'RiftSense account'}
           </p>
+{account.status === 'ready' && account.founder && (
+            <span data-no-i18n className="mx-3 mb-1.5 inline-flex items-center gap-1 rounded-full border border-gold/60 bg-gold/15 px-2 py-0.5 text-[10.5px] font-extrabold text-gold-text">
+              <Crown size={11} /> FOUNDER #{account.founder}
+            </span>
+          )}
           <button type="button" className={item} onClick={() => (setOpen(false), void openPaywall('settings'))}>
             <Crown size={15} className={paid ? 'text-gold' : 'text-brand-primary'} />
             {account.status === 'signed_out' ? 'Sign in' : 'Profile & package'}
@@ -126,6 +128,18 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
           ))}
         </span>
       </div>
+      <div className="flex flex-col items-center gap-2">
+      <button
+        type="button"
+        aria-label={hasDiscord() ? 'RiftSense Discord' : 'RiftSense Discord: link coming soon'}
+        title={hasDiscord() ? 'RiftSense Discord' : 'RiftSense Discord: link coming soon'}
+        data-discord={DISCORD_URL || undefined}
+        onClick={() => void openDiscord()}
+        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#5865F2]/90 text-white transition hover:bg-[#5865F2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
+      >
+        <DiscordIcon size={19} />
+        <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-[#04261C] bg-brand-primary" />
+      </button>
       <button
         type="button"
         aria-label="Send feedback"
@@ -135,19 +149,62 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
       >
         <LifeBuoy size={18} />
       </button>
+      </div>
     </aside>
   );
 }
 
-function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boolean; onSelect: () => void }) {
+/** Drawn scenes for the games without Riot art: sharp shapes in our colours, no lettering. */
+function Scene({ kind }: { kind: 'val' | 'cs2' }) {
+  if (kind === 'val')
+    return (
+      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden>
+        <defs>
+          <linearGradient id="sv" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#0F766E" />
+            <stop offset="1" stopColor="#0B0F19" />
+          </linearGradient>
+        </defs>
+        <rect width="200" height="300" fill="url(#sv)" />
+        <path d="M-20 40 120 300H40L-20 190z" fill="#10B981" opacity=".22" />
+        <path d="M220 20 130 170h-50L220-10z" fill="#2DD4BF" opacity=".28" />
+        <path d="M30 70 105 165H72L30 112z" fill="#ECFDF5" opacity=".9" />
+        <path d="M172 70 128 126H95l77-56z" fill="#ECFDF5" opacity=".9" />
+        <path d="M0 230h200v2H0zM0 246h200v1H0z" fill="#99F6E4" opacity=".25" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden>
+      <defs>
+        <radialGradient id="sc" cx=".5" cy=".38" r=".7">
+          <stop offset="0" stopColor="#3F3418" />
+          <stop offset="1" stopColor="#0B0F19" />
+        </radialGradient>
+      </defs>
+      <rect width="200" height="300" fill="url(#sc)" />
+      <g fill="none" stroke="#D4AF37" strokeLinecap="round">
+        <circle cx="100" cy="112" r="58" strokeWidth="3" opacity=".9" />
+        <circle cx="100" cy="112" r="34" strokeWidth="1.5" opacity=".5" />
+        <path d="M100 30v40M100 154v40M18 112h40M142 112h40" strokeWidth="3" />
+      </g>
+      <circle cx="100" cy="112" r="6" fill="#E8CC6A" />
+      <path d="M0 250 60 205l40 30 50-45 50 40v70H0z" fill="#111622" />
+      <path d="M0 268 70 228l45 25 45-30 40 25v52H0z" fill="#161D2E" />
+    </svg>
+  );
+}
+
+function GameCard({ card, splash, selected, onSelect }: { card: CardDef; splash: string | null; selected: boolean; onSelect: () => void }) {
+  const [broken, setBroken] = useState(false);
+  const { Emblem } = card;
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-current={selected ? 'true' : undefined}
-      className="group relative flex h-full min-h-[210px] flex-1 flex-col justify-end text-left focus-visible:outline-none"
+      aria-label={`${card.title}, ${card.live ? 'ACTIVE • OPEN' : 'SOON'}`}
+      className="group relative flex h-full min-h-[210px] min-w-0 flex-1 flex-col justify-end text-left focus-visible:outline-none"
     >
-      {/* Card body */}
       <span
         className={cx(
           'absolute inset-0 overflow-hidden rounded-b-2xl rounded-t-[32px] border bg-obsidian-card transition duration-300',
@@ -156,25 +213,54 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
         )}
       />
       {/* Art: clipped at the sides and the bottom only, so it rises out of the top on hover */}
-      <span className="absolute inset-0 overflow-visible [clip-path:inset(-48px_0_0_0_round_32px_32px_16px_16px)]">
-        <span className="absolute inset-0 flex transition duration-300 ease-out group-hover:-translate-y-6 group-hover:scale-[1.06] motion-reduce:transform-none">
-          {card.art.map((src) => (
-            <img
-              key={src}
-              src={src}
-              alt=""
-              draggable={false}
-              className={cx('h-full min-w-0 flex-1 object-cover object-top [mask-image:linear-gradient(to_bottom,transparent,black_14%)]', !card.live && 'grayscale-[0.55] group-hover:grayscale-0')}
-            />
-          ))}
+      <span className="absolute inset-0 [clip-path:inset(-48px_0_0_0_round_32px_32px_16px_16px)]">
+        <span className="absolute inset-0 transition duration-300 ease-out group-hover:-translate-y-5 group-hover:scale-[1.06] motion-reduce:transform-none">
+          {card.scene === 'splash' ? (
+            splash && !broken ? (
+              <img
+                src={splash}
+                alt=""
+                draggable={false}
+                onError={() => setBroken(true)}
+                className={cx(
+                  'h-full w-full rounded-t-[32px] object-cover object-[50%_20%] contrast-[1.1] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent,black_10%)]',
+                  !card.live && 'saturate-[0.6] group-hover:saturate-[1.15]',
+                )}
+              />
+            ) : (
+              <span className="block h-full w-full rounded-t-[32px] bg-gradient-to-b from-brand-primary/30 to-obsidian" />
+            )
+          ) : (
+            <span className="block h-full w-full overflow-hidden rounded-t-[32px] [mask-image:linear-gradient(to_bottom,transparent,black_10%)]">
+              <Scene kind={card.scene} />
+            </span>
+          )}
         </span>
-        <span className="absolute inset-0 rounded-b-2xl rounded-t-[32px] bg-gradient-to-t from-obsidian via-obsidian/40 to-transparent" />
+        {card.id === 'tft' && (
+          <svg aria-hidden className="absolute inset-0 h-full w-full opacity-25" preserveAspectRatio="none">
+            <defs>
+              <pattern id="hex" width="28" height="48" patternUnits="userSpaceOnUse" patternTransform="scale(.9)">
+                <path d="M14 0 28 8v16L14 32 0 24V8zM14 32v16" fill="none" stroke="#99F6E4" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#hex)" />
+          </svg>
+        )}
+        <span className="absolute inset-0 rounded-b-2xl rounded-t-[32px] bg-gradient-to-t from-obsidian via-obsidian/30 to-transparent" />
       </span>
-      <span className="relative px-4 pb-4">
-        <span className="block font-display text-[15px] font-bold text-ink" data-no-i18n>
+      <span className={cx('absolute left-3.5 top-4 flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-md', card.live ? 'border-brand-primary/60 bg-obsidian/60 text-brand-primary' : 'border-white/15 bg-obsidian/60 text-ink')}>
+        <Emblem size={22} />
+      </span>
+      <span className="relative px-3.5 pb-4">
+        <span className="block font-display text-[13.5px] font-bold leading-tight text-ink min-[1340px]:text-[15px]" data-no-i18n>
           {card.title}
         </span>
-        <span className={cx('mt-1 block text-[11.5px] font-extrabold tracking-[0.08em]', card.live ? 'text-brand-primary' : 'text-ink-muted')}>
+        <span
+          className={cx(
+            'mt-2 inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-extrabold tracking-[0.06em] min-[1340px]:px-2.5 min-[1340px]:text-[10.5px]',
+            card.live ? 'bg-brand-primary text-obsidian' : 'border border-white/15 bg-obsidian/70 text-ink-muted',
+          )}
+        >
           {card.live ? 'ACTIVE • OPEN' : 'SOON'}
         </span>
       </span>
@@ -184,19 +270,21 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
 
 interface GameHubProps {
   art: ResolvedChampion | undefined;
+  /** Second champion, for the TFT card (TFT units are League champions). */
+  art2: ResolvedChampion | undefined;
   inGame: boolean;
   sandbox: { running: boolean; error: string | null; toggle: () => void };
   onNavigate: (view: View) => void;
 }
 
 /** v2.6.1 Home / Game Hub: one rounded stage over a Riot splash, laid out like a game launcher. */
-export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubProps) {
+export default function GameHub({ art, art2, inGame, sandbox, onNavigate }: GameHubProps) {
   const [game, setGame] = useState(0);
   const [splashFailed, setSplashFailed] = useState<string | null>(null);
-  const card = GAMES[game].card;
-  const step = (d: number) => setGame((g) => (g + d + GAMES.length) % GAMES.length);
+  const step = (d: number) => setGame((g) => (g + d + CARDS.length) % CARDS.length);
+  const centered = (c: ResolvedChampion | undefined) => (c ? `${DDRAGON_CDN}/cdn/img/champion/centered/${c.id}_0.jpg` : null);
   const open = (i: number) => {
-    setGame(GAMES.findIndex((g) => g.card === i));
+    setGame(i);
     const v = CARDS[i].view;
     if (v) onNavigate(v);
   };
@@ -242,7 +330,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
           </nav>
         </header>
 
-        <div className="grid min-h-0 flex-1 gap-8 [grid-template-columns:minmax(300px,0.8fr)_minmax(0,1.2fr)]">
+        <div className="grid min-h-0 flex-1 gap-6 min-[1340px]:gap-8 [grid-template-columns:minmax(280px,0.7fr)_minmax(0,1.3fr)] min-[1340px]:[grid-template-columns:minmax(300px,0.8fr)_minmax(0,1.2fr)]">
           {/* Left: call to action, bottom aligned like the reference */}
           <div className="flex flex-col justify-end">
             <p className="text-[12px] font-extrabold tracking-[0.18em] text-brand-primary">RIFTSENSE • TACTICAL ANALYTICS</p>
@@ -281,8 +369,8 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
                 </button>
               </div>
             </div>
-            <div role="tablist" aria-label="Games" className="mt-4 flex gap-5 border-b border-white/10" data-no-i18n>
-              {GAMES.map((g, i) => (
+            <div role="tablist" aria-label="Games" className="mt-4 flex gap-4 overflow-hidden border-b border-white/10 min-[1340px]:gap-5" data-no-i18n>
+              {CARDS.map((g, i) => (
                 <button
                   key={g.id}
                   type="button"
@@ -291,14 +379,14 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
                   onClick={() => setGame(i)}
                   className={cx('relative whitespace-nowrap pb-2.5 text-[11.5px] font-bold tracking-[0.06em] transition', i === game ? 'text-ink' : 'text-ink-muted hover:text-ink')}
                 >
-                  {g.name}
+                  {g.strip}
                   {i === game && <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-brand-primary" />}
                 </button>
               ))}
             </div>
-            <div className="mt-10 flex min-h-0 flex-1 gap-4">
+            <div className="mt-10 flex min-h-0 flex-1 gap-3 min-[1340px]:gap-4">
               {CARDS.map((c, i) => (
-                <GameCard key={c.title} card={c} selected={i === card} onSelect={() => open(i)} />
+                <GameCard key={c.id} card={c} splash={centered(c.id === 'lol' ? art : art2)} selected={i === game} onSelect={() => open(i)} />
               ))}
             </div>
           </div>

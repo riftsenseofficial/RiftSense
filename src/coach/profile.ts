@@ -1,4 +1,5 @@
 import type { Tier } from './api';
+import { readFounder } from './founder';
 import { supabase } from './supabase';
 
 /**
@@ -19,6 +20,9 @@ export interface Profile {
   is_admin: boolean;
   /** VIP / Tester flag the site admin sets (table user_flags): every Premium feature (v2.1.1). */
   is_vip: boolean;
+  /** FOUNDER 100 number (1-100) and the end of its free Premium month (v2.7.0). */
+  founder_number: number | null;
+  founder_until: string | null;
 }
 
 export class ProfileError extends Error {
@@ -31,10 +35,11 @@ const TIERS: Tier[] = ['free', 'basic', 'standard', 'premium'];
 const asTier = (v: unknown): Tier => (TIERS.includes(v as Tier) ? (v as Tier) : 'free');
 
 /** Package still running (no end date = until cancelled). Admins and VIP / Tester always count as Premium. */
+const founderActive = (p: Profile) => Boolean(p.founder_until && new Date(p.founder_until).getTime() > Date.now());
 export const isActive = (p: Profile) =>
-  p.is_admin || p.is_vip ||
+  p.is_admin || p.is_vip || founderActive(p) ||
   (p.subscription_tier !== 'free' && (!p.subscription_expires_at || new Date(p.subscription_expires_at).getTime() > Date.now()));
-export const effectiveTier = (p: Profile): Tier => (p.is_admin || p.is_vip ? 'premium' : isActive(p) ? p.subscription_tier : 'free');
+export const effectiveTier = (p: Profile): Tier => (p.is_admin || p.is_vip || (founderActive(p) && p.subscription_tier !== 'premium') ? 'premium' : isActive(p) ? p.subscription_tier : 'free');
 
 /**
  * VIP / Tester flag (public.user_flags, RLS: a user reads only their own row). Fail-closed: any
@@ -77,7 +82,7 @@ export async function getProfile(force = false): Promise<Profile> {
     throw new ProfileError(missing ? 'table_missing' : 'failed', error.message);
   }
   const row = (data ?? {}) as Record<string, unknown>;
-  const isVip = await readVipFlag(sb, user.id);
+  const [isVip, founder] = await Promise.all([readVipFlag(sb, user.id), readFounder(sb, user.id)]);
   const profile: Profile = {
     id: user.id,
     email: (row.email as string | null) ?? user.email ?? null,
@@ -87,6 +92,8 @@ export async function getProfile(force = false): Promise<Profile> {
     subscription_expires_at: (row.subscription_expires_at as string | null) ?? null,
     is_admin: row.is_admin === true,
     is_vip: isVip,
+    founder_number: founder?.number ?? null,
+    founder_until: founder?.proUntil ?? null,
   };
   cache = { userId: user.id, at: Date.now(), profile };
   return profile;

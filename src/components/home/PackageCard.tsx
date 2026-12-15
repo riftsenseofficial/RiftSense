@@ -56,6 +56,11 @@ export default function PackageCard() {
         </p>
       )}
       <p className="mt-1 text-[12px] leading-snug text-ink-body">{note}</p>
+      {ready && account.founder && (
+        <span data-no-i18n className="mt-2 inline-flex w-fit items-center gap-1 rounded-full border border-gold/60 bg-gold/15 px-2.5 py-0.5 text-[11px] font-extrabold text-gold-text">
+          <Crown size={12} /> FOUNDER #{account.founder}
+        </span>
+      )}
 
       <dl className="my-4 flex flex-col gap-2.5 border-t border-line pt-4">
         {SHORTCUTS.map(([keys, label]) => (
