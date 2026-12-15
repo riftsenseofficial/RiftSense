@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, LifeBuoy, MonitorPlay, Radio, Settings, Squa
 import { openPaywall } from '../../coach/paywall';
 import { useAccount } from '../../coach/useAccount';
 import { useLcu } from '../../context/LcuContext';
-import { useDDragon } from '../../hooks/useDDragon';
 import { cx } from '../../lib/cx';
+import { useRiotAvatar } from '../../lib/riotAvatar';
 import { DDRAGON_CDN } from '../../services/ddragon';
 import type { ResolvedChampion } from '../../types/ddragon';
 import type { View } from '../../types';
@@ -49,12 +49,11 @@ const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[13px] font-ex
 
 /** Avatar on top of the edge bar: who is signed in, with Account & package and Settings. */
 function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
-  const { status, summoner } = useLcu();
-  const dd = useDDragon();
   const account = useAccount();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const icon = status === 'connected' && summoner && dd.version ? `${DDRAGON_CDN}/cdn/${dd.version}/img/profileicon/${summoner.profileIconId}.png` : null;
+  const avatar = useRiotAvatar();
+  const icon = avatar.url;
   const paid = account.status === 'ready' && account.tier !== 'free';
 
   useEffect(() => {
@@ -86,8 +85,8 @@ function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
       </button>
       {open && (
         <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[220px] rounded-xl border border-line-strong bg-obsidian-card p-1.5 shadow-card-hover">
-          <p className="truncate px-3 pb-1.5 pt-1 text-[12px] text-ink-muted" data-no-i18n={summoner ? true : undefined}>
-            {status === 'connected' && summoner ? `${summoner.gameName}#${summoner.tagLine}` : account.status === 'ready' ? account.badge : 'RiftSense account'}
+          <p className="truncate px-3 pb-1.5 pt-1 text-[12px] text-ink-muted" data-no-i18n={avatar.riotId ? true : undefined}>
+            {avatar.riotId ? avatar.riotId : account.status === 'ready' ? account.badge : 'RiftSense account'}
           </p>
 {account.status === 'ready' && account.founder && (
             <span data-no-i18n className="mx-3 mb-1.5 inline-flex items-center gap-1 rounded-full border border-gold/60 bg-gold/15 px-2 py-0.5 text-[10.5px] font-extrabold text-gold-text">
