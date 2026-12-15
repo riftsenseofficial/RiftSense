@@ -108,6 +108,32 @@ def bayes_delta(wins: int, games: int, base_wr: float, prior_games: float = PRIO
     return shrunk, shrunk - base
 
 
+# v2.9.0 win-rate bias correction (same as correctedEdges in src/engine/itemScore.ts).
+# Every finished item looks better than the champion's base win rate (a player who completes a
+# 2,000+ gold item is usually ahead already). That shared lift says nothing about which item is
+# better, so the games-weighted mean delta of the legendary items is removed. Snowball items
+# (stacking gold / kill items) mostly measure "already winning": their delta is 0.
+# Not corrected (no data for it): gold difference at purchase time, player skill.
+SNOWBALL_ITEMS = frozenset({3041, 1082, 6697})  # Mejai's Soulstealer, Dark Seal, Hubris
+
+
+def corrected_edges(edges: Mapping[int, Mapping], is_legendary) -> tuple[dict[int, dict], float]:
+    """edges: id -> {delta, games}. Returns (id -> {delta, games, corrected}, removed lift)."""
+    total = games = 0.0
+    for item_id, e in edges.items():
+        if not is_legendary(int(item_id)) or int(item_id) in SNOWBALL_ITEMS or e["games"] <= 0:
+            continue
+        total += e["delta"] * e["games"]
+        games += e["games"]
+    lift = total / games if games else 0.0
+    out = {}
+    for item_id, e in edges.items():
+        i = int(item_id)
+        corrected = 0.0 if i in SNOWBALL_ITEMS else (e["delta"] - lift if is_legendary(i) else e["delta"])
+        out[i] = {**e, "corrected": round(corrected, 4)}
+    return out, round(lift, 4)
+
+
 # ------------------------------------------------------------------------- layer 2
 
 

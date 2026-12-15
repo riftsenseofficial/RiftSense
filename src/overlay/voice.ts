@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { dynamicBuild, type DynamicPick } from '../engine/dynamicBuild';
+import { dynamicBuild, gamePlanFor, macroSnapshotOf, type DynamicPick } from '../engine/dynamicBuild';
+import { planPhrase } from '../engine/coach/gamePlan';
+import { macroCall, newMacroState, type MacroState } from '../engine/coach/macro';
 import { invoke } from '@tauri-apps/api/core';
 import { COACH_API_URL, apiFetch } from '../coach/config';
 import { skillPlan } from '../engine/championGuide';
@@ -25,6 +27,9 @@ import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } f
  *  - YOUR unspent skill point ("Pojačaj Q"), the same advice as the HUD Skill Level-Up highlight.
  * v2.8.2: nothing is said before the match clock runs (loading screen), skill points only when
  * forgotten, item calls only with a cause in this game, the gold to buy it and a stable pick.
+ * v2.9.0: the game plan once at 0:20 (core items + the main "if they ..." swap), the defensive
+ * item when YOU are being hit hard (your HP drops / deaths), and map calls from who is dead and the
+ * objective state (engine/coach/macro.ts), each with its own cooldown.
  * Never enemy summoner spell / ultimate cooldowns, never anything that plays the game for you.
  */
 
@@ -353,6 +358,7 @@ const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
     vsAp: 'their magic damage is a threat',
     armorPen: 'the enemies are stacking armor',
     magicPen: 'the enemies are stacking magic resist',
+    survive: 'you are taking too much damage',
   },
   sr: {
     antiHeal: 'protivnici se mnogo leče',
@@ -362,6 +368,7 @@ const WHY: Record<VoiceLang, Record<CounterKind, string>> = {
     vsAp: 'njihova magijska šteta je opasna',
     armorPen: 'protivnici skupljaju oklop',
     magicPen: 'protivnici skupljaju magijski otpor',
+    survive: 'primaš previše štete',
   },
 };
 
@@ -371,6 +378,9 @@ export const isCounterPick = (p: DynamicPick | undefined): p is DynamicPick & { 
 export function itemPhrase(lang: VoiceLang, p: DynamicPick & { kind: CounterKind }): string {
   const who = (p.who ?? []).slice(0, 2);
   const names = who.length ? (lang === 'sr' ? ` (${who.join(' i ')})` : ` (${who.join(' and ')})`) : '';
+  // v2.9.0: the defensive item when YOU are being hit hard names who is killing you.
+  if (p.kind === 'survive')
+    return lang === 'sr' ? `Prvo kupi ${p.name}, ${WHY.sr.survive}${names}.` : `Buy ${p.name} first, ${WHY.en.survive}${names}.`;
   return lang === 'sr'
     ? `Sledeći item: ${p.name}, ${WHY.sr[p.kind]}${names}.`
     : `Next item: ${p.name}, ${WHY.en[p.kind]}${names}.`;
@@ -458,6 +468,9 @@ export function itemCallDue(
   return top;
 }
 
+/** v2.9.0: the plan line comes after the first minion wave talk, once. */
+const PLAN_CALL_AT_S = 20;
+
 /** Pure: which objectives cross the "30 s to spawn" line in this sample. */
 export function objectivesDue(game: LiveGame): { key: string; kind: ObjectiveKind }[] {
   const out: { key: string; kind: ObjectiveKind }[] = [];
@@ -480,6 +493,7 @@ export function useVoiceAlerts(): void {
   const dd = useDDragon();
   const said = useRef<Set<string>>(new Set());
   const items = useRef<ItemCallState>(newItemCallState());
+  const macro = useRef<MacroState>(newMacroState());
   const skillPending = useRef<{ level: number; since: number }>({ level: 0, since: 0 });
   const lastTime = useRef(0);
   const build = useMemo(() => loadCurrentBuild(), [game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -510,6 +524,7 @@ export function useVoiceAlerts(): void {
     if (game.gameTime + 5 < lastTime.current) {
       said.current.clear();
       items.current = newItemCallState();
+      macro.current = newMacroState();
       skillPending.current = { level: 0, since: 0 };
     }
     lastTime.current = game.gameTime;
@@ -553,10 +568,23 @@ export function useVoiceAlerts(): void {
       }
     }
 
-    if (s.items && dd.ready && game.active) {
+    if (dd.ready && game.active) {
       const top = dynamicBuild(game, dd, build)?.picks[0];
-      const due = itemCallDue(items.current, top, game.gameTime, game.active.currentGold);
+      // v2.9.0: the plan decided before the match, said once when the match has started.
+      if (s.items && !said.current.has('plan') && game.gameTime >= PLAN_CALL_AT_S && game.gameTime < PLAN_CALL_AT_S + 60) {
+        said.current.add('plan');
+        const plan = gamePlanFor(game, dd, build);
+        const line = plan ? planPhrase(plan, { item: (id) => { const it = dd.item(id); return it ? { id, name: it.name, gold: it.gold, from: it.from, tags: it.tags } : undefined; }, idByName: () => null }, s.lang) : null;
+        if (line) speak(line, s);
+      }
+      const due = s.items ? itemCallDue(items.current, top, game.gameTime, game.active.currentGold) : null;
       if (due) speak(itemPhrase(s.lang, due), s);
+      // v2.9.0: map calls (numbers / regroup / split push / back), each with its own cooldown.
+      else if (s.objectives) {
+        const snap = macroSnapshotOf(game, top);
+        const call = snap ? macroCall(macro.current, snap) : null;
+        if (call) speak(s.lang === 'sr' ? call.sr : call.en, s);
+      }
     }
   }, [game, s, dd, build, champ, abilities]);
 }

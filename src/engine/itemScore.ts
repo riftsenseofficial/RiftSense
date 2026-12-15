@@ -113,6 +113,44 @@ export function itemEdges(stats: BuildStats | null | undefined): Record<number, 
   return out;
 }
 
+/**
+ * v2.9.0 win-rate bias correction (same as item_scoring.corrected_edges in the backend).
+ *
+ * Raw item win rates are inflated for every finished item: a player who completes a 2,000+ gold
+ * item is usually ahead already, so "games with item X" win more than the champion's base even when
+ * X is average. That shared lift says nothing about which item is better, but it makes the meta
+ * items (which have stats) beat a situational answer (which often has none). Fix: subtract the
+ * games-weighted mean delta of the champion's legendary items, so an average legendary is 0 and
+ * only the difference between items is left.
+ * Snowball items (stacking gold / kill items) mostly measure "already winning": their delta is 0.
+ * What is NOT corrected (no data for it): gold difference at purchase time and player skill.
+ */
+export const SNOWBALL_ITEMS = new Set<number>([3041, 1082, 6697]); // Mejai's Soulstealer, Dark Seal, Hubris
+
+export interface CorrectedEdge extends ItemEdge {
+  /** Delta after removing the shared "finished an item" lift (what the coach uses). */
+  corrected: number;
+}
+
+export function correctedEdges(edges: Record<number, ItemEdge>, isLegendary: (id: number) => boolean): { edges: Record<number, CorrectedEdge>; lift: number } {
+  let sum = 0;
+  let games = 0;
+  for (const [k, e] of Object.entries(edges)) {
+    const id = Number(k);
+    if (!isLegendary(id) || SNOWBALL_ITEMS.has(id) || e.games <= 0) continue;
+    sum += e.delta * e.games;
+    games += e.games;
+  }
+  const lift = games > 0 ? sum / games : 0;
+  const out: Record<number, CorrectedEdge> = {};
+  for (const [k, e] of Object.entries(edges)) {
+    const id = Number(k);
+    const corrected = SNOWBALL_ITEMS.has(id) ? 0 : isLegendary(id) ? e.delta - lift : e.delta;
+    out[id] = { ...e, corrected: Math.round(corrected * 10000) / 10000 };
+  }
+  return { edges: out, lift: Math.round(lift * 10000) / 10000 };
+}
+
 // ------------------------------------------------------------------------- layer 2
 
 const zero = (): TagWeights => ({ 'anti-heal': 0, 'anti-tank': 0, 'magic-resist': 0, armor: 0, 'anti-burst': 0, mobility: 0 });
