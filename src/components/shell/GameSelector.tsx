@@ -24,13 +24,12 @@ const ICONS: Record<GameId, string> = {
   lol: '/games/icons/lol.png',
   tft: '/games/icons/tft.png',
   valorant: '/games/icons/val.png',
-  cs2: '/games/icons/cs2.png',
+  cs2: '/games/icons/cs2-mark.png',
 };
 
 /** The game's own emblem in a small round glass badge (the short name only if the image fails). */
 function Mark({ game }: { game: Game }) {
   const [broken, setBroken] = useState(false);
-  const fill = game.id === 'cs2';
   return (
     <span
       data-no-i18n
@@ -43,7 +42,7 @@ function Mark({ game }: { game: Game }) {
           {game.short}
         </span>
       ) : (
-        <img src={ICONS[game.id]} alt="" draggable={false} onError={() => setBroken(true)} className={fill ? 'h-full w-full object-cover' : 'h-[18px] w-[18px] object-contain'} />
+        <img src={ICONS[game.id]} alt="" draggable={false} onError={() => setBroken(true)} className="h-[18px] w-[18px] object-contain" />
       )}
     </span>
   );

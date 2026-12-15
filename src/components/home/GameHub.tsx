@@ -28,8 +28,6 @@ interface CardDef {
   title: string;
   /** The game's own emblem (public/games/icons), shown in a round glass badge. */
   icon: string;
-  /** CS2's icon is a filled square: it fills the badge instead of sitting inside it. */
-  iconFill?: boolean;
   live: boolean;
   /** Page the card opens; the TFT tools from v2.5.0 still work while full support is coming. */
   view?: View;
@@ -42,7 +40,7 @@ const CARDS: CardDef[] = [
   { id: 'lol', strip: 'LEAGUE OF LEGENDS', title: 'League of Legends', icon: '/games/icons/lol.png', live: true, view: 'live', art: '/games/lol-card.jpg', focus: '44% 20%' },
   { id: 'tft', strip: 'TEAMFIGHT TACTICS', title: 'Teamfight Tactics', icon: '/games/icons/tft.png', live: false, view: 'tft', art: '/games/tft-card.jpg', focus: '79% 30%' },
   { id: 'valorant', strip: 'VALORANT', title: 'VALORANT', icon: '/games/icons/val.png', live: false, art: '/games/val-card.jpg', focus: '50% 15%' },
-  { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2.png', iconFill: true, live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
+  { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2-mark.png', live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
 ];
 
 const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[13px] font-extrabold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
@@ -197,7 +195,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       </span>
       <span
         className={cx(
-          'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
+          'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-obsidian/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
           'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(16,185,129,0.6)]',
           card.live ? 'border-brand-primary/60' : 'border-white/25',
           selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(16,185,129,0.5)]',
@@ -207,7 +205,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
           src={card.icon}
           alt=""
           draggable={false}
-          className={card.iconFill ? 'h-full w-full object-cover' : 'h-7 w-7 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]'}
+          className="h-7 w-7 object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
         />
         <span aria-hidden className="pointer-events-none absolute inset-x-1 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/25 to-transparent" />
       </span>
