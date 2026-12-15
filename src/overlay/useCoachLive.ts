@@ -5,7 +5,7 @@ import { COACH_WS_URL, coachConfigured } from '../coach/config';
 import { getAccessToken } from '../coach/supabase';
 import { onSystemResume } from '../lib/resume';
 import { isTauri } from '../lib/tauri';
-import { getVoiceSettings, speak as speakNeural } from './voice';
+import { gameStarted, getVoiceSettings, speak as speakNeural } from './voice';
 import type { LiveGame, LivePlayer } from '../types/live';
 
 /**
@@ -168,7 +168,8 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
 
     const sendSnapshot = () => {
       const g = gameRef.current;
-      if (preview || !g || !ws || ws.readyState !== WebSocket.OPEN) return;
+      // v2.8.2: no snapshots from the loading screen (clock at 0): no cards before the match starts.
+      if (preview || !g || !gameStarted(g) || !ws || ws.readyState !== WebSocket.OPEN) return;
       const data = toSnapshot(g);
       if (!data) return;
       try {

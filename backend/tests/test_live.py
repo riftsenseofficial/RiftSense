@@ -41,6 +41,16 @@ async def test_quiet_when_nothing_happens():
     assert await s.handle(snap(400, health_pct=0.9, current_gold=300, enemies=dead(0))) == []
 
 
+async def test_silent_in_loading_screen():
+    # v2.8.2: Live Client answers during loading with the clock at 0: no cards, no voice.
+    tts = FakeTTS()
+    s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(), tts=tts)
+    assert await s.handle(snap(0, health_pct=0.1, current_gold=5000)) == []
+    assert await s.handle(snap(1.5, health_pct=0.1)) == []
+    assert tts.calls == []
+    assert kinds(await s.handle(snap(400, health_pct=0.1))) == ["low_hp"]
+
+
 async def test_low_hp_is_critical_with_voice_for_premium():
     tts = FakeTTS()
     s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(), tts=tts)

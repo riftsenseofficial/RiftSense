@@ -42,6 +42,8 @@ export interface DynamicPick {
   fit: number;
   /** v2.4.0: the percentages behind `fit`, in words ("Zed 38% of enemy power · armor need 76% · +1.2 pp WR"). */
   math: string;
+  /** v2.8.2: the enemy champions this pick answers (for the voice line), empty for team-wide picks. */
+  who?: string[];
 }
 
 /** v2.4.0: one enemy's share of the enemy team's power (60% gold share + 40% KDA share). */
@@ -317,7 +319,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   const hasTier2Boots = owned.some((id) => id !== 1001 && tagsOf(id).includes('Boots'));
 
   const picks: DynamicPick[] = [];
-  const offer = (kind: DynamicPick['kind'], priority: number, reason: string, order?: string[]) => {
+  const offer = (kind: DynamicPick['kind'], priority: number, reason: string, order?: string[], who: string[] = []) => {
     const names = order ?? CANDIDATES[kind][myClass] ?? [];
     const ids = names.map((n) => ({ n, id: itemIdByName(n) })).filter((x): x is { n: string; id: number } => x.id !== null);
     if (ids.some((x) => ownedSet.has(x.id))) return; // already answered this problem
@@ -332,6 +334,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
       kind,
       priority,
       ...fitOf(kind, main.id, focus),
+      who: who.slice(0, 2),
     });
   };
 
@@ -365,19 +368,19 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   // Anti-heal: marksmen go Mortal Reminder, bruisers Chempunk Chainsword (their own stats fit).
   const healOrder = myClass === 'ad' ? (marksman ? ['Mortal Reminder', "Executioner's Calling"] : bruiser ? ['Chempunk Chainsword', "Executioner's Calling", 'Mortal Reminder'] : undefined) : undefined;
   focus = enemies.find((p) => p.championName === t.heal.who[0]) ?? null;
-  if (t.heal.score >= 3) offer('antiHeal', 90, `${short(t.heal.who)} heal a lot (champions / items): Grievous Wounds cuts it by 40%.`, healOrder);
+  if (t.heal.score >= 3) offer('antiHeal', 90, `${short(t.heal.who)} heal a lot (champions / items): Grievous Wounds cuts it by 40%.`, healOrder, t.heal.who);
 
   // A fed assassin kills in one combo: the stasis / revive / spell-shield item comes first.
   const kda = (p: LivePlayer) => `${p.kills}/${p.deaths}/${p.assists}`;
   focus = t.fedAp;
   if (t.fedAp) {
-    if (t.fedApAssassin) offer('vsAp', 88, `${t.fedAp.championName} is a fed assassin (${kda(t.fedAp)}) with magic burst: magic resist and a spell shield keep you alive.`, myClass === 'ap' ? ["Banshee's Veil", "Zhonya's Hourglass", "Mercury's Treads"] : undefined);
-    else offer('vsAp', 85, `${t.fedAp.championName} is fed (${kda(t.fedAp)}) and deals magic damage: magic resist keeps you alive.`);
+    if (t.fedApAssassin) offer('vsAp', 88, `${t.fedAp.championName} is a fed assassin (${kda(t.fedAp)}) with magic burst: magic resist and a spell shield keep you alive.`, myClass === 'ap' ? ["Banshee's Veil", "Zhonya's Hourglass", "Mercury's Treads"] : undefined, [t.fedAp.championName]);
+    else offer('vsAp', 85, `${t.fedAp.championName} is fed (${kda(t.fedAp)}) and deals magic damage: magic resist keeps you alive.`, undefined, [t.fedAp.championName]);
   }
   focus = t.fedAd;
   if (t.fedAd) {
-    if (t.fedAdAssassin) offer('vsAd', 88, `${t.fedAd.championName} is a fed assassin (${kda(t.fedAd)}) with physical burst: armor and a stasis / revive item stop the one-shot.`, myClass === 'ap' ? ["Zhonya's Hourglass", "Seeker's Armguard", 'Plated Steelcaps'] : myClass === 'ad' ? ['Guardian Angel', "Death's Dance", 'Plated Steelcaps'] : undefined);
-    else offer('vsAd', 85, `${t.fedAd.championName} is fed (${kda(t.fedAd)}) and deals physical damage: armor keeps you alive.`);
+    if (t.fedAdAssassin) offer('vsAd', 88, `${t.fedAd.championName} is a fed assassin (${kda(t.fedAd)}) with physical burst: armor and a stasis / revive item stop the one-shot.`, myClass === 'ap' ? ["Zhonya's Hourglass", "Seeker's Armguard", 'Plated Steelcaps'] : myClass === 'ad' ? ['Guardian Angel', "Death's Dance", 'Plated Steelcaps'] : undefined, [t.fedAd.championName]);
+    else offer('vsAd', 85, `${t.fedAd.championName} is fed (${kda(t.fedAd)}) and deals physical damage: armor keeps you alive.`, undefined, [t.fedAd.championName]);
   }
 
   // Boots, while you still have none (tier 2): the damage type / CC of this game picks them.
@@ -401,10 +404,10 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   focus = null;
   if (!t.fedAp && t.apShare >= 65) offer('vsAp', 55, `Their team deals mostly magic damage (${t.apShare}% AP): a magic resist item.`);
   if (!t.fedAd && t.adShare >= 65) offer('vsAd', 55, `Their team deals mostly physical damage (${t.adShare}% AD): an armor item.`);
-  if (myClass !== 'ap' && t.armor.score >= 4) offer('armorPen', 80, `${short(t.armor.who)} stack armor (${t.armor.score} armor items / tanks): armor penetration.`, armorOrder);
-  if (myClass === 'ap' && t.mr.score >= 4) offer('magicPen', 80, `${short(t.mr.who)} stack magic resist (${t.mr.score} MR items / tanks): magic penetration.`, mrOrder);
-  if (t.shield.score >= 3) offer('antiShield', 70, `${short(t.shield.who)} shield a lot: this item cuts shields.`);
-  if (t.crit.score >= 3) offer('antiCrit', 65, `${short(t.crit.who)} build crit (${t.crit.score} crit items): Randuin's Omen lowers critical damage.`);
+  if (myClass !== 'ap' && t.armor.score >= 4) offer('armorPen', 80, `${short(t.armor.who)} stack armor (${t.armor.score} armor items / tanks): armor penetration.`, armorOrder, t.armor.who);
+  if (myClass === 'ap' && t.mr.score >= 4) offer('magicPen', 80, `${short(t.mr.who)} stack magic resist (${t.mr.score} MR items / tanks): magic penetration.`, mrOrder, t.mr.who);
+  if (t.shield.score >= 3) offer('antiShield', 70, `${short(t.shield.who)} shield a lot: this item cuts shields.`, undefined, t.shield.who);
+  if (t.crit.score >= 3) offer('antiCrit', 65, `${short(t.crit.who)} build crit (${t.crit.score} crit items): Randuin's Omen lowers critical damage.`, undefined, t.crit.who);
 
   // v2.4.0: rule priority and live fit count half each, so the top 2 follow who is fed right now.
   const rank = (p: DynamicPick) => 0.5 * p.priority + 0.5 * p.fit;

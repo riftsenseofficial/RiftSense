@@ -26,6 +26,9 @@ from app.services.tts import TTSProvider, encode_audio
 from app.tiers import has_tier
 
 DRAGON_FIRST, DRAGON_RESPAWN = 300, 300
+# v2.8.2: the Live Client answers during the loading screen with the clock at 0; say nothing until
+# the match really runs (the app also waits for it, this guards older app versions).
+MIN_GAME_TIME = 3.0
 BARON_FIRST, BARON_RESPAWN = 1200, 360
 
 
@@ -231,6 +234,8 @@ class LiveCoachSession:
         self._last_snap = s
         t = s.game_time
         out: list[dict] = []
+        if t < MIN_GAME_TIME:
+            return out
         cards = self._rules(s)
 
         if t < 120:
