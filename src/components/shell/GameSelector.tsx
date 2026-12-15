@@ -20,11 +20,34 @@ const GAMES: Game[] = [
   { id: 'cs2', name: 'CS2', short: 'CS2', color: '#94A3B8' },
 ];
 
-const Mark = ({ game }: { game: Game }) => (
-  <span data-no-i18n className="flex h-6 w-8 shrink-0 items-center justify-center rounded-md text-[10.5px] font-extrabold" style={{ color: game.color, background: `${game.color}1F` }}>
-    {game.short}
-  </span>
-);
+const ICONS: Record<GameId, string> = {
+  lol: '/games/icons/lol.png',
+  tft: '/games/icons/tft.png',
+  valorant: '/games/icons/val.png',
+  cs2: '/games/icons/cs2.png',
+};
+
+/** The game's own emblem in a small round glass badge (the short name only if the image fails). */
+function Mark({ game }: { game: Game }) {
+  const [broken, setBroken] = useState(false);
+  const fill = game.id === 'cs2';
+  return (
+    <span
+      data-no-i18n
+      title={game.name}
+      className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+      style={{ borderColor: `${game.color}80` }}
+    >
+      {broken ? (
+        <span className="text-[9px] font-extrabold" style={{ color: game.color }}>
+          {game.short}
+        </span>
+      ) : (
+        <img src={ICONS[game.id]} alt="" draggable={false} onError={() => setBroken(true)} className={fill ? 'h-full w-full object-cover' : 'h-[18px] w-[18px] object-contain'} />
+      )}
+    </span>
+  );
+}
 
 /** Header game picker (v2.6.0): League of Legends is live, the other games are marked as coming soon. */
 export default function GameSelector({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {
