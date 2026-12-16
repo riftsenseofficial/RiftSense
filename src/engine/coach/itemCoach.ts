@@ -1,6 +1,7 @@
 import type { CorrectedEdge } from '../itemScore.ts';
 import type { Survival } from './survival.ts';
 import { applyExtensions, type CoachExtension } from './extensions.ts';
+import { defenseGain, penGain, resistsOf, type BaseResists } from './itemMath.ts';
 
 /**
  * v2.9.0 Live Item Coach: what to buy next, re-scored on every Live Client sample.
@@ -50,6 +51,13 @@ export interface CoachItem {
   from: number[];
   /** Data Dragon tags (Armor, SpellBlock, LifeSteal, CriticalStrike, Boots...). */
   tags: string[];
+  /** v2.9.1 stats of this patch (optional: no number = no math, never a guess). */
+  armor?: number;
+  mr?: number;
+  armorPenPct?: number;
+  magicPenPct?: number;
+  lethality?: number;
+  magicPenFlat?: number;
 }
 
 export interface Catalog {
@@ -74,6 +82,9 @@ export interface EnemyIn {
   kills: number;
   deaths: number;
   assists: number;
+  /** v2.9.1: champion level and base resists, for the armor / MR estimate (optional). */
+  level?: number;
+  base?: BaseResists | null;
 }
 
 export interface MeIn {
@@ -84,6 +95,9 @@ export interface MeIn {
   gold: number;
   /** Owned item ids (with repeats). */
   items: number[];
+  /** v2.9.1: your level and base resists (optional, for the defensive math). */
+  level?: number;
+  base?: BaseResists | null;
 }
 
 export interface PlanIn {
@@ -122,6 +136,11 @@ export interface NeedReport {
   facts: string[];
 }
 
+/** v2.9.1: the number behind a pick, from this patch's stats. */
+export type ItemCalc =
+  | { type: 'pen'; dmg: 'physical' | 'magic'; target: string; resist: number; gain: number }
+  | { type: 'def'; dmg: 'physical' | 'magic'; resist: number; added: number; gain: number };
+
 export interface CoachPick {
   itemId: number;
   name: string;
@@ -140,6 +159,8 @@ export interface CoachPick {
   cost: number;
   /** When you can't afford the item yet: the best component you can buy right now. */
   buyNow: { itemId: number; name: string; gold: number } | null;
+  /** v2.9.1: damage gained / damage stopped, when the stats are known. */
+  calc: ItemCalc | null;
 }
 
 export interface CoachResult {
@@ -340,6 +361,7 @@ interface Draft {
   next: boolean;
   needs: { need: Need; v: number }[];
   survival: { v: number; type: 'armor' | 'mr' } | null;
+  calc: ItemCalc | null;
 }
 
 export function coach(input: CoachInput): CoachResult {
@@ -364,7 +386,7 @@ export function coach(input: CoachInput): CoachResult {
   const draft = (id: number): Draft => {
     let d = drafts.get(id);
     if (!d) {
-      d = { id, inPlan: false, next: false, needs: [], survival: null };
+      d = { id, inPlan: false, next: false, needs: [], survival: null, calc: null };
       drafts.set(id, d);
     }
     return d;
@@ -378,14 +400,51 @@ export function coach(input: CoachInput): CoachResult {
     d.next = i === 0;
   });
 
+  // v2.9.1 resists: enemies (biggest contributor of a need is the target) and you.
+  const itemsOf = (xs: { id: number; count: number }[]) => xs.flatMap((i) => Array(Math.max(1, i.count)).fill(c.item(i.id)).filter(Boolean) as CoachItem[]);
+  const enemyRes = new Map(enemies.map((e) => [e.champion, resistsOf(e.base, e.level ?? 1, itemsOf(e.items))]));
+  const myRes = resistsOf(me.base, me.level ?? 1, me.items.map((id) => c.item(id)).filter((x): x is CoachItem => Boolean(x)));
+  const calcFor = (n: Need, id: number): ItemCalc | null => {
+    const it = c.item(id);
+    if (!it) return null;
+    if (n === 'armorPen' || n === 'magicPen' || n === 'antiShield') {
+      const magic = n === 'magicPen' || (n === 'antiShield' && me.cls === 'ap');
+      const pctPen = magic ? it.magicPenPct ?? 0 : it.armorPenPct ?? 0;
+      const flat = magic ? it.magicPenFlat ?? 0 : it.lethality ?? 0;
+      const target = needs[n === 'antiShield' ? (magic ? 'magicPen' : 'armorPen') : n].who[0] ?? needs[n].who[0];
+      const r = target ? enemyRes.get(target) : null;
+      if (!target || !r || (pctPen <= 0 && flat <= 0)) return null;
+      const resist = magic ? r.mr : r.armor;
+      const gain = penGain(resist, pctPen, flat);
+      return gain > 0 ? { type: 'pen', dmg: magic ? 'magic' : 'physical', target, resist, gain } : null;
+    }
+    if (n === 'armor' || n === 'mr' || n === 'antiCrit') {
+      const magic = n === 'mr';
+      const added = magic ? it.mr ?? 0 : it.armor ?? 0;
+      if (!myRes || added <= 0) return null;
+      const resist = magic ? myRes.mr : myRes.armor;
+      return { type: 'def', dmg: magic ? 'magic' : 'physical', resist, added, gain: defenseGain(resist, added) };
+    }
+    return null;
+  };
+  /** Curated order stays the base; the real number moves an item up to 25 % either way. */
+  const nudged = (rows: { id: number; rank: number; calc: ItemCalc | null }[]) => {
+    const best = Math.max(0, ...rows.map((r) => r.calc?.gain ?? 0));
+    return rows.map((r) => ({ ...r, fit: (FIT_BY_RANK[r.rank] ?? 0.5) * (best > 0 && r.calc ? 0.75 + 0.5 * (r.calc.gain / best) : 1) }));
+  };
+
   // 2. Curated answers to every need that is > 0 in this game.
   for (const n of NEEDS) {
     if (needs[n].w <= 0) continue;
-    listFor(n).forEach((name, rank) => {
-      const id = c.idByName(name);
-      if (id === null || !usable(id)) return;
-      draft(id).needs.push({ need: n, v: needs[n].w * (FIT_BY_RANK[rank] ?? 0.5) });
-    });
+    const rows = listFor(n)
+      .map((name, rank) => ({ id: c.idByName(name), rank }))
+      .filter((r): r is { id: number; rank: number } => r.id !== null && usable(r.id))
+      .map((r) => ({ ...r, calc: calcFor(n, r.id) }));
+    for (const r of nudged(rows)) {
+      const d = draft(r.id);
+      d.needs.push({ need: n, v: needs[n].w * r.fit });
+      if (r.calc && (!d.calc || r.calc.gain > d.calc.gain)) d.calc = r.calc;
+    }
   }
 
   // 3. Survival: the defensive answers to the damage type that is hurting you.
@@ -394,13 +453,18 @@ export function coach(input: CoachInput): CoachResult {
       const match = type === 'mr' ? survival.apFrac : 1 - survival.apFrac;
       if (match < 0.3) continue;
       const names = (survival.burst ? BURST_ANSWERS[type][me.cls] : undefined) ?? ANSWERS[type][me.cls] ?? [];
-      names.forEach((name, rank) => {
-        const id = c.idByName(name);
-        if (id === null || !usable(id)) return;
-        const v = survival.pressure * match * (FIT_BY_RANK[rank] ?? 0.5);
-        const d = draft(id);
-        if (!d.survival || v > d.survival.v) d.survival = { v, type };
-      });
+      const rows = names
+        .map((name, rank) => ({ id: c.idByName(name), rank }))
+        .filter((r): r is { id: number; rank: number } => r.id !== null && usable(r.id))
+        .map((r) => ({ ...r, calc: calcFor(type, r.id) }));
+      for (const r of nudged(rows)) {
+        const v = survival.pressure * match * r.fit;
+        const d = draft(r.id);
+        if (!d.survival || v > d.survival.v) {
+          d.survival = { v, type };
+          if (r.calc) d.calc = r.calc;
+        }
+      }
     }
   }
 
@@ -433,6 +497,7 @@ export function coach(input: CoachInput): CoachResult {
     if (causeIsSurvival && survival) math.push(`survival ${Math.round(survival.pressure * 100)}%`);
     for (const x of ns.slice(0, 2)) math.push(`${NEED_LABEL[x.need]} need ${Math.round(needs[x.need].w * 100)}%`);
     if (!causeIsSurvival && survPP > 0 && survival) math.push(`survival ${Math.round(survival.pressure * 100)}%`);
+    if (d.calc) math.push(calcText(d.calc));
     if (edge) math.push(`${edge.corrected >= 0 ? '+' : ''}${(edge.corrected * 100).toFixed(1)} pp WR (bias-corrected, ${edge.games.toLocaleString('en-US')} games)`);
     if (d.inPlan) math.push(d.next ? 'next plan item' : 'plan item');
     if (extPP) math.push(ext.get(d.id)?.why ?? '');
@@ -451,6 +516,7 @@ export function coach(input: CoachInput): CoachResult {
       alts: [],
       cost,
       buyNow,
+      calc: d.calc,
     };
   });
 
@@ -470,6 +536,13 @@ export function coach(input: CoachInput): CoachResult {
 
 // ------------------------------------------------------------------ explanations
 
+/** "+31% damage vs Malphite (~210 armor)" / "-24% physical damage taken (+45 armor on ~95)". */
+export function calcText(k: ItemCalc): string {
+  const p = Math.round(k.gain * 100);
+  if (k.type === 'pen') return `+${p}% ${k.dmg} damage vs ${k.target} (~${k.resist} ${k.dmg === 'magic' ? 'MR' : 'armor'})`;
+  return `-${p}% ${k.dmg} damage taken (+${k.added} ${k.dmg === 'magic' ? 'MR' : 'armor'} on ~${k.resist})`;
+}
+
 function reasonOf(p: CoachPick, need: Need | null, needs: Record<Need, NeedReport>, s: Survival | null, nextPlan: string | null): string {
   const now = p.cost <= 0 ? '' : p.buyNow ? ` Now: ${p.buyNow.name} (${p.buyNow.gold}g).` : '';
   if (p.kind === 'survive' && s) {
@@ -478,7 +551,8 @@ function reasonOf(p: CoachPick, need: Need | null, needs: Record<Need, NeedRepor
       ? `You died ${s.deaths}x in the last 5 min${s.killers.length ? ` to ${join(s.killers)}` : ''}`
       : `You lost ${Math.round(s.burstLoss * 100)}% HP in 10 s`;
     const order = nextPlan ? ` Buy it before ${nextPlan}.` : '';
-    return `${cause}, mostly ${dmg} damage${s.burst ? ' burst' : ''}: ${p.name} keeps you alive.${order}${now}`;
+    const num = p.calc ? ` (${calcText(p.calc)})` : '';
+    return `${cause}, mostly ${dmg} damage${s.burst ? ' burst' : ''}: ${p.name} keeps you alive${num}.${order}${now}`;
   }
   if (!need) return `Next item of your plan (decided before the match from the meta build and this draft).${now}`;
   const r = needs[need];
@@ -493,5 +567,6 @@ function reasonOf(p: CoachPick, need: Need | null, needs: Record<Need, NeedRepor
     antiCrit: `${join(r.who)} build crit${facts}: lowers critical strike damage.`,
     tenacity: `${join(r.who)} have crowd control: tenacity on your boots.`,
   };
-  return `${what[need]}${now}`;
+  const num = p.calc ? ` ${calcText(p.calc)}.` : '';
+  return `${what[need]}${num}${now}`;
 }

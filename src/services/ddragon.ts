@@ -10,6 +10,7 @@ import type {
   DdTftData,
   DdTftState,
 } from '../types/ddragon';
+import { penetrationOf } from '../engine/coach/itemMath';
 
 /**
  * Riot Data Dragon client + cache.
@@ -27,8 +28,9 @@ export const DDRAGON_CDN = 'https://ddragon.leagueoflegends.com';
 const LOCALE = 'en_US';
 const VERSION_KEY = 'ddragon:version';
 // v3: items also carry into / depth / sr / consumable (for getAllItems). Old caches are ignored and pruned.
+// v4 (v2.9.1): champion base armor / MR per level and item armor / MR / HP / penetration (Live Item Coach math).
 const DATA_ANY_PREFIX = 'ddragon:data:';
-const DATA_PREFIX = 'ddragon:data:v3:';
+const DATA_PREFIX = 'ddragon:data:v4:';
 const TFT_PREFIX = 'ddragon:tft:v1:';
 const DETAIL_PREFIX = 'ddragon:champ:v1:';
 const VERSION_TTL_MS = 6 * 60 * 60 * 1000;
@@ -148,6 +150,7 @@ interface RawChampion {
   title: string;
   tags: string[];
   image: { full: string };
+  stats?: Record<string, number>;
 }
 interface RawSpell {
   id: string;
@@ -171,6 +174,8 @@ interface RawItem {
   requiredAlly?: string;
   tags?: string[];
   image: { full: string };
+  description?: string;
+  stats?: Record<string, number>;
 }
 interface RawPerk {
   id: number;
@@ -199,7 +204,23 @@ async function downloadData(version: string): Promise<DDragonData> {
   const champions: Record<number, DdChampion> = {};
   for (const c of Object.values(champs.data)) {
     const key = Number(c.key);
-    champions[key] = { key, id: c.id, name: c.name, title: c.title, tags: c.tags, icon: c.image.full };
+    const st = c.stats ?? {};
+    champions[key] = {
+      key,
+      id: c.id,
+      name: c.name,
+      title: c.title,
+      tags: c.tags,
+      icon: c.image.full,
+      base: {
+        hp: st.hp ?? 0,
+        hpPerLevel: st.hpperlevel ?? 0,
+        armor: st.armor ?? 0,
+        armorPerLevel: st.armorperlevel ?? 0,
+        mr: st.spellblock ?? 0,
+        mrPerLevel: st.spellblockperlevel ?? 0,
+      },
+    };
   }
 
   const spellMap: Record<number, DdSpell> = {};
@@ -230,6 +251,10 @@ async function downloadData(version: string): Promise<DDragonData> {
         !it.requiredChampion &&
         !it.requiredAlly,
       consumable: Boolean(it.consumed || it.consumables),
+      armor: it.stats?.FlatArmorMod ?? 0,
+      mr: it.stats?.FlatSpellBlockMod ?? 0,
+      hp: it.stats?.FlatHPPoolMod ?? 0,
+      ...penetrationOf(it.description ?? ''),
     };
   }
 

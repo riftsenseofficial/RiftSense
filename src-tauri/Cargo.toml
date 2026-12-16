@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "2.9.0"
+version = "2.9.1"
 description = "Gaming Companion"
 authors = ["you"]
 edition = "2021"
