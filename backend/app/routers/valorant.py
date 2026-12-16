@@ -1,6 +1,6 @@
 """VALORANT module of the desktop app (v2.8.0). Public, no login: the data carries no user secrets.
 
-GET /api/v1/valorant/status                  which source answers (preview / riot) and the catalog sizes
+GET /api/v1/valorant/status                  which source answers (preview / riot), the catalog sizes and the match sampler's last cycle
 GET /api/v1/valorant/agents/stats            ?rank=all|immortal+|Iron..Radiant &map=all|<map id>
 GET /api/v1/valorant/leaderboard             ?region=eu|na|ap|kr|latam|br &act=Current act|...
 GET /api/v1/valorant/players/{name}/{tag}    ?region=...   player profile (overview, matches, agents, maps, weapons)
@@ -12,6 +12,7 @@ built-in preview, marked `source: "preview"`; see app/services/valorant.py.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
@@ -28,6 +29,7 @@ from app.services.valorant import (
     ValorantProvider,
     make_provider,
 )
+from app.services.valorant_collector import STATUS_KEY as VAL_STATUS_KEY
 
 router = APIRouter(prefix="/api/v1/valorant", tags=["valorant"])
 
@@ -39,7 +41,10 @@ def _provider(request: Request) -> ValorantProvider:
     provider = getattr(state, "valorant", None)
     if provider is None:
         settings = state.settings
-        provider = make_provider(getattr(state, "http", None), settings.valorant_api_key)
+        provider = make_provider(
+            getattr(state, "http", None), settings.valorant_api_key, getattr(state, "sessionmaker", None),
+            getattr(state, "redis", None), settings.valorant_min_matches, settings.valorant_stats_cache_ttl,
+        )
         state.valorant = provider
     return provider
 
@@ -51,6 +56,11 @@ def _advisor(request: Request) -> TacticalAdvisor:
 @router.get("/status")
 async def status(request: Request) -> dict[str, Any]:
     p = _provider(request)
+    collector = None
+    redis = getattr(request.app.state, "redis", None)
+    if redis is not None:
+        raw = await redis.get(VAL_STATUS_KEY)
+        collector = json.loads(raw) if raw else None
     return {
         "source": p.source,
         "agents": len(AGENTS),
@@ -59,6 +69,7 @@ async def status(request: Request) -> dict[str, Any]:
         "acts": ACTS,
         "regions": REGIONS,
         "tacticalAdvisor": _advisor(request).available,
+        "collector": collector,
     }
 
 

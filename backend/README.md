@@ -86,6 +86,15 @@ Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:
 
 Podaci su pravi: kad postoji `RIOT_API_KEY`, backend u pozadini uzima Challenger i Grandmaster igrače sa `META_PLATFORMS` (podrazumijevano euw1, eun1), njihove ranked solo mečeve iz posljednjih 4 dana i čuva samo patch, banove i 10 pickova (šampion, uloga, pobjeda). Ništa o igračima se ne čuva. Rangiranje koristi Wilsonovu donju granicu win rate-a. Dok je uzorak mali (`sample_ok: false`, ispod `META_SAMPLE_OK` mečeva), aplikacija to piše. Sa development ključem kolektor šalje jedan zahtjev na 3 sekunde (`META_REQUEST_INTERVAL`), da ostane mjesta za scouting i live coach; isključuje se sa `META_COLLECTOR_ENABLED=false`.
 
+## VALORANT: prave statistike agenata (v2.9.0)
+
+Sa `VALORANT_API_KEY` (Riot production ključ za VALORANT, odvojen od `RIOT_API_KEY`) backend u pozadini svake 2 minute pita `val-match-v1` koji su se competitive mečevi upravo završili u regionima `VALORANT_REGIONS` (podrazumijevano `["eu"]`) i čuva nove: akt, mapu, runde i za 10 igrača agenta, rank, pobjedu i zbir meča (score, K/D/A, štetu, pogotke u glavu/tijelo/noge). Imena, tagovi i PUUID-ovi se ne čuvaju (tabele `val_games`, `val_picks`, brišu se poslije `VALORANT_RETENTION_DAYS`).
+
+- `GET /api/v1/valorant/agents/stats?rank=&map=` daje prave brojke za trenutni akt čim ih ima bar `VALORANT_MIN_MATCHES` (200) za taj filter; do tada `source: "preview"`.
+- `GET /api/v1/valorant/status` u polju `collector` pokazuje posljednji ciklus i koliko je mečeva sačuvano.
+- Profili igrača ostaju preview: Riot dozvoljava istoriju mečeva igrača tek kad se taj igrač prijavi preko RSO-a.
+- Kolektor se gasi sa `VALORANT_COLLECTOR_ENABLED=false`; ako Riot odbije ključ (401/403), sam staje.
+
 ## Napomene
 
 - Riot API ključ živi samo na serveru (`RIOT_API_KEY`), nikad u `.exe`.

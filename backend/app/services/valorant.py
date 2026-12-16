@@ -6,9 +6,11 @@ which asks one `ValorantProvider`:
   PreviewProvider  realistic, stable data generated from a seed (same filter -> same numbers), so
                    every screen works before the VALORANT production API key is connected
   RiotProvider     the VALORANT API with VALORANT_API_KEY (server-side only): the ranked leaderboard
-                   comes from val-ranked-v1; agent statistics and player profiles still come from the
-                   preview until match ingestion (val-match-v1) is added. Any Riot error falls back to
-                   the preview for that request, and every response says which `source` it is.
+                   comes from val-ranked-v1, and agent statistics from the competitive matches that
+                   services/valorant_collector.py samples from val-match-v1 (v2.9.0). Until enough
+                   matches are stored, or on any error, that request falls back to the preview, and
+                   every response says which `source` it is. Player profiles stay preview: Riot only
+                   allows a player's VALORANT match history after that player signs in with RSO.
 
 Responses use the same camelCase shapes as src/valorant/types.ts in the app.
 
@@ -18,6 +20,7 @@ The Tactical Advisor and the Lineup Overlay of the next update plug in through `
 
 from __future__ import annotations
 
+import json
 import logging
 import random
 import time
@@ -361,15 +364,39 @@ class _Cached:
 
 
 class RiotProvider(PreviewProvider):
-    """VALORANT API with the production key. Leaderboards are live; the rest is still preview."""
+    """VALORANT API with the production key: live leaderboards and sampled agent statistics."""
 
     source = "riot"
     TTL = 300.0
 
-    def __init__(self, http: httpx.AsyncClient, api_key: str) -> None:
+    def __init__(self, http: httpx.AsyncClient, api_key: str, sessionmaker: Any = None, redis: Any = None,
+                 min_matches: int = 200, stats_ttl: int = 600) -> None:
         self._http = http
         self._key = api_key
         self._cache: dict[str, _Cached] = {}
+        self._sessionmaker = sessionmaker
+        self._redis = redis
+        self._min_matches = min_matches
+        self._stats_ttl = stats_ttl
+
+    async def agent_stats(self, rank: str, map_id: str) -> dict[str, Any]:
+        if self._sessionmaker is None:
+            return await super().agent_stats(rank, map_id)
+        from app.services.valorant_collector import agent_stats as real_stats  # avoid a circular import
+
+        key = f"val:stats:{rank}:{map_id}"
+        try:
+            if self._redis is not None and (hit := await self._redis.get(key)):
+                return json.loads(hit)
+            data = await real_stats(self._sessionmaker, self._redis, rank, map_id, self._min_matches)
+        except Exception as e:  # noqa: BLE001  (DB or Redis trouble: keep the screen working)
+            log.warning("valorant agent stats fell back to preview: %s", e)
+            return await super().agent_stats(rank, map_id)
+        if data is None:
+            return await super().agent_stats(rank, map_id)
+        if self._redis is not None:
+            await self._redis.set(key, json.dumps(data), ex=self._stats_ttl)
+        return data
 
     async def _get(self, url: str, params: dict[str, Any] | None = None) -> Any:
         hit = self._cache.get(url + repr(params))
@@ -436,7 +463,8 @@ class NullTacticalAdvisor:
         return {"available": False, "agentId": agent_id, "mapId": map_id, "side": side, "rounds": []}
 
 
-def make_provider(http: httpx.AsyncClient | None, api_key: str | None) -> ValorantProvider:
+def make_provider(http: httpx.AsyncClient | None, api_key: str | None, sessionmaker: Any = None, redis: Any = None,
+                  min_matches: int = 200, stats_ttl: int = 600) -> ValorantProvider:
     if api_key and http is not None:
-        return RiotProvider(http, api_key)
+        return RiotProvider(http, api_key, sessionmaker, redis, min_matches, stats_ttl)
     return PreviewProvider()

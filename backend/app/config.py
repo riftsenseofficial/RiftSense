@@ -43,6 +43,17 @@ class Settings(BaseSettings):
     riot_api_key: str | None = None  # server-side only, never shipped in the client
     # v2.8.0 VALORANT production API key (server-side only). Without it /api/v1/valorant serves preview data.
     valorant_api_key: str | None = None
+    # v2.9.0 real agent statistics: a background sampler stores the competitive matches that just
+    # ended (val-match-v1 recent-matches) for these regions. Agent stats switch from preview to
+    # these matches once the current act has `valorant_min_matches` of them.
+    valorant_collector_enabled: bool = True
+    valorant_regions: list[str] = ["eu"]
+    valorant_request_interval: float = 1.0
+    valorant_matches_per_cycle: int = 60
+    valorant_cycle_pause: float = 120.0
+    valorant_retention_days: int = 90
+    valorant_min_matches: int = 200
+    valorant_stats_cache_ttl: int = 600
 
     # Origins of the RiftSense desktop app webview (Tauri dev server and production) and the website.
     cors_origins: list[str] = [

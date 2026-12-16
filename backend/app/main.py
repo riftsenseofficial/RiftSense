@@ -17,6 +17,7 @@ from app.riot import DataDragon, RiotClient
 from app.routers import ads, billing, coach, founder, live, matches, meta_public, players, postgame, scouting, tts, users, valorant, webhooks, welcome
 from app.services.llm import GeminiClient
 from app.services.meta_collector import MetaCollector
+from app.services.valorant_collector import ValorantApi, ValorantCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
 from app.services.edge_voice import EdgeVoice
 from app.services.tts import ElevenLabsTTS, NullTTS
@@ -81,13 +82,19 @@ def create_app(
             app.state.meta_collector = MetaCollector(settings, app.state.riot, app.state.ddragon, r,
                                                      app.state.sessionmaker)
             collector_task = asyncio.create_task(app.state.meta_collector.run_forever())
+        val_task = None
+        if settings.valorant_collector_enabled and settings.valorant_api_key:
+            app.state.valorant_collector = ValorantCollector(
+                settings, ValorantApi(h, settings.valorant_api_key), r, app.state.sessionmaker)
+            val_task = asyncio.create_task(app.state.valorant_collector.run_forever())
         try:
             yield
         finally:
-            if collector_task is not None:
-                collector_task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await collector_task
+            for task in (collector_task, val_task):
+                if task is not None:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
             await engine.dispose()
             if http is None:
                 await h.aclose()
