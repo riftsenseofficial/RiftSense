@@ -135,22 +135,18 @@ def dead(n):
     return [LivePlayer(champion=f"E{i}", is_dead=i < n, respawn_timer=30 if i < n else 0) for i in range(5)]
 
 
-async def test_live_rewrites_objective_card_and_voice_says_new_text():
-    class TTS:
-        def __init__(self):
-            self.said = []
-
-        async def synthesize(self, text):
-            self.said.append(text)
-            return b"ID3", "audio/mpeg"
-
-    llm, tts = FakeLLM({"title": "Zmaj sad!", "text": "Dvojica mrtva 30s, idite na zmaja odmah."}), TTS()
-    s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(llm_timeout=1.5), tts=tts, llm=llm)
-    out = await s.handle(snap(700, enemies=dead(2)))
+async def test_live_rewrites_objective_card_but_numbers_never_wait():
+    # v2.10.0: only cards 30-60 s ahead go through Gemini; "numbers" cards go out at once.
+    llm = FakeLLM({"title": "Zmaj za 45s", "text": "Zmaj se pojavljuje u 5:00."})
+    s = LiveCoachSession(SubscriptionTier.premium, CoachSettings(llm_timeout=1.5), llm=llm)
+    out = await s.handle(snap(255))
     card = next(o["card"] for o in out if o["type"] == "card")
-    assert card["kind"] == "numbers_dragon" and card["title"] == "Zmaj sad!"
-    assert tts.said == ["Dvojica mrtva 30s, idite na zmaja odmah."]
-    assert llm.calls[0]["timeout"] == 1.5 and llm.calls[0]["data"]["enemies_dead"] == 2
+    assert card["kind"].startswith("dragon_soon") and card["title"] == "Zmaj za 45s"
+    assert llm.calls[0]["timeout"] == 1.5
+    s2 = LiveCoachSession(SubscriptionTier.premium, CoachSettings(), llm=FakeLLM({"title": "x", "text": "y"}))
+    out = await s2.handle(snap(700, enemies=dead(2)))
+    card = next(o["card"] for o in out if o["type"] == "card")
+    assert card["kind"] == "numbers_dragon" and card["text"] == "2 protivnika mrtva još 30s. Zmaj je gore."
 
 
 async def test_live_low_hp_never_waits_for_gemini_and_failure_keeps_rule_text():
@@ -159,7 +155,7 @@ async def test_live_low_hp_never_waits_for_gemini_and_failure_keeps_rule_text():
     out = await s.handle(snap(400, health_pct=0.1))
     assert [o["card"]["kind"] for o in out] == ["low_hp"] and llm.calls == []
     out = await s.handle(snap(700, enemies=dead(2)))
-    assert out[0]["card"]["title"] == "Zmaj je otvoren" and len(llm.calls) == 1
+    assert out[0]["card"]["title"] == "Zmaj je otvoren" and llm.calls == []
 
 
 # ---- post-game ------------------------------------------------------------
