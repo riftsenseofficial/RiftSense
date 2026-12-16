@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { dynamicBuild, gamePlanFor, macroSnapshotOf, type DynamicPick } from '../engine/dynamicBuild';
+import { dynamicBuild, gamePlanFor, macroSnapshotOf, planSourceFor, type DynamicPick } from '../engine/dynamicBuild';
+import { calcPhrase, inFight, skillCallDue, talkAllowed } from '../engine/coach/talk';
+export { calcPhrase, inFight, skillCallDue, talkAllowed, TALK_GAP_S } from '../engine/coach/talk';
 import { planPhrase } from '../engine/coach/gamePlan';
 import { macroCall, newMacroState, type MacroState } from '../engine/coach/macro';
 import { invoke } from '@tauri-apps/api/core';
@@ -30,6 +32,13 @@ import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } f
  * v2.9.0: the game plan once at 0:20 (core items + the main "if they ..." swap), the defensive
  * item when YOU are being hit hard (your HP drops / deaths), and map calls from who is dead and the
  * objective state (engine/coach/macro.ts), each with its own cooldown.
+ * v2.9.1 (no more "random" talk): every line has a cause from THIS game and the plan, and the
+ * coach keeps quiet in between (TALK_GAP_S between any two lines except objective timers):
+ *  - the plan uses your Live Draft build only when it is for the champion you play (else the meta
+ *    build of that champion, never the last game's build);
+ *  - item calls say the number behind them ("Malphite ima oko 210 oklopa: 31% više štete");
+ *  - skill points only when really forgotten (R 10 s, others 30 s) and never while you are losing HP;
+ *  - map calls only with HP to act on them.
  * Never enemy summoner spell / ultimate cooldowns, never anything that plays the game for you.
  */
 
@@ -378,12 +387,13 @@ export const isCounterPick = (p: DynamicPick | undefined): p is DynamicPick & { 
 export function itemPhrase(lang: VoiceLang, p: DynamicPick & { kind: CounterKind }): string {
   const who = (p.who ?? []).slice(0, 2);
   const names = who.length ? (lang === 'sr' ? ` (${who.join(' i ')})` : ` (${who.join(' and ')})`) : '';
+  const num = calcPhrase(lang, p.calc);
   // v2.9.0: the defensive item when YOU are being hit hard names who is killing you.
   if (p.kind === 'survive')
-    return lang === 'sr' ? `Prvo kupi ${p.name}, ${WHY.sr.survive}${names}.` : `Buy ${p.name} first, ${WHY.en.survive}${names}.`;
+    return lang === 'sr' ? `Prvo kupi ${p.name}, ${WHY.sr.survive}${names}.${num}` : `Buy ${p.name} first, ${WHY.en.survive}${names}.${num}`;
   return lang === 'sr'
-    ? `Sledeći item: ${p.name}, ${WHY.sr[p.kind]}${names}.`
-    : `Next item: ${p.name}, ${WHY.en[p.kind]}${names}.`;
+    ? `Sledeći item: ${p.name}, ${WHY.sr[p.kind]}${names}.${num}`
+    : `Next item: ${p.name}, ${WHY.en[p.kind]}${names}.${num}`;
 }
 
 /** Skill level-up: "Pojačaj Q" / "Level up Q", the letter stays a letter. */
@@ -407,17 +417,6 @@ export function gameStarted(game: LiveGame | null | undefined): boolean {
   if (!game || game.gameMode === 'TFT' || !game.active) return false;
   if (game.gameTime < 3) return false;
   return Boolean(game.events?.some((e) => e.name === 'GameStart')) || game.gameTime >= 15;
-}
-
-/** Level 1: everyone takes the first point before the minions meet, remind only if it is still unspent. */
-const SKILL_LEVEL1_AT_S = 75;
-/** Later levels: only when the point stays unspent this long (most players spend it at once). */
-const SKILL_GRACE_S = 8;
-
-/** Pure: is a "Pojačaj X" reminder due? `pendingSince` = game time the unspent point was first seen. */
-export function skillCallDue(level: number, gameTime: number, pendingSince: number): boolean {
-  if (level <= 1) return gameTime >= SKILL_LEVEL1_AT_S;
-  return gameTime - pendingSince >= SKILL_GRACE_S;
 }
 
 /**
@@ -496,6 +495,8 @@ export function useVoiceAlerts(): void {
   const macro = useRef<MacroState>(newMacroState());
   const skillPending = useRef<{ level: number; since: number }>({ level: 0, since: 0 });
   const lastTime = useRef(0);
+  const lastTalk = useRef(-Infinity);
+  const hpSamples = useRef<{ t: number; hp: number }[]>([]);
   const build = useMemo(() => loadCurrentBuild(), [game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
   const champ = useMemo(
     () => (game?.active ? findLiveChampion(dd.allChampions(), game.active) : undefined),
@@ -526,10 +527,29 @@ export function useVoiceAlerts(): void {
       items.current = newItemCallState();
       macro.current = newMacroState();
       skillPending.current = { level: 0, since: 0 };
+      lastTalk.current = -Infinity;
+      hpSamples.current = [];
     }
     lastTime.current = game.gameTime;
+    // v2.9.1: start fetching the meta build during the loading screen (when no Live Draft build fits).
+    if (dd.ready && game.active) planSourceFor(game, dd, build);
     // v2.8.2: silent in the loading screen and until the match clock really runs.
     if (!s.enabled || !gameStarted(game)) return;
+
+    const hpNow = game.active?.currentHealth;
+    if (hpNow !== undefined) {
+      const last = hpSamples.current[hpSamples.current.length - 1];
+      if (!last || last.t < game.gameTime) hpSamples.current.push({ t: game.gameTime, hp: hpNow });
+      while (hpSamples.current.length && hpSamples.current[0].t < game.gameTime - 6) hpSamples.current.shift();
+    }
+    const fighting = inFight(hpSamples.current, game.active?.maxHealth, game.gameTime);
+    /** Every line except objective timers goes through the talk budget. */
+    const say = (line: string): boolean => {
+      if (!talkAllowed(lastTalk.current, game.gameTime)) return false;
+      lastTalk.current = game.gameTime;
+      speak(line, s);
+      return true;
+    };
 
     // Unspent skill point: the same planner as the HUD Skill Level-Up highlight, once per level,
     // and only when it was forgotten (not the second you level up).
@@ -550,9 +570,8 @@ export function useVoiceAlerts(): void {
         const key = `skill@${me.level}`;
         if (advice.unspent > 0 && advice.next) {
           if (skillPending.current.level !== me.level) skillPending.current = { level: me.level, since: game.gameTime };
-          if (!said.current.has(key) && skillCallDue(me.level, game.gameTime, skillPending.current.since)) {
+          if (!said.current.has(key) && skillCallDue(me.level, game.gameTime, skillPending.current.since, advice.next, fighting) && say(skillPhrase(s.lang, advice.next))) {
             said.current.add(key);
-            speak(skillPhrase(s.lang, advice.next), s);
           }
         } else {
           skillPending.current = { level: 0, since: 0 };
@@ -572,18 +591,20 @@ export function useVoiceAlerts(): void {
       const top = dynamicBuild(game, dd, build)?.picks[0];
       // v2.9.0: the plan decided before the match, said once when the match has started.
       if (s.items && !said.current.has('plan') && game.gameTime >= PLAN_CALL_AT_S && game.gameTime < PLAN_CALL_AT_S + 60) {
-        said.current.add('plan');
         const plan = gamePlanFor(game, dd, build);
         const line = plan ? planPhrase(plan, { item: (id) => { const it = dd.item(id); return it ? { id, name: it.name, gold: it.gold, from: it.from, tags: it.tags } : undefined; }, idByName: () => null }, s.lang) : null;
-        if (line) speak(line, s);
+        // The meta build may still be loading: try again on the next sample inside the minute.
+        if (line && say(line)) said.current.add('plan');
       }
+      // The talk budget is checked first, so a pick is not marked "said" when it was not spoken.
+      if (!talkAllowed(lastTalk.current, game.gameTime)) return;
       const due = s.items ? itemCallDue(items.current, top, game.gameTime, game.active.currentGold) : null;
-      if (due) speak(itemPhrase(s.lang, due), s);
+      if (due) say(itemPhrase(s.lang, due));
       // v2.9.0: map calls (numbers / regroup / split push / back), each with its own cooldown.
-      else if (s.objectives) {
+      else if (s.objectives && !fighting) {
         const snap = macroSnapshotOf(game, top);
         const call = snap ? macroCall(macro.current, snap) : null;
-        if (call) speak(s.lang === 'sr' ? call.sr : call.en, s);
+        if (call) say(s.lang === 'sr' ? call.sr : call.en);
       }
     }
   }, [game, s, dd, build, champ, abilities]);

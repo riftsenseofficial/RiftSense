@@ -86,6 +86,11 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+/** v2.9.1: server voice lines that the local Voice Alerts (engine/coach/macro.ts) already say. */
+export function duplicateOfLocalVoice(kind: string | undefined, v = getVoiceSettings()): boolean {
+  return Boolean(kind && v.enabled && v.objectives && kind.startsWith('numbers_'));
+}
+
 /** At most this much text per line for the neural voice (the server's limit is 300 characters). */
 const COACH_LINE_MAX = 290;
 
@@ -217,7 +222,7 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
       };
       ws.onmessage = (e) => {
         let msg: {
-          type?: string; card?: CoachCard; audio_b64?: string | null; mime?: string;
+          type?: string; card?: CoachCard; audio_b64?: string | null; mime?: string; kind?: string;
           text?: string; question?: string; detail?: string;
         };
         try {
@@ -228,7 +233,9 @@ export function useCoachLive(game: LiveGame | null, preview: boolean): CoachCard
         if (msg.type === 'card' && msg.card) {
           push(msg.card);
         } else if (msg.type === 'voice') {
-          play(msg.audio_b64, msg.mime, '');
+          // v2.9.1: one voice per moment. The local Voice Alerts already call "numbers" plays (with the
+          // objective), so the server's spoken copy of the same moment is dropped; the card stays.
+          if (!duplicateOfLocalVoice(msg.kind)) play(msg.audio_b64, msg.mime, '');
         } else if (msg.type === 'answer') {
           stopThinking();
           const text = msg.text ?? '';

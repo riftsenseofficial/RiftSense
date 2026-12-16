@@ -63,8 +63,9 @@ export function macroCall(st: MacroState, s: MacroSnapshot): MacroCall | null {
   };
 
   // 1. Numbers: 2+ enemies dead for 15 s or more and at least 3 of you up.
-  if (enemiesDown.length >= 2 && alliesUp >= 3 && alliesUp > s.enemies.length - enemiesDown.length && ready('numbers')) {
-    const sec = Math.round(Math.min(...enemiesDown.map((e) => e.respawn)));
+  // v2.9.1: only with the HP to act on it (40 %+), and "push towers" needs 20 s of their timers.
+  const sec = enemiesDown.length ? Math.round(Math.min(...enemiesDown.map((e) => e.respawn))) : 0;
+  if (enemiesDown.length >= 2 && alliesUp >= 3 && alliesUp > s.enemies.length - enemiesDown.length && (s.meHpPct === null || s.meHpPct >= 0.4) && (up || sec >= 20) && ready('numbers')) {
     if (up) {
       const srObj = up.kind === 'Baron' ? 'Barona' : up.kind === 'Elder Dragon' ? 'Elder zmaja' : 'zmaja';
       return fire('numbers', `${enemiesDown.length} enemies dead for ${sec} seconds: take ${up.kind}.`, `${enemiesDown.length} protivnika mrtva još ${sec} sekundi: uzmite ${srObj}.`);

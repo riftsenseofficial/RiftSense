@@ -74,7 +74,27 @@ async def test_same_card_respects_cooldown():
     s = LiveCoachSession(SubscriptionTier.basic, CoachSettings(card_cooldown=120))
     assert kinds(await s.handle(snap(400, health_pct=0.1))) == ["low_hp"]
     assert kinds(await s.handle(snap(410, health_pct=0.1))) == []
+    # v2.9.1: still low but not losing HP (recalled / healing) is not a new card...
+    for t in (515, 520, 525):
+        assert kinds(await s.handle(snap(t, health_pct=0.1))) == []
+    # ...losing HP again after the cooldown is.
+    assert kinds(await s.handle(snap(528, health_pct=0.5))) == []
     assert kinds(await s.handle(snap(530, health_pct=0.1))) == ["low_hp"]
+
+
+async def test_low_hp_not_repeated_while_healing_up():
+    s = LiveCoachSession(SubscriptionTier.basic, CoachSettings(card_cooldown=4))
+    assert kinds(await s.handle(snap(400, health_pct=0.15))) == ["low_hp"]
+    assert kinds(await s.handle(snap(405, health_pct=0.18))) == []  # HP going up
+
+
+async def test_numbers_call_needs_you_alive_and_three_up():
+    s = LiveCoachSession(SubscriptionTier.basic, CoachSettings())
+    assert kinds(await s.handle(snap(700, enemies=dead(2), is_dead=True))) == []
+    allies = [LivePlayer(champion=f"A{i}", is_dead=i < 3) for i in range(4)]  # 1 ally + you up
+    assert kinds(await s.handle(snap(705, enemies=dead(2), allies=allies))) == []
+    allies = [LivePlayer(champion=f"A{i}", is_dead=i < 1) for i in range(4)]
+    assert kinds(await s.handle(snap(710, enemies=dead(2), allies=allies))) == ["numbers_dragon"]
 
 
 async def test_numbers_advantage_dragon_and_baron():
@@ -105,6 +125,7 @@ async def test_voice_cooldown_limits_talking():
     await s.handle(snap(700, enemies=dead(2)))
     await s.handle(snap(710, health_pct=0.1))
     assert len(tts.calls) == 1  # second critical card shown, but not spoken
+    await s.handle(snap(895, health_pct=0.5, enemies=dead(0)))
     await s.handle(snap(900, health_pct=0.1, enemies=dead(0)))
     assert len(tts.calls) == 2
 
@@ -182,5 +203,6 @@ def test_ws_premium_gets_voice_and_validates(ws_app):
         assert ws.receive_json()["type"] == "card"
         voice = ws.receive_json()
         assert voice["type"] == "voice" and voice["text"] and voice["audio_b64"] is None  # no TTS key in tests
+        assert voice["kind"] == "low_hp"
         ws.send_json({"type": "snapshot", "data": {"game_time": -5}})
         assert ws.receive_json()["detail"] == "invalid_snapshot"

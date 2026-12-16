@@ -31,6 +31,8 @@ export interface GamePlan {
   contingencies: Contingency[];
   skillOrder: string | null;
   keystone: string | null;
+  /** v2.9.1: 'draft' = your Live Draft build, 'meta' = the champion's meta build, 'none' = no core. */
+  source: 'draft' | 'meta' | 'none';
 }
 
 export interface PlanInput {
@@ -43,6 +45,7 @@ export interface PlanInput {
   catalog: Catalog;
   skillOrder?: string | null;
   keystone?: string | null;
+  source?: GamePlan['source'];
 }
 
 export function isLegendary(c: Catalog, id: number): boolean {
@@ -71,7 +74,7 @@ export function buildGamePlan(p: PlanInput): GamePlan {
     contingencies.push({ need: n, itemId: id, name: c.item(id)?.name ?? name, who: r.who.slice(0, 2), w: r.w });
   }
   contingencies.sort((a, b) => b.w - a.w || a.itemId - b.itemId);
-  return { key: p.key, core: p.core.filter((id) => c.item(id)), edges, lift, contingencies: contingencies.slice(0, 3), skillOrder: p.skillOrder ?? null, keystone: p.keystone ?? null };
+  return { key: p.key, core: p.core.filter((id) => c.item(id)), edges, lift, contingencies: contingencies.slice(0, 3), skillOrder: p.skillOrder ?? null, keystone: p.keystone ?? null, source: p.source ?? (p.core.length ? 'draft' : 'none') };
 }
 
 /** One short spoken line with the plan (said once, after the match clock starts). */

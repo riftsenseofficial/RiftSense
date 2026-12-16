@@ -10,6 +10,17 @@ export interface DdChampion {
   tags: string[]; // "Fighter" | "Mage" | "Tank" | "Assassin" | "Marksman" | "Support"
   /** Square portrait file name, e.g. "Galio.png" */
   icon: string;
+  /** v2.9.1 base stats (Data Dragon champion.json `stats`). Missing in caches older than v4. */
+  base?: ChampionBaseStats;
+}
+
+export interface ChampionBaseStats {
+  hp: number;
+  hpPerLevel: number;
+  armor: number;
+  armorPerLevel: number;
+  mr: number;
+  mrPerLevel: number;
 }
 
 export interface DdSpell {
@@ -40,6 +51,16 @@ export interface DdItem {
   sr: boolean;
   /** Potions, wards, elixirs: used up on purchase. */
   consumable: boolean;
+  /** v2.9.1: flat stats and penetration of this patch (0 = none; missing in caches older than v4). */
+  armor?: number;
+  mr?: number;
+  hp?: number;
+  /** 0..1 */
+  armorPenPct?: number;
+  /** 0..1 */
+  magicPenPct?: number;
+  lethality?: number;
+  magicPenFlat?: number;
 }
 
 export interface DdPerk {

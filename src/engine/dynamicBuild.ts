@@ -3,10 +3,12 @@ import type { Build } from '../types/build';
 import type { ActiveRunes, LiveGame, LivePlayer } from '../types/live';
 import { findLiveChampion } from '../lib/liveChampion';
 import { profileOf } from './draftEngine';
-import { ITEM_TAGS, type TagWeights } from './itemScore';
+import { ITEM_TAGS, itemEdges, type ItemEdge, type TagWeights } from './itemScore';
+import { fetchBuildStats, isOpggBuild, type MetaRole } from '../services/metaApi';
+import type { BaseResists } from './coach/itemMath';
 import type { LiveDD } from './liveGameEngine';
 import type { DraftDD, TacticalProfile } from './types';
-import { coach, type Catalog, type CoachItem, type EnemyIn, type EnemyProfile, type LiveThreat, type MeIn, type Need, type PickKind } from './coach/itemCoach';
+import { coach, type Catalog, type CoachItem, type ItemCalc, type EnemyIn, type EnemyProfile, type LiveThreat, type MeIn, type Need, type PickKind } from './coach/itemCoach';
 import { buildGamePlan, type GamePlan } from './coach/gamePlan';
 import { coachExtensions } from './coach/extensions';
 import { newSurvivalTracker, observeHp, survivalOf, type MyDeath, type Survival } from './coach/survival';
@@ -50,6 +52,8 @@ export interface DynamicPick {
   who?: string[];
   /** v2.9.0: best component to buy now when the whole item is not affordable yet. */
   buyNow?: { itemId: number; name: string; gold: number } | null;
+  /** v2.9.1: damage gained vs the target / damage you stop taking, from this patch's stats. */
+  calc?: ItemCalc | null;
 }
 
 export interface DynamicBuild {
@@ -120,10 +124,25 @@ function itemIdByName(name: string): number | null {
 }
 
 function catalogOf(dd: LiveDD): Catalog {
+  const raw = getDDragonState().data?.items;
   return {
     item: (id: number): CoachItem | undefined => {
       const it = dd.item(id);
-      return it ? { id, name: it.name, gold: it.gold, from: it.from, tags: it.tags } : undefined;
+      if (!it) return undefined;
+      const r = raw?.[id];
+      return {
+        id,
+        name: it.name,
+        gold: it.gold,
+        from: it.from,
+        tags: it.tags,
+        armor: r?.armor,
+        mr: r?.mr,
+        armorPenPct: r?.armorPenPct,
+        magicPenPct: r?.magicPenPct,
+        lethality: r?.lethality,
+        magicPenFlat: r?.magicPenFlat,
+      };
     },
     idByName: itemIdByName,
   };
@@ -184,6 +203,61 @@ export function myClassOf(game: LiveGame, dd: DraftDD): MyClass {
   return prof.dmg[1] >= 50 ? 'ap' : 'ad';
 }
 
+/** Base armor / MR of a live champion (Data Dragon v4 cache), null when unknown. */
+function baseOf(dd: DraftDD, p: { championName: string; championId?: string }): BaseResists | null {
+  const champ = findLiveChampion(dd.allChampions(), p);
+  const b = champ ? getDDragonState().data?.champions[champ.key]?.base : undefined;
+  return b && b.armor > 0 ? { armor: b.armor, armorPerLevel: b.armorPerLevel, mr: b.mr, mrPerLevel: b.mrPerLevel } : null;
+}
+
+// ------------------------------------------------------------------ plan source (v2.9.1)
+
+/** Where the plan's core comes from: the Live Draft build of THIS champion, else the meta build. */
+export interface PlanSource {
+  core: number[];
+  edges: Record<number, ItemEdge>;
+  source: 'draft' | 'meta' | 'none';
+}
+
+const ROLE_OF: Record<string, MetaRole> = { TOP: 'TOP', JUNGLE: 'JUNGLE', MIDDLE: 'MIDDLE', BOTTOM: 'BOTTOM', UTILITY: 'UTILITY' };
+const metaPlans = new Map<string, PlanSource | 'loading' | null>();
+
+/** Meta core of a champion (OP.GG, else the RiftSense backend): boots + 3 most built legendaries. */
+function metaPlan(championKey: number, role: MetaRole | null, dd: LiveDD): PlanSource | null {
+  const k = `${championKey}:${role ?? ''}`;
+  const hit = metaPlans.get(k);
+  if (hit === 'loading') return null;
+  if (hit !== undefined) return hit;
+  metaPlans.set(k, 'loading');
+  void fetchBuildStats(championKey, role)
+    .then((stats) => {
+      if (!stats) return metaPlans.set(k, null);
+      const isBootsId = (id: number) => (dd.item(id)?.tags ?? []).includes('Boots');
+      const legendary = (id: number) => !isBootsId(id) && (dd.item(id)?.gold ?? 0) >= 2000;
+      const byGames = [...(stats.items ?? [])].sort((a, b) => b.games - a.games);
+      const legends = isOpggBuild(stats) && stats.core.length ? stats.core.filter((id) => dd.item(id)) : byGames.filter((i) => legendary(i.id)).map((i) => i.id);
+      const boots = isOpggBuild(stats) && stats.boots ? stats.boots : byGames.find((i) => isBootsId(i.id) && (dd.item(i.id)?.gold ?? 0) > 300)?.id;
+      const top = legends.slice(0, 3);
+      const core = top.length ? [top[0], ...(boots ? [boots] : []), ...top.slice(1)] : [];
+      metaPlans.set(k, core.length ? { core, edges: itemEdges(stats), source: 'meta' } : null);
+    })
+    .catch(() => metaPlans.set(k, null));
+  return null;
+}
+
+/**
+ * v2.9.1: the saved Live Draft build is only used when it is for the champion you are playing.
+ * Before, the build of the LAST game stayed in storage, so a game where champion select was not
+ * open in RiftSense followed another champion's items. Now that case uses the meta build.
+ */
+export function planSourceFor(game: LiveGame, dd: DraftDD & LiveDD, build: Build | null): PlanSource {
+  const me = game.players.find((p) => p.isActive);
+  const champ = game.active ? findLiveChampion(dd.allChampions(), game.active) : undefined;
+  if (build && build.items.core.length && (!champ || build.championId === champ.key)) return { core: build.items.core, edges: build.itemEdge ?? {}, source: 'draft' };
+  if (!champ) return { core: [], edges: {}, source: 'none' };
+  return metaPlan(champ.key, ROLE_OF[me?.position ?? ''] ?? null, dd) ?? { core: [], edges: {}, source: 'none' };
+}
+
 // ------------------------------------------------------------------ plan + survival state (per window)
 
 let planCache: GamePlan | null = null;
@@ -194,14 +268,16 @@ export function gamePlanFor(game: LiveGame, dd: DraftDD & LiveDD, build: Build |
   const me = game.players.find((p) => p.isActive);
   if (!me || !game.active) return null;
   const enemies = game.players.filter((p) => p.team !== me.team);
-  const key = [game.active.championName, (build?.items.core ?? []).join('.'), enemies.map((e) => e.championName).sort().join('.')].join('|');
+  const src = planSourceFor(game, dd, build);
+  const key = [game.active.championName, src.source, src.core.join('.'), enemies.map((e) => e.championName).sort().join('.')].join('|');
   if (planCache?.key === key) return planCache;
   const myClass = myClassOf(game, dd);
   const meProf = tacticalOf(dd, game.active).prof;
   planCache = buildGamePlan({
     key,
-    core: build?.items.core ?? [],
-    edges: build?.itemEdge ?? {},
+    core: src.core,
+    edges: src.edges,
+    source: src.source,
     me: { cls: myClass, marksman: meProf?.arch === 'marksman', bruiser: meProf?.arch === 'bruiser', style: runeStyle(game.active.runes) },
     enemies: enemies.map((e) => ({ champion: e.championName, profile: enemyProfile(dd, e) })),
     catalog: catalogOf(dd),
@@ -257,7 +333,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   const keystone = runes?.keystone || null;
   const meProf = tacticalOf(dd, game.active).prof;
   const plan = gamePlanFor(game, dd, build);
-  const enemies: EnemyIn[] = enemiesLive.map((e) => ({ champion: e.championName, profile: enemyProfile(dd, e), items: e.items.map((i) => ({ id: i.id, count: i.count })), kills: e.kills, deaths: e.deaths, assists: e.assists }));
+  const enemies: EnemyIn[] = enemiesLive.map((e) => ({ champion: e.championName, profile: enemyProfile(dd, e), items: e.items.map((i) => ({ id: i.id, count: i.count })), kills: e.kills, deaths: e.deaths, assists: e.assists, level: e.level, base: baseOf(dd, e) }));
 
   observeHp(tracker, game.gameTime, game.active.currentHealth, game.active.maxHealth, me.isDead);
   const known = enemies.filter((e) => e.profile);
@@ -266,7 +342,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
   const survival = hasHp ? survivalOf(tracker, game.gameTime, myDeaths(game, dd, me, enemiesLive), teamAp) : null;
 
   const res = coach({
-    me: { cls: myClass, marksman: meProf?.arch === 'marksman', bruiser: meProf?.arch === 'bruiser', style, gold: game.active.currentGold, items: me.items.flatMap((i) => Array(Math.max(1, i.count)).fill(i.id)) },
+    me: { cls: myClass, marksman: meProf?.arch === 'marksman', bruiser: meProf?.arch === 'bruiser', style, gold: game.active.currentGold, items: me.items.flatMap((i) => Array(Math.max(1, i.count)).fill(i.id)), level: game.active.level || me.level, base: baseOf(dd, game.active) },
     enemies,
     plan: { core: plan?.core ?? [], edges: plan?.edges ?? {} },
     survival,
@@ -282,7 +358,7 @@ export function dynamicBuild(game: LiveGame, dd: DraftDD & LiveDD, build: Build 
     style,
     keystone,
     runeNote: keystone && style !== 'neutral' ? `Fits your ${keystone} (${STYLE_WORD[style]}) runes.` : null,
-    picks: res.picks.slice(0, 4).map((p) => ({ itemId: p.itemId, name: p.name, reason: p.reason, alts: p.alts, cost: p.cost, kind: p.kind, priority: p.priority, fit: p.fit, math: p.math, who: p.who, buyNow: p.buyNow })),
+    picks: res.picks.slice(0, 4).map((p) => ({ itemId: p.itemId, name: p.name, reason: p.reason, alts: p.alts, cost: p.cost, kind: p.kind, priority: p.priority, fit: p.fit, math: p.math, who: p.who, buyNow: p.buyNow, calc: p.calc })),
     threats: res.threats,
     weights: tagWeights(res.needs),
     threatNote,

@@ -115,6 +115,7 @@ class LiveCoachSession:
     _last_voice: float = -1e9
     _reminded: set[str] = field(default_factory=set)
     _last_snap: LiveSnapshot | None = None
+    _prev_snap: LiveSnapshot | None = None
     _last_question: float = -1e9
     _questions: int = 0
 
@@ -173,10 +174,19 @@ class LiveCoachSession:
         dragon_at = next_spawn(s.events, "DragonKill", DRAGON_FIRST, DRAGON_RESPAWN)
         baron_at = next_spawn(s.events, "BaronKill", BARON_FIRST, BARON_RESPAWN)
 
-        if not s.is_dead and s.health_pct <= 0.2:
+        # v2.9.1: only while HP is really falling (or on the first sample); sitting low in base or
+        # healing up again is not a reason to shout "retreat".
+        prev = self._prev_snap
+        falling = prev is None or prev.is_dead or t - prev.game_time > 15 or prev.health_pct - s.health_pct >= 0.03
+        if not s.is_dead and s.health_pct <= 0.2 and falling:
             cards.append(Card(kind="low_hp", severity="critical", title="Malo HP-a", text="Povuci se odmah, ne ulazi u borbu."))
 
-        if len(dead_enemies) >= 3 and min_respawn >= 15 and t >= baron_at:
+        # v2.9.1: a numbers call needs you alive and (when the app sends allies) 3+ of your team up.
+        allies_up = 1 + sum(not a.is_dead for a in s.allies) if s.allies else 5
+        can_fight = not s.is_dead and allies_up >= 3
+        if not can_fight:
+            pass
+        elif len(dead_enemies) >= 3 and min_respawn >= 15 and t >= baron_at:
             cards.append(Card(kind="numbers_baron", severity="critical", title="Baron je otvoren",
                               text=f"{len(dead_enemies)} protivnika mrtva ({min_respawn:.0f}s). Uzmite Barona."))
         elif len(dead_enemies) >= 2 and min_respawn >= 15 and t >= dragon_at:
@@ -207,9 +217,9 @@ class LiveCoachSession:
         if self.memory is None or context in self._reminded:
             return None
         self._reminded.add(context)
+        # v2.9.1: only mistakes from games on THIS champion (a reminder from another champion read
+        # as random advice).
         hits = await self.memory.search(query, limit=1, champion=s.champion)
-        if not hits:
-            hits = await self.memory.search(query, limit=1)
         if not hits or (hits[0].score is not None and hits[0].score < 0.15):
             return None
         text = hits[0].text
@@ -231,6 +241,7 @@ class LiveCoachSession:
         return card.model_copy(update={"title": short(out["title"], 30), "text": short(out["text"], 110)})
 
     async def handle(self, s: LiveSnapshot) -> list[dict]:
+        self._prev_snap = self._last_snap
         self._last_snap = s
         t = s.game_time
         out: list[dict] = []
@@ -257,5 +268,6 @@ class LiveCoachSession:
             if card.severity == "critical" and self.voice_enabled and t - self._last_voice >= self.settings.voice_cooldown:
                 self._last_voice = t
                 audio_b64, mime = encode_audio(await self.tts.synthesize(card.text) if self.tts else None)
-                out.append({"type": "voice", "text": card.text, "audio_b64": audio_b64, "mime": mime})
+                # v2.9.1: kind lets the app skip lines its local voice alerts already say.
+                out.append({"type": "voice", "kind": card.kind, "text": card.text, "audio_b64": audio_b64, "mime": mime})
         return out
