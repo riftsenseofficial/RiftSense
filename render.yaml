@@ -28,6 +28,10 @@ services:
         sync: false
       - key: RIOT_PLATFORM
         value: euw1
+      # VALORANT production key (separate from RIOT_API_KEY). With it, /api/v1/valorant serves the
+      # live leaderboard and, once enough matches are sampled, real agent statistics.
+      - key: VALORANT_API_KEY
+        sync: false
       - key: QDRANT_URL
         sync: false
       - key: QDRANT_API_KEY

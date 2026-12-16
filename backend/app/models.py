@@ -135,3 +135,43 @@ class MetaPick(Base):
     primary_style: Mapped[int] = mapped_column(Integer, default=0)
     sub_style: Mapped[int] = mapped_column(Integer, default=0)
     items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+
+
+class ValGame(Base):
+    """One VALORANT competitive match sampled from val-match-v1 for the public agent statistics.
+
+    Only the match facts are kept: no player names, PUUIDs or Riot IDs.
+    """
+
+    __tablename__ = "val_games"
+    __table_args__ = (Index("ix_val_games_act_played", "act_id", "played_at"),)
+
+    match_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    region: Mapped[str] = mapped_column(String(8))  # eu | na | ap | kr | latam | br
+    act_id: Mapped[str] = mapped_column(String(64))  # matchInfo.seasonId
+    map_id: Mapped[str] = mapped_column(String(32))  # app map id, e.g. "ascent"
+    rounds: Mapped[int] = mapped_column(Integer)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ValPick(Base):
+    """One of the 10 players of a ValGame: agent, rank tier, result and totals for the match."""
+
+    __tablename__ = "val_picks"
+    __table_args__ = (Index("ix_val_picks_agent_tier", "agent", "tier"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    match_id: Mapped[str] = mapped_column(String(64), ForeignKey("val_games.match_id", ondelete="CASCADE"), index=True)
+    agent: Mapped[str] = mapped_column(String(32))  # app agent id, e.g. "kayo"
+    tier: Mapped[int] = mapped_column(Integer)  # competitiveTier: 3-5 Iron ... 27 Radiant, 0-2 unranked
+    won: Mapped[bool] = mapped_column(Boolean)
+    rounds: Mapped[int] = mapped_column(Integer)
+    score: Mapped[int] = mapped_column(Integer)
+    kills: Mapped[int] = mapped_column(Integer)
+    deaths: Mapped[int] = mapped_column(Integer)
+    assists: Mapped[int] = mapped_column(Integer)
+    damage: Mapped[int] = mapped_column(Integer)
+    headshots: Mapped[int] = mapped_column(Integer)
+    bodyshots: Mapped[int] = mapped_column(Integer)
+    legshots: Mapped[int] = mapped_column(Integer)
