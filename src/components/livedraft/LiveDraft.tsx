@@ -17,6 +17,8 @@ import { useBan } from '../../hooks/useBan';
 import { usePick } from '../../hooks/usePick';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useAdaptiveBuild, useDraftAnalysis } from '../../hooks/useDraftAnalysis';
+import { usePlayerPool } from '../../hooks/usePlayerPool';
+import { eligibleFor } from '../../engine/championPool';
 import { useLcuImport } from '../../hooks/useLcuImport';
 import { useLiveDraftPrefs } from '../../hooks/useLiveDraftPrefs';
 import { useLiveGame } from '../../hooks/useLiveGame';
@@ -117,7 +119,19 @@ export default function LiveDraft() {
   const role: Role = isRole(lane) ? lane : roleFallback;
   const roleLocked = live && isRole(lane);
 
-  const analysis = useDraftAnalysis(session, role);
+  // v2.11.0: pick suggestions only from champions you play and win with (your own history).
+  const playerPool = usePlayerPool();
+  const poolForRole = useMemo(() => (playerPool.pool ? eligibleFor(playerPool.pool, role) : null), [playerPool.pool, role]);
+  const analysis = useDraftAnalysis(session, role, poolForRole);
+  const s0 = playerPool.pool?.settings;
+  const picksEmpty =
+    playerPool.status === 'offline'
+      ? 'Connect the League client: picks come only from champions you play.'
+      : playerPool.status === 'loading'
+        ? 'Reading your match history…'
+        : poolForRole && poolForRole.length === 0
+          ? `None of your champions in this role has ${s0?.minGames ?? 5}+ games and a ${s0?.minWr ?? 48}%+ win rate in the last ${s0?.days ?? 90} days.`
+          : 'Your champions for this role are already picked or banned.';
   const recs = analysis?.recommendations ?? [];
   const selected = recs.find((r) => r.championId === pickedId) ?? recs[0] ?? null;
   const lockedId = me?.locked ? me.championId : 0;
@@ -371,6 +385,7 @@ export default function LiveDraft() {
           role={role}
           analysis={analysis}
           recommendations={recs}
+          picksEmpty={picksEmpty}
           balance={balance}
           selectedId={selected?.championId ?? null}
           lockedId={lockedId}
