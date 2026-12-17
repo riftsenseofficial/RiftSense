@@ -85,6 +85,9 @@ class Settings(BaseSettings):
 
     meta_cache_ttl: int = 300
     meta_min_games: int = 20
+    # Coach brief / knowledge facts: a champion, matchup or game-length bucket needs this many
+    # sampled Challenger/GM games before the Coach states a number about it.
+    knowledge_min_games: int = 20
 
     memory_collection: str = "player_memory"
     embedding_dim: int = 256
