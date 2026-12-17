@@ -12,6 +12,7 @@ the rule ranking and text are used.
 """
 
 import uuid
+import json
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
@@ -22,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import MatchSummary
 from app.riot import StaticData
 from app.schemas import MistakeIn
-from app.services import meta
+from app.services import knowledge, meta
 from app.services.llm import LLM, mistakes_schema, short
 from app.services.memory import PlayerMemory
 
@@ -84,7 +85,8 @@ POSTGAME_TASK = (
     "Zadatak: analiza posle meča. Dobijaš statistiku igrača, benchmark pobjednika i kandidate za greške "
     "(category, severity, text sa činjenicama). Izaberi tačno {n} najvažnije različite kategorije, najvažnija prva, "
     "i za svaku napiši savjet do 260 znakova: šta se desilo (zadrži sve brojeve i vremena iz kandidata) i šta da "
-    "uradi drugačije sledeći put. Bez emojija."
+    "uradi drugačije sledeći put. Ako 'context' (statistika iz Challenger/GM partija) ima činjenicu bitnu za "
+    "grešku, smiješ je iskoristiti sa tačno tim brojem. Nikad ne piši broj koji nema u ulaznim podacima. Bez emojija."
 )
 
 
@@ -166,7 +168,11 @@ def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], sta
     return mistake_candidates(game, bench, top_items, static, deep)[:3]
 
 
-async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: list[Mistake], deep: bool) -> list[Mistake] | None:
+async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: list[Mistake], deep: bool,
+                       context: list[str] | None = None) -> list[Mistake] | None:
+    """Gemini picks and words the mistakes. A text with a number that isn't in the input data
+    (see knowledge.grounded) is replaced by the rule text of that candidate; if none of the
+    texts pass, the whole answer is dropped and the caller uses the rules."""
     cands = cands[:5]
     n = min(3, len(cands))
     if n == 0:
@@ -180,18 +186,25 @@ async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: lis
         "cs_at_10": game.cs_at_10 if deep else None,
         "benchmark": bench.model_dump(),
         "candidates": [{"category": m.category, "severity": round(m.severity, 2), "text": m.text} for m in cands],
+        "context": list(context or [])[:4],
     }
+    sources = [json.dumps(data, ensure_ascii=False, default=str)]
     out = await llm.generate_json(task=POSTGAME_TASK.format(n=n), data=data, schema=mistakes_schema(list(by_cat), n))
     if not isinstance(out, list) or len(out) < n:
         return None
     picked: list[Mistake] = []
+    any_grounded = False
     for item in out[:n]:
         cat = item.get("category") if isinstance(item, dict) else None
         text = str(item.get("text", "")).strip() if isinstance(item, dict) else ""
         if cat not in by_cat or any(m.category == cat for m in picked) or not text:
             return None
-        picked.append(by_cat[cat].model_copy(update={"text": short(text, 300)}))
-    return picked
+        if knowledge.grounded(text, sources):
+            any_grounded = True
+            picked.append(by_cat[cat].model_copy(update={"text": short(text, 300)}))
+        else:
+            picked.append(by_cat[cat])
+    return picked if any_grounded else None
 
 
 def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
@@ -251,6 +264,7 @@ async def analyse(
     deep: bool,
     min_games: int,
     llm: LLM | None = None,
+    knowledge_min_games: int = knowledge.MIN_GAMES,
 ) -> PostGameReport:
     game = extract_player_game(match, timeline, puuid)
 
@@ -265,7 +279,11 @@ async def analyse(
     bench = await benchmarks(session, game.champion, game.role, min_games)
     top = await meta.item_stats(session, game.champion, patch=None, opponent=None, min_games=min_games, limit=5)
     cands = mistake_candidates(game, bench, [i.item_id for i in top], static, deep)
-    mistakes = await llm_mistakes(llm, game, bench, cands, deep) if llm is not None else None
+    mistakes = None
+    if llm is not None and cands:
+        facts = await knowledge.champion_facts(session, game.champion, role=game.role, opponent=game.opponent_champion,
+                                               patch=game.patch, static=static, min_games=knowledge_min_games)
+        mistakes = await llm_mistakes(llm, game, bench, cands, deep, context=[f.text for f in facts.facts])
     source = "gemini" if mistakes else "rules"
     mistakes = mistakes or cands[:3]
 
