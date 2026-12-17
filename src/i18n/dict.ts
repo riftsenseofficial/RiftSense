@@ -217,6 +217,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Your match review is ready.', 'Analiza meča je spremna.'],
   ['Live Draft is following your lobby.', 'Live Draft prati tvoj lobi.'],
   ['A hotkey is not working', 'Jedna prečica ne radi'],
+  ['Open', 'Otvori'],
   ['Another app already uses it. Pick a different one in Overlay & Voice.', 'Već je koristi druga aplikacija. Izaberi drugu u Overlay i Glas.'],
   ['Favourite champions', 'Omiljeni šampioni'],
   ['Best champions this patch', 'Najbolji šampioni ovog patcha'],

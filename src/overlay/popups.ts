@@ -3,6 +3,7 @@ import { fmtClock, remainingCost, type LiveAnalysis, type LiveDD } from '../engi
 import type { Build } from '../types/build';
 import type { LiveGame, ObjectiveKind } from '../types/live';
 import type { ModuleId } from './settings';
+import { gameStarted } from './voice';
 
 /**
  * Smart in-game pop-ups: instead of boxes that stay on screen the whole game, each module shows a
@@ -121,7 +122,9 @@ export function usePopups({ game, analysis, build, dd, enabled }: Ctx): Popup[] 
   useEffect(() => {
     const now = Date.now();
     const alive = popups.filter((p) => p.until > now);
-    if (!game || !game.active) {
+    // Nothing during the loading screen: a card shown there (runes, starter) was gone before the
+    // player could see the map. Wait until the match clock really runs (same rule as Voice Alerts).
+    if (!game || !game.active || !gameStarted(game)) {
       if (alive.length !== popups.length) setPopups(alive);
       return;
     }
@@ -142,7 +145,7 @@ export function usePopups({ game, analysis, build, dd, enabled }: Ctx): Popup[] 
     const gold = game.active.currentGold;
 
     // Runes: once at the start, while still in the fountain.
-    if (enabled['shop-overlay'] && build && t <= 90) once({ key: 'runes', kind: 'runes', module: 'shop-overlay', title: 'Your runes' }, MS.runes);
+    if (enabled['shop-overlay'] && build && build.runes.selectedPerkIds.length > 0 && t <= 90) once({ key: 'runes', kind: 'runes', module: 'shop-overlay', title: 'Your runes' }, MS.runes);
 
     // Trinket swap at level 9 (again at 10 if the Stealth Ward is still there).
     if (enabled['trinket-alert'] && me) {
