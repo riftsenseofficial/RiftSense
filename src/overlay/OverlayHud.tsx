@@ -39,8 +39,8 @@ const ANCHOR_CLASS: Record<Anchor, string> = {
 
 /** Sample cards for "Test live on screen" of the Coach module (no login / backend needed). */
 const SAMPLE_COACH_CARDS: CoachCard[] = [
-  { kind: 'card', severity: 'critical', title: 'Baron in 0:45', text: 'Ward the pit now and group mid: their jungler is bot side.' },
-  { kind: 'card', severity: 'info', title: 'Back now', text: '1,300 gold = Lost Chapter. Your wave is pushing, safe recall.' },
+  { kind: 'card', severity: 'critical', title: 'Baron in 0:45', text: '2 enemies dead for 25 seconds.' },
+  { kind: 'card', severity: 'info', title: '1,300 gold', text: 'Enough for Lost Chapter.' },
 ];
 
 interface LolCtx { analysis: LiveAnalysis | null; game: LiveGame | null; preview: boolean; coachCards: CoachCard[] }

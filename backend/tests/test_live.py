@@ -58,7 +58,7 @@ async def test_low_hp_is_critical_with_voice_for_premium():
     assert kinds(out) == ["low_hp"]
     voice = [o for o in out if o["type"] == "voice"]
     assert len(voice) == 1 and voice[0]["audio_b64"] and voice[0]["mime"] == "audio/mpeg"
-    assert tts.calls == ["Povuci se odmah, ne ulazi u borbu."]
+    assert tts.calls == ["Imaš 10% HP-a."]
 
 
 @pytest.mark.parametrize("tier", [SubscriptionTier.basic, SubscriptionTier.standard])

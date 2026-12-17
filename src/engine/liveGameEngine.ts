@@ -300,13 +300,14 @@ function trinketAlert(game: LiveGame, me: LivePlayer | undefined, alerts: Object
   if (soon && soon.secondsUntil !== null) {
     const hasControl = me.items.some((i) => i.id === CONTROL_WARD);
     const trinket = me.items.find((i) => i.slot === 6);
+    // v2.10.0 (Riot policy): facts about YOUR items only, no orders ("ward the pit").
     const detail = hasControl
-      ? 'Place your Control Ward and sweep the pit.'
+      ? 'You have a Control Ward.'
       : gold >= 75
-        ? 'Buy a Control Ward (75g) and ward the pit.'
+        ? 'No Control Ward yet, you have the 75g.'
         : trinket?.canUse === false
-          ? 'Trinket is on cooldown: group with someone who has vision.'
-          : 'Use your trinket to check the pit.';
+          ? 'No Control Ward, trinket on cooldown.'
+          : 'No Control Ward, trinket ready.';
     return {
       severity: soon.secondsUntil <= 30 ? 'urgent' : 'info',
       title: `${soon.kind} spawns in ${fmtClock(soon.secondsUntil)}`,
