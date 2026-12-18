@@ -14,9 +14,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import db_session, paid_user_id, player_memory
+from app.deps import db_session, paid_user_id, player_memory, redis_client
 from app.models import CoachProgress
 from app.services import coach_kb
 from app.services.memory import PlayerMemory
@@ -24,6 +25,22 @@ from app.services.memory import PlayerMemory
 router = APIRouter(prefix="/api/v1/coach", tags=["coach-training"])
 
 ROLE_PATTERN = r"^[A-Za-z]{2,10}$"
+LANG_PATTERN = r"^[A-Za-z_-]{2,8}$"
+CONVERSATION_TTL = 2 * 3600  # a coaching conversation is kept for two hours after its last turn
+
+
+def _lang(request: Request, lang: str | None) -> str:
+    """The app's selected language: `lang` ("sr" | "en", as the app sends it to /tts), else the
+    first Accept-Language tag, else "sr" (the app's default)."""
+    if lang:
+        return coach_kb.to_lang(lang)
+    header = request.headers.get("accept-language", "")
+    first = header.split(",")[0].split(";")[0].strip()
+    return coach_kb.to_lang(first.split("-")[0] if first else None)
+
+
+def _conv_key(user_id: uuid.UUID, conv_id: str) -> str:
+    return f"coach:conv:{user_id}:{conv_id}"
 
 
 def _role(role: str | None) -> str | None:
@@ -53,7 +70,9 @@ def _prior(rows: list[CoachProgress]) -> list[coach_kb.PriorTask]:
 class AskIn(BaseModel):
     question: str = Field(min_length=2, max_length=600)
     role: str | None = Field(default=None, pattern=ROLE_PATTERN)
-    phase: Literal["prep", "review"] = "review"
+    phase: Literal["prep", "review"] | None = None  # default "review"; a follow-up keeps the conversation's
+    lang: str | None = Field(default=None, pattern=LANG_PATTERN)  # app language; a follow-up keeps the conversation's
+    conversation_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")  # follow-up to an earlier answer
 
 
 @router.post("/ask", response_model=coach_kb.Answer)
@@ -61,38 +80,64 @@ async def ask(
     body: AskIn,
     request: Request,
     session: AsyncSession = Depends(db_session),
+    redis: Redis = Depends(redis_client),
     user_id: uuid.UUID = Depends(paid_user_id),
 ) -> coach_kb.Answer:
-    """A player's question before or after a game -> at most three lessons -> one answer.
-    The player's own previous task for those lessons is passed along when it is recorded."""
-    role = _role(body.role)
+    """A player's question before or after a game -> at most three lessons -> one answer in the app's
+    language. Send the returned `conversation_id` with a follow-up: the original question and the
+    earlier turns stay in context. The player's own previous task for those lessons is passed along
+    when it is recorded."""
+    conv = None
+    if body.conversation_id:
+        raw = await redis.get(_conv_key(user_id, body.conversation_id))
+        if raw is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, {"detail": "conversation_not_found"})
+        conv = coach_kb.Conversation.model_validate_json(raw)
+    role = _role(body.role) if body.role else (conv.role if conv else None)
+    phase = body.phase or (conv.phase if conv else "review")
+    lang = _lang(request, body.lang) if (body.lang or not conv) else conv.lang
+    if conv is None:
+        conv = coach_kb.Conversation(id=uuid.uuid4().hex, question=body.question, role=role, phase=phase, lang=lang)
+        follow_up = None
+    else:
+        follow_up = conv
     prior = _prior(await _progress(session, user_id))
-    return await coach_kb.answer(getattr(request.app.state, "llm", None), body.question, role=role,
-                                 phase=body.phase, prior=prior,
-                                 timeout=request.app.state.settings.gemini_question_timeout)
+    res = await coach_kb.answer(getattr(request.app.state, "llm", None), body.question, role=role, phase=phase,
+                                lang=lang, prior=prior, conversation=follow_up,
+                                timeout=request.app.state.settings.gemini_question_timeout)
+    conv = coach_kb.remember(conv.model_copy(update={"role": role, "phase": phase, "lang": lang}), body.question, res)
+    await redis.set(_conv_key(user_id, conv.id), conv.model_dump_json(), ex=CONVERSATION_TTL)
+    return res.model_copy(update={"conversation_id": conv.id})
 
 
 # ---- knowledge ------------------------------------------------------------
 
 @router.get("/knowledge/search", response_model=list[coach_kb.LessonCard])
 async def knowledge_search(
+    request: Request,
     q: str = Query(min_length=2, max_length=300),
     role: str | None = Query(default=None, pattern=ROLE_PATTERN),
+    lang: str | None = Query(default=None, pattern=LANG_PATTERN),
 ) -> list[coach_kb.LessonCard]:
-    return [coach_kb.card(x) for x in coach_kb.search(q, _role(role))]
+    """Search works for questions in BCS and English alike; `lang` only picks the text returned."""
+    return [coach_kb.card(x, _lang(request, lang)) for x in coach_kb.search(q, _role(role))]
 
 
 @router.get("/knowledge/lessons/{lesson_id}", response_model=coach_kb.LessonCard)
-async def knowledge_lesson(lesson_id: str) -> coach_kb.LessonCard:
+async def knowledge_lesson(
+    lesson_id: str, request: Request, lang: str | None = Query(default=None, pattern=LANG_PATTERN),
+) -> coach_kb.LessonCard:
     les = coach_kb.load().by_id.get(lesson_id.upper())
     if les is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, {"detail": "lesson_not_found"})
-    return coach_kb.card(les)
+    return coach_kb.card(les, _lang(request, lang))
 
 
 @router.get("/knowledge/recommend", response_model=list[coach_kb.Recommendation])
 async def knowledge_recommend(
+    request: Request,
     role: str | None = Query(default=None, pattern=ROLE_PATTERN),
+    lang: str | None = Query(default=None, pattern=LANG_PATTERN),
     limit: int = Query(default=3, ge=1, le=5),
     session: AsyncSession = Depends(db_session),
     user_id: uuid.UUID = Depends(paid_user_id),
@@ -105,30 +150,36 @@ async def knowledge_recommend(
     for m in recent:
         counts[m.category] = counts.get(m.category, 0) + 1
     cats = sorted(counts, key=lambda c: -counts[c])
-    return coach_kb.recommend(role=_role(role), categories=cats,
+    return coach_kb.recommend(role=_role(role), categories=cats, lang=_lang(request, lang),
                               progress=_prior(await _progress(session, user_id)), limit=limit)
 
 
 # ---- drills ---------------------------------------------------------------
 
 @router.get("/drills", response_model=list[coach_kb.Drill])
-async def list_drills(role: str | None = Query(default=None, pattern=ROLE_PATTERN)) -> list[coach_kb.Drill]:
+async def list_drills(
+    request: Request,
+    role: str | None = Query(default=None, pattern=ROLE_PATTERN),
+    lang: str | None = Query(default=None, pattern=LANG_PATTERN),
+) -> list[coach_kb.Drill]:
     """Situations with three choices. The answer key is NOT in this response."""
-    return coach_kb.drills(_role(role))
+    return coach_kb.drills(_role(role), lang=_lang(request, lang))
 
 
 class DrillAnswerIn(BaseModel):
     choice: int = Field(ge=0, le=2)
+    lang: str | None = Field(default=None, pattern=LANG_PATTERN)
 
 
 @router.post("/drills/{drill_id}/answer", response_model=coach_kb.DrillResult)
 async def answer_drill(
     drill_id: str,
     body: DrillAnswerIn,
+    request: Request,
     session: AsyncSession = Depends(db_session),
     user_id: uuid.UUID = Depends(paid_user_id),
 ) -> coach_kb.DrillResult:
-    res = coach_kb.check_drill(drill_id.upper(), body.choice)
+    res = coach_kb.check_drill(drill_id.upper(), body.choice, lang=_lang(request, body.lang))
     if res is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, {"detail": "drill_not_found"})
     await _add(session, user_id, skill=res.lesson.id, criterion="quiz", source="quiz",
@@ -143,6 +194,7 @@ class ProgressIn(BaseModel):
     successes: int = Field(ge=0, le=100)
     opportunities: int = Field(ge=0, le=100)  # 0 = "bez prilike"
     source: Literal["self_report", "review"] = "self_report"
+    lang: str | None = Field(default=None, pattern=LANG_PATTERN)
 
     @model_validator(mode="after")
     def _not_more_than_chances(self):
@@ -175,11 +227,12 @@ async def _add(session: AsyncSession, user_id: uuid.UUID, *, skill: str, criteri
     await session.commit()
 
 
-def _out(rows: list[CoachProgress]) -> list[ProgressOut]:
+def _out(rows: list[CoachProgress], lang: str = "sr") -> list[ProgressOut]:
     by_id = coach_kb.load().by_id
-    return [ProgressOut(lesson_id=r.skill, tema=by_id[r.skill].tema if r.skill in by_id else None,
+    txt = {k: les.text(lang) for k, les in by_id.items()}
+    return [ProgressOut(lesson_id=r.skill, tema=txt[r.skill].tema if r.skill in txt else None,
                         criterion=r.criterion,
-                        measure=by_id[r.skill].mjera if r.criterion == "mjera" and r.skill in by_id else None,
+                        measure=txt[r.skill].mjera if r.criterion == "mjera" and r.skill in txt else None,
                         source=r.source, successes=r.successes, opportunities=r.opportunities,
                         rate=coach_kb.rate(r.successes, r.opportunities)) for r in rows]
 
@@ -187,6 +240,7 @@ def _out(rows: list[CoachProgress]) -> list[ProgressOut]:
 @router.post("/training/progress", response_model=list[ProgressOut], status_code=status.HTTP_201_CREATED)
 async def add_progress(
     body: ProgressIn,
+    request: Request,
     session: AsyncSession = Depends(db_session),
     user_id: uuid.UUID = Depends(paid_user_id),
 ) -> list[ProgressOut]:
@@ -196,14 +250,16 @@ async def add_progress(
         raise HTTPException(status.HTTP_404_NOT_FOUND, {"detail": "lesson_not_found"})
     await _add(session, user_id, skill=lid, criterion="mjera", source=body.source,
                successes=body.successes, opportunities=body.opportunities)
-    return _out(await _progress(session, user_id))
+    return _out(await _progress(session, user_id), _lang(request, body.lang))
 
 
 @router.get("/training/progress", response_model=list[ProgressOut])
 async def get_progress(
+    request: Request,
+    lang: str | None = Query(default=None, pattern=LANG_PATTERN),
     session: AsyncSession = Depends(db_session), user_id: uuid.UUID = Depends(paid_user_id),
 ) -> list[ProgressOut]:
-    return _out(await _progress(session, user_id))
+    return _out(await _progress(session, user_id), _lang(request, lang))
 
 
 @router.delete("/training/progress", status_code=status.HTTP_204_NO_CONTENT)

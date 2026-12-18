@@ -103,8 +103,11 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 - `GET /coach/drills?role=` (situacija + 3 izbora, bez ključa), `POST /coach/drills/{id}/answer {choice}` (posljedica, bolja opcija, potpitanje, sljedeća uparena situacija).
 - `GET|POST|DELETE /coach/training/progress`: tabela `coach_progress` po igraču, lekciji, kriteriju (`mjera` | `quiz`) i izvoru (`quiz` | `self_report` | `review`). 0 prilika = `rate: null` ("bez prilike"). Kviz se nikad ne miješa s partijama.
 - Uloge: TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY ili top/jg/mid/adc/bot/sup.
+- Jezik: `lang` = `sr` | `en` (kao za `/tts`), inače prvi `Accept-Language`, inače `sr`. `app/data/lol_coach_v1/i18n.en.json` ima engleski tekst svih 80 lekcija, 10 vježbi, 5 primjera i coach prompta (iste oznake, BCS original netaknut) i dodatne fraze za pretragu na engleskom i BCS. Pretraga radi za pitanje na bilo kom od dva jezika; `lang` bira samo jezik odgovora (i rezervnog teksta kad Gemini nije dostupan). `source_hash` veže prevod za BCS tekst: test pada kad se BCS promijeni, dok se prevod ne provjeri.
+- Nastavak razgovora: `/ask` vraća `conversation_id`; pošalji ga uz sljedeće pitanje i pretraga i Gemini dobijaju prvo pitanje i zadnja 3 koraka (Redis, 2 h, po igraču).
 - Isključivanje: `LOL_COACH_KB_ENABLED=false` (rute vraćaju 404, ostatak Coacha radi kao prije).
-- Provjera s modelom: `GEMINI_API_KEY=... python -m scripts.eval_lol_coach` pravi izvještaj za ručnu ocjenu 20 odgovora prema `expect` / `avoid` (20 Gemini poziva).
+- Provjere pretrage (bez modela): `tests/test_lol_coach_i18n.py` mjeri odvojeno 20 BCS evals iz paketa, 20 engleskih evals i dva skupa nezavisnih pitanja (`tests/data/lol_coach_v1_holdout*.json`), nikad korištenih za podešavanje.
+- Provjera s modelom: `GEMINI_API_KEY=... python -m scripts.eval_lol_coach --set bcs|en` pravi izvještaj za ručnu ocjenu 20 odgovora prema `expect` / `avoid` (20 Gemini poziva po skupu).
 
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 

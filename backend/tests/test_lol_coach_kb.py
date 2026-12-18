@@ -12,6 +12,8 @@ from tests.conftest import auth, paid_user, register
 
 EVALS = json.loads((Path(__file__).parent / "data" / "lol_coach_v1_evals.json").read_text(encoding="utf-8"))["evals"]
 KB = coach_kb.load()
+PACKAGE_FIELDS = {"id", "oblast", "tema", "uloge", "nivo", "signal", "savjet", "izuzetak", "vjezba", "mjera",
+                  "kljucne_fraze"}
 
 
 class FakeLLM:
@@ -55,7 +57,7 @@ def _pack() -> dict:
     coach = json.loads((coach_kb.DATA / "coach.json").read_text(encoding="utf-8"))
     return {"manifest": {"namespace": "lol-coach-sr", "version": "1.0.0", "language": "BCS-Latn", "counts": {"lessons": 80}},
             "coach_prompt": coach["coach_prompt"], "lessons": [
-                {k: v for k, v in les.model_dump().items() if k not in ("key", "version")} for les in KB.lessons],
+                les.model_dump(include=PACKAGE_FIELDS) for les in KB.lessons],
             "dialogues": coach["dialogues"], "training_pairs": coach["training_pairs"], "evals": EVALS}
 
 
