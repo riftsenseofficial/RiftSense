@@ -93,6 +93,22 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 - Matchup znanje: lekcije protiv tipa protivnika (`vs_assassin`, `vs_mage`, `vs_ranged`, `vs_tank`, `vs_fighter`, `vs_marksman`, `vs_engage`, `vs_enchanter`, iz Data Dragon klasa i dometa), roam lekcije, wardovi po ulozi. `GET /coach/lessons?role=BOTTOM&opponent=Thresh` stavlja lekciju za tip protivnika prvu. Brief sa `opponent` dobija i `vs_item:<id>` činjenice: itemi koji se protiv tog protivnika kupuju bar 10 pp češće nego inače (min 20 % partija).
 - Aplikacija: brief se prikazuje u postojećoj listi "Why this build" u Live Draftu (samo plaćeni paketi), a lekcija ispod svake greške u post-game panelu. Izgled nije mijenjan.
 
+## LoL Coach v1: baza znanja za pitanja, vježbe odluka i napredak
+
+80 trenerskih lekcija iz paketa LoL Coach v1 (`app/data/lol_coach_v1/`), odvojeno od kratkih lekcija za ekrane (`services/lessons.py`). Samo prije meča i poslije meča, nikad u igri (Riot pravila).
+
+- Uvoz: `python scripts/import_lol_coach.py putanja/LoL-Coach-v1.json`. Uvozi samo `lessons` (ključ `lol-coach-sr:<id>`, verzija, hash). Ponovljen uvoz istog zapisa ne mijenja ništa; različit tekst pod istom oznakom je sukob (izlaz 2), postojeći zapis ostaje, osim uz `--replace-conflicts`. `evals` idu samo u `tests/data/`, `integration_instructions` se ne uvoze.
+- `POST /api/v1/coach/ask` `{question, role?, phase: prep|review}`: pretraga vrati najviše 3 lekcije za ulogu i situaciju, Gemini piše odgovor samo iz njih (plus prethodni zadatak igrača za te lekcije). Odgovor se odbacuje ako izabere lekciju koju nismo poslali ili doda broj kojeg nema u ulazu; tada ide tekst lekcije. Bez pogotka: jedno pitanje koje mijenja odluku. Modelu nikad ne ide cijela baza, Riot ID ni chat.
+- `GET /coach/knowledge/search?q=&role=`, `GET /coach/knowledge/lessons/{id}`, `GET /coach/knowledge/recommend?role=` (lekcije za kategorije grešaka koje se ponavljaju u memoriji Coacha, bez onih koje igrač već radi dobro).
+- `GET /coach/drills?role=` (situacija + 3 izbora, bez ključa), `POST /coach/drills/{id}/answer {choice}` (posljedica, bolja opcija, potpitanje, sljedeća uparena situacija).
+- `GET|POST|DELETE /coach/training/progress`: tabela `coach_progress` po igraču, lekciji, kriteriju (`mjera` | `quiz`) i izvoru (`quiz` | `self_report` | `review`). 0 prilika = `rate: null` ("bez prilike"). Kviz se nikad ne miješa s partijama.
+- Uloge: TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY ili top/jg/mid/adc/bot/sup.
+- Jezik: `lang` = `sr` | `en` (kao za `/tts`), inače prvi `Accept-Language`, inače `sr`. `app/data/lol_coach_v1/i18n.en.json` ima engleski tekst svih 80 lekcija, 10 vježbi, 5 primjera i coach prompta (iste oznake, BCS original netaknut) i dodatne fraze za pretragu na engleskom i BCS. Pretraga radi za pitanje na bilo kom od dva jezika; `lang` bira samo jezik odgovora (i rezervnog teksta kad Gemini nije dostupan). `source_hash` veže prevod za BCS tekst: test pada kad se BCS promijeni, dok se prevod ne provjeri.
+- Nastavak razgovora: `/ask` vraća `conversation_id`; pošalji ga uz sljedeće pitanje i pretraga i Gemini dobijaju prvo pitanje i zadnja 3 koraka (Redis, 2 h, po igraču).
+- Isključivanje: `LOL_COACH_KB_ENABLED=false` (rute vraćaju 404, ostatak Coacha radi kao prije).
+- Provjere pretrage (bez modela): `tests/test_lol_coach_i18n.py` mjeri odvojeno 20 BCS evals iz paketa, 20 engleskih evals i dva skupa nezavisnih pitanja (`tests/data/lol_coach_v1_holdout*.json`), nikad korištenih za podešavanje.
+- Provjera s modelom: `GEMINI_API_KEY=... python -m scripts.eval_lol_coach --set bcs|en` pravi izvještaj za ručnu ocjenu 20 odgovora prema `expect` / `avoid` (20 Gemini poziva po skupu).
+
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 
 Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:

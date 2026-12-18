@@ -14,7 +14,7 @@ from app.config import Settings, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import ads, billing, coach, founder, live, matches, meta_public, players, postgame, scouting, tts, users, valorant, webhooks, welcome
+from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, players, postgame, scouting, tts, users, valorant, webhooks, welcome
 from app.services.llm import GeminiClient
 from app.services.meta_collector import MetaCollector
 from app.services.valorant_collector import ValorantApi, ValorantCollector
@@ -112,6 +112,8 @@ def create_app(
     app.include_router(users.router)
     app.include_router(matches.router)
     app.include_router(coach.router)
+    if settings.lol_coach_kb_enabled:
+        app.include_router(coach_training.router)
     app.include_router(scouting.router)
     app.include_router(postgame.router)
     app.include_router(live.router)

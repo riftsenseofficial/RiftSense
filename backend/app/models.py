@@ -99,6 +99,36 @@ class MatchSummary(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class CoachProgress(Base):
+    """LoL Coach v1 progress of one player on one skill (lesson) and one criterion.
+
+    Kept apart from the shared lessons (app/data/lol_coach_v1). `source` keeps quiz answers apart from
+    real games: quiz | self_report (what the player says) | review (checked on a replay / post-game).
+    Successes and opportunities are summed only for the same skill, criterion and source;
+    0 opportunities = "bez prilike", rate unknown, not a failure.
+    """
+
+    __tablename__ = "coach_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "skill", "criterion", "source", name="uq_coach_progress"),
+        CheckConstraint("successes >= 0 AND opportunities >= 0 AND successes <= opportunities",
+                        name="ck_coach_progress_counts"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True
+    )
+    skill: Mapped[str] = mapped_column(String(16))  # lesson id, e.g. "LAN-08"
+    criterion: Mapped[str] = mapped_column(String(16))  # "mjera" (the lesson's measure) | "quiz"
+    source: Mapped[str] = mapped_column(String(12))
+    successes: Mapped[int] = mapped_column(Integer, default=0)
+    opportunities: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class MetaGame(Base):
     """One high-elo ranked game sampled from the Riot API for the public tier list (not tied to a user)."""
 

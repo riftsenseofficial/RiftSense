@@ -1,0 +1,2475 @@
+{
+ "namespace": "lol-coach-sr",
+ "version": "1.0.0",
+ "language": "BCS-Latn",
+ "records": [
+  {
+   "key": "lol-coach-sr:CLB-01",
+   "version": "1.0.0",
+   "hash": "41449cb84e8771f0",
+   "lesson": {
+    "id": "CLB-01",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Jedan cilj u bloku partija",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Ulaziš u ranked s namjerom da istovremeno popraviš farm, mapu, mehaniku, komunikaciju i LP.",
+    "savjet": "Izaberi radnju koja je dovoljno česta da je možeš ponoviti. Primjer je provjera pozicije protivničkog junglera prije guranja, uz konkretan odgovor ako ga ne vidiš. Isti cilj zadrži kroz tri uporedive partije.",
+    "izuzetak": "Ako se situacija nijednom ne pojavi, nastavi dok ne dobiješ primjere ili suzi zadatak na češći trenutak.",
+    "vjezba": "Prije ulaska u red napiši jednu rečenicu po uzoru na „Kad guram bez informacije o jungleru, provjeriću imam li siguran izlaz.“ Poslije partije izdvoji po jedan dobar i propušten primjer ako postoje.",
+    "mjera": "Saberi uspjehe i prilike za cijeli blok. Dva uspjeha iz tri i jedan iz jedne prilike daju tri iz četiri.",
+    "kljucne_fraze": [
+     "climb",
+     "hardstuck",
+     "kako napredovati",
+     "cilj treninga",
+     "kako se popeti",
+     "stuck",
+     "trening",
+     "plan za ranked"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-02",
+   "version": "1.0.0",
+   "hash": "a6517135e703237a",
+   "lesson": {
+    "id": "CLB-02",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Prva smrt koju si mogao izbjeći",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Na kraju partije brojiš smrti, ali ne znaš koji potez treba mijenjati.",
+    "savjet": "Vrati snimak prije prve skupe smrti do vremena kada si imao izlaz. Provjeri da li je uzrok bio raniji nepotreban trade, ostanak bez vizije, loš reset, neuspjela izvedba ili ulazak u izgubljenu borbu.",
+    "izuzetak": "Smrt radi spašavanja baze ili izuzetno vrijedne razmjene može biti opravdana. Provjeri je li ista dobit bila moguća uz manje rizika.",
+    "vjezba": "Za prvi upitan slučaj u svakoj od tri partije napiši šta si znao, odluku i sigurniju alternativu.",
+    "mjera": "U koliko sljedećih sličnih situacija si primijenio alternativu? Opravdane žrtve vodi odvojeno.",
+    "kljucne_fraze": [
+     "first death",
+     "prva smrt",
+     "previše umirem",
+     "nepotrebne smrti",
+     "stalno ginem",
+     "avoid deaths"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-03",
+   "version": "1.0.0",
+   "hash": "0487272b4770c031",
+   "lesson": {
+    "id": "CLB-03",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Odvoji odluku od izvedbe i ishoda",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Loš ulazak se završio killom ili si izgubio razuman duel zbog pogrešnog klika.",
+    "savjet": "Zaustavi replay prije poteza i uporedi opcije koristeći tadašnje informacije. Poslije pokretanja posebno ocijeni tajming, metu i izvršenje. Za pogrešnu odluku vježbaj prepoznavanje signala, za promašenu izvedbu ponavljanje mehanike.",
+    "izuzetak": "Ako nema dovoljno podataka, označi šta bi promijenilo procjenu. Ne ocjenjuj odluku na osnovu informacija iz magle koje vidi samo posmatrač.",
+    "vjezba": "Pregledaj po jedan dobar i loš ishod iste vrste poteza. Za oba donesi odluku prije gledanja završetka.",
+    "mjera": "Možeš li za svaki primjer navesti razlog prije poteza i tačno jednu stvar koju treba zadržati ili promijeniti?",
+    "kljucne_fraze": [
+     "vod review",
+     "analiza replaya",
+     "loša odluka",
+     "greška u izvedbi",
+     "mehanika ili odluka",
+     "pregled snimka"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-04",
+   "version": "1.0.0",
+   "hash": "db816c1f759e62e3",
+   "lesson": {
+    "id": "CLB-04",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Prepoznaj tilt prije novog reda",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Poslije poraza želiš odmah vratiti LP, ubrzavaš klikove ili ulaziš u osvetničke duele.",
+    "savjet": "Između partija zastani. Možeš li navesti svoj posljednji izbor i jedan miran cilj za naredni meč? Ako ne možeš, napravi pauzu i vrati se kad ponovo možeš pratiti plan.",
+    "izuzetak": "Broj uzastopnih poraza sam po sebi ne određuje koncentraciju. I nakon pobjede možeš biti umoran ili igrati na autopilotu.",
+    "vjezba": "Prije novog reda ocijeni fokus svojim riječima i zapiši odluku o nastavku. Provjeri na kraju sesije.",
+    "mjera": "Koliko puta si prepoznao vlastiti signal za pauzu i postupio po njemu od svih puta kada se pojavio?",
+    "kljucne_fraze": [
+     "tilt",
+     "tiltujem",
+     "lose streak",
+     "loss streak",
+     "gubitak fokusa",
+     "autopilot",
+     "pauza",
+     "još jedna",
+     "umor",
+     "tiltovan",
+     "tiltu",
+     "iznerviran"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-05",
+   "version": "1.0.0",
+   "hash": "279b73d8fe067ff1",
+   "lesson": {
+    "id": "CLB-05",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Pitanje koje vraća kontrolu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Pregled partije počinje i završava se greškama saigrača.",
+    "savjet": "Priznaj šta se dogodilo i vrati se na svoj izbor. Kad jungler ne dolazi, možeš li stanjiti wave, pustiti dio farma, signalizirati opasnost ili se na vrijeme skloniti? Izaberi opciju koja je tada postojala.",
+    "izuzetak": "Ponekad su sve lokalne opcije loše. Provjeri raniji trenutak ili drugu situaciju umjesto da izmišljaš grešku.",
+    "vjezba": "U tri sporne situacije preformuliši zamjerku u pitanje „Šta sam mogao promijeniti sa informacijama koje sam tada imao?“",
+    "mjera": "Za koliko si situacija pronašao izvodljivu alternativu, a za koliko je potreban raniji isječak?",
+    "kljucne_fraze": [
+     "blame",
+     "saigrači",
+     "team diff",
+     "kriv je tim",
+     "intaju",
+     "jg diff",
+     "troll",
+     "feedaju"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-06",
+   "version": "1.0.0",
+   "hash": "b2d4038e681f0400",
+   "lesson": {
+    "id": "CLB-06",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Ping koji ostavlja vrijeme za odgovor",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Šalješ upozorenje kad je saveznik već uhvaćen ili se poslije neuspjeha upuštaš u raspravu.",
+    "savjet": "Čim prepoznaš rizik, kratko označi najvjerovatniji opasan prilaz ili plan povlačenja. Kad je situacija neizvjesna, signaliziraj da protivnik nedostaje. Utišaj ometajuće poruke ako ti odvlače pažnju.",
+    "izuzetak": "Ako bi te kucanje ili pinganje u tom trenutku izložilo sigurnoj smrti, prvo se pomjeri na sigurno.",
+    "vjezba": "Pregledaj tri dolaska protivnika s tvoje strane mape. Vrijeme signala uporedi s posljednjom prilikom za povlačenje saveznika.",
+    "mjera": "Koliko si upozorenja poslao dok je druga osoba još imala izbor? Njenu reakciju prati odvojeno.",
+    "kljucne_fraze": [
+     "ping",
+     "pings",
+     "mute",
+     "toxic",
+     "upozorenje",
+     "kako komunicirati",
+     "chat"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-07",
+   "version": "1.0.0",
+   "hash": "7b5103cf7c35964a",
+   "lesson": {
+    "id": "CLB-07",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Kad tim krene u borbu koja ti se ne sviđa",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Signalizirao si povlačenje, ali se saveznici ipak obavezuju na borbu.",
+    "savjet": "Ponovo procijeni trenutno stanje. Ako možeš bezbjedno doći, zaštititi izlaz ili brzo izjednačiti broj ljudi, pomozi. Ako nećeš stići, preusmjeri se na odbranu, wave ili drugi realan cilj.",
+    "izuzetak": "Ako gubitak znači neposredan pad Nexusa, i mala šansa da promijeniš ishod može vrijediti više od drugog cilja.",
+    "vjezba": "Za tri zakašnjela dolaska utvrdi tačku kada si posljednji put mogao pomoći ili izabrati nešto korisno na drugoj strani.",
+    "mjera": "Koliko puta si stigao na vrijeme da utičeš ili ostvario korisnu zamjenu od svih takvih odluka?",
+    "kljucne_fraze": [
+     "loša borba",
+     "ispratiti tim",
+     "pratiti ekipu",
+     "tim se tuče",
+     "tim forsira",
+     "loš fight",
+     "late rotate"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-08",
+   "version": "1.0.0",
+   "hash": "94694bc6b8fa1bef",
+   "lesson": {
+    "id": "CLB-08",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Statistika kao trag za pregled",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Tražiš uzrok poraza samo u KDA, vision scoreu, šteti ili prosječnom CS-u u minuti.",
+    "savjet": "Izaberi jedno pitanje. Ako je razlika u farmu velika, lociraj kada je nastala. Ako je malo štete, provjeri domet, ulogu u borbi i koliko si imao sigurnih prilika za napad. Traži dokaz u snimku.",
+    "izuzetak": "Poredi istu ulogu, slične šampione, fazu i uslove. Support i solo laner imaju različite zadatke. Bez snimka ponudi hipoteze i pitanje koje ih razdvaja.",
+    "vjezba": "Uporedi jednu pobjedu i poraz na istom šampionu. Nađi trenutak u kojem je razlika počela nastajati.",
+    "mjera": "Za svaku iznesenu tvrdnju imaš li direktno viđen primjer, opis igrača ili samo pretpostavku?",
+    "kljucne_fraze": [
+     "kda",
+     "damage",
+     "scoreboard",
+     "statistika",
+     "analiza statistike",
+     "vision score",
+     "malo damagea",
+     "pasivan",
+     "koliko štete"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-09",
+   "version": "1.0.0",
+   "hash": "f78cc62d990e060c",
+   "lesson": {
+    "id": "CLB-09",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Rank, MMR i očekivanja",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Dobijaš manje LP-a za pobjedu nego što gubiš za poraz i zbog toga stalno mijenjaš ulogu ili nalog.",
+    "savjet": "MMR je skriven, a LP prikazuje napredak u rangu. Razlika u dobicima može odražavati odnos ranga i MMR-a. Nastavi pratiti odluke na koje možeš uticati i odvojeno bilježi rezultat u istom redu.",
+    "izuzetak": "Pojedinačne promjene LP-a mogu imati i druge uzroke. Ne izračunavaj skriveni MMR i ne obećavaj rang na osnovu nekoliko mečeva.",
+    "vjezba": "Za naredni blok odvoji rezultat partije od izvršenja jedne planirane odluke. Nakon bloka pogledaj oba zapisa.",
+    "mjera": "Ima li u bloku izgubljenih partija s dobrim izvršenjem ili pobjeda sa ponovljenom greškom? Navedi primjer, ako postoji.",
+    "kljucne_fraze": [
+     "mmr",
+     "lp",
+     "elo",
+     "ranked points",
+     "koliko lp",
+     "dobijam manje",
+     "hidden rating"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-10",
+   "version": "1.0.0",
+   "hash": "a488f2a9df79e2ae",
+   "lesson": {
+    "id": "CLB-10",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Kako učiti iz jačeg igrača ili kratkog klipa",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Kopiraš potez iz highlighta i u svojoj partiji dobiješ suprotan rezultat.",
+    "savjet": "Pauziraj prije odluke. Uporedi šampiona, resurse, wave, poznate pozicije i potrošene sposobnosti. Zapiši pravilo sa uslovom i primjer kad ga treba odbaciti. Sačuvaj link, trenutak i patch ako su poznati.",
+    "izuzetak": "Ako klip počinje usred borbe ili se verzija razlikuje, tretiraj ideju kao hipotezu. Gledaj širi kontekst prije zaključka.",
+    "vjezba": "Nađi jednu svoju sličnu situaciju i izdvoji detalj koji je omogućio ili spriječio isti potez.",
+    "mjera": "Možeš li predvidjeti izbor prije nastavka snimka i navesti jednu promjenu zbog koje bi izabrao drugačije?",
+    "kljucne_fraze": [
+     "challenger replay",
+     "učim iz videa",
+     "klip",
+     "highlight",
+     "kopiram pro",
+     "analiza klipa"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:CLB-11",
+   "version": "1.0.0",
+   "hash": "7e3d5c87159dacce",
+   "lesson": {
+    "id": "CLB-11",
+    "oblast": "Ranked i pregled snimka",
+    "tema": "Kada preći na sljedeću vještinu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Završio si nekoliko sesija, ali stalno počinješ od nule ili pratiš previše ciljeva.",
+    "savjet": "Uporedi dva bloka s istim kriterijem i saberi kvalitetne odluke i prilike u svakom. Ako se navika ponavlja u različitim uslovima, zadrži je na povremenoj provjeri i izaberi sljedeću čestu grešku.",
+    "izuzetak": "Ako je malo prilika ili su uslovi različiti, nastavi prikupljati primjere. Jedan dobar rezultat nije dokaz trajnog napretka.",
+    "vjezba": "Na kraju sedmice izaberi jedan dobar primjer, jedan propušten i jednu izmjenu zadatka. Sačuvaj ih uz šampiona i ulogu.",
+    "mjera": "Prikaži oba razlomka i jednu rečenicu o tome šta se promijenilo. Ako nije bilo prilika, nema ocjene.",
+    "kljucne_fraze": [
+     "praćenje napretka",
+     "progress",
+     "navika",
+     "uspješne prilike",
+     "bez prilike",
+     "nijedna prilika",
+     "nema prilika",
+     "naredna vještina",
+     "sljedeći cilj",
+     "nije bilo prilike"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-01",
+   "version": "1.0.0",
+   "hash": "bfcfe477974f781a",
+   "lesson": {
+    "id": "LAN-01",
+    "oblast": "Laning i wave",
+    "tema": "Last hit bez pritiska",
+    "uloge": [
+     "top",
+     "mid",
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik je predaleko da te kazni, ali dva miniona padaju u isto vrijeme i jedan ti izmiče.",
+    "savjet": "Gledaj koga gađaju tvoji minioni. Ako će dvije mete pasti zajedno, jednu pripremi ranijim napadom. Kod napada iz daljine uračunaj i vrijeme leta projektila.",
+    "izuzetak": "Ako bi dodatni udarac pokvario freeze, sačuvaj položaj wavea. Odvojeno bilježi minione koje svjesno puštaš zbog opasnosti.",
+    "vjezba": "U Practice Toolu odigraj ista tri wavea dvaput istim šampionom i s istom opremom. U drugom pokušaju unaprijed odredi redoslijed posljednjih udaraca.",
+    "mjera": "Broj uspješnih last hitova podijeli s ukupnim brojem protivničkih miniona u ta tri wavea i uporedi pokušaje.",
+    "kljucne_fraze": [
+     "last hit",
+     "zadnji udarac",
+     "lašthit",
+     "last hitovanje",
+     "mašim minione",
+     "last hitting",
+     "cs bez pritiska"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-02",
+   "version": "1.0.0",
+   "hash": "c4e778549ff168f7",
+   "lesson": {
+    "id": "LAN-02",
+    "oblast": "Laning i wave",
+    "tema": "Ko prvi dobija novi nivo",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Bliži se novi nivo, a jedna strana brže čisti wave i uskoro dobija dodatnu sposobnost.",
+    "savjet": "Provjeri svoju XP traku i procijeni ko je bio u dometu iskustva. Ako ti prvi dobijaš nivo, zauzmi poziciju prije smrti miniona i odmah nauči sposobnost. Ako protivnik stiže prvi, povuci se prije nego što može iskoristiti prednost.",
+    "izuzetak": "Na botu ADC i support mogu imati različit XP. Ako je neko propustio dio wavea ili dijelio XP s junglerom, broj ubijenih miniona može zavarati.",
+    "vjezba": "U naredne tri partije prije prvog prelaska na nivo 2 reci ko ga dobija prvi i gdje želiš stajati. Provjeri prognozu na snimku.",
+    "mjera": "Od tri prognoze prebroj tačne. Odvojeno zabilježi koliko si puta ostao u dometu protivnika dok je imao prednost u nivou.",
+    "kljucne_fraze": [
+     "level 2",
+     "lvl 2",
+     "level up",
+     "prednost u nivou",
+     "xp",
+     "level spike",
+     "drugi level"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-03",
+   "version": "1.0.0",
+   "hash": "68413b44257d669e",
+   "lesson": {
+    "id": "LAN-03",
+    "oblast": "Laning i wave",
+    "tema": "Kazni protivnikov last hit",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Tvoj minion ima malo HP-a i protivnik mu prilazi radi posljednjeg udarca.",
+    "savjet": "Priđi na rub svog dometa. Kad protivnik započne napad na miniona, udari ga jednom i povuci se. Ako odustane od miniona, već si mu uskratio zlato.",
+    "izuzetak": "Preskoči pokušaj ako moraš proći kroz veliki neprijateljski wave, izgubiti svoj važan last hit ili ući u domet oba protivnika na botu.",
+    "vjezba": "Na snimku pronađi pet protivnikovih prilazaka minionu pri kojima imaš siguran ugao za napad. Provjeri gdje si stajao prije svakog prilaska.",
+    "mjera": "Od pet prilika prebroj koliko puta si zadao udarac bez većeg gubitka HP-a ili natjerao protivnika da propusti miniona.",
+    "kljucne_fraze": [
+     "punish cs",
+     "kazni last hit",
+     "poke na farmu",
+     "trade na miniona",
+     "harass",
+     "last hit protivnika"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-04",
+   "version": "1.0.0",
+   "hash": "ba17ce764d48e6d1",
+   "lesson": {
+    "id": "LAN-04",
+    "oblast": "Laning i wave",
+    "tema": "Iskoristi promašenu ključnu sposobnost",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik je upravo promašio hook, stun ili drugu sposobnost zbog koje si morao držati razmak.",
+    "savjet": "Ako su tvoje sposobnosti spremne i imaš dovoljno resursa, iskoristi prostor. Napadni kratko, priđi farmi ili dovrši guranje wavea. Vrati se na sigurnu udaljenost prije nego što opasna sposobnost opet bude dostupna.",
+    "izuzetak": "Provjeri ima li sposobnost drugo punjenje, ponovnu aktivaciju ili reset. Na botu računaj i na drugog protivnika koji još može započeti borbu.",
+    "vjezba": "Prije partije imenuj sposobnost koja ti najviše smeta. Na snimku pronađi prvih pet promašaja i označi šta si dobio u tim trenucima.",
+    "mjera": "Od svih promašaja nakon kojih je bilo sigurno prići prebroj koliko si puta stekao prednost u HP-u, pokupio farmu ili popravio položaj wavea.",
+    "kljucne_fraze": [
+     "cooldown",
+     "protivnik promašio",
+     "trade window",
+     "potrošio q",
+     "missed ability",
+     "promašen cc"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-05",
+   "version": "1.0.0",
+   "hash": "fa78a2dd0064df09",
+   "lesson": {
+    "id": "LAN-05",
+    "oblast": "Laning i wave",
+    "tema": "Prekini razmjenu dok još imaš prednost",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Dobiješ prvi dio razmjene, pa pratiš protivnika dok on skuplja stackove ili ti uzvraća osnovnim napadima.",
+    "savjet": "Prije ulaska odredi kojim udarcem završava tvoja kratka kombinacija i kuda izlaziš. Ako protivnik jača što borba duže traje, sačuvaj dash ili usporavanje za povlačenje.",
+    "izuzetak": "Kad tvoj šampion bolje podnosi dugu borbu, imaš prostor za potjeru i znaš odakle može doći pomoć, produžena razmjena može biti dobar izbor.",
+    "vjezba": "Za jedan matchup odaberi završni udarac kratke kombinacije. Pregledaj prvih pet pokušaja i uporedi stanje HP-a odmah nakon tog udarca i na kraju razmjene.",
+    "mjera": "Od pokušaja s početnom prednošću u HP-u izbroj koliko ih je završilo gubitkom te prednosti nakon dodatne potjere.",
+    "kljucne_fraze": [
+     "short trade",
+     "kratka razmjena",
+     "duga razmjena",
+     "trading",
+     "extended trade",
+     "trejd",
+     "dugi trade"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-06",
+   "version": "1.0.0",
+   "hash": "42eb745852eebf20",
+   "lesson": {
+    "id": "LAN-06",
+    "oblast": "Laning i wave",
+    "tema": "Zajednički domet ADC-a i supporta",
+    "uloge": [
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Jedan protivnik izlazi naprijed. Tvoj partner je još iza wavea, u grmu ili zauzet posljednjim udarcem.",
+    "savjet": "Prije ulaska provjeri možete li oboje odmah djelovati na istu metu. Uskladi korak s partnerom i ostavi bočni razmak da vas jedna protivnička sposobnost ne pogodi oboje. Kazni metu čiji je partner predaleko da uzvrati.",
+    "izuzetak": "Kratak napad izvan dometa protivničkog odgovora možeš izvesti sam. Ako se saveznik povlači ili mu nedostaje mana, odgodi dužu borbu.",
+    "vjezba": "Zaustavi snimak na početku pet razmjena na botu. Za sva četiri igrača procijeni ko u tom trenutku može pogoditi odabranu metu ili zaštititi partnera.",
+    "mjera": "Od pet razmjena prebroj koliko si ih započeo unutar dometa oba protivnika dok ti partner još nije mogao pomoći.",
+    "kljucne_fraze": [
+     "bot 2v2",
+     "bot duo",
+     "zajednički domet",
+     "botlane",
+     "bot lane",
+     "paralelno",
+     "bot trade"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-07",
+   "version": "1.0.0",
+   "hash": "be3895b050c46b5f",
+   "lesson": {
+    "id": "LAN-07",
+    "oblast": "Laning i wave",
+    "tema": "Slow push prije planiranog odlaska",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Wave je na tvojoj polovini, možeš kontrolisati prilaz minionima i želiš otići u bazu ili prema rijeci nakon idućeg wavea.",
+    "savjet": "Stvori malu prednost u broju ili HP-u svojih miniona pa uzimaj samo posljednje udarce. Kad im stigne pojačanje, brzo očisti preostale protivničke minione da veliki wave uđe pod kulu. Protivnik tada mora birati između farme i praćenja.",
+    "izuzetak": "Ako protivnik uskoro dobija važan nivo ili bi te gank mogao presjeći prije ulaska wavea pod kulu, razmotri ranije guranje ili odustani od odlaska.",
+    "vjezba": "U tri situacije najavi s kojim waveom želiš otići i šta planiraš uraditi nakon toga. Na snimku provjeri gdje su se spojila dva wavea.",
+    "mjera": "Od tri plana izbroj koliko puta su se tvoji waveovi spojili i stigli pod protivničku kulu prije tvog odlaska.",
+    "kljucne_fraze": [
+     "slow push",
+     "stack wave",
+     "nagomilaj wave",
+     "veliki wave",
+     "sporo guranje",
+     "pripremi wave"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-08",
+   "version": "1.0.0",
+   "hash": "e4b938215a090530",
+   "lesson": {
+    "id": "LAN-08",
+    "oblast": "Laning i wave",
+    "tema": "Dovrši crash prije odlaska",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Tvoj wave ide prema protivničkoj kuli, ali ga preostali minioni zadržavaju tik izvan njenog dometa.",
+    "savjet": "Ako imaš vremena i siguran izlaz, brzo očisti preostale minione. Provjeri da se zadnji dio tvog wavea nije zaustavio ispred kule na novom pojačanju. Tako protivniku otežavaš freeze dok si odsutan.",
+    "izuzetak": "Kad je put nazad ugrožen ili nemaš dovoljno HP-a, povuci se odmah. Zatraži pomoć ako saveznik već dolazi i može sigurno dovršiti guranje.",
+    "vjezba": "Kod prvih pet odlazaka nakon guranja provjeri položaj zadnjih miniona. Vrati snimak ako protivnik uspije zadržati wave.",
+    "mjera": "Od sigurnih pokušaja guranja izbroj potpune ulaske wavea pod kulu. Rizična povlačenja vodi odvojeno.",
+    "kljucne_fraze": [
+     "crash",
+     "fast push",
+     "uguraj wave",
+     "shove",
+     "gurnuti pod kulu",
+     "minioni ispred kule",
+     "crash prije recalla"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-09",
+   "version": "1.0.0",
+   "hash": "698cbc6722b77f12",
+   "lesson": {
+    "id": "LAN-09",
+    "oblast": "Laning i wave",
+    "tema": "Freeze ispred vlastite kule",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Neprijateljski wave je malo brojniji, približava se tvojoj kuli, a ti imaš dovoljno prostora da ga kontrolišeš.",
+    "savjet": "Ostavi mali višak protivničkih miniona izvan dometa kule. Uzimaj posljednje udarce što kasnije i prorijedi wave ako počne prebrzo napredovati. Prilagodi višak položaju wavea i HP-u miniona. Kao support čuvaj prilaz i uskladi udarce s ADC-om.",
+    "izuzetak": "Pusti wave pod kulu ako bi izgubio previše HP-a držeći ga ili prijeti dive. Prekini freeze kad timu treba tvoj raniji izlazak prema rijeci i možeš sigurno pogurati.",
+    "vjezba": "Pokušaj zadržati wave do dolaska dva uzastopna pojačanja. Poslije svakog provjeri moraš li ukloniti još kojeg miniona.",
+    "mjera": "U svakom pokušaju zabilježi broj uzastopnih pojačanja tokom kojih se wave zadržao na tvojoj strani izvan dometa kule.",
+    "kljucne_fraze": [
+     "freeze",
+     "friz",
+     "zamrzavanje",
+     "zalediti wave",
+     "držati wave",
+     "freezati",
+     "zadržati wave",
+     "freeze wavea"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-10",
+   "version": "1.0.0",
+   "hash": "cf26f43f5fd5b4bc",
+   "lesson": {
+    "id": "LAN-10",
+    "oblast": "Laning i wave",
+    "tema": "Kako razbiti protivnički freeze",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Protivnik već drugi wave drži ispred svoje kule i kažnjava svaki prilazak farmi.",
+    "savjet": "Traži pomoć za guranje do kule čim ugledaš sljedeći saveznički wave. Pingom označi minione kao cilj. Kao jungler zaštiti lanera dok čisti wave i omogući mu recall.",
+    "izuzetak": "Ako je prilazak opasan, zadrži se u dometu XP-a samo dok je sigurno. Sačekaj bolji trenutak umjesto da gubiš HP zbog pojedinačnih miniona.",
+    "vjezba": "Kod sljedećeg protivničkog freeza zabilježi kad si ga primijetio, ko je mogao pomoći i koji si trenutak izabrao za guranje.",
+    "mjera": "Od pokušaja razbijanja freeza izbroj koliko ih je završilo ulaskom wavea pod kulu bez smrti saveznika.",
+    "kljucne_fraze": [
+     "break freeze",
+     "razbiti freeze",
+     "protivnik zamrznuo",
+     "enemy froze",
+     "protivnički freeze",
+     "drži mi wave"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-11",
+   "version": "1.0.0",
+   "hash": "fabdc82cf4371138",
+   "lesson": {
+    "id": "LAN-11",
+    "oblast": "Laning i wave",
+    "tema": "Predvidi povratak wavea nakon crasha",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Tvoj veliki wave je pod protivničkom kulom i zadržava njihovo novo pojačanje.",
+    "savjet": "Posmatraj koliko njihovih miniona preživljava dok kula čisti tvoje. Ako se iza njih skuplja još jedan wave, očekuj guranje prema sebi. Iskoristi vrijeme za kupovinu ili kratak odlazak i vrati se prije nego što tvoja kula počne uzimati farmu.",
+    "izuzetak": "Ako protivnik odmah očisti wave, idući se mogu sresti na sredini. Ako brzo gura prema tvojoj kuli, skrati odlazak. Provjeri stvarni položaj miniona prije nastavka plana.",
+    "vjezba": "Na pet snimaka nakon crasha prognoziraj hoće li se wave vratiti prema tebi, ostati neutralan ili nastaviti prema protivniku. Pusti snimak do sljedećeg susreta miniona.",
+    "mjera": "Prebroj tačne prognoze od pet pokušaja. Za svaki promašaj označi je li presudila brzina čišćenja, položaj pojačanja ili nepotpun crash.",
+    "kljucne_fraze": [
+     "bounce",
+     "odbijanje wavea",
+     "povratni wave",
+     "poslije crasha",
+     "vraća se wave"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-12",
+   "version": "1.0.0",
+   "hash": "82f334992b17480d",
+   "lesson": {
+    "id": "LAN-12",
+    "oblast": "Laning i wave",
+    "tema": "Recall dok još imaš vremena za kupovinu",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Imaš zlata za važnu komponentu, wave je stigao pod protivničku kulu i razmišljaš da ostaneš radi još nekoliko udaraca po kuli.",
+    "savjet": "Procijeni gdje će biti sljedeći wave kad se vratiš iz baze. Ako bi te dodatno zadržavanje koštalo farme ili bi protivnik stigao s kupljenom opremom prije tvog odlaska, odmah započni recall na sigurnom. Na botu najavi odlazak partneru.",
+    "izuzetak": "Ako možeš sigurno uzeti dodatno zlato i vratiti se na vrijeme, ostanak ima smisla. Kad si u opasnosti da pogineš, idi u bazu i bez idealne kupovine.",
+    "vjezba": "U tri partije pregledaj prvi dobrovoljni recall. Zabilježi šta si dobio ostankom i koliko je protivničkih miniona umrlo izvan tvog dometa XP-a dok si bio odsutan.",
+    "mjera": "Uporedi broj propuštenih miniona po odlasku u bazu u sličnim stanjima wavea. Prisilne odlaske posmatraj zasebno.",
+    "kljucne_fraze": [
+     "recall",
+     "recall timing",
+     "reset",
+     "loš back",
+     "povratak u bazu",
+     "kad u bazu",
+     "kasnim na wave",
+     "cheater recall"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-13",
+   "version": "1.0.0",
+   "hash": "315da411f7578b62",
+   "lesson": {
+    "id": "LAN-13",
+    "oblast": "Laning i wave",
+    "tema": "Prepoznaj dive prije nego što wave stigne",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Prema tvojoj kuli ide veliki wave. Igrač koji je brani ima malo HP-a, a protivnički jungler je posljednji put viđen u blizini ili nestaje s mape.",
+    "savjet": "Najavi opasnost dok pomoć još može stići. Ako je sigurno, prorijedi wave iz daljine. Ako si jungler u blizini, provjeri možeš li pokriti prilaz iza kule. Bez podrške se povuci dok je izlaz otvoren.",
+    "izuzetak": "Nestanak junglera sam po sebi nije dokaz da dolazi. Ako vidiš protivničku pomoć na drugoj strani mape ili možeš sigurno očistiti wave, ponovo procijeni trebaš li napustiti kulu.",
+    "vjezba": "Vrati snimak prije svakog protivničkog divea do trenutka kad se wave počeo gomilati. Pronađi zadnji siguran trenutak za čišćenje, poziv u pomoć ili odlazak.",
+    "mjera": "Od prepoznatljivih prijetnji diveom prebroj koliko puta si reagovao prije nego što je protivnik zatvorio put povlačenja.",
+    "kljucne_fraze": [
+     "dive na mene",
+     "prijeti dive",
+     "brane kulu",
+     "odbrana divea",
+     "diveaju me",
+     "pod svojom kulom"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:LAN-14",
+   "version": "1.0.0",
+   "hash": "42c0e21c970c3728",
+   "lesson": {
+    "id": "LAN-14",
+    "oblast": "Laning i wave",
+    "tema": "Odluka o napadu pod protivničkom kulom",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Tvoj wave ulazi pod kulu, protivnik je ranjen i saveznik se približava radi divea.",
+    "savjet": "Prije prvog napada provjeri ko preuzima udarce kule, ko može zaustaviti metu, kako izlazite i odakle može stići protivnička pomoć. Sačekaj da minioni uđu pod kulu. Kad počneš nanositi štetu braniocu, računaj da kula može početi gađati tebe.",
+    "izuzetak": "Ako partner kasni, nedostaje vam izlaz ili meta može odgoditi smrt, odustani prije prvog udarca. Ako je branilac već pobjegao, udari kulu dok je sigurno ili se vrati u bazu.",
+    "vjezba": "Zaustavi tri snimka neposredno prije odluke o diveu. Imenuj prvog igrača koji prima udarce kule, ključnu odbranu mete i izlaz. Donesi odluku prije gledanja ishoda.",
+    "mjera": "Od tri odluke prebroj koliko puta si imao odgovore na sva tri pitanja ili na vrijeme odustao kad je neki odgovor nedostajao.",
+    "kljucne_fraze": [
+     "tower dive",
+     "diveati",
+     "pokrenuti dive",
+     "aggro kule",
+     "napad pod kulom",
+     "dive pod njihovom"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-01",
+   "version": "1.0.0",
+   "hash": "a165f35111e38dd5",
+   "lesson": {
+    "id": "MAK-01",
+    "oblast": "Makro",
+    "tema": "Poslije killa napravi računicu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik je mrtav, a ti automatski trčiš za sljedećom metom ili ostaješ udarati kulu.",
+    "savjet": "Pogledaj ko se vraća, koliko imaš zdravlja, gdje je wave i koliko ti treba do sigurnosti. Izaberi najbolju dobit koju možeš završiti na vrijeme. To može biti kraj partije, kula, objektiv, potpuno gurnut wave ili kupovina.",
+    "izuzetak": "Ako nema vremena za bezbjedan izlaz, raniji povratak s osiguranim zlatom često je dovoljan. Ne duguješ timu dodatni rizik poslije svakog killa.",
+    "vjezba": "Zaustavi snimak odmah poslije tri dobijene borbe. Izaberi jednu dobit i trenutak za povlačenje.",
+    "mjera": "Koliko puta si osigurao izabranu dobit i izašao prije protivničkog odgovora od svih situacija u kojima je izlaz bio dostupan?",
+    "kljucne_fraze": [
+     "nakon killa",
+     "poslije killa",
+     "after kill",
+     "posle killa",
+     "dobijena borba",
+     "poslije fighta",
+     "first blood",
+     "uzmem kill",
+     "ostajem nakon killa"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-02",
+   "version": "1.0.0",
+   "hash": "b0724b049ed0f60a",
+   "lesson": {
+    "id": "MAK-02",
+    "oblast": "Makro",
+    "tema": "Povratak u bazu uskladi s ekipom",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Ti kupuješ dok se tim već okuplja ili ostaješ sam duboko na mapi dok se ostali vraćaju.",
+    "savjet": "Odredi do kada moraš stići i računaj unazad vrijeme hodanja, kupovine i recalla. Ako dodatni kamp ili wave ugrožava dolazak, preskoči ga. Pingaj povratak dok tim još može promijeniti plan.",
+    "izuzetak": "Kad ekipa treba nekoga za odbranu kule, rotirajte povratke. Zajednički recall može protivniku otvoriti bazu.",
+    "vjezba": "U snimku pronađi posljednji trenutak kada si mogao otići u bazu i vratiti se na vrijeme za planiranu borbu.",
+    "mjera": "Od svih borbi kojima si namjeravao prisustvovati, na koliko si stigao s kupljenim predmetima prije prvog kontakta?",
+    "kljucne_fraze": [
+     "team reset",
+     "zajednički recall",
+     "kasnim na borbu",
+     "reset prije borbe",
+     "desync",
+     "kasni reset"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-03",
+   "version": "1.0.0",
+   "hash": "bc1eec637904debf",
+   "lesson": {
+    "id": "MAK-03",
+    "oblast": "Makro",
+    "tema": "Raspodjela farmanja nakon prve kule",
+    "uloge": [
+     "top",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Tri saigrača čekaju isti wave na midu dok minioni na bočnoj liniji umiru pod vašom kulom.",
+    "savjet": "Provjeri ko može sigurno pokupiti bočni wave, ko najbrže stiže do ekipe i kome treba kraća linija. Naznači gdje ideš. Ako si support, pomozi savezniku da priđe ili sačuvaj put do sredine.",
+    "izuzetak": "Kad protivnik može odmah započeti odlučujuću borbu ili rušiti bazu, grupisanje može vrijediti više od jednog wavea.",
+    "vjezba": "Poslije pada prve kule prati tri uzastopna rasporeda ekipe između mida i bočnih linija.",
+    "mjera": "Koliko je dostupnih bočnih waveova bespotrebno izgubljeno dok je više igrača dijelilo isti resurs na midu?",
+    "kljucne_fraze": [
+     "side wave",
+     "lane assignment",
+     "tri na midu",
+     "aram mid",
+     "prazan side",
+     "gdje farmati",
+     "prva kula"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-04",
+   "version": "1.0.0",
+   "hash": "7e8a5b34a1b89aea",
+   "lesson": {
+    "id": "MAK-04",
+    "oblast": "Makro",
+    "tema": "Granica sigurnog guranja",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "Na sideu želiš još jedan wave, a igrači koji te mogu uhvatiti nestali su s mape.",
+    "savjet": "Prije narednog koraka navedi ko te može zaustaviti i kojim putem se vraćaš. Ako je put presječen prije nego što završiš wave, pomjeri se prema timu ili nestani iz protivničke vizije dok ponovo ne dobiješ informacije.",
+    "izuzetak": "Ako su prijetnje upravo viđene daleko i imaš pokriven izlaz, možeš preći raniju granicu. Samo jedan ward možda ne pokriva sve prilaze.",
+    "vjezba": "Pauziraj tri odluke o nastavku guranja. Iz perspektive svog tima nacrtaj najkraću rutu protivnika i svoj izlaz.",
+    "mjera": "U koliko odluka si imao siguran izlaz ili na vrijeme odustao od guranja u odnosu na sve pregledane odluke?",
+    "kljucne_fraze": [
+     "overextend",
+     "preduboko",
+     "još jedan wave",
+     "side lane",
+     "siguran side",
+     "ginem na sideu",
+     "previše guram"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-05",
+   "version": "1.0.0",
+   "hash": "d0e47b7d9ce6aafa",
+   "lesson": {
+    "id": "MAK-05",
+    "oblast": "Makro",
+    "tema": "Odgovor na protivnički split push",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Protivnik sam napada bočnu kulu dok se njegov tim povlači pred vašom petorkom.",
+    "savjet": "Uporedi koliko brzo padaju vaše građevine i koliko brzo četvorica protivnika mogu zaustaviti vaš pritisak. Ako ne možete završiti prije njega, pošaljite jednog igrača koji može sigurno očistiti wave. Ostali neka zadrže pritisak s mogućnošću izlaska.",
+    "izuzetak": "Ako niko ne može sam braniti, povucite se ranije u paru ili zajedno. Ako možete pouzdano završiti prije protivnika, usmjerite štetu na građevine.",
+    "vjezba": "Na snimku stani čim se protivnik pokaže na sideu. Odredi ko je mogao braniti, odakle i do kada je trebalo krenuti.",
+    "mjera": "U koliko pregledanih situacija je ekipa poslala dovoljan broj branilaca na vrijeme ili ranije završila partiju?",
+    "kljucne_fraze": [
+     "odbrana splita",
+     "protivnički split",
+     "enemy split push",
+     "ko brani",
+     "branim side",
+     "brani split"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-06",
+   "version": "1.0.0",
+   "hash": "fc414d6a833921cb",
+   "lesson": {
+    "id": "MAK-06",
+    "oblast": "Makro",
+    "tema": "Iskoristi pravo prvog poteza",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Očistio si wave, a protivnik mora ostati da pokupi svoj. I dalje stojiš vidljiv bez jasne koristi.",
+    "savjet": "Iskoristi kratku prednost u vremenu za kupovinu, ward s izlazom, pomoć jungleru ili nestanak s mape kroz siguran put. Prije polaska odredi kad se moraš vratiti.",
+    "izuzetak": "Prvi izlazak iz lanea ne znači da ćeš dobiti borbu. Provjeri resurse i da li ćeš na mjestu susreta imati dovoljno ljudi.",
+    "vjezba": "U tri situacije s prednošću u vremenu prvo predvidi do kada je imaš i izaberi samo jedan potez.",
+    "mjera": "Koliko izabranih poteza je završeno prije gubitka narednog važnog wavea ili pozicije?",
+    "kljucne_fraze": [
+     "prio",
+     "lane priority",
+     "tempo",
+     "prvi potez",
+     "priority",
+     "move first",
+     "prvi na rijeci"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-07",
+   "version": "1.0.0",
+   "hash": "221319c8a1d2a7e7",
+   "lesson": {
+    "id": "MAK-07",
+    "oblast": "Makro",
+    "tema": "Kad vodiš, zaštiti resurs koji stvara prednost",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Imaš veliku nagradu za svoju smrt, a ulaziš sam u neosvijetljeni dio mape zbog jedne mete.",
+    "savjet": "Uporedi šta dobijaš s onim što tim gubi ako pogineš. Uz veću prednost kupi na vrijeme, guraj uz podršku i traži potez koji prisiljava protivnika da uđe u tvoj domet.",
+    "izuzetak": "Odlučujuća odbrana baze ili osiguran kraj mogu opravdati rizik. Sama nagrada nije razlog da propustiš svaku borbu.",
+    "vjezba": "Za svaku smrt iz prednosti vrati snimak do prvog ulaska bez informacije i navedi sigurniju dobit koja je tada postojala.",
+    "mjera": "Koliko smrti iz prednosti je imalo dostupnu alternativu sa sličnom dobiti i manjim rizikom?",
+    "kljucne_fraze": [
+     "shutdown",
+     "bounty",
+     "bacam prednost",
+     "throw",
+     "izgubim prednost",
+     "vodim pa izgubim",
+     "snowball",
+     "kako sačuvati prednost"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-08",
+   "version": "1.0.0",
+   "hash": "3bf83c4f76b29c30",
+   "lesson": {
+    "id": "MAK-08",
+    "oblast": "Makro",
+    "tema": "Igra iz zaostatka bez dodatnog gubitka",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Nakon izgubljenog duela pokušavaš ga odmah ponoviti sa slabijim predmetima.",
+    "savjet": "Odredi šta još možeš raditi iz zaostatka. Pokupi siguran XP, očisti wave iz dometa, zaštiti jačeg saigrača ili prati njegovu kontrolu. Ponovni duel veži za promjenu uslova.",
+    "izuzetak": "Ako je protivnik potrošio ključni alat ili se uključuje saveznik, stara procjena više ne važi. Prepoznaj promjenu prije ulaska.",
+    "vjezba": "Nakon prve smrti zapiši koji bi konkretan uslov popravio sljedeći duel. Pregledaj prva dva ponovljena susreta.",
+    "mjera": "Koliko puta je prije ponovnog ulaska stvarno nastupila promjena koju si naveo?",
+    "kljucne_fraze": [
+     "playing from behind",
+     "losing lane",
+     "gubim lane",
+     "iz zaostatka",
+     "kad zaostajem",
+     "weakside",
+     "0 3",
+     "slabiji sam"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-09",
+   "version": "1.0.0",
+   "hash": "324395aba94adca1",
+   "lesson": {
+    "id": "MAK-09",
+    "oblast": "Makro",
+    "tema": "Pronađi povratak u partiju",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "U otvorenoj borbi pet na pet redovno gubite, a protivnik se razdvaja pri povratku u bazu ili skupljanju waveova.",
+    "savjet": "Očisti ono što možete braniti i traži kratko lokalno brojčano preimućstvo na poznatom prolazu. Ako uhvatite metu, odmah provjerite sljedeći objektiv i koliko protivnika stvarno može stići.",
+    "izuzetak": "Ako nema vizije ili vaši waveovi već ugrožavaju vlastitu bazu, zasjeda može koštati kraj partije. Ako nema vremena, izaberi najbolju preostalu priliku.",
+    "vjezba": "Pregledaj dvije izgubljene grupne borbe i provjeri da li je ranije postojala mogućnost za sukob protiv manjeg broja igrača.",
+    "mjera": "Od prilika gdje je postojala sigurna lokalna prednost, koliko ih je tim mogao iskoristiti uz tvoje pravovremeno kretanje?",
+    "kljucne_fraze": [
+     "comeback",
+     "povratak u partiju",
+     "pick",
+     "kako se vratiti",
+     "gubimo 5v5",
+     "brojčana prednost"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-10",
+   "version": "1.0.0",
+   "hash": "152e3c3466b0c8d8",
+   "lesson": {
+    "id": "MAK-10",
+    "oblast": "Makro",
+    "tema": "Opsada uz Baron buff",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Poslije Barona svih pet trči midom, a protivnik lako čisti jedan wave.",
+    "savjet": "Procijeni može li jedan član sigurno gurati susjednu liniju. Uskladi dolazak pojačanih miniona do kula i povuci se kada wave nestane. Čuvaj se protivničkog otvaranja borbe dok ste razdvojeni.",
+    "izuzetak": "Ako postoji otvoren put do Nexusa, završi. Ako protivnik lako započinje borbu protiv četvorice ili niko ne može sam na side, ostanite zajedno uz wave.",
+    "vjezba": "Na snimku prve opsade nakon Barona provjeri koliko linija stvara stvaran pritisak i šta se događa kad minioni padnu.",
+    "mjera": "Koliko je pokušaja rušenja kule izvedeno uz vlastiti wave i mogućnost izlaska od svih pokušaja tokom buffa?",
+    "kljucne_fraze": [
+     "baron buff",
+     "opsada",
+     "poslije barona",
+     "nakon barona",
+     "baron push",
+     "baron siege"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-11",
+   "version": "1.0.0",
+   "hash": "519318f711b3336c",
+   "lesson": {
+    "id": "MAK-11",
+    "oblast": "Makro",
+    "tema": "Odbrana baze i čišćenje wavea",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik je na ulazu u bazu, a tim izlazi iz zaštite kule da juri povrijeđenu metu.",
+    "savjet": "Označi najugroženiji pravac. Ako tvoj šampion može sigurno očistiti minione, sačuvaj za njih dovoljno štete. Ako ne može, zaštiti onoga ko može i spriječi protivnički ulaz.",
+    "izuzetak": "Ako protivnik može odmah uništiti Nexus bez obzira na wave, zaustavi izvor štete. Ako sigurno možete ukloniti glavnu prijetnju, iskoristite priliku.",
+    "vjezba": "U svakoj od dvije odbrane provjeri gdje si potrošio prvu važnu sposobnost i da li je bila potrebna za wave ili odbranu saveznika.",
+    "mjera": "U koliko odbrana si sačuvao potrebnu sposobnost do trenutka kada je mogla promijeniti odbranu?",
+    "kljucne_fraze": [
+     "odbrana baze",
+     "base defense",
+     "braniti nexus",
+     "waveclear",
+     "defend base",
+     "odbrana inhibitora"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAK-12",
+   "version": "1.0.0",
+   "hash": "f2dbbd2da19f4e5c",
+   "lesson": {
+    "id": "MAK-12",
+    "oblast": "Makro",
+    "tema": "Kada igrati za Nexus",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Poslije velike pobjede tim automatski ide na Barona, ali imate minione i otvorenu protivničku bazu.",
+    "savjet": "Provjeri put wavea, preostale građevine, ko ima štetu na njima, vrijeme oživljavanja i kakvu odbranu protivnik još ima. Ako stignete završiti, rano označi Nexus i ostani uz saigrače koji udaraju građevine.",
+    "izuzetak": "Ako minioni neće stići ili se ključni branioci vraćaju prerano, uzmi najveći siguran cilj i dogovori izlaz. Ne procjenjuj kraj samo po broju mrtvih.",
+    "vjezba": "Pauziraj snimak poslije posljednje dobijene borbe i uporedi dvije opcije prije gledanja ishoda.",
+    "mjera": "Jesi li prije odluke provjerio put miniona, dostupnu štetu i povratak branilaca? Označi svaku provjeru posebno.",
+    "kljucne_fraze": [
+     "end game",
+     "završiti partiju",
+     "baron ili end",
+     "baron ili nexus",
+     "base race",
+     "zatvoriti partiju",
+     "kraj partije"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-01",
+   "version": "1.0.0",
+   "hash": "154cbe3be92b14d7",
+   "lesson": {
+    "id": "MAP-01",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Plan za prvi clear",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "osnove",
+    "signal": "Na jednoj strani imaš saveznika s pouzdanim stunom, a na drugoj očekuješ veliki wave pod vašom kulom.",
+    "savjet": "Odaberi gdje želiš završiti prvi clear i zašto. Možeš pripremiti gank uz stun ili pokriti saveznika kojem prijeti dive. Isplaniraj redoslijed kampova i rezervni potez ako se stanje na laneu promijeni.",
+    "izuzetak": "Ako ti protivnik zauzme dio džungle, biraj dostupne kampove prema tome ko ti može pomoći. Ne vraćaj se sam po ukradeni buff.",
+    "vjezba": "U tri partije prije prvog kampa imenuj cilj rute i rezervni potez. Na polovini rute provjeri obje strane kamerom.",
+    "mjera": "Za svaku od tri partije poveži odluku o ruti s onim što si vidio na laneu. Koliko si odluka donio iz navike?",
+    "kljucne_fraze": [
+     "first clear",
+     "prva ruta",
+     "pathing",
+     "rute",
+     "path",
+     "gdje startati",
+     "jungle route"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-02",
+   "version": "1.0.0",
+   "hash": "c46faa8ef9c4e83a",
+   "lesson": {
+    "id": "MAP-02",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Efikasan clear uz pregled mape",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "osnove",
+    "signal": "Završavaš kamp pa tek tada primijetiš borbu na susjednom laneu ili se vraćaš istim putem bez potrebe.",
+    "savjet": "Između napada pogledaj minimapu. Kad je sigurno, pomjeri kameru na obližnji lane i provjeri zdravlje i wave. Završavaj kamp bliže sljedećem potezu, unutar granice do koje te čudovišta prate.",
+    "izuzetak": "Ako te neko napada ili ti prijeti reset kampa, zadrži kameru na svom liku. Prekini clear ako možeš na vrijeme preokrenuti borbu.",
+    "vjezba": "U alatu za vježbu ponovi istu rutu tri puta istim šampionom. Na svakom prelazu nakratko pogledaj drugi dio mape. Zabilježi vrijeme, preostali HP i broj resetovanih kampova.",
+    "mjera": "Od tri pokušaja izaberi najbrži u kojem nijedan kamp nije resetovan i prikaz drugog dijela mape nisi preskočio. Uporedi preostali HP s ostalim pokušajima.",
+    "kljucne_fraze": [
+     "clear speed",
+     "spor clear",
+     "brzina cleara",
+     "brže čistiti",
+     "brz clear",
+     "efikasan clear",
+     "first clear je brži",
+     "sporo čistim kampove"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-03",
+   "version": "1.0.0",
+   "hash": "bd336548b7b525bd",
+   "lesson": {
+    "id": "MAP-03",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Praćenje protivničkog junglera",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Ward je pokazao protivničkog junglera kako iz rijeke ide prema botu. Zatim je nestao s mape.",
+    "savjet": "Zapamti posljednje potvrđeno mjesto, vrijeme i smjer. Pingom upozori ugroženi lane. Uzmi u obzir i povratak prema midu. Kako vrijeme prolazi bez novih informacija, ostavi više mogućih ruta otvorenim.",
+    "izuzetak": "Zakašnjeli dolazak lanera sam po sebi ne otkriva gdje je jungler počeo. Novi trag ima veću težinu od pretpostavke o standardnoj ruti.",
+    "vjezba": "U replayu iz perspektive svog tima zaustavi snimak nakon pet nestanaka junglera. Predvidi koji je lane u opasnosti i reci šta bi promijenilo tvoju procjenu.",
+    "mjera": "Koliko puta od pet si na vrijeme upozorio ugroženog saveznika ili sam promijenio poziciju? Odvojeno označi slučajeve bez potvrde o ruti.",
+    "kljucne_fraze": [
+     "jungle tracking",
+     "pratiti junglera",
+     "enemy jungle",
+     "neprijateljski jungler",
+     "protivnički jungler",
+     "track jungler"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-04",
+   "version": "1.0.0",
+   "hash": "11f8f2b5f4c14ef0",
+   "lesson": {
+    "id": "MAP-04",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Izbor i prekid ganka",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik je daleko od svoje kule, ali saveznik ima malo HP-a i pod kulom hvata veliki wave.",
+    "savjet": "Prije skretanja provjeri može li saveznik odmah pomoći, ko zaustavlja bijeg i odakle može stići drugi jungler. Pinguj dolazak. Ako iznudiš Flash i meta stigne na sigurno, vrati se kampovima ili pomozi savezniku da sigurno ode u bazu.",
+    "izuzetak": "Kad saveznik ne može prići, samo tvoje prisustvo može spriječiti dive. To je valjan razlog za dolazak čak i bez prilike za kill.",
+    "vjezba": "Prije sljedećih pet gankova imenuj prvi potez svoje strane i trenutak u kojem prekidaš potjeru.",
+    "mjera": "Prebroj koliko si puta od pet nastavio potjeru iako je protivnik već stigao na sigurno.",
+    "kljucne_fraze": [
+     "gank",
+     "gankati",
+     "gank ili farm",
+     "kada gankati",
+     "neuspješan gank",
+     "gankam"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-05",
+   "version": "1.0.0",
+   "hash": "81287cae93512c55",
+   "lesson": {
+    "id": "MAP-05",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Countergank i zaštita od divea",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "napredno",
+    "signal": "Protivnički jungler ide prema topu, veliki wave se približava vašoj kuli, a ti završavaš obližnji kamp.",
+    "savjet": "Provjeri možeš li stići prije nego što saveznik padne. Pinguj mu da se povlači prema tebi. Ako može preživjeti prvi udar, sačekaj van vidokruga da protivnik potroši skok pa mu presijeci izlaz.",
+    "izuzetak": "Ako bi saveznik odmah poginuo, pokaži se ranije da odvratiš napad. Ako oboje gubite borbu ili kasniš, pinguj povlačenje i traži drugi potez.",
+    "vjezba": "Pregledaj tri protivnička ganka blizu svoje rute. Na posljednjem sigurnom izlazu iz kampa procijeni vrijeme dolaska i preostali HP saveznika.",
+    "mjera": "Od tri ganka, koliko si ih mogao preokrenuti ili spriječiti na vrijeme? Posebno prebroj zakašnjele ulaske nakon pogibije saveznika.",
+    "kljucne_fraze": [
+     "countergank",
+     "counter gank",
+     "cover dive",
+     "pokriti dive",
+     "zaštita lanera"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-06",
+   "version": "1.0.0",
+   "hash": "9735e354b017d390",
+   "lesson": {
+    "id": "MAP-06",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Invade s izlaznom rutom",
+    "uloge": [
+     "jungle",
+     "mid",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Protivnički jungler se pokazao na suprotnoj strani i želiš ući po njegov kamp ili duboki ward.",
+    "savjet": "Provjeri koji laneri mogu prvi doći, koliko imaju HP-a i kreću li se saveznici zaista prema tebi. Odaberi jedan cilj i izlaz. Ako protivnički mid nestane, kreni prema sigurnoj strani dok je prolaz otvoren.",
+    "izuzetak": "Čak i uz poguran wave, saveznik koji se vraća u bazu ne može te pokriti. Ako je kamp prazan, nemoj nastavljati naslijepo prema sljedećem.",
+    "vjezba": "Prije tri ulaska u protivničku džunglu imenuj cilj, najbližeg protivnika i izlaz. U replayu provjeri ko se prvi pomjerio.",
+    "mjera": "Koliko si puta od tri stigao do cilja ili odustao prije nego što je protivnik zatvorio izlaz?",
+    "kljucne_fraze": [
+     "invade",
+     "invadam",
+     "krađa kampova",
+     "protivnička džungla",
+     "invade jungle",
+     "prio za invade"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-07",
+   "version": "1.0.0",
+   "hash": "7ca2f6e5d6d1416d",
+   "lesson": {
+    "id": "MAP-07",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Cross-map kad pomoć kasni",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Više protivnika se pokazalo na botu. Predaleko si da utičeš na borbu, a na vrhu mape imaš slobodan prostor.",
+    "savjet": "Upozori saigrače i izaberi šta možeš sigurno uzeti. Napadni kulu uz vaš wave, osiguraj neutralni cilj, uzmi kamp ili postavi ward na protivničkoj povratnoj ruti. Povuci se prije nego što te protivnik može odsjeći.",
+    "izuzetak": "Ako protivnik prijeti završetkom partije, procijeni možeš li stići braniti bazu. Slobodan kamp tada vrijedi manje od odbrane Nexusa.",
+    "vjezba": "U tri situacije u kojima ne možeš stići do borbe odaberi najbliži dostižan cilj i znak za povlačenje.",
+    "mjera": "Koliko si puta od tri nešto osigurao i izvukao se na vrijeme? Zabilježi i opravdane povratke u odbranu.",
+    "kljucne_fraze": [
+     "cross map",
+     "crossmap",
+     "druga strana mape",
+     "trade objectives",
+     "zamjena ciljeva",
+     "kasnim na gank"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-08",
+   "version": "1.0.0",
+   "hash": "522ebb611b59fac9",
+   "lesson": {
+    "id": "MAP-08",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Ward koji daje vrijeme za reakciju",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Guraš wave daleko od svoje kule. Ward u najbližem grmu pokaže protivnika tek kad je već u dometu za napad.",
+    "savjet": "Odaberi najopasniji prilaz i postavi ward dalje uz tu rutu. Igraj bliže strani koju vidiš i ostavi otvoren put do kule. Ako protivnik može lako zaobići ward, ostani bliže svojoj kuli.",
+    "izuzetak": "Ako ne možeš sigurno prići raskrsnici, postavi bliži ward sa sigurne strane zida i povuci se ranije. Dubina warda vrijedi samo ako možeš preživjeti njegovo postavljanje.",
+    "vjezba": "Za pet wardova unaprijed reci koju putanju pokrivaju i kuda se povlačiš čim nekoga vidiš.",
+    "mjera": "Od pet wardova, koliko je pokrilo planirani ulaz dok si bio izložen i ostavilo dovoljno prostora za bijeg?",
+    "kljucne_fraze": [
+     "ward",
+     "warding",
+     "wardati",
+     "wardam",
+     "vision score",
+     "pozicija warda",
+     "gank ward"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-09",
+   "version": "1.0.0",
+   "hash": "e27fcc8c64cf794c",
+   "lesson": {
+    "id": "MAP-09",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Siguran ulazak u maglu i provjera grmlja",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Rijeka je mračna, protivnički support je nestao s mape, a najkraći put vodi kroz grm.",
+    "savjet": "Zastani prije grma. Provjeri ga wardom preko zida, biljkom za otkrivanje ili sposobnošću koja daje pregled. Ako nemaš provjeru, priđi sa saigračem koji te može zaštititi ili izaberi duži poznati put.",
+    "izuzetak": "Promašen skillshot bez pouzdane potvrde ne dokazuje da je grm prazan. Čak i kad vidiš prvi grm, opasnost može biti iza sljedećeg ugla.",
+    "vjezba": "Na sljedećih pet prolazaka kroz nepregledan dio mape označi posljednju sigurnu tačku i način provjere.",
+    "mjera": "Prebroj koliko si od pet opasnih prolaza provjerio ili zaobišao. Ulazak naslijepo broji se kao rizik čak i kad niko nije čekao.",
+    "kljucne_fraze": [
+     "facecheck",
+     "fog of war",
+     "bushevi",
+     "brush",
+     "grm",
+     "nemamo viziju",
+     "ulazak u mrak",
+     "bush"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-10",
+   "version": "1.0.0",
+   "hash": "0356ad0def916718",
+   "lesson": {
+    "id": "MAP-10",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Kontrola prilaza zmaju i Baronu",
+    "uloge": [
+     "jungle",
+     "support",
+     "mid"
+    ],
+    "nivo": "napredno",
+    "signal": "Vaš tim je stigao prvi do jame. Svi wardovi su uz samog zmaja, a prolazi iza zida i iz džungle ostaju nevidljivi.",
+    "savjet": "Sa saveznikom osiguraj jedan prilaz i postavi ward na raskrsnici s koje protivnik dolazi. Provjeri i mogući skok preko zida. Ukloni ili onesposobi protivničke wardove oko jame kad to možeš sigurno uraditi.",
+    "izuzetak": "Ako protivnik već kontroliše rijeku, kreni od ulaza iz svoje džungle. Ne troši posljednje sekunde na čišćenje warda dok protivnik prilazi ili tim započinje borbu.",
+    "vjezba": "Za tri velika cilja zamisli dvije rute kojima protivnička ekipa može stići. U replayu provjeri koliko ste rano vidjeli prvi ulazak.",
+    "mjera": "Koliko je puta od tri tim vidio prilaz na vrijeme da odluči hoće li završiti cilj, okrenuti se ili se povući?",
+    "kljucne_fraze": [
+     "vision control",
+     "pink ward",
+     "control ward",
+     "sweeper",
+     "vizija oko zmaja",
+     "baron vision",
+     "prilazi jami"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-11",
+   "version": "1.0.0",
+   "hash": "a7ffc705ed68b0bb",
+   "lesson": {
+    "id": "MAP-11",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Priprema wavea i kupovine prije cilja",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Na tajmeru vidiš da uskoro dolazi važan cilj. Imaš zlato za kupovinu, a tim se još nalazi na različitim stranama mape.",
+    "savjet": "Računaj unazad od trenutka kad želiš biti u rijeci. Ostavi vrijeme za put, kupovinu i postavljanje vizije. Ako stižeš, poguraj obližnji wave prije polaska. Kao jungler završi rutu na toj strani i provjeri Smite.",
+    "izuzetak": "Ako bi dodatni wave ili kamp značio da tim ulazi bez tebe, preskoči ga. Ako je odbrana baze hitnija, najavi da nećeš stići do cilja.",
+    "vjezba": "Za sljedeća tri cilja za koja se tim želi boriti označi posljednji kamp ili wave poslije kojeg moraš krenuti.",
+    "mjera": "Koliko si puta od tri stigao prije prvog kontakta s protivnikom? Za kašnjenja zapiši koji je potez potrošio vrijeme.",
+    "kljucne_fraze": [
+     "dragon setup",
+     "setup za zmaja",
+     "objective setup",
+     "kasnimo na zmaja",
+     "priprema objektiva",
+     "late to dragon"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-12",
+   "version": "1.0.0",
+   "hash": "97a5257dd6eac108",
+   "lesson": {
+    "id": "MAP-12",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Kada prepustiti cilj",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnik već napada zmaja. Vaš jungler je mrtav, dva saigrača nisu u blizini i nemate pregled rijeke.",
+    "savjet": "Prebroj ko može učestvovati odmah, zatim provjeri HP, ključne sposobnosti i siguran prilaz. Ako nemaš realnu šansu za odbranu, pinguj povlačenje, pokupi siguran farm i sačuvaj igrače za sljedeći potez.",
+    "izuzetak": "Ako bi gubitak cilja vjerovatno završio partiju, razmotri rizičniji pokušaj krađe ili odlaganja. Procijeni može li jedna osoba to pokušati dok ostali brane bazu.",
+    "vjezba": "U replayu odaberi tri odluke o ulasku u rijeku. Zaustavi snimak prije svake odluke, prebroj vidljive igrače, ocijeni prilaz i odaberi borbu, odlaganje ili povlačenje.",
+    "mjera": "Koliko od tri odluke možeš opravdati tada dostupnim informacijama? Označi smrti nastale nakon što je cilj već bio izgubljen.",
+    "kljucne_fraze": [
+     "contest",
+     "izgubili zmaja",
+     "pustiti drake",
+     "predati zmaja",
+     "bez junglera",
+     "odustati",
+     "dragon contest",
+     "prepustiti objektiv"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-13",
+   "version": "1.0.0",
+   "hash": "d8bb3ebd74552fba",
+   "lesson": {
+    "id": "MAP-13",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Završiti Barona ili se okrenuti na protivnika",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Vaš tim udara Barona, protivnički jungler je blizu zida, a dio ekipe već izlazi iz jame.",
+    "savjet": "Uporedi vrijeme do završnog udarca s vremenom do protivničkog ulaska. Ako stižete prvi, pinguj cilj i čuvaj jungleru prostor. Ako ne stižete, a možete dobiti borbu, prekini udaranje na vrijeme i zajedno napadnite izloženog protivnika.",
+    "izuzetak": "Kad tim ima premalo HP-a za borbu i nema sigurnog završetka, pinguj izlaz. Nastavak udaranja u povlačenju protivniku može ostaviti Barona na malo HP-a.",
+    "vjezba": "U tri snimka zaustavi igru pri prvom pojavljivanju protivnika. Odaberi završetak, okret ili izlaz i odredi svoj zadatak u toj odluci.",
+    "mjera": "Koliko si puta od tri pratio odluku ekipe? Provjeri koliko dugo si udarao Barona dok se ostatak tima borio ili povlačio.",
+    "kljucne_fraze": [
+     "baron turn",
+     "okret na protivnika",
+     "završiti barona",
+     "finish baron",
+     "udarati barona",
+     "turn or finish"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MAP-14",
+   "version": "1.0.0",
+   "hash": "19e6aa4334c231d9",
+   "lesson": {
+    "id": "MAP-14",
+    "oblast": "Jungle, vizija i objektivi",
+    "tema": "Smite i završni udarac",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "napredno",
+    "signal": "HP zmaja brzo opada. Imaš Smite, ali sposobnost kojom obično završavaš cilj ima kratko kašnjenje prije pogotka.",
+    "savjet": "Provjeri trenutnu štetu Smitea na ekranu. Ostani u dometu i sačuvaj pouzdanu sposobnost za kraj. Ako znaš njenu stvarnu štetu protiv tog čudovišta, uskladi pogodak sa Smiteom tako da protivniku ostane što manje vremena za krađu.",
+    "izuzetak": "Neke sposobnosti imaju ograničenje štete protiv čudovišta. Ako ne znaš stvarnu vrijednost, ne sabiraj naslijepo broj iz opisa i Smite. Kad možete, prvo udaljite protivničkog junglera od jame.",
+    "vjezba": "U alatu za vježbu na istom čudovištu i s istom opremom prvo izmjeri štetu sposobnosti. Zatim pet puta pokušaj spojiti njen pogodak i Smite.",
+    "mjera": "Od pet pokušaja, koliko puta je kombinacija odmah završila cilj? Za promašaje odvoji prerani Smite, zakašnjeli pogodak i izlazak iz dometa.",
+    "kljucne_fraze": [
+     "smite",
+     "smite timing",
+     "smite combo",
+     "smite fight",
+     "smite steal",
+     "smiteam",
+     "krađa zmaja"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-01",
+   "version": "1.0.0",
+   "hash": "2a52574bfa31bca6",
+   "lesson": {
+    "id": "MEH-01",
+    "oblast": "Mehanika",
+    "tema": "Odvoji besplatni CS od skupog",
+    "uloge": [
+     "top",
+     "mid",
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "CS zaostaje, a iz konačnog broja ne znaš gubiš li zbog mehanike ili lošeg odlaska iz lanea.",
+    "savjet": "Na snimku razvrstaj propuštene minione. Ako si bio siguran i promašio zadnji udarac, vježbaj tajming. Ako si bio u bazi, pregledaj raniji recall. Ako bi prilazak otvorio siguran all-in protivnika, sačuvaj zdravlje i ostani u dometu iskustva kad možeš.",
+    "izuzetak": "Svjesno prepušten minion radi preživljavanja ili važne rotacije ocijeni prema dostupnoj alternativi.",
+    "vjezba": "Pregledaj tri uzastopna wavea. Zatim u Practice Toolu ponovi last hit na istom šampionu bez nepotrebnog guranja.",
+    "mjera": "Broj uspješnih zadnjih udaraca od svih sigurno dostupnih miniona. Odvojeno zabilježi koliko ih je propalo zbog odsustva.",
+    "kljucne_fraze": [
+     "cs min",
+     "cs po minuti",
+     "low cs",
+     "cs per minute",
+     "farm",
+     "gubim farm",
+     "farmanje",
+     "slab cs",
+     "zaostajem u cs",
+     "cs/min",
+     "cs/minut"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-02",
+   "version": "1.0.0",
+   "hash": "a1b52b82556a0e08",
+   "lesson": {
+    "id": "MEH-02",
+    "oblast": "Mehanika",
+    "tema": "Priprema miniona pod kulom",
+    "uloge": [
+     "top",
+     "mid",
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "Pod kulom često kreneš na pogrešnog miniona ili ga oslabiš toliko da ga uzme kula.",
+    "savjet": "Prati koju metu kula gađa, zdravlje sljedećeg miniona i štetu svojih miniona. Po potrebi pripremi narednu metu ranijim udarcem ili kratkom sposobnošću. Provjeri koliko tvoj trenutni udarac skida.",
+    "izuzetak": "Broj udaraca zavisi od ranije štete, predmeta i šampiona. Kad prijeti dive sačuvaj alat za odbranu.",
+    "vjezba": "Pregledaj dva wavea pod kulom i prije svakog hica predvidi koji minion zahtijeva pripremu.",
+    "mjera": "Broj miniona sačuvanih od onih koje si mogao sigurno uzeti pod kulom.",
+    "kljucne_fraze": [
+     "cs pod kulom",
+     "under tower",
+     "turret cs",
+     "farm pod kulom",
+     "pod tornjem",
+     "farmam pod turretom"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-03",
+   "version": "1.0.0",
+   "hash": "ddeaa194c9a9cf3d",
+   "lesson": {
+    "id": "MEH-03",
+    "oblast": "Mehanika",
+    "tema": "Pogled na mapu veži za radnju",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Gank ili rotaciju vidiš tek kada je protivnik već kraj tebe.",
+    "savjet": "Veži pogled na minimapu za miran trenutak poslije last hita, na putu između kampova ili nakon čišćenja wavea. Odgovori ko nedostaje i sa koje strane može doći. U skladu s tim promijeni stranu ili dubinu kretanja.",
+    "izuzetak": "Tokom neposrednog duela ili izbjegavanja sposobnosti prvo završi pokret. U snimku bez pogleda igrača ne tvrdi da nije pogledao mapu.",
+    "vjezba": "U pet mirnih trenutaka sam sebi izgovori ko je posljednji viđen blizu tebe i koji ti je izlaz.",
+    "mjera": "Koliko si od pet provjera završio konkretnom odlukom o poziciji? Za praćenje pogleda koristi vlastitu bilješku.",
+    "kljucne_fraze": [
+     "minimap",
+     "map awareness",
+     "mini mapa",
+     "ne vidim gank",
+     "gledanje mape",
+     "gankaju me"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-04",
+   "version": "1.0.0",
+   "hash": "06488fd66a974983",
+   "lesson": {
+    "id": "MEH-04",
+    "oblast": "Mehanika",
+    "tema": "Kamera prije dolaska u borbu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Stigneš do saveznika i tek tada vidiš da se povlači ili da je meta nedostižna.",
+    "savjet": "Dok si na sigurnom, pomjeri kameru prema borbi, provjeri zdravlje, pravac kretanja i ko može prvi stići. Vrati kameru na sebe prije ulaska u opasan prostor.",
+    "izuzetak": "Ako ti prijeti zasjeda na putu, prvo riješi vlastiti prolaz. Obični replay ne dokazuje gdje je igrač gledao.",
+    "vjezba": "Na tri rotacije u snimku ekrana provjeri kad si prvi put vidio borbu i gdje si još mogao skrenuti.",
+    "mjera": "Broj rotacija s provjerom stanja prije posljednje sigurne raskrsnice od svih rotacija za koje postoji snimak ekrana ili bilješka.",
+    "kljucne_fraze": [
+     "pomjeranje kamere",
+     "provjera rotacije",
+     "camera control",
+     "kamera prije borbe",
+     "provjerim fight"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-05",
+   "version": "1.0.0",
+   "hash": "ef6a53e98629fc53",
+   "lesson": {
+    "id": "MEH-05",
+    "oblast": "Mehanika",
+    "tema": "Igra na ivici dometa",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Za svaki svoj udarac primiš protivnički kombo ili odustaneš od cijele razmjene.",
+    "savjet": "Odaberi jednu neprijateljsku sposobnost. Priđi do ivice njenog dometa, pa se povuci da izazoveš pokušaj. Ako promaši i ostatak borbe ti odgovara, vrati se dok je ne može ponovo koristiti.",
+    "izuzetak": "Protiv skoka s direktnim odabirom mete računaj i domet nastavka. Pravolinijsko izmicanje nije dovoljno protiv svakog alata.",
+    "vjezba": "U jednom matchupu pregledaj tri trenutka u kojima si ušao u domet te sposobnosti. Predvidi odgovor prije puštanja snimka.",
+    "mjera": "Koliko ulazaka je završilo tvojim sigurnim povlačenjem ili povoljnom razmjenom od svih pregledanih ulazaka?",
+    "kljucne_fraze": [
+     "spacing",
+     "tethering",
+     "domet",
+     "range",
+     "bait cooldown",
+     "ivica dometa",
+     "razmak"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-06",
+   "version": "1.0.0",
+   "hash": "c8f0192f80f265ff",
+   "lesson": {
+    "id": "MEH-06",
+    "oblast": "Mehanika",
+    "tema": "Kada koristiti Flash za odbranu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Potrošiš Flash tek poslije protivničkog CC-a i pogineš jer ti je ostalo premalo zdravlja.",
+    "savjet": "Prije borbe izdvoji jednu sposobnost koja otvara protivnički kombo. Ako je možeš izbjeći Flashom, a obično kretanje nije dovoljno, odredi pravac koji izbjegava pogodak i vodi prema zaštiti. Ako možeš bezbjedno izaći hodanjem, sačuvaj Flash.",
+    "izuzetak": "Neki ciljani efekti ili projektili mogu pratiti metu i nakon promjene pozicije. Ako je smrt već neizbježna, provjeri ima li Flash ikakvu vrijednost za ishod borbe.",
+    "vjezba": "Pregledaj tri odbrambena korištenja Flasha ili smrti s dostupnim Flashom. Pauziraj na posljednjem trenutku kad se mogla izbjeći ključna prijetnja.",
+    "mjera": "Među situacijama u kojima je Flash mogao spriječiti opasnost, koliko puta si ga iskoristio na vrijeme ili sigurno izašao bez njega?",
+    "kljucne_fraze": [
+     "defensive flash",
+     "flash",
+     "fleš",
+     "kasni flash",
+     "umirem sa flashom",
+     "izbjeći stun"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-07",
+   "version": "1.0.0",
+   "hash": "9b0d1a8d2d656e5b",
+   "lesson": {
+    "id": "MEH-07",
+    "oblast": "Mehanika",
+    "tema": "Pogodak kad je put mete ograničen",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Ključni skillshot često promaši jer protivnik može slobodno promijeniti smjer.",
+    "savjet": "Sačekaj da meta krene po važan minion, uđe u uzak prolaz ili bude pod savezničkim CC-om. Ciljaj putanju na kojoj će se nalaziti kada sposobnost stigne. Za vezivanje kontrole provjeri kada prva završava.",
+    "izuzetak": "Ponekad je svrha zatvoriti izlaz ili udaljiti protivnika od objektiva. Uspjeh tada ocijeni prema prostoru koji si dobio.",
+    "vjezba": "Prije pregleda pet pokušaja označi namjeru kao pogodak, nastavak kontrole ili zatvaranje puta.",
+    "mjera": "Za svaku namjeru prebroj uspješne pokušaje u odnosu na ukupan broj pokušaja s tom namjerom.",
+    "kljucne_fraze": [
+     "skillshot",
+     "pogodak",
+     "aim",
+     "gađanje",
+     "projectile",
+     "promašujem",
+     "promašaj",
+     "pogoditi q"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:MEH-08",
+   "version": "1.0.0",
+   "hash": "2a45c60e01399667",
+   "lesson": {
+    "id": "MEH-08",
+    "oblast": "Mehanika",
+    "tema": "Kombo s izlazom",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Na meti za vježbu možeš izvesti puni kombo, ali u partiji potrošiš i jedini alat za bijeg.",
+    "savjet": "Uvježbaj kraću verziju s jednim sačuvanim alatom. Unaprijed odredi šta moraš vidjeti da bi prešao na puni kombo, na primjer da je prijetnja koja te može zaustaviti već potrošena.",
+    "izuzetak": "Ako je jedini način da odbraniš Nexus ili završiš partiju puni ulaz, prihvatanje rizika može imati smisla.",
+    "vjezba": "Ponovi kratku i dugu varijantu na obje strane mete. U snimku nađi dva ulaska gdje si mogao birati.",
+    "mjera": "Koliko si puta potrošio zadnji izlaz dok je poznata prijetnja još mogla odgovoriti od svih pregledanih ulazaka s izborom?",
+    "kljucne_fraze": [
+     "combo",
+     "kombo",
+     "escape",
+     "bijeg",
+     "dash za izlaz",
+     "bacim sve",
+     "all in"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-01",
+   "version": "1.0.0",
+   "hash": "ab5e71eb6e1bedeb",
+   "lesson": {
+    "id": "PLN-01",
+    "oblast": "Plan partije",
+    "tema": "Uži izbor šampiona",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Često biraš drugog šampiona poslije poraza i u svakoj partiji iznova učiš domet i kombo.",
+    "savjet": "Za jedan blok učenja odaberi glavnu ulogu, poznatog šampiona i sigurnu zamjenu. Na poznatom šampionu lakše ćeš primijetiti gdje gubiš wave ili kasniš na borbu.",
+    "izuzetak": "Ako dobiješ drugu ulogu, uzmi uvježbanu opciju za tu poziciju. Eksperimente prvo odradi van rankeda.",
+    "vjezba": "Sljedećih deset ranked partija zapiši izbor i razlog svakog odstupanja od plana.",
+    "mjera": "U koliko si partija na glavnoj ulozi mogao igrati po planu i u koliko si to uradio?",
+    "kljucne_fraze": [
+     "champion pool",
+     "main champ",
+     "bazen šampiona",
+     "izbor šampiona",
+     "mijenjam champione",
+     "one trick",
+     "OTP",
+     "rezervni pick"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-02",
+   "version": "1.0.0",
+   "hash": "eca84264d6dfcec6",
+   "lesson": {
+    "id": "PLN-02",
+    "oblast": "Plan partije",
+    "tema": "Šta tvoj šampion želi od borbe",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Znaš kombo, ali redovno ulaziš dok protivnik još ima alat koji te zaustavlja.",
+    "savjet": "Prije partije dovrši rečenicu „Mogu uraditi svoj posao kad …, a odustajem ako …“ Ubica može sačekati da zaštita mete ode na drugog igrača. Kontrolni mag može sačuvati čaroliju za prolaz kojim meta mora prići.",
+    "izuzetak": "Ako si jedini pouzdan izvor zaštite za jakog saigrača, tvoj najvredniji potez može biti odbrana.",
+    "vjezba": "Za dvije borbe u snimku imenuj svoj posao, uslov ulaska i način izlaska prije nego što pustiš snimak dalje.",
+    "mjera": "U koliko pregledanih borbi je izabrani uslov stvarno bio ispunjen kada si potrošio ključnu sposobnost?",
+    "kljucne_fraze": [
+     "champion identity",
+     "uloga u borbi",
+     "uslov ulaska",
+     "assassin",
+     "kombo ulaz",
+     "šta radim u fightu"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-03",
+   "version": "1.0.0",
+   "hash": "b81267d7918868de",
+   "lesson": {
+    "id": "PLN-03",
+    "oblast": "Plan partije",
+    "tema": "Kako tim može dobiti partiju",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Tim ima prednost u jednom dijelu mape, ali se stalno bori tamo gdje je protivnik najjači.",
+    "savjet": "Procijeni ko ima resurse, ko dobija produženu borbu i ko može otvoriti borbu. Ako ste bolji u hvatanju izdvojene mete, prvo osigurajte pravac uz wave i tražite kratak okršaj prije grupisanja protivnika.",
+    "izuzetak": "Plan iz izbora šampiona mijenja se kad neko značajno povede ili izgubi važan resurs. Provjeri stvarne predmete i ko je prisutan.",
+    "vjezba": "Na prvom većem povratku u bazu i poslije prve grupne borbe napiši po jednu rečenicu kako tim trenutno pobjeđuje.",
+    "mjera": "Za svaki od ta dva trenutka možeš li navesti jednu vidljivu prednost i potez koji je koristi?",
+    "kljucne_fraze": [
+     "win condition",
+     "win con",
+     "team comp",
+     "kako pobijediti",
+     "kako dobijamo",
+     "uslov pobjede",
+     "team composition"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-04",
+   "version": "1.0.0",
+   "hash": "445a93f957cddb5c",
+   "lesson": {
+    "id": "PLN-04",
+    "oblast": "Plan partije",
+    "tema": "Plan za nepoznat matchup",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Prvi put igraš protiv određenog šampiona ili stalno gubiš istu vrstu duela.",
+    "savjet": "Prije partije izaberi jednu opasnu sposobnost, način da izbjegneš njen pogodak i svoj odgovor kada je potrošena. Ako ne znaš ko dobija dugu razmjenu, prvo testiraj kratku uz siguran izlaz.",
+    "izuzetak": "Kad je vraćanje sposobnosti uslovno ili može imati više punjenja, jedna potrošnja ne garantuje priliku za ulaz.",
+    "vjezba": "Poslije susreta dopuni bilješku o tome gdje treba stajati, šta treba čekati i šta je prekinulo prethodnu razmjenu.",
+    "mjera": "U sljedeća tri slična susreta zabilježi koliko puta te uhvatila ista poznata prijetnja.",
+    "kljucne_fraze": [
+     "matchup",
+     "counterpick",
+     "težak matchup",
+     "prvi put protiv",
+     "kako igrati protiv",
+     "counter pick"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-05",
+   "version": "1.0.0",
+   "hash": "4be0d8583aca7e11",
+   "lesson": {
+    "id": "PLN-05",
+    "oblast": "Plan partije",
+    "tema": "Kupovina koja odgovara problemu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Pratiš isti build čak i kad u posljednje dvije borbe nisi uspio doći do mete ili preživjeti početak.",
+    "savjet": "Prepoznaj konkretnu prepreku. Protiv fronta provjeri otpore mete koju stvarno udaraš. Kad brzo gineš provjeri izvor štete, vrstu kontrole i može li promjena pozicije sama riješiti problem. Uporedi dvije dostupne kupovine i šta svaka odgađa.",
+    "izuzetak": "Ulaganje u odbranu od jedne prijetnje može nepotrebno odgoditi važan ofanzivni predmet. Provjeri trenutni patch, interakcije i stvarnu ulogu u timu.",
+    "vjezba": "Za narednu veliku kupovinu zapiši razlog, drugu opciju i situaciju u kojoj bi je izabrao.",
+    "mjera": "U prvoj relevantnoj borbi nakon kupovine provjeri je li raniji problem i dalje spriječio izvršenje tvog zadatka.",
+    "kljucne_fraze": [
+     "itemization",
+     "build",
+     "itemi",
+     "kupovina",
+     "predmet",
+     "armor",
+     "magic resist",
+     "šta kupiti",
+     "penetracija"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:PLN-06",
+   "version": "1.0.0",
+   "hash": "fda87a505043432d",
+   "lesson": {
+    "id": "PLN-06",
+    "oblast": "Plan partije",
+    "tema": "Prilagodi rune, spellove i plan patchu",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Stari vodič podrazumijeva drugačiju sposobnost, predmet, zadatak uloge ili vrijeme dolaska na mapu.",
+    "savjet": "Prije ulaska u red provjeri verziju meča, skorašnje promjene svog šampiona i sistem koji utiče na plan. U izboru šampiona poveži jednu odluku o runi ili spellu s konkretnim duelom ili timskom ulogom.",
+    "izuzetak": "Kad analiziraš stariji snimak koristi pravila tog meča. Ako verzija nije poznata, izostavi tačne vrijednosti i predloži šta treba provjeriti.",
+    "vjezba": "Za jednu partiju objasni koju interakciju očekuješ od odabranog spella ili rune. Provjeri je u snimku.",
+    "mjera": "Je li se situacija pojavila, jesi li imao odgovarajući alat i jesi li ga iskoristio? Odsustvo prilike vodi odvojeno.",
+    "kljucne_fraze": [
+     "patch",
+     "rune",
+     "summoner spells",
+     "novi patch",
+     "role quest",
+     "promjene",
+     "zakrpa",
+     "tajmeri"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-01",
+   "version": "1.0.0",
+   "hash": "39c33b360531c439",
+   "lesson": {
+    "id": "ROL-01",
+    "oblast": "Uloge",
+    "tema": "Top · Uskladi split push s ekipom",
+    "uloge": [
+     "top"
+    ],
+    "nivo": "osnove",
+    "signal": "Tvoj wave prilazi protivničkoj kuli na bočnoj liniji, a saigrači još kupuju u bazi.",
+    "savjet": "Sačekaj na sigurnom ili se vrati po kupovinu. Pritisni kulu kad i ekipa može zaprijetiti na drugoj strani. Tada slanje dvojice na tebe ostavlja prostor saigračima.",
+    "izuzetak": "Ako vidiš sve protivnike daleko i možeš se povući prije njihovog dolaska, iskoristi priliku za besplatnu štetu na kuli.",
+    "vjezba": "Prije svakog izlaska duboko na bočnu liniju izgovori šta ekipa može uzeti ako dvojica dođu po tebe i kojim putem izlaziš.",
+    "mjera": "Prebroj duboke izlaske na bok uz istovremenu prijetnju ekipe ili potvrdu da su svi protivnici predaleko. Uporedi s ukupnim brojem izlazaka.",
+    "kljucne_fraze": [
+     "split push",
+     "splitpush",
+     "splitam",
+     "side pressure",
+     "pritisak na sideu",
+     "ekipa gubi 4v5"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-02",
+   "version": "1.0.0",
+   "hash": "3e702b6a5b875f51",
+   "lesson": {
+    "id": "ROL-02",
+    "oblast": "Uloge",
+    "tema": "Top · Procijeni gdje ćeš stići Teleportom",
+    "uloge": [
+     "top"
+    ],
+    "nivo": "napredno",
+    "signal": "Imaš spreman Teleport na bočnoj liniji. Protivnici prilaze tvojoj ekipi, a dostupan ti je cilj za Teleport iza njih.",
+    "savjet": "Pomjeri kameru na borbu. Procijeni kuda se oba tima kreću i hoće li te saigrači moći pratiti kad stigneš. Ako možeš presjeći odstupnicu, pingaj dolazak i kreni s mjesta gdje protivnik ne može prekinuti Teleport.",
+    "izuzetak": "Ako se tvoja ekipa povlači bez ključnih sposobnosti, biraj sigurnu tačku uz nju za zaštitu ili sačuvaj Teleport. Dubok dolazak iza protivnika može te ostaviti samog.",
+    "vjezba": "Na snimku zaustavi igru prije svakog borbenog Teleporta i predvidi položaj najbližeg saveznika pri slijetanju. Pusti snimak i provjeri.",
+    "mjera": "Od svih Teleporta u borbu, koliko puta je pri slijetanju saveznik mogao napasti istu metu ili primiti tvoju zaštitu?",
+    "kljucne_fraze": [
+     "tp",
+     "teleport",
+     "kasni tp",
+     "flank tp",
+     "gdje se portati",
+     "4 na 5"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-03",
+   "version": "1.0.0",
+   "hash": "e706f5738b7dc713",
+   "lesson": {
+    "id": "ROL-03",
+    "oblast": "Uloge",
+    "tema": "Jungle · Kreći se između udaraca na kampu",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "osnove",
+    "signal": "Dok čistiš kamp, stojiš između osnovnih napada ili se čudovište vraća na početnu poziciju i liječi.",
+    "savjet": "Po završetku udarca napravi kratak korak prema izlazu koji planiraš koristiti. Prati granicu kampa i pokazatelj strpljenja čudovišta. Cilj je završiti bliže izlazu uz isti ritam udaraca.",
+    "izuzetak": "Ostani na mjestu ako bi korak prekinuo tvoju sposobnost, razdvojio mete koje pogađaš odjednom ili izazvao reset kampa.",
+    "vjezba": "U Practice Toolu na istom šampionu tri puta očisti ista dva kampa pod istim uslovima. Uporedi vrijeme dolaska do iste tačke, preostali HP i broj resetova.",
+    "mjera": "Od tri pokušaja prebroj one bez reseta. Među njima uporedi vrijeme do cilja uz sličan preostali HP.",
+    "kljucne_fraze": [
+     "kite kampove",
+     "kiting camps",
+     "reset kampa",
+     "resetuju se kampovi",
+     "kiteam",
+     "kajtanje kampova"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-04",
+   "version": "1.0.0",
+   "hash": "29f8861f57df84fe",
+   "lesson": {
+    "id": "ROL-04",
+    "oblast": "Uloge",
+    "tema": "Jungle · Provjeri liniju kamerom tokom čišćenja",
+    "uloge": [
+     "jungle"
+    ],
+    "nivo": "osnove",
+    "signal": "Završavaš kamp pored linije na kojoj su ikone šampiona blizu jedna drugoj. S minimape se ne vidi ko stvarno može krenuti.",
+    "savjet": "Dok je čišćenje sigurno, kratko pogledaj liniju kamerom. Provjeri HP oba igrača, veličinu wavea i smjer kretanja. Saigrač uz veliku grupu protivničkih miniona možda ne može napustiti liniju iako je blizu.",
+    "izuzetak": "Ako protivnik može ući u tvoj kamp ili moraš precizno odigrati kombo, zadrži kameru na sebi i pogledaj liniju pri prelasku između kampova.",
+    "vjezba": "Pri prvom čišćenju na svakoj strani mape jednom pogledaj obližnju liniju i naglas reci koji igrač može prvi stići u rijeku i zašto.",
+    "mjera": "Za svaku planiranu provjeru zabilježi jesi li prije izlaska iz džungle provjerio wave i HP. Koristi vlastiti snimak ekrana ili bilješke.",
+    "kljucne_fraze": [
+     "kamera na lane",
+     "camera jungle",
+     "tokom cleara",
+     "gledanje lanea",
+     "kamera na liniju"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-05",
+   "version": "1.0.0",
+   "hash": "3f8145fd75d1d467",
+   "lesson": {
+    "id": "ROL-05",
+    "oblast": "Uloge",
+    "tema": "Mid · Izaberi stranu linije koja vodi do pomoći",
+    "uloge": [
+     "mid"
+    ],
+    "nivo": "osnove",
+    "signal": "Igraš na sredini linije. Tvoj jungler je blizu jednog ulaza u rijeku, a s druge strane nemaš informacije.",
+    "savjet": "Pomjeri se prema strani s poznatim sigurnim izlazom. Ako protivnik krene s nepoznate strane, imaš više prostora i kraći put do pomoći. Čim se jungler udalji, ponovo procijeni izlaz.",
+    "izuzetak": "Blizina saveznika malo znači ako je na niskom HP-u ili mu put zatvara zid. Izaberi povlačenje ka svojoj kuli ako je to sigurniji put.",
+    "vjezba": "Na početku svakog novog wavea provjeri obje strane mida i odaberi put povlačenja. Na snimku pregledaj prve tri situacije kada se neko pojavio s boka.",
+    "mjera": "Prebroj situacije u kojima si već imao slobodan put do saveznika ili kule bez prolaska kroz protivnika. Uporedi s brojem pregledanih prilazaka.",
+    "kljucne_fraze": [
+     "lean",
+     "hover",
+     "na koju stranu",
+     "strana mida",
+     "mid positioning",
+     "pozicija na midu"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-06",
+   "version": "1.0.0",
+   "hash": "056227258aad3be6",
+   "lesson": {
+    "id": "ROL-06",
+    "oblast": "Uloge",
+    "tema": "Mid · Prekini roam kad nestane prilika",
+    "uloge": [
+     "mid"
+    ],
+    "nivo": "napredno",
+    "signal": "Krenuo si s mida prema botu. Na pola puta protivnici su se povukli, a naredni wave već prilazi midu.",
+    "savjet": "Ponovo pogledaj bot. Ako niko ne može zadržati metu i nema drugog konkretnog zadatka, vrati se odmah. Promjena plana čuva iskustvo i može spriječiti štetu na tvojoj kuli.",
+    "izuzetak": "Nastavi ako možeš stići na vrijeme da odbraniš saigrače od divea ili ako se otvara druga borba u kojoj imaš jasnu ulogu.",
+    "vjezba": "Na polovini puta pri svakom roamu izgovori ko je meta, ko može pomoći i šta gubiš na midu. Ako je meta nestala, odredi novi razlog za nastavak ili se okreni.",
+    "mjera": "Kad se meta povukla, koliko si puta prekinuo roam ili izabrao drugi vidljiv cilj? Zapiši i ukupan broj takvih situacija.",
+    "kljucne_fraze": [
+     "roam",
+     "roamati",
+     "pratiti roam",
+     "pratiti talona",
+     "follow roam",
+     "roam na bot",
+     "otišao bot",
+     "kasni roam"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-07",
+   "version": "1.0.0",
+   "hash": "7c18d54c1c6ebc92",
+   "lesson": {
+    "id": "ROL-07",
+    "oblast": "Uloge",
+    "tema": "ADC · Prilagodi korak brzini napada",
+    "uloge": [
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "Kad se protivnik približi, ostaneš na mjestu dok pucaš ili prebrzim klikom za kretanje prekineš svoj osnovni napad.",
+    "savjet": "Kod klasičnog napada projektilom sačekaj da projektil krene, napravi kratak korak prema sigurnom prostoru pa ponovo napadni. Nakon kupovine koja mijenja brzinu napada prilagodi dužinu koraka.",
+    "izuzetak": "Ako naredni udarac znači da će te pogoditi opasna sposobnost, odmah se pomjeri. Šampioni s posebnim pravilima napada traže vlastiti ritam.",
+    "vjezba": "U Practice Toolu na meti uradi dvije serije po deset napada uz kretanje, prije i poslije kupovine brzine napada. Snimi ekran da vidiš prerano prekinute napade.",
+    "mjera": "Koliko je od deset pokušaja u svakoj seriji završilo pogotkom i korakom prije narednog napada?",
+    "kljucne_fraze": [
+     "kiting",
+     "attack move",
+     "kite",
+     "orbwalk",
+     "kajtanje",
+     "cancel auto",
+     "auto attack",
+     "otkazujem napade"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-08",
+   "version": "1.0.0",
+   "hash": "6eb1063ca5a05bb3",
+   "lesson": {
+    "id": "ROL-08",
+    "oblast": "Uloge",
+    "tema": "ADC · Biraj metu iz sigurne pozicije",
+    "uloge": [
+     "adc"
+    ],
+    "nivo": "osnove",
+    "signal": "Protivnički tenk ti je u dometu, njihov carry je ranjen iza njega, a protivnik koji može skočiti na tebe još čuva ulazak.",
+    "savjet": "Napadaj najvredniju metu koju možeš pogoditi bez ulaska u domet glavne prijetnje. Ako je to tenk, udaraj njega dok se krećeš prema zaštiti. Ponovo biraj metu kada protivnik potroši skok ili kontrolu.",
+    "izuzetak": "Ako postoji siguran ugao prema carryju i možeš ga ukloniti bez gubitka izlaza, odmah promijeni metu. Ako nema sigurne mete, sačekaj van dometa.",
+    "vjezba": "Prije naredne tri timske borbe imenuj sposobnost koja ti brani korak naprijed. Na snimku provjeri trenutak prvog izlaska ispred vlastite zaštite.",
+    "mjera": "U koliko si od tri borbe ostao na sigurnom dok protivnik nije potrošio skok ili izašao iz dometa?",
+    "kljucne_fraze": [
+     "target selection",
+     "front to back",
+     "koga udarati",
+     "fokus tenka",
+     "low damage",
+     "malo štete",
+     "adc positioning",
+     "udaram tenka",
+     "pasivan adc",
+     "damage u fightu",
+     "adc pozicioniranje"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-09",
+   "version": "1.0.0",
+   "hash": "e480470ae420d9fd",
+   "lesson": {
+    "id": "ROL-09",
+    "oblast": "Uloge",
+    "tema": "Support · Pokrivaj ADC-a iz drugog ugla",
+    "uloge": [
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "ADC prilazi minionu. Ti si predaleko da uzvratiš ili stojite toliko blizu da vas ista sposobnost može pogoditi oboje.",
+    "savjet": "Kreni zajedno s ADC-em i malo se odmakni u stranu. Drži u dometu ili saveznika kojeg štitiš ili protivnika kojeg možeš kazniti. Tako protivnik teže dobija besplatnu razmjenu.",
+    "izuzetak": "Protiv hooka koji zaustavljaju minioni sačuvaj zaklon. Ako zbog HP-a ili potrošenih sposobnosti ne možeš pomoći, pingaj povlačenje prije nego što ADC priđe.",
+    "vjezba": "Na snimku zaustavi pet trenutaka kada ADC prilazi ugroženom minionu. Provjeri svoj domet, ugao protivničke kontrole i dostupne sposobnosti.",
+    "mjera": "Od pet prilazaka prebroj koliko si puta mogao odmah pomoći bez opasnosti da vas isti udarac pogodi oboje ili si pravovremeno upozorio ADC-a da odustane.",
+    "kljucne_fraze": [
+     "support positioning",
+     "support pozicija",
+     "iza adc",
+     "pored adc",
+     "linija pritiska",
+     "svoj ugao"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:ROL-10",
+   "version": "1.0.0",
+   "hash": "1927937225baf948",
+   "lesson": {
+    "id": "ROL-10",
+    "oblast": "Uloge",
+    "tema": "Support · Planiraj i povratak s roama",
+    "uloge": [
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Vraćaš se iz baze i vidiš priliku na midu. Tvoj ADC je sam, a protivnički bot počinje skupljati wave.",
+    "savjet": "Procijeni kada wave stiže pod vašu kulu i mogu li protivnici tada izvesti dive. Ako možeš kratko pomoći midu i vratiti se prije opasnosti, pingaj rutu. U suprotnom kreni pravo na bot.",
+    "izuzetak": "Ako se ADC već povukao na sigurno ili je protivnički dvojac viđen drugdje, imaš više vremena. Ponovo provjeri stanje čim se neko pojavi na botu.",
+    "vjezba": "Za sljedeća tri izlaska s bota odredi vidljiv znak za povratak, recimo prelazak velikog protivničkog wavea preko sredine linije. Prilagodi znak udaljenosti i brzini kretanja.",
+    "mjera": "U koliko si se od tri situacije vratio prije opasnog wavea ili potvrdio da je ADC na sigurnom?",
+    "kljucne_fraze": [
+     "support roam",
+     "roam na mid",
+     "adc sam",
+     "ostavljam adc",
+     "povratak na bot",
+     "otišao na mid",
+     "adc je umro"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:TIM-01",
+   "version": "1.0.0",
+   "hash": "adfa4700bba52cfe",
+   "lesson": {
+    "id": "TIM-01",
+    "oblast": "Timske borbe",
+    "tema": "Engage · Provjeri ko može pratiti prvi ulazak",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Imaš otvoren ulazak na nekoliko protivnika, ali saveznici još obilaze zid ili čiste wave.",
+    "savjet": "Prije skoka provjeri može li bar jedan saveznik nanijeti značajnu štetu dok traje tvoja kontrola. Pingaj metu i sačekaj da joj se saigrač približi. Broj pogođenih protivnika vrijedi malo ako niko ne može nastaviti akciju.",
+    "izuzetak": "Kada prekidaš opasno kanalisanje ili spašavaš saveznika, i kratak ulazak bez nastavka može biti vrijedan ako imaš izlaz.",
+    "vjezba": "Pregledaj naredna tri pokušaja započinjanja borbe. Zamrzni snimak prije prvog skoka i označi saveznika koji može prvi pogoditi istu metu.",
+    "mjera": "Od tri ulaska prebroj one u kojima je saveznik imao domet i slobodan put da djeluje prije isteka prve kontrole.",
+    "kljucne_fraze": [
+     "engage",
+     "follow up",
+     "initiate",
+     "otvoriti borbu",
+     "niko ne prati",
+     "prvi ulaz"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:TIM-02",
+   "version": "1.0.0",
+   "hash": "510d322b1c528fa0",
+   "lesson": {
+    "id": "TIM-02",
+    "oblast": "Timske borbe",
+    "tema": "Peel · Sačuvaj odgovor na protivnički skok",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "support"
+    ],
+    "nivo": "osnove",
+    "signal": "Vaš glavni izvor štete može slobodno napadati dok ga protivnički diver ne dohvati. Ti imaš način da zaustaviš taj ulazak.",
+    "savjet": "Ostani na dometu zaštite i sačuvaj odgovarajući stun, odbacivanje ili štit za trenutak kada protivnik krene na carryja. Poslije prekida prati svog carryja pri povlačenju dok se razmak ne obnovi.",
+    "izuzetak": "Ako dio skoka ne možeš prekinuti, zaštiti metu prije udara ili primijeni kontrolu po završetku skoka. Kad je prijetnja daleko, sposobnost možeš iskoristiti za napad.",
+    "vjezba": "Prije borbe upari jednu opasnu protivničku sposobnost sa svojom konkretnom odbranom. Na snimku provjeri gdje si stajao kad je prijetnja stigla.",
+    "mjera": "Od svih skokova na odabranog saveznika, koliko si puta bio u dometu i iskoristio planiranu odbranu na vrijeme?",
+    "kljucne_fraze": [
+     "peel",
+     "peelati",
+     "štititi carryja",
+     "zaštita adc",
+     "čuvari",
+     "assassin na adc",
+     "čuvati cc",
+     "peelam",
+     "čuvam adc"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:TIM-03",
+   "version": "1.0.0",
+   "hash": "146fdb68fac5d654",
+   "lesson": {
+    "id": "TIM-03",
+    "oblast": "Timske borbe",
+    "tema": "Flank · Uđi kada se pažnja protivnika podijeli",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid"
+    ],
+    "nivo": "napredno",
+    "signal": "Na boku si kao assassin ili diver. Protivnički carry ti je nadohvat, ali njegov support još čuva sposobnost koja može zaustaviti tvoj ulazak.",
+    "savjet": "Zadrži ugao i prati prvu razmjenu. Uđi kad ekipa veže dio protivnika i kad se ključna zaštita potroši ili udalji. Ako se carry zbog tvog prisustva već povukao van dometa, iskoristi taj prostor bez duboke potjere.",
+    "izuzetak": "Ako si ti jedini koji može započeti borbu, dogovori prvi ulazak pingom i provjeri domet ekipe. Predugo čekanje može ostaviti saigrače u borbi četiri na pet.",
+    "vjezba": "Prije svakog pokušaja s boka izaberi metu, sposobnost koja te zaustavlja i put izlaska. Na snimku provjeri gdje su bili saveznici čim si se otkrio.",
+    "mjera": "Od svih pokušaja da se naknadno uključiš s boka, koliko ih se poklopilo s pritiskom ekipe dok protivnički carry nije imao zaštitu?",
+    "kljucne_fraze": [
+     "flank",
+     "bočni ulaz",
+     "iza leđa",
+     "backline",
+     "assassin flank",
+     "ulaz sa strane"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:TIM-04",
+   "version": "1.0.0",
+   "hash": "a0abd6f584721388",
+   "lesson": {
+    "id": "TIM-04",
+    "oblast": "Timske borbe",
+    "tema": "Poke · Zadrži prostor za povlačenje",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Vaš tim ima veći domet, a protivnici žele kratku borbu izbliza i približavaju se kroz uzak prolaz.",
+    "savjet": "Postavi se tako da možeš gađati prolaz i uzmicati bez ulaska u drugi uski prolaz. Dok protivnici prilaze, koristi domet za postepenu štetu i čuvaj jednu sposobnost za prekid njihovog ulaska.",
+    "izuzetak": "Ako su potrošili glavni engage i jedna meta je odsječena, pređi na kratku zajedničku akciju. Ako više nema prostora za uzmicanje, promijeni ugao dok još možeš.",
+    "vjezba": "Prije sljedeće tri borbe s ekipom koja se oslanja na domet označi put povlačenja i odredi ko može zaustaviti prvi skok.",
+    "mjera": "U koliko ste od tri borbe ostvarili pogodak s distance i zadržali prohodan izlaz prije prvog kontakta izbliza?",
+    "kljucne_fraze": [
+     "poke comp",
+     "poke",
+     "siege poke",
+     "kontrola prostora",
+     "disengage",
+     "borba iz daljine"
+    ]
+   }
+  },
+  {
+   "key": "lol-coach-sr:TIM-05",
+   "version": "1.0.0",
+   "hash": "7a326ddf550cb9fa",
+   "lesson": {
+    "id": "TIM-05",
+    "oblast": "Timske borbe",
+    "tema": "Kontrola · Poveži sposobnosti bez nepotrebnog preklapanja",
+    "uloge": [
+     "top",
+     "jungle",
+     "mid",
+     "adc",
+     "support"
+    ],
+    "nivo": "napredno",
+    "signal": "Saigrač je već zaustavio metu koja ima spreman bijeg, a i ti imaš sposobnost kontrole.",
+    "savjet": "Procijeni koliko traje prvi efekat i koliko tvojoj sposobnosti treba do mete. Tempiraj pogodak pred kraj prvog efekta kako bi ekipa dobila još vremena za napad, a meta ostala bez prilike za skok.",
+    "izuzetak": "Ako protivnik može ukloniti prvu kontrolu, trajanje je skraćeno ili tvoja sposobnost sporo putuje, reaguj ranije. Malo preklapanje vrijedi više od potpunog promašaja.",
+    "vjezba": "Na usporenom snimku pregledaj tri pokušaja povezivanja kontrole i označi da li si pogodio prerano, pri kraju prvog efekta ili nakon što se meta već oslobodila.",
+    "mjera": "U koliko je od tri pokušaja tvoj pogodak produžio trajanje kontrole bez pauze u kojoj je meta mogla pobjeći?",
+    "kljucne_fraze": [
+     "cc chain",
+     "chain cc",
+     "vezati kontrolu",
+     "stun na stun",
+     "preklapanje cc",
+     "vezati cc"
+    ]
+   }
+  }
+ ]
+}
