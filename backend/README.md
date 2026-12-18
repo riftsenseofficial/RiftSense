@@ -84,6 +84,12 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 - **Lična memorija (RAG):** brief dodaje do 2 igračeve ranije greške na tom šampionu iz Qdranta.
 - **Provjera brojeva:** `grounded()` odbija Gemini tekst u kome je ijedan broj kojeg nema u ulaznim podacima. Tada ide tekst iz pravila. Važi za brief i za post-game (po grešci).
 - `GET /api/v1/coach/brief?champion=Ahri&role=MIDDLE&opponent=Zed` (svi plaćeni paketi): činjenice + lične greške + kratak sažetak (`source`: gemini | rules). Samo za champ select, loading i poslije meča, ne za obavještenja u igri (Riot pravila).
+  Brief sada nosi i `lessons`: 2-3 lekcije iz udžbenika (app/services/lessons.py) izabrane po tvojim greškama, ulozi i izmjerenom (jak rano/kasno, težak/lak meč).
+- `GET /api/v1/coach/lessons?role=JUNGLE&category=objective&phase=death`: makro/mikro udžbenik (oko 40 ručno pisanih lekcija, bez brojeva; svi brojevi dolaze iz naših podataka). `phase`: champ_select | loading | death | postgame (nikad obavještenje u igri).
+- `GET /api/v1/coach/counters?champion=Ahri&role=MIDDLE`: najteži i najlakši protivnici na liniji iz Challenger/GM uzorka (shrunk WR, min `KNOWLEDGE_MIN_GAMES` partija po meču).
+- `GET /api/v1/coach/counter-picks?enemy=Zed&role=MIDDLE&pool=Ahri,Syndra`: ocjena SAMO šampiona iz igračevog poola protiv protivnika; bez poola nema prijedloga.
+- `GET /api/v1/coach/progress?window=5`: praćenje napretka, svaka kategorija greške u zadnjih N analiziranih mečeva naspram N prethodnih (better | worse | same | new) + lekcije za ono što se ponavlja.
+- Post-game: svaka greška dobija `lesson` (šta da vježbaš).
 
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 

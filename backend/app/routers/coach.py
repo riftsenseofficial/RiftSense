@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, player_memory, redis_client
 from app.schemas import ChampionMeta, ChampionStat, MistakeIn, MistakeOut
-from app.services import knowledge, meta
+from app.services import knowledge, lessons, meta
 from app.services.tierlist import latest_meta_patch
 from app.services.memory import PlayerMemory
 
@@ -94,8 +94,73 @@ async def coach_brief(
                                             s.meta_cache_ttl, build))
     mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion)
     brief.personal = [m.text for m in mistakes]
+    brief.lessons = lessons.pick(role=role, categories=[m.category for m in mistakes], tags=knowledge.tags(brief),
+                                 phase="loading", limit=3)
     return await knowledge.summarise(getattr(request.app.state, "llm", None), brief,
                                      timeout=s.gemini_question_timeout)
+
+
+CHAMP = r"^[A-Za-z0-9' .&]+$"
+ROLE = r"^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$"
+
+
+@router.get("/lessons", response_model=list[lessons.Lesson])
+async def coach_lessons(
+    role: str | None = Query(default=None, pattern=ROLE),
+    category: list[str] = Query(default=[]),
+    tag: list[str] = Query(default=[]),
+    phase: str | None = Query(default=None, pattern=r"^(champ_select|loading|death|postgame)$"),
+    topic: str | None = Query(default=None, max_length=24),
+    limit: int = Query(default=5, ge=1, le=50),
+) -> list[lessons.Lesson]:
+    """The macro / micro textbook: lessons for a role, a mistake category, a measured tag
+    (early, late, hard_matchup, easy_matchup) and the screen they are shown on."""
+    return lessons.pick(role=role, categories=category[:5], tags=tag[:5], phase=phase, topic=topic, limit=limit)
+
+
+@router.get("/counters", response_model=knowledge.Counters)
+async def coach_counters(
+    request: Request,
+    champion: str = Query(min_length=1, max_length=32, pattern=CHAMP),
+    role: str = Query(pattern=ROLE),
+    session: AsyncSession = Depends(db_session),
+    redis: Redis = Depends(redis_client),
+) -> knowledge.Counters:
+    """Lane opponents the champion does worst and best against in the Challenger/GM sample."""
+    s = request.app.state.settings
+
+    async def build():
+        return (await knowledge.counters(session, champion, role, min_games=s.knowledge_min_games)).model_dump()
+
+    return knowledge.Counters(**await _cached(redis, f"counters:{champion}:{role}:{s.knowledge_min_games}",
+                                              s.meta_cache_ttl, build))
+
+
+@router.get("/counter-picks", response_model=list[knowledge.PoolPick])
+async def coach_counter_picks(
+    request: Request,
+    enemy: str = Query(min_length=1, max_length=32, pattern=CHAMP),
+    role: str = Query(pattern=ROLE),
+    pool: str = Query(min_length=1, max_length=600, pattern=r"^[A-Za-z0-9' .&,]+$"),
+    session: AsyncSession = Depends(db_session),
+) -> list[knowledge.PoolPick]:
+    """Which of the player's OWN champions (comma-separated `pool`, sent by the app) does best
+    against `enemy` in this role. Nothing outside the pool is ever suggested."""
+    names = [c.strip() for c in pool.split(",") if c.strip()][:20]
+    return await knowledge.pool_vs(session, enemy, role, names, min_games=request.app.state.settings.knowledge_min_games)
+
+
+@router.get("/progress", response_model=knowledge.Progress)
+async def coach_progress(
+    window: int = Query(default=5, ge=2, le=20),
+    memory: PlayerMemory = Depends(player_memory),
+) -> knowledge.Progress:
+    """Tracks the player's progress: each mistake category in the last `window` analysed games
+    against the `window` before, plus lessons for what keeps coming back."""
+    res = knowledge.progress(await memory.recent(limit=500), window=window)
+    order = [t.category for t in res.categories if t.recent > 0]
+    res.lessons = lessons.pick(categories=order, phase="postgame", limit=3) if order else []
+    return res
 
 
 @router.post("/memory/mistakes", response_model=MistakeOut, status_code=status.HTTP_201_CREATED)
