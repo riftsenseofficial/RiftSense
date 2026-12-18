@@ -485,7 +485,7 @@
   },
   "LAN-07": {
    "source_hash": "be3895b050c46b5f",
-   "tema": "Slow push before a planned back",
+   "tema": "Slow push before a recall or roam",
    "signal": "The wave is on your half, you can control the minions and want to go back or to the river after the next wave.",
    "savjet": "Build a small lead in your minions' number or HP and only take last hits. When their reinforcements arrive, quickly clear the remaining enemy minions so the big wave crashes into the tower. Your opponent then has to choose between farming and following you.",
    "izuzetak": "If your opponent is about to hit an important level or a gank could cut you off before the wave reaches the tower, consider pushing earlier or skip leaving.",
@@ -664,7 +664,7 @@
    "source_hash": "42c0e21c970c3728",
    "tema": "Deciding to dive under the enemy tower",
    "signal": "Your wave is entering the tower, your opponent is hurt and an ally is coming to dive.",
-   "savjet": "Before the first hit, check who tanks the tower, who can stop the target, how you get out and where enemy help can come from. Wait for the minions to be under the tower. Once you damage the defender, expect the tower to switch to you.",
+   "savjet": "Before the first hit, check who tanks the tower, who can stop the target, how you get out and where enemy help can come from. Wait for the minions to be under the tower. Once you damage the defender, be ready for the turret to switch aggro to you.",
    "izuzetak": "If your partner is late, you have no exit or the target can delay dying, give up before the first hit. If the defender already escaped, hit the tower while safe or go back.",
    "vjezba": "Pause three replays right before a dive decision. Name who takes tower aggro first, the target's key defence and the exit. Decide before watching the result.",
    "mjera": "Out of three decisions, count how often you had answers to all three questions or backed off in time when one was missing.",
@@ -890,11 +890,11 @@
    ]
   },
   "MAK-09": {
-   "source_hash": "324395aba94adca1",
+   "source_hash": "ff79e0be92053ea0",
    "tema": "Find a way back into the game",
    "signal": "You keep losing open 5v5 fights, but the enemy splits up when they go back or collect waves.",
    "savjet": "Clear what you can defend and look for a short local number advantage on a known path. If you catch a target, immediately check the next objective and how many enemies can really arrive.",
-   "izuzetak": "If there's no vision or your waves already threaten your own base, an ambush can cost you the game. If there's no time, take the best remaining chance.",
+   "izuzetak": "If there's no vision or enemy waves already threaten your base, an ambush can cost you the game. If there's no time, take the best remaining chance.",
    "vjezba": "Review two lost teamfights and check whether there was an earlier chance to fight fewer players.",
    "mjera": "Out of chances with a safe local advantage, how many could the team use with your timely movement?",
    "phrases_en": [
@@ -920,7 +920,7 @@
    "tema": "Sieging with Baron buff",
    "signal": "After Baron all five run mid and the enemy easily clears one wave.",
    "savjet": "Judge whether one member can safely push a neighbouring lane. Time the empowered minions arriving at the towers and back off when the wave is gone. Watch for enemy engages while you're split.",
-   "izuzetak": "If there's an open path to the Nexus, end. If the enemy easily fights four of you or nobody can go side alone, stay together with the wave.",
+   "izuzetak": "If there's an open path to the Nexus, end. If the enemy can easily engage on the remaining four players or nobody can safely push a side lane alone, stay together with the wave.",
    "vjezba": "In the replay of your first siege after Baron, check how many lanes create real pressure and what happens when the minions die.",
    "mjera": "How many tower attempts were made with your own wave and a way out, out of all attempts during the buff?",
    "phrases_en": [
@@ -1117,7 +1117,7 @@
   "MAP-06": {
    "source_hash": "9735e354b017d390",
    "tema": "Invading with an exit route",
-   "signal": "The enemy jungler showed on the opposite side and you want to take their camp or a deep ward.",
+   "signal": "The enemy jungler showed on the opposite side and you want to steal one of their camps or place a deep ward.",
    "savjet": "Check which laners can arrive first, how much HP they have and whether your allies are actually moving toward you. Pick one target and an exit. If the enemy mid disappears, head to the safe side while the path is open.",
    "izuzetak": "Even with a pushed wave, an ally who's recalling can't cover you. If the camp is empty, don't keep going blindly to the next one.",
    "vjezba": "Before three trips into the enemy jungle, name the target, the nearest enemy and the exit. In the replay check who moved first.",
@@ -1169,7 +1169,7 @@
    "tema": "A ward that gives you time to react",
    "signal": "You push the wave far from your tower. A ward in the nearest bush shows an enemy only when they're already in range to attack.",
    "savjet": "Pick the most dangerous approach and place the ward further along that path. Play closer to the side you can see and keep the path to your tower open. If the enemy can easily walk around the ward, stay closer to your tower.",
-   "izuzetak": "If you can't safely reach the crossroads, place a closer ward on the safe side of the wall and leave earlier. A deep ward only pays off if you survive placing it.",
+   "izuzetak": "If you can't safely reach the crossroads, place a closer ward from the safe side of the wall and leave earlier. A deep ward only pays off if you survive placing it.",
    "vjezba": "For five wards, say in advance which path they cover and where you retreat as soon as you see someone.",
    "mjera": "Of five wards, how many covered the planned entrance while you were exposed and left enough space to escape?",
    "phrases_en": [
@@ -1302,7 +1302,7 @@
    "source_hash": "d8bb3ebd74552fba",
    "tema": "Finish Baron or turn on the enemy",
    "signal": "Your team is hitting Baron, the enemy jungler is near the wall and part of your team is already leaving the pit.",
-   "savjet": "Compare the time until the last hit with the time until the enemy arrives. If you get there first, ping the objective and give your jungler space. If not, and you can win the fight, stop hitting in time and attack the exposed enemy together.",
+   "savjet": "Compare the time until the last hit with the time until the enemy arrives. If you can finish Baron before the enemy jungler gets into range, ping Baron and give your jungler room to secure it. If not, and you can win the fight, stop hitting in time and attack the exposed enemy together.",
    "izuzetak": "When the team has too little HP to fight and no safe finish, ping the exit. Hitting while retreating can leave Baron low for the enemy.",
    "vjezba": "In three replays pause when the enemy first shows up. Choose finish, turn or exit and set your own task in that decision.",
    "mjera": "How many times out of three did you follow the team's decision? Check how long you hit Baron while the rest of the team fought or retreated.",
@@ -1892,7 +1892,7 @@
    "source_hash": "6eb1063ca5a05bb3",
    "tema": "ADC · Pick a target from a safe position",
    "signal": "The enemy tank is in your range, their carry is hurt behind him and the enemy who can jump on you still holds their engage.",
-   "savjet": "Attack the most valuable target you can hit without stepping into the main threat's range. If that's the tank, hit him while moving toward protection. Pick a new target when the enemy uses their jump or crowd control.",
+   "savjet": "Attack the most valuable target you can hit without stepping into the main threat's range. If that's the tank, hit him while moving toward protection. Reassess which target you can safely hit after the enemy uses their gap closer or crowd control.",
    "izuzetak": "If there's a safe angle to the carry and you can kill them without losing your exit, switch targets right away. If there's no safe target, wait out of range.",
    "vjezba": "Before the next three teamfights, name the ability that stops you from stepping forward. In the replay check the moment you first stepped in front of your own frontline.",
    "mjera": "In how many of three fights did you stay safe until the enemy used their jump or left range?",
@@ -2175,7 +2175,7 @@
    "feedback": [
     "You waste your time lead with no immediate gain.",
     "The enemy is under protection, with no dive prepared.",
-    "You can reach your teammates first. Come back as soon as the chance closes or going back would cost too much."
+    "You can reach your teammates first. Head back as soon as the opportunity closes or staying longer would cost you too much in mid."
    ],
    "follow_up": "Which condition must stay true for you to continue the rotation?"
   },
@@ -2211,7 +2211,7 @@
   },
   "Q09": {
    "source_hash": "f5dcfe2ef76f0de2",
-   "question": "You're coming back from base. There may be a gank in mid, but bot a big enemy wave is reaching your tower. Your ADC is alone and hurt, and the enemy duo stays with the wave. You can arrive in time only by going straight back. What do you do?",
+   "question": "You're coming back from base. There may be a gank in mid, but a large enemy wave is about to hit your bot tower. Your ADC is alone and hurt, and the enemy duo stays with the wave. You can arrive in time only by going straight back. What do you do?",
    "choices": [
     "I stay in the river to clear a deep ward myself.",
     "I try the mid gank first, then judge bot.",

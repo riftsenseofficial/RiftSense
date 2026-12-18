@@ -1050,8 +1050,8 @@
   },
   {
    "key": "lol-coach-sr:MAK-09",
-   "version": "1.0.0",
-   "hash": "324395aba94adca1",
+   "version": "1.0.1",
+   "hash": "ff79e0be92053ea0",
    "lesson": {
     "id": "MAK-09",
     "oblast": "Makro",
@@ -1066,7 +1066,7 @@
     "nivo": "napredno",
     "signal": "U otvorenoj borbi pet na pet redovno gubite, a protivnik se razdvaja pri povratku u bazu ili skupljanju waveova.",
     "savjet": "Očisti ono što možete braniti i traži kratko lokalno brojčano preimućstvo na poznatom prolazu. Ako uhvatite metu, odmah provjerite sljedeći objektiv i koliko protivnika stvarno može stići.",
-    "izuzetak": "Ako nema vizije ili vaši waveovi već ugrožavaju vlastitu bazu, zasjeda može koštati kraj partije. Ako nema vremena, izaberi najbolju preostalu priliku.",
+    "izuzetak": "Ako nema vizije ili protivnički waveovi već ugrožavaju vašu bazu, zbog zasjede možete izgubiti partiju. Ako nema vremena, izaberi najbolju preostalu priliku.",
     "vjezba": "Pregledaj dvije izgubljene grupne borbe i provjeri da li je ranije postojala mogućnost za sukob protiv manjeg broja igrača.",
     "mjera": "Od prilika gdje je postojala sigurna lokalna prednost, koliko ih je tim mogao iskoristiti uz tvoje pravovremeno kretanje?",
     "kljucne_fraze": [

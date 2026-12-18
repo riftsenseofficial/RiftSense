@@ -171,3 +171,71 @@ async def test_api_fake_model_keeps_context_and_language(app, client):
         assert "lekcije" not in sent and len(sent["lessons"]) <= 3
     finally:
         app.state.llm = None
+
+
+# ---- reviewed text corrections --------------------------------------------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from scripts import apply_lol_coach_corrections as corrector  # noqa: E402
+from scripts import import_lol_coach as importer  # noqa: E402
+
+CORRECTIONS = Path(corrector.__file__).parent / "corrections" / "lol_coach_v1_2026-12-18.json"
+
+
+def test_corrections_are_applied_and_hashes_are_current():
+    spec = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
+    kb = coach_kb.load()
+    mak09 = kb.by_id["MAK-09"]
+    assert "protivnički waveovi" in mak09.izuzetak and mak09.version == spec["record_version"]
+    assert mak09.hash == importer.content_hash(next(
+        r["lesson"] for r in json.loads((coach_kb.DATA / "lessons.json").read_text(encoding="utf-8"))["records"]
+        if r["lesson"]["id"] == "MAK-09"))
+    assert mak09.en.izuzetak.startswith("If there's no vision or enemy waves")
+    report, files = corrector.apply(spec, coach_kb.DATA)
+    assert not files and len(report["already"]) == len(spec["changes"])  # committed data is already corrected
+
+
+def test_corrections_flag_a_conflict_and_write_nothing(tmp_path):
+    shutil.copytree(coach_kb.DATA, tmp_path / "data")
+    spec = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
+    for ch in spec["changes"]:  # put the original 1.0.0 text back
+        ch["before"], ch["after"] = ch["after"], ch["before"]
+    spec["record_version"] = "1.0.0"
+    path = tmp_path / "revert.json"
+    path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    assert corrector.main([str(path), "--data-dir", str(tmp_path / "data")]) == 0
+    original = (tmp_path / "data" / "lessons.json").read_text(encoding="utf-8")
+    assert "vaši waveovi već ugrožavaju vlastitu bazu" in original
+
+    # someone hand-edited MAP-06 meanwhile: the reviewed set no longer matches -> nothing is written
+    i18n = json.loads((tmp_path / "data" / "i18n.en.json").read_text(encoding="utf-8"))
+    i18n["lessons"]["MAP-06"]["signal"] = "Hand edited."
+    (tmp_path / "data" / "i18n.en.json").write_text(json.dumps(i18n, ensure_ascii=False), encoding="utf-8")
+    assert corrector.main([str(CORRECTIONS), "--data-dir", str(tmp_path / "data")]) == 2
+    assert (tmp_path / "data" / "lessons.json").read_text(encoding="utf-8") == original
+    assert json.loads((tmp_path / "data" / "i18n.en.json").read_text(encoding="utf-8"))["lessons"]["MAP-06"][
+        "signal"] == "Hand edited."
+
+
+def test_reimporting_the_original_package_keeps_the_corrected_lesson(tmp_path):
+    shutil.copytree(coach_kb.DATA, tmp_path / "data")
+    spec = json.loads(CORRECTIONS.read_text(encoding="utf-8"))
+    before = next(c["before"] for c in spec["changes"] if c["id"] == "MAK-09" and c["language"] == "sr")
+    raw = json.loads((coach_kb.DATA / "lessons.json").read_text(encoding="utf-8"))
+    # the package exactly as uploaded (1.0.0): MAK-09 with its original text
+    lessons = [r["lesson"] | ({"izuzetak": before} if r["lesson"]["id"] == "MAK-09" else {}) for r in raw["records"]]
+    coach = json.loads((coach_kb.DATA / "coach.json").read_text(encoding="utf-8"))
+    pack = {"manifest": {"namespace": "lol-coach-sr", "version": "1.0.0", "language": "BCS-Latn",
+                         "counts": {"lessons": 80}},
+            "coach_prompt": coach["coach_prompt"], "lessons": lessons, "dialogues": coach["dialogues"],
+            "training_pairs": coach["training_pairs"],
+            "evals": json.loads((Path(__file__).parent / "data" / "lol_coach_v1_evals.json").read_text(
+                encoding="utf-8"))["evals"]}
+    pkg = tmp_path / "pack.json"
+    pkg.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
+    assert importer.main([str(pkg), "--data-dir", str(tmp_path / "data"), "--evals", str(tmp_path / "e.json")]) == 2
+    kept = (tmp_path / "data" / "lessons.json").read_text(encoding="utf-8")
+    assert kept == (coach_kb.DATA / "lessons.json").read_text(encoding="utf-8")  # corrected text and hash kept

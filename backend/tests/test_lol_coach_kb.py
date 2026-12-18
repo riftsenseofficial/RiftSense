@@ -30,7 +30,7 @@ class FakeLLM:
 def test_all_80_lessons_loaded_once_with_versioned_keys():
     assert len(KB.lessons) == 80
     assert len({les.id for les in KB.lessons}) == 80
-    assert all(les.key == f"lol-coach-sr:{les.id}" and les.version == "1.0.0" for les in KB.lessons)
+    assert all(les.key == f"lol-coach-sr:{les.id}" and les.version in ("1.0.0", "1.0.1") for les in KB.lessons)
     assert {r for les in KB.lessons for r in les.uloge} == set(coach_kb.APP_ROLE)
     assert {les.nivo for les in KB.lessons} == {"osnove", "napredno"}
     assert all(les.izuzetak and les.vjezba and les.mjera and les.signal for les in KB.lessons)
