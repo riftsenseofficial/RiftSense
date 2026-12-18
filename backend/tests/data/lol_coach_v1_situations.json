@@ -1,0 +1,280 @@
+{
+ "note": "Regression set from the user's independent QA review of PR 35 (RiftSense-PR35-QA.json, reviewed commit 81fd26a). 15 paired BCS/EN paraphrases and contextual questions. Test-only: never indexed, never sent to the model, questions are not copied into search phrases.",
+ "source": "user QA review",
+ "questions": [
+  {
+   "id": "SR-X01",
+   "lang": "sr",
+   "role": "top",
+   "query": "Kako da ih natjeram da moraju prići skroz do moje kule ako hoće da uzmu CS, a da kula ne puca po minionima?",
+   "expected_any": [
+    "LAN-09"
+   ]
+  },
+  {
+   "id": "EN-X01",
+   "lang": "en",
+   "role": "top",
+   "query": "How do I make him walk all the way to my tower to farm without letting the tower hit the minions?",
+   "expected_any": [
+    "LAN-09"
+   ]
+  },
+  {
+   "id": "SR-X02",
+   "lang": "sr",
+   "role": "top",
+   "query": "Dva talasa se spajaju pred mojom kulom. Vidim njihovog junglera iza sebe, kako da preživim?",
+   "expected_any": [
+    "LAN-13"
+   ]
+  },
+  {
+   "id": "EN-X02",
+   "lang": "en",
+   "role": "top",
+   "query": "Two waves are about to reach my turret and I see their jungler behind me. How do I stay alive?",
+   "expected_any": [
+    "LAN-13"
+   ]
+  },
+  {
+   "id": "SR-X03",
+   "lang": "sr",
+   "role": "top",
+   "query": "Zašto mi na botu uvijek dođu trojica dok se ostatak mog tima tek vraća iz baze?",
+   "expected_any": [
+    "ROL-01",
+    "MAK-04"
+   ]
+  },
+  {
+   "id": "EN-X03",
+   "lang": "en",
+   "role": "top",
+   "query": "Why do three enemies always collapse on me in bot while my teammates are just leaving base?",
+   "expected_any": [
+    "ROL-01",
+    "MAK-04"
+   ]
+  },
+  {
+   "id": "SR-X04",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Izvukao sam mu fleš i pobjegao je pod toranj. Da li sam trebao da ostanem i čekam ga?",
+   "expected_any": [
+    "MAP-04"
+   ]
+  },
+  {
+   "id": "EN-X04",
+   "lang": "en",
+   "role": "jungle",
+   "query": "I got his flash and he ran back to his tower. Should I have hung around for another try?",
+   "expected_any": [
+    "MAP-04"
+   ]
+  },
+  {
+   "id": "SR-X05",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Vidio sam njihovog džanglera na gornjoj strani prije pola minute. Kako da procijenim gdje bi mogao dalje?",
+   "expected_any": [
+    "MAP-03"
+   ]
+  },
+  {
+   "id": "EN-X05",
+   "lang": "en",
+   "role": "jungle",
+   "query": "I spotted their jungler near top half a minute ago. How can I tell where he might head next?",
+   "expected_any": [
+    "MAP-03"
+   ]
+  },
+  {
+   "id": "SR-X06",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Na pola smo Barona i oni kreću na nas. Kad da prestanemo da ga udaramo i krenemo na njih?",
+   "expected_any": [
+    "MAP-13"
+   ]
+  },
+  {
+   "id": "EN-X06",
+   "lang": "en",
+   "role": "jungle",
+   "query": "We're halfway through Baron and they're coming in. When do we stop hitting it and fight them?",
+   "expected_any": [
+    "MAP-13"
+   ]
+  },
+  {
+   "id": "SR-X07",
+   "lang": "sr",
+   "role": "mid",
+   "query": "On stalno prilazi da uzme topa. Kada mogu besplatno da ga udarim?",
+   "expected_any": [
+    "LAN-03"
+   ]
+  },
+  {
+   "id": "EN-X07",
+   "lang": "en",
+   "role": "mid",
+   "query": "He keeps stepping up for the cannon. When can I hit him for free?",
+   "expected_any": [
+    "LAN-03"
+   ]
+  },
+  {
+   "id": "SR-X08",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Kad protivnik promaši stun, koliko mogu da ga pritisnem prije nego ga opet dobije?",
+   "expected_any": [
+    "LAN-04",
+    "MEH-05"
+   ]
+  },
+  {
+   "id": "EN-X08",
+   "lang": "en",
+   "role": "mid",
+   "query": "Once my opponent misses his stun, how much pressure can I put on him before it's back?",
+   "expected_any": [
+    "LAN-04",
+    "MEH-05"
+   ]
+  },
+  {
+   "id": "SR-X09",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Svi smo na midu, a ogroman talas na botu gine pod našom kulom. Ko ide po njega?",
+   "expected_any": [
+    "MAK-03"
+   ]
+  },
+  {
+   "id": "EN-X09",
+   "lang": "en",
+   "role": "mid",
+   "query": "Everyone is grouped mid and a huge wave is dying to our bot tower. Who should catch it?",
+   "expected_any": [
+    "MAK-03"
+   ]
+  },
+  {
+   "id": "SR-X10",
+   "lang": "sr",
+   "role": "adc",
+   "query": "Kad pokušam da se pomjerim između dva udarca projektil mi često uopšte ne izađe. Kako to da vježbam?",
+   "expected_any": [
+    "ROL-07"
+   ]
+  },
+  {
+   "id": "EN-X10",
+   "lang": "en",
+   "role": "adc",
+   "query": "When I move between shots my auto often never goes off. How should I practise that?",
+   "expected_any": [
+    "ROL-07"
+   ]
+  },
+  {
+   "id": "SR-X11",
+   "lang": "sr",
+   "role": "adc",
+   "query": "Često flešujem na malo helta i opet umrem. Kako da prepoznam kad sam zakasnio?",
+   "expected_any": [
+    "MEH-06"
+   ]
+  },
+  {
+   "id": "EN-X11",
+   "lang": "en",
+   "role": "adc",
+   "query": "I keep flashing at low health and dying anyway. How do I know when I left it too late?",
+   "expected_any": [
+    "MEH-06"
+   ]
+  },
+  {
+   "id": "SR-X12",
+   "lang": "sr",
+   "role": "adc",
+   "query": "Moj support stoji daleko iza mene i stalno me udaraju obojica kad priđem. Kako da se postavimo?",
+   "expected_any": [
+    "LAN-06"
+   ]
+  },
+  {
+   "id": "EN-X12",
+   "lang": "en",
+   "role": "adc",
+   "query": "My support stands far behind me and both enemies hit me whenever I step up. How should the two of us position?",
+   "expected_any": [
+    "LAN-06"
+   ]
+  },
+  {
+   "id": "SR-X13",
+   "lang": "sr",
+   "role": "support",
+   "query": "Stavio sam ward u grm ali kad ugledam protivnika kasno je da pobjegnemo. Gdje bi bilo bolje?",
+   "expected_any": [
+    "MAP-08"
+   ]
+  },
+  {
+   "id": "EN-X13",
+   "lang": "en",
+   "role": "support",
+   "query": "I warded the bush but by the time the enemy shows up it's too late for us to escape. Where should I put it?",
+   "expected_any": [
+    "MAP-08"
+   ]
+  },
+  {
+   "id": "SR-X14",
+   "lang": "sr",
+   "role": "support",
+   "query": "Naš stun i moj root uvijek pogode u isto vrijeme. Kako da ih zadržimo na mjestu duže?",
+   "expected_any": [
+    "TIM-05"
+   ]
+  },
+  {
+   "id": "EN-X14",
+   "lang": "en",
+   "role": "support",
+   "query": "Our stun and my root always land at the same time. How do we keep them locked down longer?",
+   "expected_any": [
+    "TIM-05"
+   ]
+  },
+  {
+   "id": "SR-X15",
+   "lang": "sr",
+   "role": "support",
+   "query": "Pogodim trojicu ultijem a moji tek prilaze i ja umrem sam. Kada treba da uđem?",
+   "expected_any": [
+    "TIM-01"
+   ]
+  },
+  {
+   "id": "EN-X15",
+   "lang": "en",
+   "role": "support",
+   "query": "I catch three with my ult but my team is still walking over and I die alone. When should I go in?",
+   "expected_any": [
+    "TIM-01"
+   ]
+  }
+ ]
+}

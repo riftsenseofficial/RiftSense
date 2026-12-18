@@ -192,7 +192,7 @@ async def test_follow_up_keeps_the_original_question():
     llm = FakeLLM(None)
     res = await coach_kb.answer(llm, follow, role="adc", conversation=conv)
     data = llm.calls[0]["data"]
-    assert data["prvo_pitanje"] == first_q and data["razgovor"][0]["pitanje"] == first_q
+    assert data["prvo_pitanje"] == first_q and data["razgovor"][0]["igrac"] == first_q
     assert res.original_question == first_q and res.conversation_id == "a" * 32
 
 

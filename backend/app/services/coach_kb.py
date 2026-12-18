@@ -69,9 +69,20 @@ MAX_LESSONS = 3
 TEXT_FIELDS = ("tema", "signal", "savjet", "izuzetak", "vjezba", "mjera")
 
 
+def resolve_lang(lang: str | None) -> str | None:
+    """A locale -> "sr" | "en", or None when it is not a language we answer in.
+    Exact known aliases first ("sr-latn", "en-gb"), then the base language ("en-CA" -> "en", "bs_BA" -> "sr")."""
+    raw = str(lang or "").strip().lower().replace("_", "-")
+    if not raw:
+        return None
+    if raw in LANG_ALIASES:
+        return LANG_ALIASES[raw]
+    return LANG_ALIASES.get(raw.split("-")[0])
+
+
 def to_lang(lang: str | None) -> str:
     """App language -> "sr" | "en". Unknown or missing = "sr", the app's default."""
-    return LANG_ALIASES.get(str(lang or "").strip().lower().replace("_", "-"), "sr")
+    return resolve_lang(lang) or "sr"
 
 
 # ---- loading --------------------------------------------------------------
@@ -285,8 +296,9 @@ class PriorTask(BaseModel):
 
 
 class Turn(BaseModel):
-    question: str
-    answer: str
+    question: str  # what the player asked or answered
+    answer: str  # what the coach said
+    clarification: str | None = None  # the coach's follow-up question, if it asked one (optional: older stored turns have none)
 
 
 class Conversation(BaseModel):
@@ -343,7 +355,7 @@ ANSWER_FORMAT = {
     "sr": (
         "\n\nFormat za RiftSense: odgovori na bosanskom/hrvatskom/srpskom (latinica). Dobijaš 'pitanje', 'uloga', "
         "'faza' (prep = prije meča, review = poslije meča), 'lekcije' (najviše tri, već izabrane pretragom) i možda "
-        "'prvo_pitanje' i 'razgovor' (ranije u istom razgovoru: drži se prvog pitanja), 'prethodni_zadatak' i "
+        "'prvo_pitanje' i 'razgovor' (ranije u istom razgovoru, uz 'pitanje_trenera' ako si nešto pitao: novo 'pitanje' može biti odgovor na to; drži se prvog pitanja), 'prethodni_zadatak' i "
         "'primjer' (izmišljen razgovor koji pokazuje ton). Izaberi JEDNU lekciju i vrati njen id u 'lesson_id', ili "
         "\"none\" ako nijedna ne odgovara. U 'text' napiši do 600 znakova: kratko opažanje, razlog, alternativu i "
         "vježbu za sljedeće tri partije. Ako nedostaje presudna činjenica, u 'question' postavi jedno kratko pitanje, "
@@ -352,7 +364,7 @@ ANSWER_FORMAT = {
     "en": (
         "\n\nRiftSense format: answer in English. You get 'question', 'role', 'phase' (prep = before the game, "
         "review = after the game), 'lessons' (at most three, already chosen by search) and maybe "
-        "'original_question' and 'conversation' (earlier in the same conversation: stay on the original question), "
+        "'original_question' and 'conversation' (earlier in the same conversation, with 'coach_question' when you asked something: the new 'question' may be the answer to it; stay on the original question), "
         "'previous_task' and 'example' (an invented conversation that shows the tone). Pick ONE lesson and return its "
         "id in 'lesson_id', or \"none\" if none fits. In 'text' write up to 600 characters: a short observation, the "
         "reason, an alternative and a drill for the next three games. If a decisive fact is missing, ask one short "
@@ -393,9 +405,13 @@ def build_request(question: str, found: list[KbLesson], *, role: str | None, pha
                   k("faza", "phase"): phase, k("lekcije", "lessons"): [_lesson_data(x, lang) for x in found]}
     if conversation is not None and conversation.turns:
         data[k("prvo_pitanje", "original_question")] = clean(conversation.question, 600)
-        data[k("razgovor", "conversation")] = [
-            {k("pitanje", "question"): clean(t.question, 400), k("odgovor", "answer"): clean(t.answer, 700)}
-            for t in conversation.turns[-3:]]
+        history = []
+        for t in conversation.turns[-3:]:
+            turn = {k("igrac", "player"): clean(t.question, 400), k("trener", "coach"): clean(t.answer, 700)}
+            if t.clarification and t.clarification.strip() != t.answer.strip():
+                turn[k("pitanje_trenera", "coach_question")] = clean(t.clarification, 300)
+            history.append(turn)
+        data[k("razgovor", "conversation")] = history
     ids = {x.id for x in found}
     tasks = [p.model_dump() for p in prior if p.lesson_id in ids]
     if tasks:
@@ -410,16 +426,20 @@ def build_request(question: str, found: list[KbLesson], *, role: str | None, pha
 def retrieve(question: str, role: str | None, *, conversation: Conversation | None = None,
              kb: KnowledgeBase | None = None) -> list[KbLesson]:
     """A follow-up is searched together with the original question, so "I mostly hit them, but I back
-    when the tower already killed the wave" stays about the CS question it answers. If the combined
-    text matches nothing, the lessons of the original question are kept."""
+    when the tower already killed the wave" (or a bare "yes" to the coach's question) stays about the
+    question it answers. If the combined text matches nothing, the lessons of the original question
+    are kept, but only those that fit the CURRENT role: after a role switch an old role-only lesson
+    never comes back."""
     kb = kb or load()
     if conversation is None:
         return search(question, role, kb=kb)
     found = search(f"{conversation.question} {question}", role, kb=kb)
     if found:
         return found
+    position = to_role(role)
     by_id = kb.by_id
-    return [by_id[i] for i in conversation.lesson_ids if i in by_id][:MAX_LESSONS]
+    kept = [by_id[i] for i in conversation.lesson_ids if i in by_id]
+    return [x for x in kept if not position or position in x.uloge][:MAX_LESSONS]
 
 
 async def answer(llm: LLM | None, question: str, *, role: str | None = None, phase: str = "review",
@@ -464,7 +484,9 @@ def remember(conversation: Conversation, question: str, res: Answer) -> Conversa
     conv = conversation.model_copy(deep=True)
     if not conv.turns:
         conv.lesson_ids = [x.id for x in res.lessons]
-    conv.turns = (conv.turns + [Turn(question=short(question, 600), answer=short(res.answer, 700))])[-conv.MAX_TURNS:]
+    clar = short(res.question, 300) if res.question and res.question.strip() != res.answer.strip() else None
+    conv.turns = (conv.turns + [Turn(question=short(question, 600), answer=short(res.answer, 700),
+                                     clarification=clar)])[-conv.MAX_TURNS:]
     return conv
 
 

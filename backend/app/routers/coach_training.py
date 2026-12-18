@@ -25,18 +25,22 @@ from app.services.memory import PlayerMemory
 router = APIRouter(prefix="/api/v1/coach", tags=["coach-training"])
 
 ROLE_PATTERN = r"^[A-Za-z]{2,10}$"
-LANG_PATTERN = r"^[A-Za-z_-]{2,8}$"
+LANG_PATTERN = r"^[A-Za-z_-]{2,16}$"
 CONVERSATION_TTL = 2 * 3600  # a coaching conversation is kept for two hours after its last turn
 
 
 def _lang(request: Request, lang: str | None) -> str:
-    """The app's selected language: `lang` ("sr" | "en", as the app sends it to /tts), else the
-    first Accept-Language tag, else "sr" (the app's default)."""
-    if lang:
-        return coach_kb.to_lang(lang)
-    header = request.headers.get("accept-language", "")
-    first = header.split(",")[0].split(";")[0].strip()
-    return coach_kb.to_lang(first.split("-")[0] if first else None)
+    """The app's selected language. An explicit `lang` ("sr" | "en", as the app sends it to /tts, or a
+    locale such as "en-CA", "en_AU", "sr-Latn") wins; then the first supported Accept-Language tag;
+    then "sr", the app's default."""
+    chosen = coach_kb.resolve_lang(lang)
+    if chosen:
+        return chosen
+    for part in request.headers.get("accept-language", "").split(","):
+        found = coach_kb.resolve_lang(part.split(";")[0])
+        if found:
+            return found
+    return "sr"
 
 
 def _conv_key(user_id: uuid.UUID, conv_id: str) -> str:
