@@ -6,9 +6,9 @@ import { cx } from '../../lib/cx';
  * v2.1.0 "Why this build": the enemy comp (AD / AP, tanks, healing, CC) and the reasons for the
  * boots and the top situational items of this build. Same look as "Why these runes".
  */
-export default function BuildWhy({ build, className }: { build: Build; className?: string }) {
+export default function BuildWhy({ build, className, extra }: { build: Build; className?: string; extra?: { en: string; sr: string }[] }) {
   const lang = useLang();
-  const why = build.why ?? [];
+  const why = [...(build.why ?? []), ...(extra ?? [])];
   if (!why.length) return null;
   return (
     <div className={cx('flex flex-col gap-1.5', className)} aria-label="Why this build">

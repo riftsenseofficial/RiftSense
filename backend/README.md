@@ -90,6 +90,8 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 - `GET /api/v1/coach/counter-picks?enemy=Zed&role=MIDDLE&pool=Ahri,Syndra`: ocjena SAMO šampiona iz igračevog poola protiv protivnika; bez poola nema prijedloga.
 - `GET /api/v1/coach/progress?window=5`: praćenje napretka, svaka kategorija greške u zadnjih N analiziranih mečeva naspram N prethodnih (better | worse | same | new) + lekcije za ono što se ponavlja.
 - Post-game: svaka greška dobija `lesson` (šta da vježbaš).
+- Matchup znanje: lekcije protiv tipa protivnika (`vs_assassin`, `vs_mage`, `vs_ranged`, `vs_tank`, `vs_fighter`, `vs_marksman`, `vs_engage`, `vs_enchanter`, iz Data Dragon klasa i dometa), roam lekcije, wardovi po ulozi. `GET /coach/lessons?role=BOTTOM&opponent=Thresh` stavlja lekciju za tip protivnika prvu. Brief sa `opponent` dobija i `vs_item:<id>` činjenice: itemi koji se protiv tog protivnika kupuju bar 10 pp češće nego inače (min 20 % partija).
+- Aplikacija: brief se prikazuje u postojećoj listi "Why this build" u Live Draftu (samo plaćeni paketi), a lekcija ispod svake greške u post-game panelu. Izgled nije mijenjan.
 
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 

@@ -42,7 +42,9 @@ MIN_GAMES = 20  # below this the champion (or matchup, or bucket) gets no fact
 EARLY_END = 25 * 60
 LATE_START = 32 * 60
 SCALING_GAP = 0.03  # 3 pp between short and long games = "jak early" / "jak late"
-CORE_SHARE = 0.25  # an item counts as core when at least this share of the games end with it
+CORE_SHARE = 0.25
+VS_ITEM_SHARE = 0.20  # an item bought in at least this share of the games against one opponent ...
+VS_ITEM_GAP = 0.10  # ... and at least this much more often than in the champion's games overall  # an item counts as core when at least this share of the games end with it
 # Trinkets, wards, potions, elixirs and similar non-build slots.
 NON_BUILD = frozenset({2003, 2031, 2033, 2055, 2138, 2139, 2140, 3340, 3363, 3364, 3330, 3513})
 
@@ -164,8 +166,9 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
             text=f"{champion} je {label}: {pct(ew)} do 25 min ({e[0]} partija), {pct(lw)} poslije 32 min ({lt[0]} partija).",
         ))
 
+    opp = aliased(MetaPick)
+    mg = 0
     if opponent:
-        opp = aliased(MetaPick)
         mg, mw = (await session.execute(
             select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
             .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
@@ -188,14 +191,41 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
            .join(MetaGame, MetaGame.match_id == MetaPick.match_id).where(*conds).subquery())
     rows = (await session.execute(
         select(sub.c.item, func.count(), func.sum(cast(sub.c.win, Integer)))
-        .group_by(sub.c.item).order_by(func.count().desc()).limit(12)
+        .group_by(sub.c.item).order_by(func.count().desc())
     )).all()
-    core = [(int(i), int(g), int(w)) for i, g, w in rows if int(i) not in NON_BUILD and g >= CORE_SHARE * games][:3]
+    rows = [(int(i), int(g), int(w)) for i, g, w in rows if int(i) not in NON_BUILD]
+    core = [(i, g, w) for i, g, w in rows if g >= CORE_SHARE * games][:3]
     for i, g, w in core:
         name = static.item(i) if static else f"item {i}"
         iwr = shrink(w, g, wr)
         brief.facts.append(Fact(id=f"item:{i}", games=g, value=round(iwr, 4),
                                 text=f"{name}: u {round(100 * g / games)} % partija, {pct(iwr)} pobjeda."))
+
+    # Build against this opponent: items bought clearly more often in these lane matchups.
+    if opponent and mg >= min_games:
+        share = {i: g / games for i, g, _ in rows}
+        vs_sub = (select(func.unnest(MetaPick.items).label("item")).select_from(MetaPick)
+                  .join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+                  .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
+                                  opp.win != MetaPick.win, opp.champion == opponent))
+                  .where(*conds).subquery())
+        vs_rows = (await session.execute(
+            select(vs_sub.c.item, func.count()).group_by(vs_sub.c.item).order_by(func.count().desc())
+        )).all()
+        extra = []
+        for i, g in vs_rows:
+            i, g = int(i), int(g)
+            vs_share = g / mg
+            if i in NON_BUILD or vs_share < VS_ITEM_SHARE or vs_share < share.get(i, 0) + VS_ITEM_GAP:
+                continue
+            extra.append((i, vs_share))
+        for i, vs_share in extra[:2]:
+            name = static.item(i) if static else f"item {i}"
+            brief.facts.append(Fact(
+                id=f"vs_item:{i}", games=mg, value=round(vs_share, 4),
+                text=f"Protiv {opponent} se češće kupuje {name}: u {round(100 * vs_share)} % partija "
+                     f"(inače u {round(100 * share.get(i, 0))} %).",
+            ))
     return brief
 
 

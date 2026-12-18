@@ -28,11 +28,39 @@ export interface Plan {
   available: boolean;
 }
 
+/** One lesson from the Coach's macro / micro textbook (backend app/services/lessons.py). No numbers in it. */
+export interface CoachLesson {
+  id: string;
+  topic: string;
+  kind: 'macro' | 'micro' | string;
+  title: string;
+  text: string;
+  roles: string[];
+  categories: string[];
+  tags: string[];
+  phases: string[];
+}
+
 export interface Mistake {
   category: string;
   severity: number;
   text: string;
   times_seconds: number[];
+  /** What to practise so it doesn't happen again (backend v2.12+). */
+  lesson?: CoachLesson | null;
+}
+
+/** Champ select / loading brief: verified facts from the Challenger/GM sample + lessons. */
+export interface CoachBrief {
+  champion: string;
+  role: string | null;
+  opponent: string | null;
+  games: number;
+  facts: { id: string; text: string; games: number; value?: number | null }[];
+  personal: string[];
+  lessons: CoachLesson[];
+  summary: string | null;
+  source: string;
 }
 
 export interface PostGameReport {
@@ -163,6 +191,13 @@ export const checkout = (tier: Plan['tier']) =>
  */
 export function postGame(gameId: number, _platform?: string | null) {
   return request<PostGameReport>('/api/v1/coach/postgame', { method: 'POST', body: { game_id: gameId } });
+}
+
+/** Brief for champ select / loading screen (all paid tiers). Throws CoachApiError (402 = no plan). */
+export function getCoachBrief(champion: string, role: string, opponent?: string | null): Promise<CoachBrief> {
+  const q = new URLSearchParams({ champion, role });
+  if (opponent) q.set('opponent', opponent);
+  return request<CoachBrief>(`/api/v1/coach/brief?${q}`);
 }
 
 /** GET me; when no Riot ID is linked yet and one is known, link it (server auto-detected). */

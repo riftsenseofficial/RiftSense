@@ -81,11 +81,12 @@ async def coach_brief(
     s = request.app.state.settings
     patch = await latest_meta_patch(session)
 
+    try:
+        static = await request.app.state.ddragon.load()
+    except Exception:  # noqa: BLE001  item names and classes are nice to have, the facts work without them
+        static = None
+
     async def build():
-        try:
-            static = await request.app.state.ddragon.load()
-        except Exception:  # noqa: BLE001  item names are nice to have, the facts work without them
-            static = None
         res = await knowledge.champion_facts(session, champion, role=role, opponent=opponent, patch=patch,
                                              static=static, min_games=s.knowledge_min_games)
         return res.model_dump()
@@ -94,8 +95,10 @@ async def coach_brief(
                                             s.meta_cache_ttl, build))
     mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion)
     brief.personal = [m.text for m in mistakes]
-    brief.lessons = lessons.pick(role=role, categories=[m.category for m in mistakes], tags=knowledge.tags(brief),
-                                 phase="loading", limit=3)
+    vs = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,
+                                own=champion) if static else []
+    brief.lessons = lessons.for_brief(role=role, categories=[m.category for m in mistakes],
+                                      tags=knowledge.tags(brief) + vs, phase="loading", limit=3)
     return await knowledge.summarise(getattr(request.app.state, "llm", None), brief,
                                      timeout=s.gemini_question_timeout)
 
@@ -106,16 +109,30 @@ ROLE = r"^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$"
 
 @router.get("/lessons", response_model=list[lessons.Lesson])
 async def coach_lessons(
+    request: Request,
     role: str | None = Query(default=None, pattern=ROLE),
     category: list[str] = Query(default=[]),
     tag: list[str] = Query(default=[]),
     phase: str | None = Query(default=None, pattern=r"^(champ_select|loading|death|postgame)$"),
     topic: str | None = Query(default=None, max_length=24),
     limit: int = Query(default=5, ge=1, le=50),
+    champion: str | None = Query(default=None, max_length=32, pattern=CHAMP),
+    opponent: str | None = Query(default=None, max_length=32, pattern=CHAMP),
 ) -> list[lessons.Lesson]:
     """The macro / micro textbook: lessons for a role, a mistake category, a measured tag
-    (early, late, hard_matchup, easy_matchup) and the screen they are shown on."""
-    return lessons.pick(role=role, categories=category[:5], tags=tag[:5], phase=phase, topic=topic, limit=limit)
+    (early, late, hard_matchup, easy_matchup, vs_*) and the screen they are shown on.
+    With `opponent` the lesson for that opponent's type (assassin, mage, tank, ...) comes first."""
+    tags = tag[:5]
+    if opponent:
+        try:
+            static = await request.app.state.ddragon.load()
+            tags = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,
+                                          own=champion) + tags
+        except Exception:  # noqa: BLE001  without Data Dragon the lessons still work, just not per opponent
+            pass
+        return lessons.for_brief(role=role, categories=category[:5], tags=tags, phase=phase or "champ_select",
+                                 limit=limit)
+    return lessons.pick(role=role, categories=category[:5], tags=tags, phase=phase, topic=topic, limit=limit)
 
 
 @router.get("/counters", response_model=knowledge.Counters)

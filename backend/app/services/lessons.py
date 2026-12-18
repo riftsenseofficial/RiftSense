@@ -30,7 +30,7 @@ ALL = PHASES
 
 class Lesson(BaseModel):
     id: str
-    topic: str  # wave | trading | recall | vision | objectives | rotation | teamfight | tracking | farming | build | mindset
+    topic: str  # wave | trading | recall | vision | objectives | rotation | roam | teamfight | tracking | farming | build | matchup | mindset
     kind: str  # macro | micro
     title: str
     text: str
@@ -226,6 +226,83 @@ LESSONS: list[Lesson] = [
        "Izaberi jednu stvar koju popravljaš ovaj meč, na primjer manje smrti prije objektiva ili Control Ward na "
        "svakom backu. Mali napredak u jednoj stvari traje duže od pokušaja da popraviš sve odjednom.",
        phases=PRE + ("postgame",)),
+    # ---- roaming ---------------------------------------------------------
+    _l("roam-when", "roam", "macro", "Kada ići u roam",
+       "Roam ima smisla kada je tvoj talas gurnut u protivnički toranj, protivnik na liniji je u bazi ili ne može da "
+       "te prati, a na liniji gdje ideš postoji šansa za kill, toranj ili objektiv. Bez gurnutog talasa roam ti "
+       "uzima minione i iskustvo, i to je često skuplje od onoga što dobiješ.",
+       roles=("MIDDLE", "TOP", "UTILITY", "JUNGLE"), categories=("objective", "farming"), phases=ALL),
+    _l("roam-how", "roam", "macro", "Kako ići u roam",
+       "Prvo gurni talas, pa idi kroz river ili kroz svoj jungle, a ne kroz sredinu linije gdje te protivnik vidi. "
+       "Javi timu pingom prije nego što stigneš i dođi iz pravca koji protivnik ne vidi, iza njegovog warda ili "
+       "kroz bush. Ako te vide na putu, vrati se: talas je bitniji od roama koji ne uspije.",
+       roles=("MIDDLE", "TOP", "UTILITY"), categories=("objective",), phases=PRE + ("postgame",)),
+    _l("roam-answer", "roam", "macro", "Kad protivnik ode u roam",
+       "Kad protivnik sa tvoje linije nestane, odmah pinguj timu i gurni talas u njegov toranj. Ako ne možeš da ga "
+       "pratiš, uzmi minione i ploče tornja: on gubi talas, a ti dobijaš zlato bez rizika.",
+       roles=("MIDDLE", "TOP", "BOTTOM", "UTILITY"), categories=("farming", "objective"), phases=PRE + ("postgame",)),
+    _l("roam-support", "roam", "macro", "Support roam",
+       "Support može da ode u mid ili u jungle kad je bot talas gurnut, a ADC može sam da farma bezbjedno ili ide u "
+       "bazu. Usput postavi ward. Ne ostavljaj ADC-a samog na liniji kad protivnici imaju oba igrača tamo.",
+       roles=("UTILITY",), categories=("vision", "objective"), phases=PRE + ("postgame",)),
+
+    # ---- where to ward -----------------------------------------------------
+    _l("ward-top", "vision", "micro", "Wardovi za top",
+       "Na top liniji ward ide u river bush pored linije ili u tri-bush na protivničkoj strani kad guraš. Kad igraš "
+       "ispod svog tornja, ward u river ulaz na tvojoj strani pokazuje junglera koji dolazi preko rivera.",
+       roles=("TOP",), categories=("vision", "deaths"), phases=PRE + ("death", "postgame")),
+    _l("ward-mid", "vision", "micro", "Wardovi za mid",
+       "Mid ima dva ulaza iz rivera, gore i dole. Kad guraš, ward u river bush ili ulaz na strani gdje je protivnički "
+       "jungler zadnji put viđen. Kad je talas kod tebe, ward na ulaz iz tvog jungle-a nije potreban, tvoj jungle te štiti.",
+       roles=("MIDDLE",), categories=("vision", "deaths"), phases=PRE + ("death", "postgame")),
+    _l("ward-bot", "vision", "micro", "Wardovi za bot",
+       "Na bot liniji ključni su tri-bush i river bush prema dragonu. Kad guraš talas, ward u tri-bush ili river bush "
+       "na strani odakle dolazi jungler; pixel bush u riveru pokazuje i jungle i dragon.",
+       roles=("BOTTOM", "UTILITY"), categories=("vision", "deaths"), phases=PRE + ("death", "postgame")),
+    _l("ward-jungle", "vision", "micro", "Wardovi za junglera",
+       "Jungler postavlja ward na ulaz u protivnički jungle ili kod scuttle-a u riveru, da vidi gdje je protivnički "
+       "jungler. Prije objektiva ward ide u bush pored objektiva, a Oracle Lens čisti njihove wardove.",
+       roles=("JUNGLE",), categories=("vision", "objective"), phases=PRE + ("death", "postgame")),
+
+    # ---- matchups by opponent type (vs_* tags come from Data Dragon classes) --
+    _l("vs-assassin", "matchup", "micro", "Protiv asasina",
+       "Asasin je najopasniji kad dobije ultimate i kad te uhvati samog. Stoj blizu svojih miniona i tornja, ward na "
+       "boku, i ne idi sam kroz river bez vision-a. Ako si mag, Seeker's Armguard pa Zhonya's Hourglass ti spašava "
+       "život; ostali biraju armor ili štit. Maksuj sposobnost koja ti brže čisti talas, da ne stojiš dugo izložen.",
+       tags=("vs_assassin",), categories=("deaths",), phases=PRE + ("death",)),
+    _l("vs-mage", "matchup", "micro", "Protiv poke maga",
+       "Mag pobjeđuje dugim dometom i sposobnostima, pa stoj iza svojih miniona da mu blokiraju skillshot. Napadni "
+       "kad promaši glavnu sposobnost, tada je bez odbrane. Rani magic resist (Null-Magic Mantle, Mercury's Treads) "
+       "smanjuje poke, a Doran's Shield pomaže da izdržiš lane.",
+       tags=("vs_mage",), categories=("deaths", "farming"), phases=PRE + ("death",)),
+    _l("vs-ranged-top", "matchup", "micro", "Melee protiv ranged šampiona",
+       "Ranged protivnik te bije bez rizika dok farmaš. Koristi bush da prekineš njegov domet, pusti da ti talas dođe "
+       "pod toranj i čekaj ganka ili njegovu grešku. Doran's Shield i Second Wind pomažu da preživiš, a armor ili "
+       "MR protiv njegove vrste štete smanjuje razmjene.",
+       roles=("TOP", "MIDDLE"), tags=("vs_ranged",), categories=("farming", "deaths"), phases=PRE + ("death",)),
+    _l("vs-tank", "matchup", "micro", "Protiv tanka",
+       "Tank te rijetko ubija sam, ali skuplja zlato i kasnije štiti tim. Ne troši vrijeme na duge razmjene u kojima "
+       "on ne gubi ništa: farmaj, guraj i koristi prednost za roam ili objektiv. Kupi item sa procentualnom štetom "
+       "ili armor/magic penetration protiv njegovog oklopa.",
+       tags=("vs_tank",), categories=("farming", "build"), phases=PRE + ("postgame",)),
+    _l("vs-fighter", "matchup", "micro", "Protiv bruisera",
+       "Bruiser je jak u dugim borbama i često se liječi. Razmjenjuj kratko: udari i povuci se prije nego što on "
+       "uzvrati punom kombinacijom. Anti-heal item (Executioner's Calling, Bramble Vest, Oblivion Orb) smanjuje "
+       "liječenje kad se borba ipak desi.",
+       tags=("vs_fighter",), categories=("deaths", "build"), phases=PRE + ("death",)),
+    _l("vs-marksman", "matchup", "micro", "Protiv ADC-a na liniji",
+       "ADC je slab kad mu nema supporta i kad nema domet do tebe. Razmjene biraj kad protivnički support ode ili "
+       "potroši ključnu sposobnost. Armor itemi i Plated Steelcaps smanjuju štetu od autoattack-a.",
+       tags=("vs_marksman",), categories=("deaths",), phases=PRE + ("death",)),
+    _l("vs-engage", "matchup", "micro", "Protiv engage supporta",
+       "Engage support (hook, skok, stun) traži da stojiš na pogrešnom mjestu. Stoj iza svojih miniona kad je hook "
+       "spreman i ne prilazi kad ga ne vidiš. Kad promaši engage, to je tvoj trenutak za razmjenu. Mercury's Treads "
+       "ili Quicksilver Sash pomažu protiv kontrole.",
+       roles=("BOTTOM", "UTILITY"), tags=("vs_engage",), categories=("deaths",), phases=PRE + ("death",)),
+    _l("vs-enchanter", "matchup", "micro", "Protiv enchanter supporta",
+       "Enchanter štiti i liječi svog ADC-a, pa duga razmjena ide njima u korist. Napadni kad potroši štit ili kad "
+       "nije blizu svog ADC-a. Anti-heal i Serpent's Fang protiv štitova smanjuju njegov uticaj.",
+       roles=("BOTTOM", "UTILITY"), tags=("vs_enchanter",), categories=("build",), phases=PRE + ("death",)),
 ]
 
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
@@ -265,3 +342,48 @@ def pick(*, role: str | None = None, categories: list[str] | tuple = (), tags: l
 def for_mistake(category: str, role: str | None = None, phase: str = "postgame") -> Lesson | None:
     found = pick(role=role, categories=[category], phase=phase, limit=1)
     return found[0] if found and category in found[0].categories else None
+
+
+RANGED = 300  # attack range from which a champion counts as ranged (melee is 125-250)
+
+
+def archetype_tags(opponent: str | None, *, tags: dict[str, list[str]], ranges: dict[str, int],
+                   role: str | None = None, own: str | None = None) -> list[str]:
+    """vs_* tags for the lane opponent from its Data Dragon classes (and attack range).
+
+    The first Data Dragon tag is the champion's main class; supports are split into engage
+    (tank class) and enchanter. Melee laners against a ranged one also get vs_ranged.
+    """
+    if not opponent or opponent not in tags or not tags[opponent]:
+        return []
+    cls = tags[opponent]
+    main = cls[0]
+    out = []
+    if role == "UTILITY" or main == "Support":
+        if main == "Support":
+            out.append("vs_engage" if "Tank" in cls or "Fighter" in cls else "vs_enchanter")
+        elif main == "Tank":
+            out.append("vs_engage")
+    mapped = {"Assassin": "vs_assassin", "Mage": "vs_mage", "Marksman": "vs_marksman", "Tank": "vs_tank",
+              "Fighter": "vs_fighter"}.get(main)
+    if mapped and mapped not in out and not (out and main == "Tank"):
+        out.append(mapped)
+    own_melee = own is None or own not in ranges or ranges[own] < RANGED
+    if role in ("TOP", "MIDDLE") and own_melee and ranges.get(opponent, 0) >= RANGED and main != "Mage":
+        out.append("vs_ranged")
+    return out
+
+
+def for_brief(*, role: str | None, categories: list[str], tags: list[str], phase: str = "loading",
+              limit: int = 3) -> list[Lesson]:
+    """Lessons for a champ select / loading brief: the lesson for this lane opponent's type first
+    (if there is one), then the ones for the player's own recurring mistakes and measured tags."""
+    out: list[Lesson] = []
+    vs = [t for t in tags if t.startswith("vs_")]
+    if vs:
+        out += [les for les in pick(role=role, tags=vs, phase=phase, limit=1) if set(vs) & set(les.tags)]
+    for les in pick(role=role, categories=categories, tags=[t for t in tags if not t.startswith("vs_")],
+                    phase=phase, limit=limit + 1):
+        if les not in out:
+            out.append(les)
+    return out[:limit]

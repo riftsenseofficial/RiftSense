@@ -165,7 +165,8 @@ async def test_brief_carries_lessons(client, app, http_routes):
                       json={"text": "Bez warda protiv Zed", "category": "vision", "champion": "Ahri"})
     body = (await client.get("/api/v1/coach/brief", params={"champion": "Ahri", "role": "MIDDLE", "opponent": "Zed"},
                              headers=auth(uid))).json()
-    assert body["lessons"] and "vision" in body["lessons"][0]["categories"]
+    assert body["lessons"][0]["id"] == "vs-assassin"  # Zed is an assassin (Data Dragon class)
+    assert "vision" in body["lessons"][1]["categories"]  # then the player's own recurring mistake
     assert all("loading" in les["phases"] for les in body["lessons"])
 
 
@@ -183,3 +184,71 @@ async def test_new_routes_are_paywalled(client):
     for path, params in [("counters", {"champion": "Ahri", "role": "MIDDLE"}), ("progress", {}), ("lessons", {}),
                          ("counter-picks", {"enemy": "Zed", "role": "MIDDLE", "pool": "Ahri"})]:
         assert (await client.get(f"/api/v1/coach/{path}", params=params, headers=auth(uid))).status_code == 402
+
+
+# ---- matchup knowledge ----------------------------------------------------
+
+def test_archetype_tags_from_data_dragon_classes():
+    tags = {"Zed": ["Assassin"], "Lux": ["Mage", "Support"], "Thresh": ["Support", "Tank"], "Janna": ["Support", "Mage"],
+            "Garen": ["Fighter", "Tank"], "Teemo": ["Marksman", "Assassin"], "Malphite": ["Tank", "Fighter"]}
+    ranges = {"Zed": 125, "Lux": 550, "Thresh": 450, "Janna": 550, "Garen": 175, "Teemo": 500, "Malphite": 125}
+    at = lambda opp, role=None, own=None: lessons.archetype_tags(opp, tags=tags, ranges=ranges, role=role, own=own)  # noqa: E731
+    assert at("Zed", "MIDDLE") == ["vs_assassin"]
+    assert at("Lux", "MIDDLE") == ["vs_mage"]  # a mage is ranged anyway: no extra vs_ranged
+    assert at("Thresh", "UTILITY") == ["vs_engage"]
+    assert at("Janna", "UTILITY") == ["vs_enchanter"]
+    assert at("Malphite", "UTILITY") == ["vs_engage"]
+    assert at("Garen", "TOP") == ["vs_fighter"]
+    assert at("Teemo", "TOP", "Garen") == ["vs_marksman", "vs_ranged"]
+    assert at("Teemo", "TOP", "Teemo") == ["vs_marksman"]  # ranged against ranged
+    assert at("Unknown") == [] and at(None) == []
+
+
+def test_brief_lessons_put_the_opponent_type_first():
+    out = lessons.for_brief(role="TOP", categories=["farming"], tags=["vs_ranged", "late"])
+    assert out[0].id == "vs-ranged-top" and len(out) == 3 and len({les.id for les in out}) == 3
+    assert lessons.for_brief(role="TOP", categories=[], tags=[])  # still gives general lessons
+
+
+def test_new_topics_exist_for_each_role():
+    for role in ("TOP", "MIDDLE", "UTILITY"):
+        assert lessons.pick(role=role, topic="roam", phase="loading")
+    for role in ("TOP", "MIDDLE", "BOTTOM", "UTILITY", "JUNGLE"):
+        wards = [les.id for les in lessons.pick(role=role, topic="vision", phase="loading", limit=50)]
+        assert any(w.startswith("ward-") for w in wards), role
+
+
+async def test_items_bought_more_against_one_opponent(app):
+    from datetime import UTC, datetime
+
+    from sqlalchemy.dialects.postgresql import insert
+
+    from app.models import MetaGame, MetaPick
+    games, picks = [], []
+    for n in range(60):
+        vs_zed = n < 25
+        mid = f"EUW1_{7000 + n}"
+        games.append(dict(match_id=mid, platform="euw1", patch="16.23", queue_id=420, duration_seconds=1800,
+                          bans=[], played_at=datetime(2026, 12, 10, tzinfo=UTC)))
+        items = [3089, 3157] if vs_zed and n % 5 else [3089, 6655]  # Zhonya in 20 of 25 games vs Zed
+        picks.append(dict(match_id=mid, champion="Ahri", champion_key=103, role="MIDDLE", win=n % 2 == 0, items=items))
+        picks.append(dict(match_id=mid, champion="Zed" if vs_zed else "Lux", champion_key=238 if vs_zed else 99,
+                          role="MIDDLE", win=n % 2 == 1, items=[]))
+    async with app.state.sessionmaker() as s:
+        await s.execute(insert(MetaGame), games)
+        await s.execute(insert(MetaPick), picks)
+        await s.commit()
+        b = await knowledge.champion_facts(s, "Ahri", role="MIDDLE", opponent="Zed", min_games=20)
+        lux = await knowledge.champion_facts(s, "Ahri", role="MIDDLE", opponent="Lux", min_games=20)
+    vs = [f for f in b.facts if f.id.startswith("vs_item:")]
+    assert [f.id for f in vs] == ["vs_item:3157"]
+    assert "Protiv Zed se češće kupuje item 3157: u 80 % partija (inače u 33 %)." == vs[0].text
+    assert "vs_item:6655" in [f.id for f in lux.facts]  # Luden's is the Lux-game item here
+
+
+async def test_lessons_route_with_opponent(client, app, http_routes):
+    http_routes.update(ddragon_routes())
+    uid = await paid_user(client, "basic")
+    les = (await client.get("/api/v1/coach/lessons", params={"role": "BOTTOM", "opponent": "Thresh", "limit": 2},
+                            headers=auth(uid))).json()
+    assert les[0]["id"] == "vs-engage" and len(les) == 2

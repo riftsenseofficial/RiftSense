@@ -28,6 +28,7 @@ import { popularSpells, vsEnemySpells, type SpellMode } from '../../engine/spell
 import { useBuildStats } from '../../services/metaApi';
 import { pageReason } from '../../engine/runeReasons';
 import { cx } from '../../lib/cx';
+import { briefWhyLines, useCoachBrief } from '../../coach/useCoachBrief';
 
 const SPELL_MODE_KEY = 'riftsense:spell-mode';
 const CUSTOM_SPELLS_KEY = 'riftsense:custom-spells';
@@ -148,6 +149,9 @@ export default function LiveDraft() {
   const adaptive = useAdaptiveBuild(previewId || null, analysisForBuild, shardSlots);
   // Real high-elo spells / runes / items for this champion + role (null without the backend).
   const stats = useBuildStats(previewId || null, role);
+  // Coach brief (paid plans): matchup facts from our Challenger/GM sample + the lane lesson for this opponent.
+  const coachBrief = useCoachBrief(previewId ? dd.champion(previewId)?.id : null, role, analysisForBuild?.matchup.laneOpponent?.slug ?? null);
+  const coachWhy = useMemo(() => briefWhyLines(coachBrief), [coachBrief]);
   const presets = useMemo(
     () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild) : []),
     [previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild],
@@ -407,6 +411,7 @@ export default function LiveDraft() {
           busy={busy}
           canImport={canImport}
           last={last}
+          coachWhy={coachWhy}
           pageReason={analysisForBuild ? pageReason(analysisForBuild.matchup.enemy, analysisForBuild.matchup.laneOpponent?.name, activePreset?.id === 'adaptive' ? adaptive?.note : null) : null}
         />
       ) : (
