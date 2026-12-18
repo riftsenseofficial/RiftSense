@@ -180,7 +180,13 @@ _IGNORED = set(
     "are was were been being has have had does did not don dont can cant could should would will its "
     "this that these those there their they them then than into from about your you our his her him she "
     "what when where which why whom any some just only also very too much many more most get got make "
-    "made really always keep kept still even like way going want".split()
+    "made really always keep kept still even like way going want "
+    # pronouns and prepositions (both languages): they carry no topic, the tower side is read separately
+    "moj moja moje mog mojeg mojoj mojom mojim moji tvoj tvoja tvoje tvog tvojoj tvojom tvojim nas nasa nase "
+    "nasoj nasom nasu nasi vas vasa vase vasoj vasom vasu vasi njihov njihova njihove njihovog njihovoj "
+    "njihovom njihovu njihovi njihovim njega njemu nju njoj sebe sebi pred ispred iza preko kroz oko prema "
+    "mine ours yours theirs myself himself herself "
+    "ili ide idem ides idu trebam trebas treba trebao trebala trebalo should come".split()
 )
 
 
@@ -203,12 +209,79 @@ def to_role(role: str | None) -> str | None:
     return ROLE_ALIASES.get(raw, raw)
 
 
+# Light morphology for BCS and English: "kule/kulom/kula", "gankova/ganks/ganked" and "waveovi/waves"
+# meet on one stem. Suffixes are stripped twice at most and a stem keeps at least three letters.
+_SUFFIXES = sorted(set(
+    "ovima evima ijama ama ima ega emu oga omu ih im om em og oj ov ova ove ovi eve evi a e i u o "  # BCS nouns
+    "ati iti eti jem ju amo ate aju imo ite ila ilo ili ala alo ali ao la lo li am "  # BCS verbs
+    "ing ed es s".split()), key=len, reverse=True)  # English
+
+# The same game object in either language and its spellings -> one token. Only general LoL
+# vocabulary, never wording from an evaluation question.
+_CANON = {
+    "kul": "kula", "tower": "kula", "turret": "kula", "toranj": "kula", "tornj": "kula",
+    "jungler": "jungler", "jungl": "jungler", "dzangl": "jungler", "dzangler": "jungler", "jg": "jungler",
+    "wav": "wave", "wave": "wave", "talas": "wave", "tal": "wave",
+    "minion": "minion", "minjon": "minion", "creep": "minion",
+    "fles": "flash", "flash": "flash", "flas": "flash",
+    "ult": "ult", "ulti": "ult", "ultimat": "ult", "ultimate": "ult",
+    "gank": "gank", "ganko": "gank",
+    "cann": "cannon", "cannon": "cannon", "top minion": "cannon",
+    "auto": "auto", "autoattack": "auto", "napad": "napad",
+    "hp": "health", "health": "health", "helt": "health", "zdravlj": "health", "zivot": "health",
+    "bush": "bush", "grm": "bush", "zbun": "bush",
+}
+
+# Names of abilities and summoner spells describe the situation, they are rarely the whole intent:
+# "he missed his stun" is about the trade window, not about stuns. They count, but weakly.
+_CONTEXT = {"stun", "root", "snare", "ult", "flash", "ignite", "exhaust", "heal", "barrier", "cleanse",
+            "ability", "abilit", "skill", "spell", "sposobnost", "cooldown", "cd", "combo", "projectile",
+            "projektil", "knock", "knockup", "slow", "charm", "taunt", "dash", "skok"}
+
+_OWN = r"(?:moj\w*|nas\w*|tvoj\w*|vas|vas[aeiou]j?|vasom|our|my|your|own|vlastit\w*)"
+_ENEMY = r"(?:protivnick\w*|njihov\w*|their|enemy|enemies|his|her|opponent\w*)"
+_TOWER = r"(?:kul\w*|tower\w*|turret\w*|toranj\w*|tornj\w*)"
+
+
+def _stem(word: str) -> str:
+    w = word
+    for _ in range(2):
+        if w in _CANON:
+            break
+        for suf in _SUFFIXES:
+            if w.endswith(suf) and len(w) - len(suf) >= 3:
+                w = w[: -len(suf)]
+                break
+        else:
+            break
+    return _CANON.get(w, w)
+
+
+def _stems(text: str) -> set[str]:
+    return {_stem(t) for t in _tokens(text)}
+
+
+def tower_side(text: str) -> str | None:
+    """"own" for "under my/our tower", "enemy" for "their/the enemy tower", else None. Tells dive
+    defence (LAN-13) from diving (LAN-14) when both talk about a tower."""
+    x = normalize(text)
+    own = re.search(rf"\b{_OWN} (?:\w+ )?{_TOWER}", x)
+    enemy = re.search(rf"\b{_ENEMY} (?:\w+ )?{_TOWER}", x)
+    if bool(own) == bool(enemy):
+        return None
+    return "own" if own else "enemy"
+
+
 class _Index:
-    __slots__ = ("tags", "title", "keys", "situation")
+    __slots__ = ("tags", "stag", "title", "keys", "situation", "side")
 
     def __init__(self, phrases: list[str], title: str, signal: str) -> None:
         self.tags = [t for t in dict.fromkeys(normalize(p) for p in phrases) if t]
-        self.title, self.keys, self.situation = _tokens(title), _tokens(" ".join(self.tags)), _tokens(signal)
+        # the same phrases on stems, so "pod protivnickom kulom" also matches "pod protivnicke kule"
+        self.stag = [s for s in dict.fromkeys(" ".join(_stem(w) for w in t.split(" ")) for t in self.tags)
+                     if s and " " in s]
+        self.title, self.keys, self.situation = _stems(title), _stems(" ".join(self.tags)), _stems(signal)
+        self.side = tower_side(f"{title}. {signal}")
 
 
 def _indexes(kb: KnowledgeBase) -> dict[str, tuple[_Index, ...]]:
@@ -225,22 +298,71 @@ def _indexes(kb: KnowledgeBase) -> dict[str, tuple[_Index, ...]]:
     return out
 
 
-def _score(idx: _Index, phrase: str, q_words: set[str]) -> float:
-    matches = [t for t in idx.tags if f" {t} " in phrase]
+class _Query:
+    __slots__ = ("phrase", "sphrase", "words", "side")
+
+    def __init__(self, q: str) -> None:
+        self.phrase = f" {q} "
+        self.sphrase = " " + " ".join(_stem(w) for w in q.split(" ")) + " "
+        self.words = _stems(q)
+        self.side = tower_side(q)
+
+
+def _score(idx: _Index, q: _Query) -> float:
+    matches = [t for t in idx.tags if f" {t} " in q.phrase]
     exact = max([0] + [min(18, 5 + 4 * (len(t.split(" ")) - 1)) for t in matches]) + max(0, len(matches) - 1) * 1.5
-    lexical = 0.0
-    for w in q_words:
+    if not matches:  # inflected multi-word phrase
+        smatch = [t for t in idx.stag if f" {t} " in q.sphrase]
+        exact = max([0] + [min(14, 4 + 4 * (len(t.split(" ")) - 1)) for t in smatch])
+    lexical = topic = 0.0
+    for w in q.words:
         if w in idx.keys:
-            lexical += 2
+            gain = 2
         elif w in idx.title:
-            lexical += 1.6
+            gain = 1.6
         elif w in idx.situation:
-            lexical += 0.45
+            gain = 0.45
         elif len(w) >= 5 and any(len(k) >= 5 and k[:5] == w[:5] for k in idx.keys):
-            lexical += 1.25
-    if exact == 0 and lexical < 2.75:
+            gain = 1.25
+        else:
+            continue
+        lexical += gain
+        if w not in _CONTEXT:
+            topic += gain
+    if q.side and idx.side:
+        # "my tower" vs a lesson about the enemy tower: the same words, the opposite decision
+        lexical += 1.0 if q.side == idx.side else -2.0
+    # an ability or summoner name alone ("stun", "flash") is context, not the topic
+    if exact == 0 and (lexical < 2.75 or topic < 2):
         return 0.0
     return exact + lexical
+
+
+# Below this score the best match rests on a few loose words: the coach then asks which situation
+# the player means (naming the candidates) instead of advising confidently on a guess.
+CONFIDENT_SCORE = 5.0
+
+
+def rank(query: str, role: str | None = None, *, limit: int = MAX_LESSONS,
+         kb: KnowledgeBase | None = None) -> list[tuple[float, KbLesson]]:
+    """(score, lesson) for at most three lessons, best first."""
+    kb = kb or load()
+    indexes = _indexes(kb)
+    position = to_role(role)
+    q = normalize(query)
+    if not q:
+        return []
+    query_ = _Query(q)
+    scored = []
+    for les in kb.lessons:
+        if position and position not in les.uloge:
+            continue
+        best = max(_score(i, query_) for i in indexes[les.id])
+        if best <= 0:
+            continue
+        scored.append((best + (0.75 if position and len(les.uloge) == 1 else 0), les))
+    scored.sort(key=lambda s: (-s[0], s[1].id))
+    return scored[: max(0, min(MAX_LESSONS, int(limit)))]
 
 
 def search(query: str, role: str | None = None, *, limit: int = MAX_LESSONS,
@@ -248,23 +370,14 @@ def search(query: str, role: str | None = None, *, limit: int = MAX_LESSONS,
     """At most three lessons for this situation, whatever language the question is in. A known
     role filters first, then the situation is ranked by exact phrases, title, situation words and
     word stems. Empty when nothing fits."""
-    kb = kb or load()
-    indexes = _indexes(kb)
-    position = to_role(role)
-    q = normalize(query)
-    if not q:
-        return []
-    phrase, q_words = f" {q} ", _tokens(q)
-    scored = []
-    for les in kb.lessons:
-        if position and position not in les.uloge:
-            continue
-        best = max(_score(i, phrase, q_words) for i in indexes[les.id])
-        if best <= 0:
-            continue
-        scored.append((best + (0.75 if position and len(les.uloge) == 1 else 0), les))
-    scored.sort(key=lambda s: (-s[0], s[1].id))
-    return [les for _, les in scored[: max(0, min(MAX_LESSONS, int(limit)))]]
+    return [les for _, les in rank(query, role, limit=limit, kb=kb)]
+
+
+def confident_search(query: str, role: str | None = None, *,
+                     kb: KnowledgeBase | None = None) -> tuple[list[KbLesson], bool]:
+    """Lessons plus whether the best one is a confident match."""
+    found = rank(query, role, kb=kb)
+    return [les for _, les in found], bool(found) and found[0][0] >= CONFIDENT_SCORE
 
 
 # ---- answers ---------------------------------------------------------------
@@ -325,6 +438,7 @@ class Answer(BaseModel):
     drill: str | None = None  # task for the next three comparable games
     measure: str | None = None
     source: str = "rules"  # gemini | rules
+    confident: bool = True  # False: a weak match, so the coach asks which situation is meant
     conversation_id: str | None = None
     original_question: str | None = None  # set on follow-ups
 
@@ -333,6 +447,8 @@ TEXTS = {
     "sr": {
         "no_hit": "Da bih izabrao pravi savjet, opiši jedan konkretan trenutak: na kojoj si ulozi, šta je bilo na "
                   "mapi (wave, zdravlje, gdje je protivnički jungler) i koje dvije opcije si imao?",
+        "unsure": "Nisam siguran na koju situaciju misliš. Je li riječ o: {topics}? Napiši koja je najbliža ili "
+                  "opiši jedan konkretan trenutak.",
         "exception": "Izuzetak",
         "reason_mistake": "Greška koja ti se ponavlja u analizama: {cat}.",
         "reason_start": "Osnova za tvoju ulogu, još nema analiziranih partija.",
@@ -342,6 +458,8 @@ TEXTS = {
     "en": {
         "no_hit": "To pick the right advice, describe one concrete moment: which role you played, what was on the "
                   "map (wave, health, where the enemy jungler was) and which two options you had.",
+        "unsure": "I'm not sure which situation you mean. Is it about: {topics}? Tell me which one is closest, "
+                  "or describe one specific moment.",
         "exception": "Exception",
         "reason_mistake": "A mistake that keeps coming back in your reviews: {cat}.",
         "reason_start": "A basic lesson for your role; there are no analysed games yet.",
@@ -384,11 +502,18 @@ def _lesson_data(les: KbLesson, lang: str) -> dict:
     return {"id": les.id, "oblast": les.oblast, "nivo": les.nivo, **les.text(lang).model_dump()}
 
 
-def rules_answer(found: list[KbLesson], *, role: str | None, phase: str, lang: str = "sr") -> Answer:
-    """The answer without the model, in the app's language: the best lesson's advice and exception."""
+def rules_answer(found: list[KbLesson], *, role: str | None, phase: str, lang: str = "sr",
+                 confident: bool = True) -> Answer:
+    """The answer without the model, in the app's language: the best lesson's advice and exception,
+    or, for a weak match, one targeted question that names the candidate situations."""
     tx = TEXTS[lang]
     if not found:
         return Answer(role=role, phase=phase, lang=lang, answer=tx["no_hit"], question=tx["no_hit"])
+    if not confident:
+        topics = " / ".join(f"«{x.text(lang).tema}»" for x in found)
+        q = tx["unsure"].format(topics=topics)
+        return Answer(role=role, phase=phase, lang=lang, answer=q, question=q, confident=False,
+                      lessons=[card(x, lang) for x in found])
     top = found[0]
     t = top.text(lang)
     return Answer(role=role, phase=phase, lang=lang, answer=short(f"{t.savjet} {tx['exception']}: {t.izuzetak}", 700),
@@ -425,21 +550,27 @@ def build_request(question: str, found: list[KbLesson], *, role: str | None, pha
 
 def retrieve(question: str, role: str | None, *, conversation: Conversation | None = None,
              kb: KnowledgeBase | None = None) -> list[KbLesson]:
-    """A follow-up is searched together with the original question, so "I mostly hit them, but I back
-    when the tower already killed the wave" (or a bare "yes" to the coach's question) stays about the
-    question it answers. If the combined text matches nothing, the lessons of the original question
-    are kept, but only those that fit the CURRENT role: after a role switch an old role-only lesson
-    never comes back."""
+    return retrieve_scored(question, role, conversation=conversation, kb=kb)[0]
+
+
+def retrieve_scored(question: str, role: str | None, *, conversation: Conversation | None = None,
+                    kb: KnowledgeBase | None = None) -> tuple[list[KbLesson], bool]:
+    """(lessons, confident). A follow-up is searched together with the original question, so "I mostly
+    hit them, but I back when the tower already killed the wave" (or a bare "yes" to the coach's
+    question) stays about the question it answers. If the combined text matches nothing, the lessons
+    of the original question are kept, but only those that fit the CURRENT role: after a role switch
+    an old role-only lesson never comes back."""
     kb = kb or load()
     if conversation is None:
-        return search(question, role, kb=kb)
-    found = search(f"{conversation.question} {question}", role, kb=kb)
+        return confident_search(question, role, kb=kb)
+    found, sure = confident_search(f"{conversation.question} {question}", role, kb=kb)
     if found:
-        return found
+        return found, sure
     position = to_role(role)
     by_id = kb.by_id
     kept = [by_id[i] for i in conversation.lesson_ids if i in by_id]
-    return [x for x in kept if not position or position in x.uloge][:MAX_LESSONS]
+    kept = [x for x in kept if not position or position in x.uloge][:MAX_LESSONS]
+    return kept, bool(kept)
 
 
 async def answer(llm: LLM | None, question: str, *, role: str | None = None, phase: str = "review",
@@ -451,13 +582,13 @@ async def answer(llm: LLM | None, question: str, *, role: str | None = None, pha
     kb = kb or load()
     lang = to_lang(lang)
     position = to_role(role)
-    found = retrieve(question, position, conversation=conversation, kb=kb)
-    fallback = rules_answer(found, role=position, phase=phase, lang=lang)
+    found, sure = retrieve_scored(question, position, conversation=conversation, kb=kb)
+    fallback = rules_answer(found, role=position, phase=phase, lang=lang, confident=sure)
     extra = {"conversation_id": conversation.id if conversation else None,
              "original_question": conversation.question if conversation and conversation.turns else None}
     fallback = fallback.model_copy(update=extra)
-    if llm is None or not found:
-        return fallback
+    if llm is None or not found or not sure:
+        return fallback  # a weak match asks the targeted question; the model never advises on a guess
     task, data = build_request(question, found, role=position, phase=phase, prior=list(prior), kb=kb, lang=lang,
                                conversation=conversation)
     out = await llm.generate_json(task=task, data=data, schema=ANSWER_SCHEMA, timeout=timeout)

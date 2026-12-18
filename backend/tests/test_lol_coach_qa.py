@@ -239,3 +239,50 @@ def test_reimporting_the_original_package_keeps_the_corrected_lesson(tmp_path):
     assert importer.main([str(pkg), "--data-dir", str(tmp_path / "data"), "--evals", str(tmp_path / "e.json")]) == 2
     kept = (tmp_path / "data" / "lessons.json").read_text(encoding="utf-8")
     assert kept == (coach_kb.DATA / "lessons.json").read_text(encoding="utf-8")  # corrected text and hash kept
+
+
+# ---- weak matches ask instead of guessing ---------------------------------------
+
+SITUATIONS = json.loads((Path(__file__).parent / "data" / "lol_coach_v1_situations.json").read_text(
+    encoding="utf-8"))["questions"]
+
+
+def _gated(items):
+    ok = asked = false_confident = 0
+    for e in items:
+        found, sure = coach_kb.confident_search(e["query"], e["role"])  # only query and role
+        exp = set(e["expected_any"])
+        if not found:
+            ok += not exp
+        elif not sure:
+            asked += 1
+        elif exp & {x.id for x in found}:
+            ok += 1
+        else:
+            false_confident += 1
+    return ok, asked, false_confident
+
+
+def test_situations_regression_set(capsys):
+    """The QA's 15 paired situations (regression set since this round; QA baseline: false confident
+    answers sr 3, en 7). Floors are measured results, not targets."""
+    for lang, floor_ok, max_fc in (("sr", 4, 2), ("en", 6, 4)):
+        items = [q for q in SITUATIONS if q["lang"] == lang]
+        ok, asked, fc = _gated(items)
+        with capsys.disabled():
+            print(f"\nSituations {lang}: confident right {ok}/15, asked {asked}, false confident {fc}")
+        assert ok >= floor_ok and fc <= max_fc
+
+
+async def test_weak_match_asks_a_targeted_question_without_calling_the_model():
+    q = "kad pushujem wave"
+    found, sure = coach_kb.confident_search(q, "mid")
+    assert found and not sure
+    llm = FakeLLM(asks("x", "y"))
+    res = await coach_kb.answer(llm, q, role="mid", lang="en")
+    assert not llm.calls and res.confident is False and res.lesson_id is None
+    assert res.question.startswith("I'm not sure which situation you mean") and res.lessons
+    for c in res.lessons:
+        assert f"«{c.tema}»" in res.question
+    strong = await coach_kb.answer(None, "kako razbiti freeze", role="top")
+    assert strong.confident and strong.lesson_id

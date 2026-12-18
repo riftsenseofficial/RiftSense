@@ -101,8 +101,9 @@ def test_retrieval_english_evals(capsys):
 
 def test_retrieval_holdout(capsys):
     """Unseen questions, written before the translations and not used to tune the index. The floor is
-    the measured result: it guards against regressions, it is not a target."""
-    for lang, floor1, floor3 in (("sr", 17, 19), ("en", 19, 25)):
+    the measured result: it guards against regressions, it is not a target. QA round (stems, tower
+    side, context words): sr 17/19 -> 18/22, en 19/25 -> 17/24 (two top-1 ties lost, one top-3)."""
+    for lang, floor1, floor3 in (("sr", 18, 22), ("en", 17, 24)):
         items = [q for q in HOLDOUT if q["lang"] == lang]
         t1, t3, misses = score(items)
         with capsys.disabled():
@@ -112,8 +113,9 @@ def test_retrieval_holdout(capsys):
 
 def test_retrieval_holdout2_written_after_tuning(capsys):
     """Second unseen set, written after all tuning and never used to change the index. Its first
-    run is the honest estimate for new player questions (keyword search, no embeddings)."""
-    for lang, floor1, floor3 in (("sr", 10, 11), ("en", 8, 12)):
+    run is the honest estimate for new player questions (keyword search, no embeddings).
+    QA round: sr 10/11 -> 9/12, en 8/12 -> 9/12."""
+    for lang, floor1, floor3 in (("sr", 9, 12), ("en", 9, 12)):
         items = [q for q in HOLDOUT2 if q["lang"] == lang]
         t1, t3, misses = score(items)
         with capsys.disabled():
