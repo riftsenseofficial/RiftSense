@@ -14,6 +14,8 @@ import { useLcu } from '../context/LcuContext';
 import { useDDragon } from '../hooks/useDDragon';
 import { useLiveGame } from '../hooks/useLiveGame';
 import { useMatchHistory } from '../hooks/useMatchHistory';
+import { usePlayerPool } from '../hooks/usePlayerPool';
+import { eligibleFor } from '../engine/championPool';
 import { useOverlaySandbox } from '../hooks/useOverlaySandbox';
 import { cx } from '../lib/cx';
 import { savedFavourites, topPlayed } from '../lib/favourites';
@@ -95,13 +97,23 @@ export default function Home({ onNavigate }: HomeProps) {
     return active ?? dd.champion(topPlayed(history.matches, 1)[0] ?? savedFavourites()[0]) ?? (top && dd.championBySlug(top.slug));
   }, [active, history.matches, meta, dd]);
 
-  // Recommended: best tiers of your main role; without a known role, the best champion of each role.
+  // v2.11.0 Recommended: only champions YOU play and win with (your pool), best own win rate first,
+  // in your main role (without a known role, from every role). The card shows your own win rate.
+  const playerPool = usePlayerPool();
   const picks = useMemo(() => {
-    const known = meta.filter((r) => dd.championBySlug(r.slug));
-    if (role) return known.filter((r) => r.role === role).sort(byTier).slice(0, 5);
-    return META_ROLES.map((r) => known.filter((x) => x.role === r).sort(byTier)[0]).filter((x): x is MetaRow => Boolean(x));
+    if (!playerPool.pool) return [];
+    const roles = role ? [role] : META_ROLES;
+    const out: MetaRow[] = [];
+    for (const r of roles) {
+      for (const e of eligibleFor(playerPool.pool, r)) {
+        const c = dd.champion(e.championId);
+        const row = c ? meta.find((x) => x.slug === c.id && x.role === r) ?? meta.find((x) => x.slug === c.id) : undefined;
+        if (row && !out.some((x) => x.slug === row.slug)) out.push({ ...row, role: r, winRate: e.wr });
+      }
+    }
+    return out.slice(0, 5);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta, role, dd.ready, dd.version]);
+  }, [meta, role, playerPool.pool, dd.ready, dd.version]);
 
   const solo = ranked?.soloDuo ?? null;
   const soloGames = solo ? solo.wins + solo.losses : 0;
@@ -238,8 +250,14 @@ export default function Home({ onNavigate }: HomeProps) {
                   <>
                     <Loader2 size={14} className="mr-2 animate-spin" /> Loading this patch’s statistics…
                   </>
-                ) : (
+                ) : playerPool.status === 'offline' ? (
+                  'Connect the League client: picks come only from champions you play.'
+                ) : playerPool.status === 'loading' ? (
+                  'Reading your match history…'
+                ) : meta.length === 0 ? (
                   'Champion statistics can’t be reached right now, so there are no recommendations yet.'
+                ) : (
+                  'None of your champions has enough recent games with a good win rate yet.'
                 )}
               </Empty>
             ) : (

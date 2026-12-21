@@ -736,6 +736,11 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Recommended Picks', 'Preporučeni pickovi'],
   ['Picks that answer both teams’ real picks and bans so far. Click one to preview it and open its full build.', 'Pickovi koji odgovaraju na prave pickove i banove oba tima. Klikni na jedan da ga pogledaš i otvoriš cijeli build.'],
   ['No recommendations for this role yet.', 'Još nema preporuka za ovu ulogu.'],
+  // v2.11.0 champion pool
+  ['Connect the League client: picks come only from champions you play.', 'Poveži League klijent: predlozi su samo od šampiona koje igraš.'],
+  ['Reading your match history…', 'Čitam tvoju istoriju mečeva…'],
+  ['None of your champions has enough recent games with a good win rate yet.', 'Nijedan tvoj šampion još nema dovoljno skorašnjih partija sa dobrim win rate-om.'],
+  ['Your champions for this role are already picked or banned.', 'Tvoji šampioni za ovu ulogu su već izabrani ili banovani.'],
   ['Best', 'Najbolji'],
   ['% Fit', '% uklapanje'],
   ['% WR', '% WR'],
@@ -1530,6 +1535,10 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  * (a number, a champion, an item...) and is put back as-is in the Serbian side ($1, $2...).
  */
 export const PATTERNS: [en: string, sr: string][] = [
+  // v2.11.0 champion pool
+  ['None of your champions in this role has {}+ games and a {}%+ win rate in the last {} days.', 'Nijedan tvoj šampion za ovu ulogu nema $1+ partija i $2%+ win rate u zadnjih $3 dana.'],
+  ['{}% WR · {} games', '$1% WR · $2 partija'],
+  ['Pick {} — your {}% win rate over {} games ({}); {}.', 'Izaberi $1: tvoj win rate $2% u $3 partija ($4); $5.'],
   // v2.8.0 VALORANT module
   ['Last {} competitive matches', 'Posljednjih $1 rangiranih mečeva'],
   ['{} lineups & setups', '$1 lineup-ova i postavki'],
