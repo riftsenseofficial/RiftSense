@@ -116,6 +116,12 @@ class RiotClient:
         """tier: challenger | grandmaster | master. Entries carry `puuid`."""
         return await self._get(platform, f"/lol/league/v4/{tier}leagues/by-queue/{queue}")
 
+    async def division_entries(self, platform: str, tier: str, division: str, *, page: int = 1,
+                               queue: str = "RANKED_SOLO_5x5") -> list[dict]:
+        """League-V4 entries of one division (IRON..DIAMOND, I..IV). Entries carry `puuid`."""
+        return await self._get(platform, f"/lol/league/v4/entries/{queue}/{tier.upper()}/{division}",
+                               {"page": page})
+
     async def queue_match_ids(self, platform: str, puuid: str, *, queue: int = 420, count: int = 20,
                               start_time: int | None = None) -> list[str]:
         """Match ids of one queue (any match type: ARAM, URF and Arena are not "ranked")."""
@@ -132,6 +138,9 @@ class StaticData:
     item_names: dict[int, str]
     tags: dict[str, list[str]] = field(default_factory=dict)  # "Zed" -> ["Assassin"] (Data Dragon class tags)
     ranges: dict[str, int] = field(default_factory=dict)  # "Zed" -> 125 (base attack range)
+    names: dict[str, str] = field(default_factory=dict)  # "MonkeyKing" -> "Wukong" (display name)
+    rune_names: dict[int, str] = field(default_factory=dict)  # 8112 -> "Electrocute", 8100 -> "Domination"
+    spell_names: dict[int, str] = field(default_factory=dict)  # 4 -> "Flash"
 
     def champion(self, key: int) -> str:
         return self.champions_by_key.get(int(key), str(key))
@@ -139,11 +148,20 @@ class StaticData:
     def item(self, item_id: int) -> str:
         return self.item_names.get(int(item_id), f"item {item_id}")
 
+    def rune(self, rune_id: int) -> str:
+        return self.rune_names.get(int(rune_id), f"runa {rune_id}")
+
+    def spell(self, spell_id: int) -> str:
+        return self.spell_names.get(int(spell_id), f"spell {spell_id}")
+
+    def display(self, champion: str) -> str:
+        return self.names.get(champion, champion)
+
 
 class DataDragon:
     """Champion/item names from Data Dragon, cached in Redis for 6 hours."""
 
-    KEY = "ddragon:static:v2"
+    KEY = "ddragon:static:v3"
 
     def __init__(self, http: httpx.AsyncClient, redis: Redis, base: str) -> None:
         self.http, self.redis, self.base = http, redis, base.rstrip("/")
@@ -162,12 +180,37 @@ class DataDragon:
                 "items": {k: v["name"] for k, v in items.items()},
                 "tags": {c["id"]: c.get("tags", []) for c in champs.values()},
                 "ranges": {c["id"]: int(c.get("stats", {}).get("attackrange", 0)) for c in champs.values()},
+                "names": {c["id"]: c.get("name", c["id"]) for c in champs.values()},
+                "runes": await self._runes(version),
+                "spells": await self._spells(version),
             }
             await self.redis.set(self.KEY, json.dumps(d), ex=6 * 3600)
         return StaticData(
             d["version"], {int(k): v for k, v in d["champions"].items()}, {int(k): v for k, v in d["items"].items()},
-            d.get("tags", {}), d.get("ranges", {}),
+            d.get("tags", {}), d.get("ranges", {}), d.get("names", {}),
+            {int(k): v for k, v in d.get("runes", {}).items()}, {int(k): v for k, v in d.get("spells", {}).items()},
         )
+
+    async def _runes(self, version: str) -> dict[str, str]:
+        """Rune trees and runes by id. Optional: names are nice to have, the ids work without them."""
+        try:
+            trees = await self._json(f"/cdn/{version}/data/en_US/runesReforged.json")
+        except Exception:  # noqa: BLE001
+            return {}
+        out = {}
+        for tree in trees or []:
+            out[str(tree["id"])] = tree.get("name", "")
+            for slot in tree.get("slots") or []:
+                for rune in slot.get("runes") or []:
+                    out[str(rune["id"])] = rune.get("name", "")
+        return out
+
+    async def _spells(self, version: str) -> dict[str, str]:
+        try:
+            data = (await self._json(f"/cdn/{version}/data/en_US/summoner.json"))["data"]
+        except Exception:  # noqa: BLE001
+            return {}
+        return {str(v["key"]): v.get("name", k) for k, v in data.items() if str(v.get("key", "")).isdigit()}
 
     async def _json(self, path: str):
         r = await self.http.get(self.base + path)

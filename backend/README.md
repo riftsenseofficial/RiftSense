@@ -126,6 +126,20 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 
 `GET /api/v1/coach/coverage` pokazuje koliko partija ima svaki server po modu i koje servere kolektor sada skuplja. Da bi server imao svoje brojeve, dodaj ga u `META_PLATFORMS` (npr. `["euw1","eun1","na1","kr"]`). Kolektor i dalje šalje jedan zahtjev na `META_REQUEST_INTERVAL` sekundi ukupno, pa više servera ne povećava broj poziva prema Riotu, samo se uzorak dijeli na više servera i sporije raste.
 
+## Coach po diviziji (faza 2)
+
+- Kolektor svaki ciklus uzme i nekoliko igrača jedne divizije (Iron do Diamond, Master; kursor ide kroz sve) i čuva njihove rangirane partije u `division_picks` (K/D/A, CS, vision, zlato; bez imena). Apex partije koje ionako skida idu tu kao `APEX`. Isti pacer: broj zahtjeva prema Riotu po sekundi se ne mijenja, ciklus samo traje duže. Podešavanja: `META_DIVISION_TIERS`, `META_DIVISION_PLAYERS_PER_CYCLE` (0 = isključeno), `META_DIVISION_MATCHES_PER_PLAYER`. Tier igre = tier igrača od kog je uzeta (matchmaking spaja slične rangove, pa je to aproksimacija).
+- `GET /api/v1/coach/division?tier=GOLD&role=MIDDLE&champion=Ahri`: tvoje zadnje analizirane partije prema medijani i najboljoj četvrtini iste divizije (server, pa regija, pa svi; tier, pa grupa tiera, nikad šire), fokus i lekcije za taj rang. Bez `tier` rang se čita iz League-V4 (keš 6 h). Samo rangirani Summoner's Rift.
+- `GET /api/v1/coach/mistakes/tracking?mode=...&champion=...`: ista greška iz meča u meč po šampionu i modu (`streak`, `fixed`). `/coach/progress?champion=` i `brief.recurring` koriste isto; analizirane partije bez greške se broje kao čiste.
+
+## Matchup: rune, spellovi, counter itemi (faza 3)
+
+`GET /api/v1/coach/matchup?champion=Ahri&role=MIDDLE&opponent=Zed`: keystone + sporedno stablo, par summonera i itemi koje Challenger/GM uzorak uzima protiv tog protivnika, koliko češće nego inače i sa kojim (shrunk) win rate-om. Premalo partija = bez brojeva. Uz to ručne lekcije bez brojeva: tip protivnika, wardovi (kad vodiš / gubiš), kontrola mape i taktike (split push, 1-3-1, opsada, pick, igra iz prednosti i zaostatka).
+
+## Glasovni klipovi za imena (faza 4)
+
+Imena šampiona, itema i objekata se izgovore jednom i čuvaju u Redisu (bez isteka), pa dolaze odmah i uvijek isto zvuče. `GET /api/v1/tts/clips?lang=sr` (spisak), `GET /api/v1/tts/clips/{lang}/{id}` (MP3, npr. `item:3157`), `POST /api/v1/tts/segments` (rečenica isječena na klipove i ostatak koji ide na `/tts`). Admin: `PUT /api/v1/tts/clips/{lang}/{id}` zamijeni klip pravim snimkom, `POST /api/v1/tts/clips/warm?limit=50` napravi nedostajuće. `/tts` linija koja je samo jedno ime ide iz skladišta klipova. Aplikacija još ne koristi klipove (to traži izmjenu u `src/`).
+
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 
 Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:
