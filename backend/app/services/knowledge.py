@@ -70,6 +70,7 @@ class Brief(BaseModel):
     scope: Scope | None = None  # which servers the numbers come from (own server, its region, all)
     note: str | None = None  # why there are no numbers, when there are none
     personal: list[str] = []  # the player's own past mistakes on this champion
+    recurring: list[str] = []  # mistakes that came back in the last games in a row on this champion
     lessons: list[Lesson] = []  # macro / micro lessons picked for this champion, matchup and the player's mistakes
     summary: str | None = None
     source: str = "rules"  # "gemini" | "rules"
@@ -290,7 +291,8 @@ BRIEF_TASK = (
     "Zadatak: kratak brief prije meča. Dobijaš 'facts' (statistika iz Challenger/GM partija) i 'personal' "
     "(greške koje je igrač ranije pravio na ovom šampionu). Napiši naslov do 40 znakova i tekst do 280 znakova: "
     "šta je najvažnije za ovaj meč. Koristi samo brojeve koji piše u 'facts', bez novih brojeva i procjena. "
-    "Ako postoji 'personal', jedna rečenica neka podsjeti na tu grešku. Ako postoji 'lessons', možeš u jednoj "
+    "Ako postoji 'recurring' (greška koja se ponavlja više mečeva zaredom), podsjeti na nju; inače, ako postoji "
+    "'personal', jedna rečenica neka podsjeti na tu grešku. Ako postoji 'lessons', možeš u jednoj "
     "rečenici prenijeti savjet iz prve lekcije. Bez emojija."
 )
 
@@ -300,7 +302,9 @@ def rules_summary(brief: Brief) -> str | None:
         return None
     pick = [f for f in brief.facts if f.id in ("matchup", "scaling")] or brief.facts[:1]
     text = " ".join(f.text for f in pick[:2])
-    if brief.personal:
+    if brief.recurring:
+        text += f" Pazi: {brief.recurring[0]}"
+    elif brief.personal:
         text += f" Pazi: {brief.personal[0]}"
     return short(text, 300)
 
@@ -311,11 +315,11 @@ async def summarise(llm: LLM | None, brief: Brief, *, timeout: float | None = No
     if llm is None or not brief.facts:
         return brief.model_copy(update={"summary": fallback, "source": "rules"})
     data = {"champion": brief.champion, "role": brief.role, "opponent": brief.opponent,
-            "facts": [f.text for f in brief.facts], "personal": brief.personal,
+            "facts": [f.text for f in brief.facts], "personal": brief.personal, "recurring": brief.recurring,
             "lessons": [f"{les.title}: {les.text}" for les in brief.lessons[:2]]}
     out = await llm.generate_json(task=BRIEF_TASK, data=data, schema=LINE_SCHEMA, timeout=timeout)
     text = str(out.get("text", "")).strip() if isinstance(out, dict) else ""
-    sources = [f.text for f in brief.facts] + brief.personal + [les.text for les in brief.lessons]
+    sources = [f.text for f in brief.facts] + brief.personal + brief.recurring + [les.text for les in brief.lessons]
     if text and grounded(text, sources) and grounded(str(out.get("title", "")), sources):
         return brief.model_copy(update={"summary": short(text, 300), "source": "gemini"})
     return brief.model_copy(update={"summary": fallback, "source": "rules"})
@@ -477,17 +481,34 @@ class Progress(BaseModel):
     summary: str | None = None
 
 
-def progress(mistakes: Iterable, *, window: int = 5) -> Progress:
-    """Compares the last `window` analysed games with the `window` before them, per mistake
-    category. Counts games, not mistakes, so one bad game can't dominate."""
+def _games(mistakes: Iterable, played: Iterable[tuple[str, object]] = ()) -> list[tuple]:
+    """Analysed games newest first, each (time, {categories}). `played` = (match_id, played_at) of
+    every analysed game (match_summaries): a game where post-game found nothing still counts, as a
+    clean game, so a fixed habit shows up as fixed."""
     games: dict[str, tuple] = {}
+    for mid, at in played:
+        games[mid] = (at, set())
+    known = set(games)
     for m in mistakes:
         if not m.match_id:
             continue
         first, cats = games.get(m.match_id, (m.created_at, set()))
         cats.add(m.category)
-        games[m.match_id] = (min(first, m.created_at), cats)
-    order = sorted(games.values(), key=lambda g: g[0], reverse=True)
+        games[m.match_id] = (first if m.match_id in known else min(first, m.created_at), cats)
+    return sorted(games.values(), key=lambda g: _ts(g[0]), reverse=True)
+
+
+def _ts(at) -> float:
+    try:
+        return at.timestamp()
+    except AttributeError:
+        return 0.0
+
+
+def progress(mistakes: Iterable, *, window: int = 5, played: Iterable[tuple[str, object]] = ()) -> Progress:
+    """Compares the last `window` analysed games with the `window` before them, per mistake
+    category. Counts games, not mistakes, so one bad game can't dominate."""
+    order = _games(mistakes, list(played))
     recent, previous = order[:window], order[window:2 * window]
     out = Progress(games=len(order), window=window)
     if not recent:
@@ -517,3 +538,63 @@ def progress(mistakes: Iterable, *, window: int = 5) -> Progress:
         parts.append(f"Napredak: {better[0].text}")
     out.summary = " ".join(parts) or None
     return out
+
+
+# ---- tracking: the same mistake from game to game, per champion ------------
+
+class CategoryTrack(BaseModel):
+    category: str
+    name: str
+    streak: int  # the last games in a row (newest first) that had this mistake
+    recent: int
+    previous: int
+    trend: str  # better | worse | same | new
+    fixed: bool  # it was there before and not once in the recent games
+    text: str
+
+
+class ChampionTrack(BaseModel):
+    champion: str
+    games: int
+    categories: list[CategoryTrack] = []
+    summary: str | None = None
+
+
+def track(mistakes: Iterable, *, played: Iterable[tuple[str, str | None, object]] = (), window: int = 3,
+          limit: int = 10) -> list[ChampionTrack]:
+    """Per champion (one mode, filtered by the caller): which mistake keeps coming back from game to
+    game, which one stopped. `played` = (match_id, champion, played_at) of every analysed game.
+    Champions with the most analysed games first."""
+    played = list(played)
+    mistakes = list(mistakes)
+    champs = list(dict.fromkeys([c for _, c, _ in played if c] + [m.champion for m in mistakes if m.champion]))
+    out = []
+    for champ in champs:
+        mine = [m for m in mistakes if m.champion == champ]
+        games = _games(mine, [(mid, at) for mid, c, at in played if c == champ])
+        if not games:
+            continue
+        res = progress(mine, window=window, played=[(mid, at) for mid, c, at in played if c == champ])
+        ct = ChampionTrack(champion=champ, games=len(games))
+        for t in res.categories:
+            streak = 0
+            for _, cats in games:
+                if t.category not in cats:
+                    break
+                streak += 1
+            fixed = t.previous > 0 and t.recent == 0
+            if streak >= 2:
+                text = f"{champ}: {t.name.lower()} u {streak} zadnja meča zaredom."
+            elif fixed:
+                text = f"{champ}: {t.name.lower()} nije se ponovilo u zadnjih {min(window, len(games))} meča."
+            else:
+                text = f"{champ}: {t.text}"
+            ct.categories.append(CategoryTrack(category=t.category, name=t.name, streak=streak, recent=t.recent,
+                                               previous=t.previous, trend=t.trend, fixed=fixed, text=text))
+        ct.categories.sort(key=lambda c: (-c.streak, -c.recent, c.fixed))
+        rep = [c for c in ct.categories if c.streak >= 2]
+        fix = [c for c in ct.categories if c.fixed]
+        ct.summary = " ".join(x.text for x in (rep[:1] + fix[:1])) or None
+        out.append(ct)
+    out.sort(key=lambda c: -c.games)
+    return out[:limit]

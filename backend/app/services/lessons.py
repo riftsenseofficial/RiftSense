@@ -307,6 +307,45 @@ LESSONS: list[Lesson] = [
        "nije blizu svog ADC-a. Anti-heal i Serpent's Fang protiv štitova smanjuju njegov uticaj.",
        roles=("BOTTOM", "UTILITY"), tags=("vs_enchanter",), categories=("build",), phases=PRE + ("death",)),
 
+    # ---- by division (tags div_low / div_mid / div_high / div_apex, services.divisions) ----
+    _l("div-low-deaths", "mindset", "macro", "Iron do Silver: manje smrti dobija partije",
+       "Na ovom nivou partije se najčešće gube zbog smrti koje nisu bile potrebne: jurenje za killom, ostajanje sa "
+       "malo zdravlja, ulazak u protivnički jungle bez informacije. Prije svake borbe pitaj se da li vidiš "
+       "protivnike koji mogu doći. Ako ne vidiš, igraj sigurnije.",
+       categories=("deaths",), tags=("div_low",)),
+    _l("div-low-farm", "farming", "micro", "Iron do Silver: farma prije svega",
+       "Svaki minion je zlato koje ti niko ne može oduzeti. Vježbaj last-hit u Practice Tool-u i u partiji ostani na "
+       "liniji dok talas ne očistiš, umjesto da lutaš bez cilja. Stalna farma ti daje prednost i kad izgubiš razmjenu.",
+       roles=("TOP", "JUNGLE", "MIDDLE", "BOTTOM"), categories=("farming",), tags=("div_low",)),
+    _l("div-low-one-thing", "mindset", "macro", "Jedna stvar po partiji",
+       "Ne pokušavaj da popraviš sve odjednom. Izaberi jednu naviku za ovu partiju, na primjer pogled na mapu "
+       "posle svakog last-hita, i drži se samo nje. Kad postane automatska, pređi na sledeću.",
+       tags=("div_low",)),
+    _l("div-mid-objectives", "objectives", "macro", "Gold do Emerald: pretvori prednost u objektiv",
+       "Ovdje igrači dobijaju razmjene i killove, ali prednost često ostane neiskorišćena. Posle svake dobre borbe "
+       "pitaj tim šta sledeće uzimate: toranj, zmaja ili jungle protivnika. Kill bez objektiva brzo se zaboravi.",
+       categories=("objective",), tags=("div_mid",)),
+    _l("div-mid-vision", "vision", "macro", "Gold do Emerald: vision vodi tim",
+       "Tim koji ima vision oko sledećeg objektiva bira borbu. Kupuj Control Ward na svakom povratku i postavi ga "
+       "tamo gdje će tim biti uskoro, ne tamo gdje je bio. Wardovi u bazi ne pomažu nikome.",
+       categories=("vision",), tags=("div_mid",)),
+    _l("div-mid-tempo", "recall", "macro", "Gold do Emerald: tempo povratka",
+       "Mnoge borbe ovdje se izgube jer pola tima nije tu. Idi u bazu kad je talas gurnut i prije nego što objektiv "
+       "postane aktivan, pa se vrati zajedno s timom.",
+       categories=("objective", "deaths"), tags=("div_mid",)),
+    _l("div-high-plan", "rotation", "macro", "Diamond i Master: plan prije borbe",
+       "Na ovom nivou svi znaju mehaniku: razliku pravi plan. Prije svakog objektiva dogovori ko gura koji talas, ko "
+       "postavlja vision i ko čeka na sporednoj liniji. Tim sa planom ulazi u borbu na svojim uslovima.",
+       categories=("objective", "vision"), tags=("div_high", "div_apex")),
+    _l("div-high-build", "build", "macro", "Diamond i Master: build prema partiji",
+       "Isti build svake partije gubi protiv tima koji se prilagođava. Pogledaj ko kod protivnika nosi štetu i kakvu, "
+       "pa kupi odbranu ili penetraciju kad ti stvarno treba, ne po navici.",
+       categories=("build",), tags=("div_high", "div_apex")),
+    _l("div-apex-details", "mindset", "macro", "Grandmaster i Challenger: sitne prednosti",
+       "Ovdje se partije dobijaju sitnicama: jedan talas više prije objektiva, jedan ward koji je vidio rotaciju, "
+       "jedna sposobnost sačuvana za pravi trenutak. Posle partije traži te trenutke, ne samo velike greške.",
+       tags=("div_apex",)),
+
     # ---- ARAM (one lane, random champions, shopping only after a death) ----------------
     _l("aram-deaths", "teamfight", "macro", "Smrt u ARAM-u",
        "U ARAM-u kupuješ iteme tek kad pogineš, ali svaka smrt ostavlja tim s manje igrača u borbi. Ako nisi tank, "

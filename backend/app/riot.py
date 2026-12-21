@@ -116,6 +116,12 @@ class RiotClient:
         """tier: challenger | grandmaster | master. Entries carry `puuid`."""
         return await self._get(platform, f"/lol/league/v4/{tier}leagues/by-queue/{queue}")
 
+    async def division_entries(self, platform: str, tier: str, division: str, *, page: int = 1,
+                               queue: str = "RANKED_SOLO_5x5") -> list[dict]:
+        """League-V4 entries of one division (IRON..DIAMOND, I..IV). Entries carry `puuid`."""
+        return await self._get(platform, f"/lol/league/v4/entries/{queue}/{tier.upper()}/{division}",
+                               {"page": page})
+
     async def queue_match_ids(self, platform: str, puuid: str, *, queue: int = 420, count: int = 20,
                               start_time: int | None = None) -> list[str]:
         """Match ids of one queue (any match type: ARAM, URF and Arena are not "ranked")."""

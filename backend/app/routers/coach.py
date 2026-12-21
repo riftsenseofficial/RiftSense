@@ -11,9 +11,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id, player_memory, redis_client
-from app.models import MetaGame, User
+from app.models import MatchSummary, MetaGame, User
 from app.schemas import ChampionMeta, ChampionStat, MistakeIn, MistakeOut
-from app.services import game_modes, knowledge, lessons, meta, regions
+from app.services import divisions, game_modes, knowledge, lessons, meta, regions
 from app.services.tierlist import latest_meta_patch
 from app.services.memory import PlayerMemory
 
@@ -48,6 +48,19 @@ def _mode(mode: str | None, queue_id: int | None) -> game_modes.Mode:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_mode")
         return found
     return game_modes.SUMMONERS_RIFT
+
+
+async def _played(session: AsyncSession, user_id: uuid.UUID, gm: game_modes.Mode, champion: str | None = None,
+                  limit: int = 200) -> list[tuple[str, str, datetime]]:
+    """(match_id, champion, played_at) of the player's analysed games in one mode, newest first."""
+    conds = [MatchSummary.user_id == user_id, meta.mode_filter(gm)]
+    if champion:
+        conds.append(MatchSummary.champion == champion)
+    rows = (await session.execute(
+        select(MatchSummary.match_id, MatchSummary.champion, MatchSummary.played_at)
+        .where(*conds).order_by(MatchSummary.played_at.desc()).limit(limit)
+    )).all()
+    return [(m, c, at) for m, c, at in rows]
 
 
 async def _cached(redis: Redis, key: str, ttl: int, build):
@@ -144,6 +157,10 @@ async def coach_brief(
     mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion, mode=gm.id)
     mistakes = [m for m in mistakes if game_modes.fits(m.text, gm)]
     brief.personal = [m.text for m in mistakes]
+    mine = [m for m in await memory.recent(limit=500)
+            if game_modes.same_mode(m.mode, gm) and m.champion == champion]
+    tracked = knowledge.track(mine, played=await _played(session, user_id, gm, champion), limit=1)
+    brief.recurring = [c.text for c in tracked[0].categories if c.streak >= 2][:2] if tracked else []
     vs = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,
                                 own=champion) if static and gm.roles else []
     brief.lessons = lessons.for_brief(role=role, categories=[m.category for m in mistakes],
@@ -238,17 +255,106 @@ async def coach_progress(
     window: int = Query(default=5, ge=2, le=20),
     mode: str | None = Query(default=None, pattern=MODE),
     queue_id: int | None = Query(default=None, ge=0, le=100000),
+    champion: str | None = Query(default=None, max_length=32, pattern=CHAMP),
+    session: AsyncSession = Depends(db_session),
     memory: PlayerMemory = Depends(player_memory),
+    user_id: uuid.UUID = Depends(paid_user_id),
 ) -> knowledge.Progress:
     """Tracks the player's progress: each mistake category in the last `window` analysed games
     against the `window` before, plus lessons for what keeps coming back. One mode at a time
-    (default Summoner's Rift): ARAM games don't mix into the Rift trend."""
+    (default Summoner's Rift): ARAM games don't mix into the Rift trend. `champion` narrows it to
+    one champion. Analysed games where post-game found nothing count as clean games."""
     gm = _mode(mode, queue_id)
-    mine = [m for m in await memory.recent(limit=500) if game_modes.same_mode(m.mode, gm)]
-    res = knowledge.progress(mine, window=window)
+    mine = [m for m in await memory.recent(limit=500) if game_modes.same_mode(m.mode, gm)
+            and (champion is None or m.champion == champion)]
+    played = [(mid, at) for mid, _, at in await _played(session, user_id, gm, champion)]
+    res = knowledge.progress(mine, window=window, played=played)
     order = [t.category for t in res.categories if t.recent > 0]
     res.lessons = lessons.pick(categories=order, phase="postgame", limit=3, mode=gm.id) if order else []
     return res
+
+
+@router.get("/mistakes/tracking", response_model=list[knowledge.ChampionTrack])
+async def coach_mistake_tracking(
+    window: int = Query(default=3, ge=2, le=10),
+    mode: str | None = Query(default=None, pattern=MODE),
+    queue_id: int | None = Query(default=None, ge=0, le=100000),
+    champion: str | None = Query(default=None, max_length=32, pattern=CHAMP),
+    session: AsyncSession = Depends(db_session),
+    memory: PlayerMemory = Depends(player_memory),
+    user_id: uuid.UUID = Depends(paid_user_id),
+) -> list[knowledge.ChampionTrack]:
+    """The same mistake from game to game, per champion and per mode: how many games in a row it
+    came back (`streak`) and which ones stopped (`fixed`). Numbers are counts of the player's own
+    analysed games, nothing else."""
+    gm = _mode(mode, queue_id)
+    mine = [m for m in await memory.recent(limit=500) if game_modes.same_mode(m.mode, gm)
+            and (champion is None or m.champion == champion)]
+    return knowledge.track(mine, played=await _played(session, user_id, gm, champion), window=window)
+
+
+@router.get("/division", response_model=divisions.DivisionReport)
+async def coach_division(
+    request: Request,
+    tier: str | None = Query(default=None, max_length=12, pattern=r"^[A-Za-z]+$"),
+    role: str | None = Query(default=None, pattern=ROLE),
+    champion: str | None = Query(default=None, max_length=32, pattern=CHAMP),
+    platform: str | None = Query(default=None, pattern=PLATFORM),
+    mode: str | None = Query(default=None, pattern=MODE),
+    queue_id: int | None = Query(default=None, ge=0, le=100000),
+    games: int = Query(default=20, ge=3, le=50),
+    session: AsyncSession = Depends(db_session),
+    redis: Redis = Depends(redis_client),
+    user_id: uuid.UUID = Depends(paid_user_id),
+) -> divisions.DivisionReport:
+    """Advice by division: the player's last `games` analysed games against players of the SAME
+    division (medians and the top quarter, per role and champion when there are enough games), the
+    category to work on first, and lessons for that rank. `tier` (IRON..CHALLENGER) comes from the
+    app; without it the rank is read from Riot (League-V4, cached 6 h). Ranked Summoner's Rift only."""
+    s = request.app.state.settings
+    gm = _mode(mode, queue_id)
+    if tier and divisions.normalize(tier) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_tier")
+    report = divisions.DivisionReport(tier=None, mode=gm.id, role=role, champion=champion)
+    if not gm.is_rift:
+        report.note = f"{gm.name} nema divizije: poređenje po diviziji postoji samo za rangirani Summoner's Rift."
+        return report
+    plat = await _platform(session, user_id, platform)
+    t, div = await divisions.player_tier(session=session, redis=redis, riot=getattr(request.app.state, "riot", None),
+                                         user_id=user_id, platform=plat, given=tier)
+    if t is None:
+        report.note = "Rang nije poznat (nema rangiranih partija ili Riot nije odgovorio): pošalji tier iz aplikacije."
+        return report
+    group = divisions.group_of(t)
+    report.tier, report.division, report.group = t, div, group
+    report.focus_order = list(divisions.FOCUS_ORDER[group])
+
+    async def build():
+        b = await divisions.benchmark(session, t, role=role, champion=champion, platform=plat,
+                                      min_games=s.knowledge_min_games)
+        return b.model_dump() if b else None
+
+    cached = await _cached(redis, f"division:v1:{plat}:{t}:{role}:{champion}:{s.knowledge_min_games}",
+                           s.meta_cache_ttl, build)
+    report.benchmark = divisions.Benchmark(**cached) if cached else None
+    report.mine = await divisions.my_stats(session, user_id, mode=gm, role=role, champion=champion, limit=games)
+    if report.benchmark and report.mine.games:
+        report.comparisons = divisions.compare(report.mine, report.benchmark)
+    elif not report.benchmark:
+        report.note = (f"Za {divisions.TIER_NAMES[t]} još nema dovoljno partija u RiftSense uzorku; "
+                       "savjeti su po onome što na tom rangu najčešće odlučuje partije.")
+    elif not report.mine.games:
+        report.note = "Još nema tvojih analiziranih partija za poređenje (analiza posle meča ih dodaje)."
+    report.focus = divisions.focus(report.comparisons, t)
+    tag = f"div_{group}"
+    picked = lessons.pick(role=role, tags=[tag], phase="postgame", limit=2, mode=gm.id)
+    picked = [les for les in picked if tag in les.tags]
+    for les in lessons.pick(role=role, categories=[report.focus], phase="postgame", limit=3, mode=gm.id):
+        if les not in picked:
+            picked.append(les)
+    report.lessons = picked[:3]
+    report.summary = divisions.summary(report)
+    return report
 
 
 class CoverageRow(BaseModel):
