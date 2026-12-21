@@ -10,7 +10,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', on ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+      className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', on ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
     >
       {on ? 'ON' : 'OFF'}
     </button>
@@ -41,7 +41,7 @@ export default function VoiceSettings() {
               key={l}
               type="button"
               onClick={() => setVoiceSettings({ lang: l })}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', s.lang === l ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', s.lang === l ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               {l.toUpperCase()}
             </button>
@@ -65,7 +65,7 @@ export default function VoiceSettings() {
           type="button"
           onClick={() => void testVoice(s)}
           disabled={busy}
-          className="ml-auto rounded-lg disabled:opacity-60 border border-[#10B981]/50 px-3 py-1.5 text-[12px] font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10"
+          className="ml-auto rounded-lg disabled:opacity-60 border border-[#7B5CFA]/50 px-3 py-1.5 text-[12px] font-semibold text-[#6EE7B7] transition hover:bg-[#7B5CFA]/10"
         >
           Test Voice
         </button>

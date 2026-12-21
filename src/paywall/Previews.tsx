@@ -125,7 +125,7 @@ export function MistakesMini({ rows = 3 }: { rows?: number }) {
     <div className="flex flex-col gap-1.5">
       {list.slice(0, rows).map((r) => (
         <div key={r.n} className="flex items-center gap-1.5 rounded-md bg-obsidian-raised px-2 py-1">
-          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-[10px] font-bold text-obsidian">{r.n}</span>
+          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-[10px] font-bold text-white">{r.n}</span>
           <span className="min-w-0 flex-1 truncate text-[11px] text-ink-body">{r.t}</span>
           <span className="rounded bg-obsidian-slate px-1.5 text-[9.5px] font-semibold text-ink-muted">{r.c}</span>
         </div>

@@ -62,7 +62,7 @@ export default function ComponentBar({ selected, onChange, rank, onRank, playsty
               </button>
               {n > 0 && (
                 <>
-                  <span className="num absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1 text-[10px] font-bold text-obsidian">{n}</span>
+                  <span className="num absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1 text-[10px] font-bold text-white">{n}</span>
                   <button type="button" aria-label={`Remove one ${c.name}`} onClick={() => remove(c.id)} className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-obsidian-slate text-ink-muted hover:text-ink">
                     <Minus size={10} />
                   </button>

@@ -187,7 +187,7 @@ export default function TitleBar({
         <form
           onSubmit={submit}
           role="search"
-          className="relative ml-2 flex h-10 min-w-[220px] max-w-[520px] flex-1 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+          className="relative ml-2 flex h-10 min-w-[220px] max-w-[520px] flex-1 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(123, 92, 250,0.18)]"
         >
           <Search size={15} className="shrink-0 text-ink-muted" />
           <input

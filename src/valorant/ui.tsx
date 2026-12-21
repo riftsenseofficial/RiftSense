@@ -27,7 +27,7 @@ export function AgentAvatar({ id, size = 36, ring = false, className }: { id: st
   const [broken, setBroken] = useState(false);
   const agent = AGENT_BY_ID[id];
   const src = assets.agents[norm(agent?.name ?? id)]?.icon;
-  const hue = agent?.hue ?? '#10B981';
+  const hue = agent?.hue ?? '#7B5CFA';
   return (
     <span
       className={cx('relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-obsidian-raised', className)}
@@ -65,7 +65,7 @@ export function MapArt({ id, className, variant = 'splash' }: { id: string; clas
   return src && !broken ? (
     <img src={src} alt="" draggable={false} onError={() => setBroken(true)} className={cx('object-cover', className)} />
   ) : (
-    <span className={cx('block bg-[radial-gradient(circle_at_30%_20%,rgba(16,185,129,0.35),transparent_60%),linear-gradient(135deg,#161D2E,#0B0F19)]', className)} />
+    <span className={cx('block bg-[radial-gradient(circle_at_30%_20%,rgba(123, 92, 250,0.35),transparent_60%),linear-gradient(135deg,#1E1C36,#0E0D19)]', className)} />
   );
 }
 
@@ -138,7 +138,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           onClick={() => onChange(o.id)}
           className={cx(
             'rounded-lg px-3.5 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
-            value === o.id ? 'bg-brand-primary text-obsidian shadow-glow-accent' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
+            value === o.id ? 'bg-brand-primary text-white shadow-glow-accent' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
           )}
         >
           {o.label}
@@ -170,7 +170,7 @@ export function Picker<T extends string>({ value, options, onChange, label }: { 
 export function SourceChip({ source }: { source: DataSource }) {
   return source === 'riot' ? (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary/50 bg-brand-primary/10 px-2.5 py-1 text-[11px] font-semibold text-brand-primary-hover">
-      <span className="h-1.5 w-1.5 rounded-full bg-brand-primary shadow-[0_0_8px_#10B981]" /> VALORANT API
+      <span className="h-1.5 w-1.5 rounded-full bg-brand-primary shadow-[0_0_8px_#7B5CFA]" /> VALORANT API
     </span>
   ) : (
     <span title="Built-in preview data until the VALORANT API is connected" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-ink-muted">

@@ -28,7 +28,7 @@ const crestUrl = (tier: string | null) =>
   tier ? `${CDRAGON}/rcp-fe-lol-shared-components/global/default/${tier.toLowerCase()}.png` : `${CDRAGON}/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/unranked.png`;
 
 const BADGE_STYLE: Record<LiveBadge, { cls: string; Icon: typeof Crown }> = {
-  'ONE-TRICK': { cls: 'border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]', Icon: Crown },
+  'ONE-TRICK': { cls: 'border-[#7B5CFA]/50 bg-[#7B5CFA]/15 text-[#34D399]', Icon: Crown },
   'HOT STREAK': { cls: 'border-[#F97316]/50 bg-[#F97316]/15 text-[#FDBA74]', Icon: Flame },
   VETERAN: { cls: 'border-[#A78BFA]/50 bg-[#A78BFA]/15 text-[#C4B5FD]', Icon: Medal },
 };
@@ -100,7 +100,7 @@ function PlayerRow({ p, enemy, extras }: { p: PlayerScout; enemy: boolean; extra
         'relative grid items-center gap-x-4 gap-y-2 overflow-hidden rounded-xl border py-2.5 pl-4 pr-4',
         'grid-cols-[minmax(0,1fr)_auto] min-[1100px]:grid-cols-[minmax(0,1fr)_150px_110px_130px_90px]',
         DT.card,
-        p.is_me ? 'border-[#10B981] shadow-[0_0_14px_rgba(16,185,129,0.22)]' : 'border-[#2A2F3D]',
+        p.is_me ? 'border-[#7B5CFA] shadow-[0_0_14px_rgba(123, 92, 250,0.22)]' : 'border-[#2A2F3D]',
       )}
     >
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
@@ -134,7 +134,7 @@ function PlayerRow({ p, enemy, extras }: { p: PlayerScout; enemy: boolean; extra
           </p>
           {(badges.length > 0 || p.is_me) && (
             <div className="mt-1 flex flex-wrap gap-1">
-              {p.is_me && <span className="rounded border border-[#10B981]/50 bg-[#10B981]/15 px-1.5 text-[9.5px] font-extrabold tracking-wide text-[#34D399]">YOU</span>}
+              {p.is_me && <span className="rounded border border-[#7B5CFA]/50 bg-[#7B5CFA]/15 px-1.5 text-[9.5px] font-extrabold tracking-wide text-[#34D399]">YOU</span>}
               {badges.map((b) => {
                 const { cls, Icon } = BADGE_STYLE[b];
                 return (
@@ -241,9 +241,9 @@ export default function LiveGameTab({ onOpenOverlaySettings }: { onOpenOverlaySe
         <button
           type="button"
           onClick={onOpenOverlaySettings}
-          className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3.5 py-2 text-[12.5px] font-semibold text-ink transition hover:border-[#10B981]/60"
+          className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3.5 py-2 text-[12.5px] font-semibold text-ink transition hover:border-[#7B5CFA]/60"
         >
-          <Settings2 size={14} className="text-[#10B981]" /> Overlay Settings
+          <Settings2 size={14} className="text-[#7B5CFA]" /> Overlay Settings
         </button>
       </div>
 
@@ -261,7 +261,7 @@ export default function LiveGameTab({ onOpenOverlaySettings }: { onOpenOverlaySe
             role="tab"
             aria-selected={sub === id}
             onClick={() => setSub(id)}
-            className={cx('-mb-px border-b-2 pb-2 text-[13px] font-semibold transition', sub === id ? 'border-[#10B981] text-ink' : 'border-transparent text-ink-muted hover:text-ink')}
+            className={cx('-mb-px border-b-2 pb-2 text-[13px] font-semibold transition', sub === id ? 'border-[#7B5CFA] text-ink' : 'border-transparent text-ink-muted hover:text-ink')}
           >
             {label}
           </button>
@@ -276,7 +276,7 @@ export default function LiveGameTab({ onOpenOverlaySettings }: { onOpenOverlaySe
             <div className={cx('flex flex-wrap items-center gap-2 rounded-xl border border-[#2A2F3D] px-4 py-2.5 text-[12px] text-ink-muted', DT.card)}>
               <Lock size={13} />
               {s.status === 'signed-out' ? 'Sign in to RiftSense to see rank and stats of all 10 players.' : 'Stats of all 10 players are part of the Standard plan.'}
-              <button type="button" onClick={() => void openPaywall('scouting')} className="ml-auto rounded-md bg-[#10B981] px-2.5 py-1 text-[11.5px] font-bold text-[#04130D] transition hover:brightness-110">
+              <button type="button" onClick={() => void openPaywall('scouting')} className="ml-auto rounded-md bg-[#7B5CFA] px-2.5 py-1 text-[11.5px] font-bold text-[#04130D] transition hover:brightness-110">
                 {s.status === 'signed-out' ? 'Sign in' : 'Unlock'}
               </button>
             </div>

@@ -31,7 +31,7 @@ export function RoleChips({ value, onChange, available }: { value: Role | null; 
   const chip = (active: boolean) =>
     cx(
       'rounded-md px-3 py-1 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
-      active ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
+      active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
     );
   return (
     <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Role filter">

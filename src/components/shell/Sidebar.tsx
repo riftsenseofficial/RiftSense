@@ -35,7 +35,7 @@ function ValItem({ section, active }: { section: ValSection; active: boolean }) 
         aria-label={label}
         className={cx(
           'group relative flex h-11 w-11 items-center justify-center rounded-[14px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-          active ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
+          active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
         )}
       >
         <Icon size={20} strokeWidth={active ? 2.4 : 2} />
@@ -75,7 +75,7 @@ export default function Sidebar({ view, onNavigate }: SidebarProps) {
           aria-label={label}
           className={cx(
             'group relative flex h-11 w-11 items-center justify-center rounded-[14px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-            active ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
+            active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
           )}
         >
           <Icon size={20} strokeWidth={active ? 2.4 : 2} />

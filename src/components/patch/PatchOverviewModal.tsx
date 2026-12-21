@@ -168,7 +168,7 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               {t.label} <span className="num opacity-70">{t.count}</span>
             </button>

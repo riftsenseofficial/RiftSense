@@ -115,7 +115,7 @@ export default function PromoBanner() {
       {ad.image ? (
         <img src={ad.image} alt="" draggable={false} className="h-14 w-24 shrink-0 rounded-lg object-cover" />
       ) : (
-        <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', ad.kind === 'discord' ? 'bg-[#5865F2] text-white' : ad.kind === 'founder' ? 'bg-gold text-obsidian' : 'bg-brand-primary text-obsidian')}>
+        <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', ad.kind === 'discord' ? 'bg-[#5865F2] text-white' : ad.kind === 'founder' ? 'bg-gold text-obsidian' : 'bg-brand-primary text-white')}>
           {ad.kind === 'discord' ? <DiscordIcon size={24} /> : <Icon size={22} />}
         </span>
       )}

@@ -34,7 +34,7 @@ const crestUrl = (tier: string | null) =>
 
 type RoleFit = 'main' | 'off' | 'autofill';
 const ROLE_FIT: Record<RoleFit, { label: string; cls: string }> = {
-  main: { label: 'MAIN ROLE', cls: 'border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]' },
+  main: { label: 'MAIN ROLE', cls: 'border-[#7B5CFA]/50 bg-[#7B5CFA]/15 text-[#34D399]' },
   off: { label: 'OFF ROLE', cls: 'border-[#EAB308]/50 bg-[#EAB308]/15 text-[#FDE047]' },
   autofill: { label: 'AUTOFILL', cls: 'border-[#F97316]/50 bg-[#F97316]/15 text-[#FDBA74]' },
 };
@@ -98,7 +98,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
       className={cx(
         'relative flex min-w-0 flex-col items-center gap-1 overflow-hidden rounded-xl px-2 pb-2 pt-2 text-center',
         DT.card,
-        p.is_me ? 'border-2 border-[#10B981] shadow-[0_0_14px_rgba(16,185,129,0.25)]' : 'border border-[#2A2F3D]',
+        p.is_me ? 'border-2 border-[#7B5CFA] shadow-[0_0_14px_rgba(123, 92, 250,0.25)]' : 'border border-[#2A2F3D]',
       )}
     >
       {art && <img src={art} alt="" aria-hidden draggable={false} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-[0.32]" onError={(e) => (e.currentTarget.style.display = 'none')} />}
@@ -110,7 +110,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
           {notes.map(({ line }, i) => {
             const Icon = ADVICE_ICON[line.kind] ?? Sparkles;
             return (
-              <span key={`n-${i}`} title={`${ADVICE_LABEL[line.kind] ?? line.kind} · ${line.title}\n${line.text}`} className="flex h-5 w-5 cursor-help items-center justify-center rounded-md bg-[#10B981]/15 text-[#34D399] ring-1 ring-[#10B981]/40">
+              <span key={`n-${i}`} title={`${ADVICE_LABEL[line.kind] ?? line.kind} · ${line.title}\n${line.text}`} className="flex h-5 w-5 cursor-help items-center justify-center rounded-md bg-[#7B5CFA]/15 text-[#34D399] ring-1 ring-[#7B5CFA]/40">
                 <Icon size={11} strokeWidth={2.4} />
               </span>
             );
@@ -148,7 +148,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
         </p>
 
         {/* Champion */}
-        <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={44} rounded="full" className={cx('mt-0.5', p.is_me && 'ring-2 ring-[#10B981]')} />
+        <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={44} rounded="full" className={cx('mt-0.5', p.is_me && 'ring-2 ring-[#7B5CFA]')} />
         <p
           className="w-full truncate text-[12.5px] font-bold leading-tight text-ink"
           title={p.riot_id ?? name}
@@ -266,20 +266,20 @@ export default function ScoutingPanel({ fallback }: { fallback?: { ally: SeatFal
   return (
     <section className="flex flex-col gap-1.5" aria-label="Pre-Game Scouting">
       <div className="flex min-h-[20px] flex-wrap items-center gap-2 text-[11.5px]">
-        <span className="font-display text-[13px] font-semibold text-[#10B981]">Pre-Game Scouting</span>
+        <span className="font-display text-[13px] font-semibold text-[#7B5CFA]">Pre-Game Scouting</span>
         {statusText && <span className="text-ink-muted">{statusText}</span>}
         {busy && <Loader2 size={12} className="animate-spin text-ink-muted" />}
         {(s.status === 'locked' || s.status === 'signed-out') && (
           <span className="ml-auto flex items-center gap-2 text-ink-muted">
             <Lock size={12} />
             {s.status === 'signed-out' ? 'Prijavi se na RiftSense Coach da vidiš statistike svih 10 igrača.' : 'Scouting svih 10 igrača je dio Standard paketa.'}
-            <button type="button" onClick={() => void openPaywall('scouting')} className="rounded-md bg-[#10B981] px-2 py-0.5 text-[11px] font-bold text-[#04130D] transition hover:brightness-110">
+            <button type="button" onClick={() => void openPaywall('scouting')} className="rounded-md bg-[#7B5CFA] px-2 py-0.5 text-[11px] font-bold text-[#04130D] transition hover:brightness-110">
               {s.status === 'signed-out' ? 'Prijava' : 'Otključaj'}
             </button>
           </span>
         )}
       </div>
-      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#10B981]">Tvoj tim</p>
+      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7B5CFA]">Tvoj tim</p>
       {row(ally, false)}
       <p className="text-[10.5px] font-semibold uppercase tracking-wide text-status-danger-text">Protivnici</p>
       {row(enemy, true)}

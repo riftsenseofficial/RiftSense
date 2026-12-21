@@ -85,7 +85,7 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
         <ArrowLeft size={15} /> All agents
       </button>
       <section className="relative isolate grid overflow-hidden rounded-[22px] border border-line bg-obsidian-card min-[1150px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `radial-gradient(circle at 80% 30%, ${agent.hue}40, transparent 60%), radial-gradient(circle at 10% 90%, rgba(16,185,129,0.15), transparent 50%)` }} />
+        <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `radial-gradient(circle at 80% 30%, ${agent.hue}40, transparent 60%), radial-gradient(circle at 10% 90%, rgba(123, 92, 250,0.15), transparent 50%)` }} />
         <div className="flex flex-col justify-center gap-3 p-8">
           <div className="flex flex-wrap items-center gap-2">
             <RoleBadge role={agent.role} />

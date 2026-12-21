@@ -13,11 +13,11 @@ interface Game {
 }
 
 const GAMES: Game[] = [
-  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#10B981', view: 'home' },
+  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#7B5CFA', view: 'home' },
   // The TFT tools of v2.5.0 stay reachable while full TFT support is on its way.
   { id: 'tft', name: 'Teamfight Tactics', short: 'TFT', color: '#94A3B8', view: 'tft', note: 'Comps and items already work' },
   // v2.8.0: the VALORANT module (statistics, agents, lineups, player profiles).
-  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#10B981', view: 'valorant', note: 'Stats, agents, lineups and profiles' },
+  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#7B5CFA', view: 'valorant', note: 'Stats, agents, lineups and profiles' },
   { id: 'cs2', name: 'CS2', short: 'CS2', color: '#94A3B8' },
 ];
 

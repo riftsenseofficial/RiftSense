@@ -28,7 +28,7 @@ export default function AbilityGrid({ championId, real }: { championId: number; 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <h3 className="font-display text-[15px] font-semibold">Ability Max Order</h3>
-          <span className="rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">
+          <span className="rounded-md bg-[#7B5CFA]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">
             {realPlan && real ? <span className="num">{`${Math.round(real.pickRate * 100)}% of games · ${(real.winRate * 100).toFixed(1)}% WR`}</span> : plan.curated ? 'Max priority' : 'Typical for archetype'}
           </span>
         </div>

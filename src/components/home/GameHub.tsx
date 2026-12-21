@@ -115,7 +115,7 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
       <AvatarMenu onNavigate={onNavigate} />
       <div className="flex flex-col items-center gap-5">
         <span role="status" className="flex flex-col items-center gap-3">
-          <span className={cx('h-2.5 w-2.5 rounded-full', on ? 'bg-brand-primary shadow-[0_0_10px_#10B981]' : status === 'searching' ? 'animate-pulse-soft bg-status-warning-text' : 'bg-status-danger-text')} />
+          <span className={cx('h-2.5 w-2.5 rounded-full', on ? 'bg-brand-primary shadow-[0_0_10px_#7B5CFA]' : status === 'searching' ? 'animate-pulse-soft bg-status-warning-text' : 'bg-status-danger-text')} />
           <span className="text-[10.5px] font-bold tracking-[0.12em] text-ink-body [writing-mode:vertical-rl]">{text}</span>
         </span>
         <span className="h-px w-6 bg-brand-primary/40" />
@@ -168,7 +168,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute inset-0 overflow-hidden rounded-b-2xl rounded-t-[32px] border bg-obsidian-card transition duration-300',
-          selected ? 'border-brand-primary shadow-[0_0_0_1px_#10B981,0_18px_50px_rgba(16,185,129,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
+          selected ? 'border-brand-primary shadow-[0_0_0_1px_#7B5CFA,0_18px_50px_rgba(123, 92, 250,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
           'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-brand-primary',
         )}
       />
@@ -196,9 +196,9 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-obsidian/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
-          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(16,185,129,0.6)]',
+          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(123, 92, 250,0.6)]',
           card.live ? 'border-brand-primary/60' : 'border-white/25',
-          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(16,185,129,0.5)]',
+          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(123, 92, 250,0.5)]',
         )}
       >
         <img
@@ -216,7 +216,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
         <span
           className={cx(
             'mt-2 inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-extrabold tracking-[0.06em] min-[1340px]:px-2.5 min-[1340px]:text-[10.5px]',
-            card.live ? 'bg-brand-primary text-obsidian' : 'border border-white/15 bg-obsidian/70 text-ink-muted',
+            card.live ? 'bg-brand-primary text-white' : 'border border-white/15 bg-obsidian/70 text-ink-muted',
           )}
         >
           {card.live ? 'ACTIVE • OPEN' : 'SOON'}
@@ -292,7 +292,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
             <h1 className="mt-2 max-w-[440px] font-display text-[46px] font-extrabold leading-[0.95] tracking-[-0.01em] text-ink text-glow min-[1340px]:text-[60px]">ANALYZE &amp; IMPROVE</h1>
             <p className="mt-4 max-w-[380px] text-[14px] leading-relaxed text-ink-body text-glow">Builds, overlay and voice that follow your game, from champion select to the last objective.</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onNavigate('live')} className={cx(PILL, 'bg-brand-primary text-obsidian hover:bg-brand-primary-hover')}>
+              <button type="button" onClick={() => onNavigate('live')} className={cx(PILL, 'bg-brand-primary text-white hover:bg-brand-primary-hover')}>
                 <Radio size={16} className={inGame ? 'animate-pulse-soft' : undefined} />
                 LIVE GAME
               </button>
@@ -316,7 +316,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
                 <p className="font-display text-[48px] font-extrabold leading-none text-ink min-[1340px]:text-[58px]">Game</p>
               </div>
               <div className="flex gap-2.5 pb-1">
-                <button type="button" aria-label="Previous game" onClick={() => step(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-obsidian transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+                <button type="button" aria-label="Previous game" onClick={() => step(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-white transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
                   <ChevronLeft size={18} />
                 </button>
                 <button type="button" aria-label="Next game" onClick={() => step(1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-ink transition hover:border-brand-primary hover:text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">

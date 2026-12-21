@@ -19,7 +19,7 @@ export default function MatchEndedToast({ onOpen }: { onOpen: () => void }) {
       <button
         type="button"
         onClick={() => { openMatchInsight(ended.gameId); onOpen(); dismiss(); void requestCoachInsight(ended.gameId); }}
-        className="rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110"
+        className="rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110"
       >
         Open review
       </button>

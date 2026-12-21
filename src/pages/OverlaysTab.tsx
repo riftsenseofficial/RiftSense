@@ -77,7 +77,7 @@ function DynamicBuildSettings({ error }: { error?: string }) {
           role="switch"
           aria-checked={s.autoItemSet}
           onClick={() => overlayActions.setAutoItemSet(!s.autoItemSet)}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', s.autoItemSet ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', s.autoItemSet ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
         >
           {s.autoItemSet ? 'ON' : 'OFF'}
         </button>
@@ -171,7 +171,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
             await fix();
             setBusy(false);
           }}
-          className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110 disabled:opacity-60"
+          className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
         >
           {busy ? 'Switching…' : 'Switch to Borderless automatically'}
         </button>
@@ -183,7 +183,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
           role="switch"
           aria-checked={settings.autoBorderless}
           onClick={() => overlayActions.setAutoBorderless(!settings.autoBorderless)}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', settings.autoBorderless ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', settings.autoBorderless ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
         >
           {settings.autoBorderless ? 'ON' : 'OFF'}
         </button>
@@ -258,7 +258,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               onClick={() => overlayActions.applyPreset(p.id)}
               className={cx(
                 'rounded-md px-3 py-1.5 text-[12px] font-semibold transition',
-                settings.preset === p.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
+                settings.preset === p.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
               )}
             >
               {p.label}
@@ -281,7 +281,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
           <button
             type="button"
             onClick={togglePreview}
-            className="flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-[13px] font-semibold text-obsidian transition hover:brightness-110"
+            className="flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-[13px] font-semibold text-white transition hover:brightness-110"
           >
             <Play size={14} /> {fullPreview ? 'Stop Preview' : game === 'tft' ? 'Preview TFT Overlay HUD' : 'Preview Overlay HUD'}
           </button>

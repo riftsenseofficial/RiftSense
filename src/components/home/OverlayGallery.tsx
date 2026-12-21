@@ -70,7 +70,7 @@ export default function OverlayGallery({ onOpen }: { onOpen: () => void }) {
           type="button"
           aria-label="More modules"
           onClick={next}
-          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-primary text-obsidian shadow-card-hover transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-brand-primary text-white shadow-card-hover transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
           <ChevronRight size={20} />
         </button>

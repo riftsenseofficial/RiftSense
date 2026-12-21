@@ -172,7 +172,7 @@ export default function BuildsView(props: Props) {
               disabled={!canImport || busy}
               title={canImport ? 'Rune page, summoner spells and item set into the League client' : 'Start the League client first'}
               onClick={onImport}
-              className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#10B981] px-4 text-[13px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#7B5CFA] px-4 text-[13px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
               Import to Client
@@ -194,8 +194,8 @@ export default function BuildsView(props: Props) {
                 title={preset.kind === 'real' ? `${preset.subtitle}${preset.games ? ` · ${preset.games.toLocaleString('en-US')} games` : ''}` : (preset.build.note ?? preset.subtitle)}
                 onClick={() => onSelectPreset(preset)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]',
-                  on ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399]' : 'border-[#2A2F3D] bg-[#20242E]/80 text-ink-muted hover:text-ink',
+                  'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]',
+                  on ? 'border-[#7B5CFA] bg-[#7B5CFA]/15 text-[#34D399]' : 'border-[#2A2F3D] bg-[#20242E]/80 text-ink-muted hover:text-ink',
                 )}
               >
                 {label}
@@ -245,7 +245,7 @@ export default function BuildsView(props: Props) {
                       role="radio"
                       aria-checked={props.spellMode === m.id}
                       onClick={() => props.onSpellMode(m.id)}
-                      className={cx('rounded-md px-2 py-1 text-[11px] font-semibold transition', props.spellMode === m.id ? 'bg-[#10B981] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
+                      className={cx('rounded-md px-2 py-1 text-[11px] font-semibold transition', props.spellMode === m.id ? 'bg-[#7B5CFA] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
                     >
                       {m.label}
                     </button>
@@ -264,7 +264,7 @@ export default function BuildsView(props: Props) {
                           aria-pressed={on}
                           title={dd.spell(id)?.name}
                           onClick={() => pickCustom(id)}
-                          className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', on ? 'ring-2 ring-[#10B981]' : 'opacity-60 hover:opacity-100')}
+                          className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', on ? 'ring-2 ring-[#7B5CFA]' : 'opacity-60 hover:opacity-100')}
                         >
                           <DdIcon src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={28} className="rounded-lg" />
                         </button>
@@ -287,7 +287,7 @@ export default function BuildsView(props: Props) {
           </div>
 
           <div className="rounded-xl bg-[#111318]/80 p-3" aria-label="Runes">
-            <h3 className="mb-3 font-display text-[15px] font-semibold text-[#10B981]">Runes</h3>
+            <h3 className="mb-3 font-display text-[15px] font-semibold text-[#7B5CFA]">Runes</h3>
             <RuneTree build={build} shardSlots={shardSlots} />
             <RuneReasons build={build} stats={props.stats ?? null} pageReason={props.pageReason ?? null} className="mt-4 border-t border-[#2A2F3D] pt-3" />
           </div>

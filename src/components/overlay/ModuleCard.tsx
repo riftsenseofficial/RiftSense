@@ -61,7 +61,7 @@ export default function ModuleCard({ module: m, enabled, anchor, icon }: Props) 
           onClick={() => overlayActions.setEnabled(m.id, !enabled)}
           className={cx(
             'rounded-lg px-3.5 py-1.5 text-[12px] font-bold text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed',
-            on ? 'bg-[#10B981]' : 'bg-[#1E293B] text-ink-muted',
+            on ? 'bg-[#7B5CFA]' : 'bg-[#1E293B] text-ink-muted',
           )}
         >
           {on ? 'Enabled' : 'Disabled'}

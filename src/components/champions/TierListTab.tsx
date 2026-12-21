@@ -184,7 +184,7 @@ export default function TierListTab() {
               aria-label={label}
               title={label}
               onClick={() => setView(id)}
-              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               <Icon size={14} />
             </button>

@@ -74,7 +74,7 @@ export default function SuggestionsView(p: Props) {
     <div className="grid grid-cols-1 items-start gap-5 min-[1150px]:grid-cols-[28fr_72fr]">
       {/* Left 28% */}
       <div className="sticky top-0 flex max-h-[calc(100vh-230px)] min-h-[420px] flex-col gap-3">
-        <label className={cx('flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 focus-within:border-[#10B981]', DT.card, DT.border)}>
+        <label className={cx('flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 focus-within:border-[#7B5CFA]', DT.card, DT.border)}>
           <Search size={15} className="text-ink-muted" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search champions" placeholder="Search…" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-muted" />
         </label>
@@ -95,13 +95,13 @@ export default function SuggestionsView(p: Props) {
                     <span className="block truncate text-[13.5px] font-bold">{c.name}</span>
                     <span className="num block text-[10.5px] font-medium uppercase tracking-wide text-ink-muted">{e.banRate.toFixed(1)}% ban rate</span>
                   </span>
-                  <span className="num text-[13px]"><span className="text-ink-muted">WR </span><span className="font-bold text-[#2DD4BF]">{e.winRate.toFixed(1)}%</span></span>
+                  <span className="num text-[13px]"><span className="text-ink-muted">WR </span><span className="font-bold text-[#A28CFF]">{e.winRate.toFixed(1)}%</span></span>
                   <button
                     type="button"
                     aria-label={fav ? `Remove ${c.name} from favorite bans` : `Add ${c.name} to favorite bans`}
                     aria-pressed={fav}
                     onClick={() => p.onToggleFavorite(c.key)}
-                    className={cx('rounded p-1 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', fav ? 'text-[#FBBF24]' : 'text-ink-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+                    className={cx('rounded p-1 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', fav ? 'text-[#FBBF24]' : 'text-ink-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
                   >
                     <Star size={14} fill={fav ? 'currentColor' : 'none'} />
                   </button>
@@ -145,7 +145,7 @@ export default function SuggestionsView(p: Props) {
                       disabled={banned || p.banBusy !== null || !p.canBan}
                       title={banned ? `${c.name} is already banned` : p.canBan ? `Ban ${c.name}` : 'Wait for your ban turn'}
                       onClick={() => p.onBan(c.key, c.name)}
-                      className={cx('relative block rounded-xl transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981] disabled:opacity-40', banned && 'grayscale')}
+                      className={cx('relative block rounded-xl transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA] disabled:opacity-40', banned && 'grayscale')}
                     >
                       <DdIcon src={c.iconUrl} alt={c.name} size={66} className="rounded-xl" />
                       <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 rounded-b-xl bg-black/60 py-0.5 text-[10px] font-bold text-[#FCA5A5]"><Ban size={10} />Ban</span>
@@ -185,7 +185,7 @@ export default function SuggestionsView(p: Props) {
                       disabled={banned || p.banBusy !== null || !p.canBan}
                       title={banned ? `${b.name} is already banned` : p.canBan ? `Ban ${b.name}` : 'Wait for your ban turn'}
                       onClick={() => p.onBan(b.championId, b.name)}
-                      className="mt-1 h-10 w-full rounded-lg bg-[#20242E] text-[14px] font-semibold text-ink transition hover:bg-[#7F1D1D] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]"
+                      className="mt-1 h-10 w-full rounded-lg bg-[#20242E] text-[14px] font-semibold text-ink transition hover:bg-[#7F1D1D] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]"
                     >
                       {banned ? 'Banned' : p.banBusy === b.championId ? 'Banning…' : p.canBan ? 'Ban' : 'Wait for ban turn'}
                     </button>
@@ -216,9 +216,9 @@ export default function SuggestionsView(p: Props) {
                       aria-busy={p.pickBusy === r.championId}
                       onClick={() => p.onPickPreview(r.championId)}
                       className={cx(
-                        'flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981] disabled:opacity-50',
+                        'flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA] disabled:opacity-50',
                         DT.card,
-                        active ? 'border border-[#10B981]/70 shadow-[0_0_0_1px_rgba(16,185,129,0.35)]' : cx(DT.border, 'hover:border-[#10B981]/40'),
+                        active ? 'border border-[#7B5CFA]/70 shadow-[0_0_0_1px_rgba(123, 92, 250,0.35)]' : cx(DT.border, 'hover:border-[#7B5CFA]/40'),
                       )}
                     >
                       <span className="flex items-center gap-3">
@@ -226,7 +226,7 @@ export default function SuggestionsView(p: Props) {
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate font-display text-[17px] font-bold">{r.name}</span>
-                            {i === 0 && <span className="rounded-full bg-[#10B981] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#04130D]">Best</span>}
+                            {i === 0 && <span className="rounded-full bg-[#7B5CFA] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#04130D]">Best</span>}
                           </span>
                           <span className="num mt-0.5 flex gap-3 text-[12px] font-semibold"><span className="text-[#34D399]">{r.fitScore}% Fit</span>{realWr(r.championId) !== null && <span className="text-ink-muted">{realWr(r.championId)!.toFixed(1)}% WR</span>}</span>
                         </span>

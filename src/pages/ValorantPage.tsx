@@ -24,7 +24,7 @@ export default function ValorantPage() {
     <div ref={box} className="h-full overflow-y-auto bg-hub-glow">
       <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-5 px-5 pb-8 pt-6 min-[1150px]:px-8">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-brand-active/40 bg-gradient-to-br from-brand-primary/40 to-brand-accent/10 shadow-[0_0_24px_rgba(16,185,129,0.2)]">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-brand-active/40 bg-gradient-to-br from-brand-primary/40 to-brand-accent/10 shadow-[0_0_24px_rgba(123, 92, 250,0.2)]">
             <img src="/games/icons/val.png" alt="" draggable={false} className="h-7 w-7 object-contain" />
           </span>
           <div className="min-w-0">
@@ -46,7 +46,7 @@ export default function ValorantPage() {
                   onClick={() => openValSection(s, s === 'agents' ? { agentId: null } : {})}
                   className={cx(
                     'flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
-                    on ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
+                    on ? 'bg-brand-primary text-white' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
                   )}
                 >
                   <m.Icon size={15} />

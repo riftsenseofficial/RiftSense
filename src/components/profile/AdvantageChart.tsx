@@ -60,7 +60,7 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
         <div className="ml-auto flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Metric">
           {metrics.map((m) => (
             <button key={m} type="button" aria-pressed={metric === m} onClick={() => { setPicked(m); setHover(null); }}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', metric === m ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}>
+              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', metric === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
               {LABEL[m]}
             </button>
           ))}

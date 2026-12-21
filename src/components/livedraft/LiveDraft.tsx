@@ -265,9 +265,9 @@ export default function LiveDraft() {
               role="tab"
               aria-selected={shownView === id}
               onClick={() => setView(id)}
-              className={cx('flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', shownView === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#10B981]' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', shownView === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#7B5CFA]' : 'text-ink-muted hover:text-ink')}
             >
-              {Icon ? <Icon size={13} /> : <span className="h-2.5 w-2.5 rounded-[3px] bg-[#10B981]" />}
+              {Icon ? <Icon size={13} /> : <span className="h-2.5 w-2.5 rounded-[3px] bg-[#7B5CFA]" />}
               {label}
             </button>
           ))}
@@ -281,7 +281,7 @@ export default function LiveDraft() {
               aria-checked={prefs.layout === id}
               onClick={() => setLayout(id)}
               title={id === 'combined' ? 'Player cards and builds on one page' : 'Scouting and Builds as separate tabs'}
-              className={cx('rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition', prefs.layout === id ? 'bg-[#10B981]/15 text-[#34D399]' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition', prefs.layout === id ? 'bg-[#7B5CFA]/15 text-[#34D399]' : 'text-ink-muted hover:text-ink')}
             >
               {label}
             </button>
@@ -289,7 +289,7 @@ export default function LiveDraft() {
         </div>
         {live && (
           <span className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
-            <span className="h-2 w-2 rounded-full bg-[#10B981]" /> Live · {ROLE_UI[role]}
+            <span className="h-2 w-2 rounded-full bg-[#7B5CFA]" /> Live · {ROLE_UI[role]}
           </span>
         )}
 
@@ -327,7 +327,7 @@ export default function LiveDraft() {
       {/* Team damage of both teams */}
       {session && (
         <div className="grid grid-cols-2 gap-3">
-          {([['Your Team Damage', split(allyDmg), 'text-[#10B981]'], ['Enemy Team Damage', split(enemyDmg), 'text-status-danger-text']] as const).map(([label, s, cls]) => (
+          {([['Your Team Damage', split(allyDmg), 'text-[#7B5CFA]'], ['Enemy Team Damage', split(enemyDmg), 'text-status-danger-text']] as const).map(([label, s, cls]) => (
             <div key={label} className={cx('flex flex-col gap-1 rounded-lg px-3 py-1.5', DT.card, DT.border)}>
               <span className={cx('text-[11px] font-semibold uppercase tracking-wide', cls)}>{label}</span>
               <DamageBar split={s} />
@@ -350,13 +350,13 @@ export default function LiveDraft() {
         <div className={cx('rounded-xl p-6 text-sm', DT.card, DT.border)}>
           <p className="font-semibold text-status-danger-text">Couldn't load Data Dragon</p>
           <p className="mt-1 text-ink-muted">{dd.error}</p>
-          <button type="button" onClick={dd.retry} className="mt-3 rounded-lg bg-[#10B981] px-4 py-2 text-[13px] font-bold text-[#04130D]">Retry</button>
+          <button type="button" onClick={dd.retry} className="mt-3 rounded-lg bg-[#7B5CFA] px-4 py-2 text-[13px] font-bold text-[#04130D]">Retry</button>
         </div>
       ) : !dd.ready ? (
         <div className={cx('rounded-xl p-6 text-sm text-ink-muted', DT.card, DT.border)}>Loading champion data…</div>
       ) : !session || !analysis || !balance ? (
         <div className={cx('flex flex-col items-center gap-3 rounded-xl px-6 py-12 text-center', DT.card, DT.border)}>
-          <Loader2 size={22} className="animate-spin text-[#10B981]" />
+          <Loader2 size={22} className="animate-spin text-[#7B5CFA]" />
           <p className="font-display text-[16px] font-semibold text-ink">{inGame ? 'Game is loading' : 'Waiting for a real match'}</p>
           <p className="max-w-[520px] text-[13px] text-ink-muted">
             {inGame

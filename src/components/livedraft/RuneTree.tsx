@@ -38,8 +38,8 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
   const perks = build.runes.selectedPerkIds;
   const primary = dd.style(build.runes.primaryStyleId);
   const secondary = dd.style(build.runes.subStyleId);
-  const pColor = TREE_COLOR[build.runes.primaryStyleId] ?? '#10B981';
-  const sColor = TREE_COLOR[build.runes.subStyleId] ?? '#10B981';
+  const pColor = TREE_COLOR[build.runes.primaryStyleId] ?? '#7B5CFA';
+  const sColor = TREE_COLOR[build.runes.subStyleId] ?? '#7B5CFA';
   const picked = new Set(perks.slice(0, 6));
   const shards = shardSlots && shardSlots.length >= 3 ? shardSlots : DEFAULT_SHARD_SLOTS;
 
@@ -83,7 +83,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
         <div className="mt-2 grid grid-cols-3 justify-items-center gap-x-3 gap-y-2" aria-label="Stat shards">
           {shards.slice(0, 3).flatMap((row, ri) =>
             row.slice(0, 3).map((id, ci) => (
-              <Dot key={`${ri}-${ci}-${id}`} name={dd.perkName(id)} size={24} on={perks[6 + ri] === id} color="#10B981">
+              <Dot key={`${ri}-${ci}-${id}`} name={dd.perkName(id)} size={24} on={perks[6 + ri] === id} color="#7B5CFA">
                 <ShardIcon id={id} size={18} title={dd.perkName(id)} />
               </Dot>
             )),

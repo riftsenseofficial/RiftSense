@@ -87,7 +87,7 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
               return (
                 <div key={`${m.category}-${i}`} className="panel flex flex-col gap-2 px-4 py-3.5 text-left">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-obsidian">{i + 1}</span>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-white">{i + 1}</span>
                     <span className="pill ml-auto gap-1 border border-line bg-obsidian-raised text-ink-body">{cat.icon} {cat.label}</span>
                   </div>
                   <p className="text-[12.5px] leading-snug text-ink">{m.text}</p>

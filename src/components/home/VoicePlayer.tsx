@@ -23,7 +23,7 @@ export default function VoicePlayer() {
         title="Play a test line"
         disabled={busy || !s.enabled}
         onClick={() => void testVoice(s)}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-primary text-obsidian transition hover:bg-brand-primary-hover disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white transition hover:bg-brand-primary-hover disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
       >
         {busy ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
       </button>

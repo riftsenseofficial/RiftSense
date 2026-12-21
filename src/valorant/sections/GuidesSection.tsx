@@ -28,7 +28,7 @@ function TacticalGrid({ l }: { l: Lineup }) {
       <path d={`M${sx} ${sy} Q${mx} ${my} ${tx} ${ty}`} fill="none" stroke="#D4AF37" strokeWidth="0.9" strokeDasharray="2.2 1.6" vectorEffect="non-scaling-stroke" />
       <circle cx={tx} cy={ty} r="4.5" fill="rgba(212,175,55,0.22)" stroke="#D4AF37" strokeWidth="0.6" />
       <circle cx={tx} cy={ty} r="1.4" fill="#E8CC6A" />
-      <circle cx={sx} cy={sy} r="3.2" fill="#10B981" stroke="#0B0F19" strokeWidth="0.8" />
+      <circle cx={sx} cy={sy} r="3.2" fill="#7B5CFA" stroke="#0E0D19" strokeWidth="0.8" />
     </svg>
   );
 }
@@ -134,7 +134,7 @@ function LineupDetail({ l, onClose }: { l: Lineup; onClose: () => void }) {
               disabled={!overlay?.openLineup}
               onClick={() => void overlay?.openLineup?.(l)}
               title={overlay ? 'Show this lineup in game' : 'The Lineup Overlay arrives in the next update'}
-              className="ml-auto flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-[12px] font-extrabold text-obsidian transition enabled:hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:bg-obsidian-slate disabled:text-ink-muted"
+              className="ml-auto flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-[12px] font-extrabold text-white transition enabled:hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:bg-obsidian-slate disabled:text-ink-muted"
             >
               <Layers size={14} /> {overlay ? 'Show in game' : 'In-game overlay: soon'}
             </button>

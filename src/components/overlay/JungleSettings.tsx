@@ -86,7 +86,7 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
             onClick={calibrate}
             className={cx(
               'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
-              calibrating ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-obsidian hover:brightness-110',
+              calibrating ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-white hover:brightness-110',
             )}
           >
             <Crosshair size={12} /> {calibrating ? 'Stop calibration' : 'Calibrate on screen'}

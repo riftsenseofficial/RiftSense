@@ -21,11 +21,11 @@ import { DT } from '../livedraft/ui';
 function Glass({ title, icon, right, children, className }: { title: string; icon: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section
-      className={cx('flex flex-col gap-2.5 rounded-xl border border-[#10B981]/35 p-3.5 shadow-[0_8px_26px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(110,231,183,0.08)]', className)}
-      style={{ background: 'linear-gradient(180deg, rgba(16,185,129,0.07) 0%, rgba(16,185,129,0) 40%), rgba(13,17,24,0.92)' }}
+      className={cx('flex flex-col gap-2.5 rounded-xl border border-[#7B5CFA]/35 p-3.5 shadow-[0_8px_26px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(110,231,183,0.08)]', className)}
+      style={{ background: 'linear-gradient(180deg, rgba(123, 92, 250,0.07) 0%, rgba(123, 92, 250,0) 40%), rgba(13,17,24,0.92)' }}
     >
       <div className="flex items-center gap-1.5">
-        <span className="text-[#10B981]">{icon}</span>
+        <span className="text-[#7B5CFA]">{icon}</span>
         <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#9CA3AF]">{title}</span>
         {right && <span className="ml-auto">{right}</span>}
       </div>
@@ -110,7 +110,7 @@ function SkillPath({ game }: { game: LiveGame }) {
               key={lv}
               className={cx(
                 'flex flex-col items-center rounded-md border py-1 text-center',
-                now ? 'border-[#10B981] bg-[#10B981]/20 shadow-[0_0_10px_rgba(16,185,129,0.35)]' : done ? 'border-[#2A2F3D] bg-[#20242E] opacity-60' : 'border-[#2A2F3D] bg-[#181B22]',
+                now ? 'border-[#7B5CFA] bg-[#7B5CFA]/20 shadow-[0_0_10px_rgba(123, 92, 250,0.35)]' : done ? 'border-[#2A2F3D] bg-[#20242E] opacity-60' : 'border-[#2A2F3D] bg-[#181B22]',
               )}
             >
               <span className="num text-[9px] text-ink-muted">{lv}</span>
@@ -139,7 +139,7 @@ function ItemAdvice({ game }: { game: LiveGame }) {
       {result.picks.slice(0, 2).map((p, i) => {
         const icon = dd.item(p.itemId)?.iconUrl;
         return (
-          <div key={p.itemId} className={cx('flex items-center gap-2.5 rounded-lg border px-2 py-1.5', i === 0 ? 'border-[#10B981]/60 bg-[#10B981]/10' : 'border-[#2A2F3D] bg-[#20242E]')}>
+          <div key={p.itemId} className={cx('flex items-center gap-2.5 rounded-lg border px-2 py-1.5', i === 0 ? 'border-[#7B5CFA]/60 bg-[#7B5CFA]/10' : 'border-[#2A2F3D] bg-[#20242E]')}>
             {icon ? <img src={icon} alt="" className="h-8 w-8 shrink-0 rounded border border-[#2A2F3D]" /> : <span className="h-8 w-8 shrink-0 rounded bg-[#181B22]" />}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12.5px] font-bold text-ink">
@@ -192,7 +192,7 @@ export default function LiveOverlayPanel({ live, onOpenSettings }: { live: LiveG
       {/* Overlay state: visible, click-through (F9 to unlock and move panels), voice */}
       <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#2A2F3D] px-4 py-2.5 text-[12px]', DT.card)}>
         <span className="flex items-center gap-1.5 font-semibold text-ink">
-          <span className={cx('h-2 w-2 rounded-full', info.visible ? 'bg-[#10B981] shadow-[0_0_8px_#10B981]' : 'bg-[#475569]')} />
+          <span className={cx('h-2 w-2 rounded-full', info.visible ? 'bg-[#7B5CFA] shadow-[0_0_8px_#7B5CFA]' : 'bg-[#475569]')} />
           Overlay {info.visible ? 'on screen' : 'hidden'}
         </span>
         <span className={cx('flex items-center gap-1.5', info.clickThrough ? 'text-[#34D399]' : 'text-[#FBBF24]')}>
@@ -214,10 +214,10 @@ export default function LiveOverlayPanel({ live, onOpenSettings }: { live: LiveG
           >
             <MousePointerClick size={13} /> {info.clickThrough ? 'Unlock panels (F9)' : 'Lock (F9)'}
           </button>
-          <button type="button" onClick={() => void testVoice(voice)} className="rounded-lg border border-[#10B981]/50 px-3 py-1 font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/10">
+          <button type="button" onClick={() => void testVoice(voice)} className="rounded-lg border border-[#7B5CFA]/50 px-3 py-1 font-semibold text-[#6EE7B7] transition hover:bg-[#7B5CFA]/10">
             Test Voice
           </button>
-          <button type="button" onClick={onOpenSettings} className="rounded-lg bg-[#10B981] px-3 py-1 font-bold text-[#04130D] transition hover:brightness-110">
+          <button type="button" onClick={onOpenSettings} className="rounded-lg bg-[#7B5CFA] px-3 py-1 font-bold text-[#04130D] transition hover:brightness-110">
             Overlay Settings
           </button>
         </div>

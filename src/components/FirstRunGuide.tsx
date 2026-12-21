@@ -131,7 +131,7 @@ export default function FirstRunGuide() {
             <button
               type="button"
               onClick={() => (last ? close() : setI(i + 1))}
-              className={cx(BTN, 'bg-brand-primary text-obsidian hover:brightness-110')}
+              className={cx(BTN, 'bg-brand-primary text-white hover:brightness-110')}
             >
               {last ? 'Get started' : 'Next'}
             </button>
