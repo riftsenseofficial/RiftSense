@@ -88,6 +88,9 @@ class Settings(BaseSettings):
     # Coach brief / knowledge facts: a champion, matchup or game-length bucket needs this many
     # sampled Challenger/GM games before the Coach states a number about it.
     knowledge_min_games: int = 20
+    # LoL Coach v1 knowledge base (questions, drills, progress: /api/v1/coach/ask|knowledge|drills|training).
+    # LOL_COACH_KB_ENABLED=false switches all of it off (routes answer 404); nothing else depends on it.
+    lol_coach_kb_enabled: bool = True
 
     memory_collection: str = "player_memory"
     embedding_dim: int = 256

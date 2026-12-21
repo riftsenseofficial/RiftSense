@@ -1,0 +1,381 @@
+{
+ "note": "Blind set 3, written after the QA-round tuning (stems, tower side, context words, confidence gate) and BEFORE it was ever run. Never used to change the index or the thresholds. Test data only: never indexed, never sent to the model. kind=unrelated/ambiguous: the right outcome is no confident lesson (nothing found or a targeted question).",
+ "questions": [
+  {
+   "id": "B3-01",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Kad krenem prvi put kroz džunglu, sa kojim kampom da počnem i gdje da završim?",
+   "expected_any": [
+    "MAP-01"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-02",
+   "lang": "sr",
+   "role": "top",
+   "query": "Imam teleport, a na botu kreće borba. Kako da znam hoću li stići na vrijeme?",
+   "expected_any": [
+    "ROL-02",
+    "MAP-07"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-03",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Igram protiv šampiona kojeg nikad nisam vidio. Šta da gledam u prvih par minuta?",
+   "expected_any": [
+    "PLN-04"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-04",
+   "lang": "sr",
+   "role": "support",
+   "query": "Otišao sam da pomognem midu, a ADC je u međuvremenu poginuo. Kada je trebalo da se vratim?",
+   "expected_any": [
+    "ROL-10",
+    "ROL-06"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-05",
+   "lang": "sr",
+   "role": "adc",
+   "query": "Uvijek kupujem isti build, ali protiv njihovog tima ništa ne radi. Kako da biram iteme?",
+   "expected_any": [
+    "PLN-05"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-06",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Dragon je za minut, a naš bot je slab. Da li da ga uopšte pokušamo ili da ga pustimo?",
+   "expected_any": [
+    "MAP-12",
+    "MAP-11"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-07",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Izgubio sam tri partije zaredom i sav sam nervozan. Da li da igram još jednu?",
+   "expected_any": [
+    "CLB-04"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-08",
+   "lang": "sr",
+   "role": "top",
+   "query": "Kada protivnik uzme kill na meni, kako da igram ostatak lajna da ne zaostanem još više?",
+   "expected_any": [
+    "MAK-08"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-09",
+   "lang": "sr",
+   "role": "jungle",
+   "query": "Gledam svoj kamp, a ne vidim šta se dešava na linijama. Kako da pratim mapu dok farmam?",
+   "expected_any": [
+    "ROL-04",
+    "MEH-03",
+    "MAP-02"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-10",
+   "lang": "sr",
+   "role": "support",
+   "query": "Gdje da postavim ward na botu da ADC ima vremena da pobjegne prije ganka?",
+   "expected_any": [
+    "MAP-08"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-11",
+   "lang": "sr",
+   "role": "adc",
+   "query": "U timfajtu uvijek udaram tenka ispred mene i umrem od njihovog asasina. Koga treba da gađam?",
+   "expected_any": [
+    "ROL-08"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "B3-12",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Imamo inhibitor i Baron buff, a ne znamo da li da idemo na Nexus ili da se povučemo.",
+   "expected_any": [
+    "MAK-12",
+    "MAK-10"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-01",
+   "lang": "en",
+   "role": "adc",
+   "query": "My support keeps engaging when I'm not in range to follow. How do we sync up?",
+   "expected_any": [
+    "LAN-06",
+    "TIM-01"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-02",
+   "lang": "en",
+   "role": "top",
+   "query": "We're ahead by two towers but they keep catching our side laners. What should we protect?",
+   "expected_any": [
+    "MAK-07"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-03",
+   "lang": "en",
+   "role": "jungle",
+   "query": "I always lose the smite fight on dragon. How do I time it better?",
+   "expected_any": [
+    "MAP-14"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-04",
+   "lang": "en",
+   "role": "mid",
+   "query": "My opponent always reaches level two before me and all-ins me. How do I avoid that?",
+   "expected_any": [
+    "LAN-02"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-05",
+   "lang": "en",
+   "role": "support",
+   "query": "I walk into fog first and get caught all the time. How should I check bushes?",
+   "expected_any": [
+    "MAP-09"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-06",
+   "lang": "en",
+   "role": "top",
+   "query": "Their bot lane is pushing into our base and we're down an inhibitor. How do we defend?",
+   "expected_any": [
+    "MAK-11"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-07",
+   "lang": "en",
+   "role": "jungle",
+   "query": "I want to steal their blue buff but I'm not sure I can get out. When is it worth it?",
+   "expected_any": [
+    "MAP-06"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-08",
+   "lang": "en",
+   "role": "mid",
+   "query": "I play too many champions and can't climb. Should I play fewer?",
+   "expected_any": [
+    "PLN-01"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-09",
+   "lang": "en",
+   "role": "adc",
+   "query": "I watch pro replays but nothing sticks. How should I actually learn from them?",
+   "expected_any": [
+    "CLB-10"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-10",
+   "lang": "en",
+   "role": "support",
+   "query": "Our team always fights when I don't want to. What do I do when they go in without me?",
+   "expected_any": [
+    "CLB-07"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-11",
+   "lang": "en",
+   "role": "top",
+   "query": "I won the trade but stayed too long and lost it. When should I back off?",
+   "expected_any": [
+    "LAN-05"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "E3-12",
+   "lang": "en",
+   "role": "jungle",
+   "query": "My team pings me to come but I'm halfway through a camp on the other side. What should I do?",
+   "expected_any": [
+    "MAP-07",
+    "MAP-04",
+    "CLB-06"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-01",
+   "lang": "mix",
+   "role": "adc",
+   "query": "Kako da poboljšam kiting, uvijek mi auto attack kasni?",
+   "expected_any": [
+    "ROL-07"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-02",
+   "lang": "mix",
+   "role": "top",
+   "query": "Kada da recallujem ako mi je wave ispred njihove kule?",
+   "expected_any": [
+    "LAN-12",
+    "LAN-08"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-03",
+   "lang": "mix",
+   "role": "jungle",
+   "query": "Enemy jungler je nestao sa mape, gdje bi mogao biti?",
+   "expected_any": [
+    "MAP-03"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-04",
+   "lang": "mix",
+   "role": "mid",
+   "query": "How do I play kad sam behind 30 cs?",
+   "expected_any": [
+    "MAK-08",
+    "MEH-01"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-05",
+   "lang": "mix",
+   "role": "support",
+   "query": "Kada je pravo vrijeme za engage ako moj ADC nije spreman?",
+   "expected_any": [
+    "TIM-01"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "M3-06",
+   "lang": "mix",
+   "role": "top",
+   "query": "Should I split push ili da grupišem sa timom?",
+   "expected_any": [
+    "ROL-01",
+    "MAK-05"
+   ],
+   "kind": "situation"
+  },
+  {
+   "id": "U3-01",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Koji je najbolji grafički driver za moju karticu?",
+   "expected_any": [],
+   "kind": "unrelated"
+  },
+  {
+   "id": "U3-02",
+   "lang": "en",
+   "role": "adc",
+   "query": "Can you recommend a good pizza place nearby?",
+   "expected_any": [],
+   "kind": "unrelated"
+  },
+  {
+   "id": "U3-03",
+   "lang": "sr",
+   "role": null,
+   "query": "Kako da promijenim lozinku na Riot nalogu?",
+   "expected_any": [],
+   "kind": "unrelated"
+  },
+  {
+   "id": "U3-04",
+   "lang": "en",
+   "role": "support",
+   "query": "What is the capital of Australia?",
+   "expected_any": [],
+   "kind": "unrelated"
+  },
+  {
+   "id": "A3-01",
+   "lang": "sr",
+   "role": "mid",
+   "query": "Šta da radim?",
+   "expected_any": [],
+   "kind": "ambiguous"
+  },
+  {
+   "id": "A3-02",
+   "lang": "en",
+   "role": "top",
+   "query": "I always lose, help",
+   "expected_any": [],
+   "kind": "ambiguous"
+  },
+  {
+   "id": "A3-03",
+   "lang": "en",
+   "role": "jungle",
+   "query": "Is this good?",
+   "expected_any": [],
+   "kind": "ambiguous"
+  },
+  {
+   "id": "A3-04",
+   "lang": "sr",
+   "role": "adc",
+   "query": "Kako da budem bolji?",
+   "expected_any": [],
+   "kind": "ambiguous"
+  }
+ ]
+}
