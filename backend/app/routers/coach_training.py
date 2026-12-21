@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id, player_memory, redis_client
 from app.models import CoachProgress
-from app.services import coach_kb
+from app.services import coach_kb, game_modes
 from app.services.memory import PlayerMemory
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach-training"])
@@ -77,6 +77,10 @@ class AskIn(BaseModel):
     phase: Literal["prep", "review"] | None = None  # default "review"; a follow-up keeps the conversation's
     lang: str | None = Field(default=None, pattern=LANG_PATTERN)  # app language; a follow-up keeps the conversation's
     conversation_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")  # follow-up to an earlier answer
+    # Game mode the question is about (services.game_modes id, or the lobby queue id). The knowledge
+    # base is Summoner's Rift only: for other modes the Coach says so instead of giving Rift advice.
+    mode: str | None = Field(default=None, pattern=r"^[a-z_]{3,20}$")
+    queue_id: int | None = Field(default=None, ge=0, le=100000)
 
 
 @router.post("/ask", response_model=coach_kb.Answer)
@@ -105,6 +109,10 @@ async def ask(
         follow_up = None
     else:
         follow_up = conv
+    gm = (game_modes.detect(queue_id=body.queue_id) if body.queue_id is not None else None) \
+        or game_modes.get(body.mode) or game_modes.SUMMONERS_RIFT
+    if not gm.is_rift:
+        return coach_kb.other_mode_answer(gm, role=role, phase=phase, lang=lang)
     prior = _prior(await _progress(session, user_id))
     res = await coach_kb.answer(getattr(request.app.state, "llm", None), body.question, role=role, phase=phase,
                                 lang=lang, prior=prior, conversation=follow_up,

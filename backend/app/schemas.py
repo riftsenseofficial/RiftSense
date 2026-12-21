@@ -106,6 +106,7 @@ class MistakeIn(BaseModel):
     match_id: str | None = Field(default=None, max_length=32)
     champion: str | None = Field(default=None, max_length=32)
     game_time_seconds: int | None = Field(default=None, ge=0)
+    mode: str | None = Field(default=None, max_length=32)  # services.game_modes id; None = saved before modes (Rift)
 
 
 class MistakeOut(MistakeIn):

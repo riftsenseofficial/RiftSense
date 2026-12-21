@@ -113,6 +113,19 @@ Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, v
 - Provjere pretrage (bez modela): `tests/test_lol_coach_i18n.py` mjeri odvojeno 20 BCS evals iz paketa, 20 engleskih evals i dva skupa nezavisnih pitanja (`tests/data/lol_coach_v1_holdout*.json`), nikad korištenih za podešavanje.
 - Provjera s modelom: `GEMINI_API_KEY=... python -m scripts.eval_lol_coach --set bcs|en` pravi izvještaj za ručnu ocjenu 20 odgovora prema `expect` / `avoid` (20 Gemini poziva po skupu).
 
+## Coach po modu i po serveru (faza 1)
+
+**Mod.** `app/services/game_modes.py` prepoznaje mod iz queue id-a (Match-V5, lobby), Live Client `gameMode` ili broja mape: Summoner's Rift, URF, ARAM, ARAM Mayhem, Arena, TFT. Svaki mod ima listu onoga što u njemu postoji (zmaj, Baron, wardovi, povratak u bazu, farma, tornjevi...). Coach u modu ne pominje ono što tamo ne postoji:
+- live coach: nema kartica o zmaju, Baronu ni golda za povratak u ARAM-u i Areni, u TFT-u ništa; podsjetnici iz memorije samo iz mečeva istog moda; Gemini dobija `not_in_mode`, a odgovor koji ipak pomene zmaj u ARAM-u se odbacuje.
+- post-game: kategorije grešaka po modu (ARAM: smrti i build, Arena: build); mjerila i itemi samo iz mečeva istog moda; ARAM bez dovoljno podataka ne poredi se sa Rift prosjekom.
+- lekcije imaju `modes`; dodato par ARAM i Arena lekcija. `/coach/ask` za druge modove kaže da baza pokriva Rift umjesto da daje Rift savjet.
+- rute primaju `mode` (id iz `game_modes`) ili `queue_id`: `/coach/brief`, `/coach/lessons`, `/coach/progress`, `/coach/ask`. Bez toga ostaje Summoner's Rift (starije verzije aplikacije).
+- Live snapshot prima `game_mode`, `map_id`, `queue_id`. Aplikacija ih još ne šalje (to je jedna linija u `src/overlay/useCoachLive.ts`, `toSnapshot`, i čeka odobrenje za izmjenu u `src/`).
+
+**Server.** `app/services/regions.py`: statistika (brief, counters, counter-picks) se računa za server igrača (`?platform=`, inače server sa naloga). Kad tamo nema `KNOWLEDGE_MIN_GAMES` partija, uzima se Riot regija (npr. Evropa = EUW, EUNE, TR, RU, ME), pa svi serveri. Odgovor ima `scope` (`platform` | `region` | `global`) i tekst činjenice to kaže ("na NA", "u regiji Evropa", "svi serveri"). Matchup se zasebno širi ako ima premalo partija.
+
+`GET /api/v1/coach/coverage` pokazuje koliko partija ima svaki server po modu i koje servere kolektor sada skuplja. Da bi server imao svoje brojeve, dodaj ga u `META_PLATFORMS` (npr. `["euw1","eun1","na1","kr"]`). Kolektor i dalje šalje jedan zahtjev na `META_REQUEST_INTERVAL` sekundi ukupno, pa više servera ne povećava broj poziva prema Riotu, samo se uzorak dijeli na više servera i sporije raste.
+
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 
 Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:

@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import MatchSummary
 from app.riot import StaticData
 from app.schemas import MistakeIn
-from app.services import knowledge, lessons, meta
+from app.services import game_modes, knowledge, lessons, meta
+from app.services.game_modes import Mode
 from app.services.lessons import Lesson
 from app.services.llm import LLM, mistakes_schema, short
 from app.services.memory import PlayerMemory
@@ -81,6 +82,7 @@ class PostGameReport(BaseModel):
     mistakes: list[Mistake]
     cs_at_10: int | None = None
     source: str = "rules"  # "gemini" | "rules"
+    mode: str = "summoners_rift"  # services.game_modes id of the analysed game
 
 
 POSTGAME_TASK = (
@@ -149,8 +151,12 @@ def extract_player_game(match: dict, timeline: dict | None, puuid: str) -> Playe
     return game
 
 
-async def benchmarks(session: AsyncSession, champion: str, role: str | None, min_games: int) -> Benchmarks:
-    conds = [MatchSummary.champion == champion, MatchSummary.win.is_(True), MatchSummary.deaths.is_not(None)]
+async def benchmarks(session: AsyncSession, champion: str, role: str | None, min_games: int,
+                     mode: Mode = game_modes.SUMMONERS_RIFT) -> Benchmarks:
+    """Averages of winning games of this champion in the SAME mode (ARAM deaths and farm are
+    nothing like the Rift's)."""
+    conds = [MatchSummary.champion == champion, MatchSummary.win.is_(True), MatchSummary.deaths.is_not(None),
+             meta.mode_filter(mode)]
     if role:
         conds.append(MatchSummary.role == role)
     minutes = MatchSummary.duration_seconds / 60.0
@@ -166,12 +172,14 @@ async def benchmarks(session: AsyncSession, champion: str, role: str | None, min
     return Benchmarks(source="default", games=g, **d)
 
 
-def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
-    return mistake_candidates(game, bench, top_items, static, deep)[:3]
+def find_mistakes(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool,
+                  mode: Mode = game_modes.SUMMONERS_RIFT) -> list[Mistake]:
+    return mistake_candidates(game, bench, top_items, static, deep, mode)[:3]
 
 
 async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: list[Mistake], deep: bool,
-                       context: list[str] | None = None) -> list[Mistake] | None:
+                       context: list[str] | None = None,
+                       mode: Mode = game_modes.SUMMONERS_RIFT) -> list[Mistake] | None:
     """Gemini picks and words the mistakes. A text with a number that isn't in the input data
     (see knowledge.grounded) is replaced by the rule text of that candidate; if none of the
     texts pass, the whole answer is dropped and the caller uses the rules."""
@@ -189,6 +197,7 @@ async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: lis
         "benchmark": bench.model_dump(),
         "candidates": [{"category": m.category, "severity": round(m.severity, 2), "text": m.text} for m in cands],
         "context": list(context or [])[:4],
+        "mode": mode.name,
     }
     sources = [json.dumps(data, ensure_ascii=False, default=str)]
     out = await llm.generate_json(task=POSTGAME_TASK.format(n=n), data=data, schema=mistakes_schema(list(by_cat), n))
@@ -201,7 +210,7 @@ async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: lis
         text = str(item.get("text", "")).strip() if isinstance(item, dict) else ""
         if cat not in by_cat or any(m.category == cat for m in picked) or not text:
             return None
-        if knowledge.grounded(text, sources):
+        if knowledge.grounded(text, sources) and game_modes.fits(text, mode):
             any_grounded = True
             picked.append(by_cat[cat].model_copy(update={"text": short(text, 300)}))
         else:
@@ -209,12 +218,18 @@ async def llm_mistakes(llm: LLM, game: PlayerGame, bench: Benchmarks, cands: lis
     return picked if any_grounded else None
 
 
-def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool) -> list[Mistake]:
+def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int], static: StaticData, deep: bool,
+                       mode: Mode = game_modes.SUMMONERS_RIFT) -> list[Mistake]:
+    """Measured mistakes, only of the categories that exist in the game's mode (no vision or farm
+    advice after ARAM, nothing about objectives after Arena). Outside the Rift the default
+    benchmarks (written for the Rift) are never used: no collective data = no deaths mistake."""
     minutes = game.duration_seconds / 60
     out: list[Mistake] = []
     deaths_s = [t // 1000 for t in game.death_times_ms]
+    cats = set(mode.categories)
+    rift_bench = mode.is_rift or bench.source == "collective"
 
-    if game.deaths >= 4 and game.deaths >= bench.deaths + 2:
+    if "deaths" in cats and rift_bench and game.deaths >= 4 and game.deaths >= bench.deaths + 2:
         text = f"Umro si {game.deaths} puta, pobjednici na {game.champion} u prosjeku {bench.deaths:.1f}."
         early = [t for t in deaths_s if t < 600]
         if deep and deaths_s:
@@ -224,7 +239,7 @@ def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int]
         out.append(Mistake(category="deaths", severity=(game.deaths - bench.deaths) / max(bench.deaths, 1),
                            text=text, times_seconds=deaths_s if deep else []))
 
-    if game.objective_deaths:
+    if "objective" in cats and game.objective_deaths:
         n = len(game.objective_deaths)
         text = f"{n}x si poginuo neposredno prije nego što je protivnik uzeo objektiv."
         if deep:
@@ -234,22 +249,23 @@ def mistake_candidates(game: PlayerGame, bench: Benchmarks, top_items: list[int]
                            times_seconds=[o["death_s"] for o in game.objective_deaths] if deep else []))
 
     cpm = game.cs / minutes if minutes else 0
-    if game.role != "UTILITY" and bench.cs_per_min > 0 and cpm < 0.85 * bench.cs_per_min:
+    if "farming" in cats and game.role != "UTILITY" and bench.cs_per_min > 0 and cpm < 0.85 * bench.cs_per_min:
         text = f"Farma {cpm:.1f} CS/min, cilj je {bench.cs_per_min:.1f}."
         if deep and game.cs_at_10 is not None:
             text += f" Na 10:00 si imao {game.cs_at_10} CS (cilj ~{bench.cs_per_min * 10:.0f})."
         out.append(Mistake(category="farming", severity=3 * (1 - cpm / bench.cs_per_min), text=text))
 
     vpm = game.vision_score / minutes if minutes else 0
-    if bench.vision_per_min > 0 and vpm < 0.75 * bench.vision_per_min:
+    if "vision" in cats and bench.vision_per_min > 0 and vpm < 0.75 * bench.vision_per_min:
         out.append(Mistake(category="vision", severity=2 * (1 - vpm / bench.vision_per_min),
                            text=f"Vision {vpm:.2f}/min, pobjednici imaju {bench.vision_per_min:.2f}. Kupuj Control Ward na svakom povratku."))
 
-    if not game.win and top_items and not set(game.items) & set(top_items[:5]):
+    if "build" in cats and not game.win and top_items and not set(game.items) & set(top_items[:5]):
         names = ", ".join(static.item(i) for i in top_items[:2])
         out.append(Mistake(category="build", severity=0.4,
                            text=f"Build ne prati ono što pobjeđuje na {game.champion}. Probaj {names}."))
 
+    out = [m for m in out if game_modes.fits(m.text, mode)]
     out.sort(key=lambda m: m.severity, reverse=True)
     return out
 
@@ -267,8 +283,10 @@ async def analyse(
     min_games: int,
     llm: LLM | None = None,
     knowledge_min_games: int = knowledge.MIN_GAMES,
+    platform: str | None = None,
 ) -> PostGameReport:
     game = extract_player_game(match, timeline, puuid)
+    mode = game_modes.detect_or(queue_id=game.queue_id, map_id=(match.get("info") or {}).get("mapId"))
 
     # Feed the collective database (idempotent per user and match).
     await session.execute(
@@ -278,26 +296,29 @@ async def analyse(
     )
     await session.commit()
 
-    bench = await benchmarks(session, game.champion, game.role, min_games)
-    top = await meta.item_stats(session, game.champion, patch=None, opponent=None, min_games=min_games, limit=5)
-    cands = mistake_candidates(game, bench, [i.item_id for i in top], static, deep)
+    bench = await benchmarks(session, game.champion, game.role, min_games, mode)
+    top = await meta.item_stats(session, game.champion, patch=None, opponent=None, min_games=min_games, limit=5,
+                                mode=mode)
+    cands = mistake_candidates(game, bench, [i.item_id for i in top], static, deep, mode)
     mistakes = None
     if llm is not None and cands:
         facts = await knowledge.champion_facts(session, game.champion, role=game.role, opponent=game.opponent_champion,
-                                               patch=game.patch, static=static, min_games=knowledge_min_games)
-        mistakes = await llm_mistakes(llm, game, bench, cands, deep, context=[f.text for f in facts.facts])
+                                               patch=game.patch, static=static, min_games=knowledge_min_games,
+                                               mode=mode, platform=platform)
+        mistakes = await llm_mistakes(llm, game, bench, cands, deep, context=[f.text for f in facts.facts], mode=mode)
     source = "gemini" if mistakes else "rules"
     mistakes = mistakes or cands[:3]
     for m in mistakes:
-        m.lesson = lessons.for_mistake(m.category, game.role)
+        m.lesson = lessons.for_mistake(m.category, game.role, mode=mode.id)
 
     for m in mistakes:
         pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"riftsense:{user_id}:{game.match_id}:{m.category}"))
         await memory.add_mistake(
             MistakeIn(text=m.text, category=m.category, match_id=game.match_id, champion=game.champion,
-                      game_time_seconds=m.times_seconds[0] if m.times_seconds else None),
+                      game_time_seconds=m.times_seconds[0] if m.times_seconds else None, mode=mode.id),
             point_id=pid,
         )
 
     return PostGameReport(match_id=game.match_id, champion=game.champion, win=game.win, deep=deep,
-                          benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None, source=source)
+                          benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None, source=source,
+                          mode=mode.id)
