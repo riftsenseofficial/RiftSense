@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { coach, remainingCost, type Catalog, type CoachInput, type EnemyIn, type EnemyProfile, type MeIn } from '../../src/engine/coach/itemCoach.ts';
 import { newSurvivalTracker, observeHp, survivalOf, burstLoss } from '../../src/engine/coach/survival.ts';
-import { macroCall, newMacroState, type MacroSnapshot } from '../../src/engine/coach/macro.ts';
+import { goldLine, macroCall, macroLines, newMacroState, type MacroSnapshot } from '../../src/engine/coach/macro.ts';
 import { applyExtensions, MAX_EXTENSION_PP } from '../../src/engine/coach/extensions.ts';
 import { buildGamePlan, planPhrase } from '../../src/engine/coach/gamePlan.ts';
 import { correctedEdges } from '../../src/engine/itemScore.ts';
@@ -301,34 +301,39 @@ const snap = (o: Partial<MacroSnapshot> = {}): MacroSnapshot => ({
 });
 const dead = (s: MacroSnapshot, names: string[], respawn: number) => s.enemies.map((e) => (names.includes(e.champion) ? { ...e, dead: true, respawn } : e));
 
-test('numbers: 2 enemies down with Baron up -> take Baron; then the cooldown holds it', () => {
+test('numbers: 2 enemies down with Baron up -> a fact, never an order; then the cooldown holds it', () => {
   const st = newMacroState();
   const base = snap({ objectives: [{ kind: 'Baron', status: 'up', spawnAt: 1200 }] });
   const c = macroCall(st, { ...base, enemies: dead(base, ['Jinx', 'Ahri'], 30) });
   assert.equal(c?.rule, 'numbers');
-  assert.equal(c?.sr, '2 protivnika mrtva još 30 sekundi: uzmite Barona.');
+  assert.equal(c?.sr, '2 protivnika mrtva. Baron je gore.');
+  assert.equal(c?.en, '2 enemies dead. Baron is up.');
   assert.equal(macroCall(st, { ...base, t: 960, enemies: dead(base, ['Jinx', 'Ahri'], 30) }), null);
 });
 
-test('split push only when your lane opponent is dead for 20 s+, healthy, and nothing big to group for', () => {
-  const st = newMacroState();
+test('Riot policy: no split-push call any more, and no line tells you what to do', () => {
   const s = snap();
-  assert.equal(macroCall(st, s), null);
-  assert.equal(macroCall(st, { ...s, enemies: dead(s, ['Garen'], 10) }), null);
-  assert.equal(macroCall(st, { ...s, meHpPct: 0.3, enemies: dead(s, ['Garen'], 30) }), null);
-  assert.equal(macroCall(st, { ...s, enemies: dead(s, ['Garen'], 30), objectives: [{ kind: 'Dragon', status: 'pending', spawnAt: 940 }] }), null);
-  const c = macroCall(st, { ...s, enemies: dead(s, ['Garen'], 30) });
-  assert.equal(c?.rule, 'split');
-  assert.match(c!.en, /Garen is dead for 30 seconds: push your side lane/);
-  assert.equal(macroCall(st, { ...s, t: 1000, enemies: dead(s, ['Garen'], 30) }), null, 'cooldown');
+  assert.equal(macroCall(newMacroState(), { ...s, enemies: dead(s, ['Garen'], 30) }), null, 'lane opponent dead is not a call');
+  const lines = [...macroLines('sr'), ...macroLines('en'), goldLine('sr', 'X'), goldLine('en', 'X')];
+  for (const l of lines) assert.doesNotMatch(l, /uzmi|guraj|vrati|ne ulazi|idi |take |push|go |back|don't/i, l);
 });
 
-test('regroup when 2 teammates are down; back when low HP with the gold for the next item', () => {
+test('every spoken map fact is in macroLines, so its voice can be fetched before the match', () => {
+  const all = new Set(macroLines('sr'));
+  const st = newMacroState();
+  const base = snap({ objectives: [{ kind: 'Dragon', status: 'up', spawnAt: 900 }] });
+  assert.ok(all.has(macroCall(st, { ...base, enemies: dead(base, ['Jinx', 'Ahri', 'Lux'], 30) })!.sr));
+  const s2 = snap({ allies: [{ dead: true, respawn: 25 }, { dead: true, respawn: 30 }, { dead: false, respawn: 0 }, { dead: false, respawn: 0 }] });
+  assert.ok(all.has(macroCall(newMacroState(), s2)!.sr));
+});
+
+test('teammates down; your HP + gold for the next item', () => {
   const st = newMacroState();
   const s = snap({ allies: [{ dead: true, respawn: 25 }, { dead: true, respawn: 30 }, { dead: false, respawn: 0 }, { dead: false, respawn: 0 }] });
-  assert.equal(macroCall(st, s)?.rule, 'regroup');
-  const st2 = newMacroState();
-  assert.equal(macroCall(st2, snap({ meHpPct: 0.2, gold: 3100, nextItem: { name: 'Mortal Reminder', cost: 3000 } }))?.rule, 'back');
+  assert.equal(macroCall(st, s)?.sr, '2 saigrača mrtva.');
+  const g = macroCall(newMacroState(), snap({ meHpPct: 0.2, gold: 3100, nextItem: { name: 'Mortal Reminder', cost: 3000 } }));
+  assert.equal(g?.rule, 'back');
+  assert.equal(g?.sr, 'Imaš gold za Mortal Reminder.');
   assert.equal(macroCall(newMacroState(), snap({ meHpPct: 0.2, gold: 2000, nextItem: { name: 'Mortal Reminder', cost: 3000 } })), null);
 });
 
