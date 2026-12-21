@@ -1,11 +1,14 @@
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.accounts import ensure_user
 from app.auth import current_user_id, require_admin
 from app.cache import invalidate_subscription
 from app.deps import db_session, redis_client
@@ -13,9 +16,13 @@ from app.founder import has_founder_pro
 from app.models import SubscriptionTier, User
 from app.riot import REGIONAL, RiotError
 from app.routers.riot_helpers import valid_platform
+from app.services.account_deletion import ActiveSubscription, delete_account
+from app.services.billing import ProfileSyncError, sync_profile_package
 from app.schemas import SubscriptionUpdate, UserOut, UserRegister, UserUpdate
 from app.subscription import is_subscription_active
 from app.user_flags import has_vip_or_tester
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["users"])
 
@@ -55,18 +62,26 @@ async def register_me(
     user_id: uuid.UUID = Depends(current_user_id),
     session: AsyncSession = Depends(db_session),
 ) -> UserOut:
-    """Register the logged-in Supabase user with their Riot ID. New users start on free.
+    """Link the logged-in Supabase user's Riot ID. New users start on free.
+
+    The account row may already exist (made on the first valid login, without a Riot ID): then the
+    Riot ID is filled in. A row that already has one answers 409 already_registered (use PATCH).
 
     `platform` is optional: without it the server is detected from Riot (account-v1 active region),
     falling back to RIOT_PLATFORM."""
-    if await session.get(User, user_id) is not None:
+    existing = await session.get(User, user_id)
+    if existing is not None and existing.riot_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "already_registered")
     platform, puuid = (valid_platform(body.platform) if body.platform else None), None
     if platform is None:
         platform, puuid = await _detect_platform(request, body.riot_id)
-    user = User(user_id=user_id, riot_id=body.riot_id, riot_platform=platform, riot_puuid=puuid,
-                subscription_tier=SubscriptionTier.free)
-    session.add(user)
+    if existing is None:
+        user = User(user_id=user_id, riot_id=body.riot_id, riot_platform=platform, riot_puuid=puuid,
+                    subscription_tier=SubscriptionTier.free)
+        session.add(user)
+    else:
+        user = existing
+        user.riot_id, user.riot_platform, user.riot_puuid = body.riot_id, platform, puuid
     try:
         await session.commit()
     except IntegrityError:
@@ -80,10 +95,8 @@ async def register_me(
 async def get_me(
     request: Request, user_id: uuid.UUID = Depends(current_user_id), session: AsyncSession = Depends(db_session)
 ) -> UserOut:
-    user = await session.get(User, user_id)
-    if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user_not_registered")
     st = request.app.state
+    user = await ensure_user(session, user_id, st.settings.riot_platform)
     vip = await has_vip_or_tester(user_id, st.settings, st.redis, st.http)
     paid = user.subscription_tier == SubscriptionTier.premium and is_subscription_active(
         user.subscription_tier, user.subscription_expires_at
@@ -95,10 +108,12 @@ async def get_me(
 @router.patch("/users/me", response_model=UserOut)
 async def update_me(
     body: UserUpdate,
+    request: Request,
     user_id: uuid.UUID = Depends(current_user_id),
     session: AsyncSession = Depends(db_session),
 ) -> UserOut:
     """Change Riot ID and/or server (e.g. moved from EUNE to EUW)."""
+    await ensure_user(session, user_id, request.app.state.settings.riot_platform)
     user = (await session.execute(select(User).where(User.user_id == user_id).with_for_update())).scalar_one_or_none()
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user_not_registered")
@@ -116,6 +131,35 @@ async def update_me(
     return _out(user)
 
 
+class DeleteAccountIn(BaseModel):
+    # Typed by the player, so the account is never deleted by an accidental call.
+    confirm: str
+
+
+@router.delete("/users/me")
+async def delete_me(
+    body: DeleteAccountIn,
+    request: Request,
+    user_id: uuid.UUID = Depends(current_user_id),
+    session: AsyncSession = Depends(db_session),
+) -> dict:
+    """Delete the signed-in player's account and data (see app/services/account_deletion.py).
+
+    Body {"confirm": "DELETE"}. 409 active_subscription while a paid Paddle subscription runs.
+    `complete` is false when a part could not be removed (e.g. Supabase unreachable): calling again
+    is safe and finishes the rest."""
+    if body.confirm != "DELETE":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "confirm_with_DELETE")
+    st = request.app.state
+    try:
+        rep = await delete_account(user_id, session, st.redis, st.memory_store.for_player(user_id), st.settings, st.http)
+    except ActiveSubscription:
+        raise HTTPException(status.HTTP_409_CONFLICT, "active_subscription") from None
+    complete = rep.postgres and rep.memory and rep.cache and rep.supabase in ("deleted", "not_found")
+    log.info("account deleted: %s (supabase=%s, notes=%s)", user_id, rep.supabase, rep.notes)
+    return {"deleted": True, "complete": complete, "supabase": rep.supabase, "notes": rep.notes}
+
+
 @router.get("/regions", tags=["meta"])
 async def regions() -> list[dict]:
     """All supported Riot servers (platform) and their routing region."""
@@ -125,11 +169,12 @@ async def regions() -> list[dict]:
 @router.put("/admin/users/{user_id}/subscription", response_model=UserOut, dependencies=[Depends(require_admin)])
 async def set_subscription(
     user_id: uuid.UUID,
+    request: Request,
     body: SubscriptionUpdate,
     session: AsyncSession = Depends(db_session),
     redis: Redis = Depends(redis_client),
 ) -> UserOut:
-    """Change a user's package. Will be called by the payment webhook in a later phase."""
+    """Change a user's package by hand (support). Mirrored to Supabase `profiles` like the webhook."""
     if body.subscription_tier != SubscriptionTier.free and body.subscription_expires_at is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "paid_tier_needs_expiry")
     user = (await session.execute(select(User).where(User.user_id == user_id).with_for_update())).scalar_one_or_none()
@@ -140,4 +185,9 @@ async def set_subscription(
     await session.commit()
     await session.refresh(user)
     await invalidate_subscription(user_id, redis)
+    try:
+        await sync_profile_package(request.app.state.http, request.app.state.settings, user_id,
+                                   user.subscription_tier, user.subscription_expires_at)
+    except ProfileSyncError as exc:
+        log.error("admin: package of %s saved in Postgres but NOT in Supabase profiles (%s)", user_id, exc)
     return _out(user)

@@ -31,6 +31,8 @@ STATEMENTS = [
     "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS sub_style INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE meta_picks ADD COLUMN IF NOT EXISTS items INTEGER[] NOT NULL DEFAULT '{}'",
     "CREATE INDEX IF NOT EXISTS ix_meta_games_queue_patch ON meta_games (queue_id, patch)",
+    # Account rows are created on the first valid login, before a Riot ID is linked
+    "ALTER TABLE users ALTER COLUMN riot_id DROP NOT NULL",
 ]
 
 

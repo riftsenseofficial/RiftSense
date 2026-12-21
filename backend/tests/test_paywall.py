@@ -27,9 +27,16 @@ async def test_bad_token_401(client, token):
     assert r.status_code == 401 and r.json()["detail"] == "invalid_token"
 
 
-async def test_unregistered_user_403(client):
-    r = await client.get(URL, headers=auth(uuid.uuid4()))
-    assert r.status_code == 403 and r.json()["detail"] == "user_not_registered"
+async def test_valid_token_without_row_gets_free_row_and_402(client, app):
+    """No more 403 user_not_registered: the row is made on the free package, then 402."""
+    from app.models import User
+
+    uid = uuid.uuid4()
+    r = await client.get(URL, headers=auth(uid))
+    assert r.status_code == 402 and r.json() == {"detail": "subscription_required", "tier": "free", "expired": False}
+    async with app.state.sessionmaker() as s:
+        row = await s.get(User, uid)
+    assert row is not None and row.subscription_tier.value == "free" and row.riot_id is None
 
 
 async def test_free_user_402(client):

@@ -10,8 +10,9 @@ from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 
 from app import migrations, models  # noqa: F401  (models registers tables on Base.metadata)
-from app.config import Settings, get_settings
+from app.config import Settings, check_secrets, get_settings
 from app.db import Base, make_engine, make_sessionmaker
+from app.net import install_log_redaction
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
 from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, players, postgame, scouting, tts, users, valorant, webhooks, welcome
@@ -33,9 +34,11 @@ def create_app(
     http: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    install_log_redaction()  # ?token= of the live-coach WebSocket never reaches the logs
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        check_secrets(settings)  # no placeholder secrets in a running server
         engine = make_engine(settings.database_url)
         if settings.auto_create_tables:
             async with engine.begin() as conn:
@@ -108,7 +111,7 @@ def create_app(
     app.add_middleware(PaywallMiddleware)
     # Added last = outermost, so preflights and 401/402/403 paywall replies also carry CORS headers.
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-                       allow_methods=["GET", "POST", "PATCH", "PUT"], allow_headers=["Authorization", "Content-Type"])
+                       allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
     app.include_router(users.router)
     app.include_router(matches.router)
     app.include_router(coach.router)

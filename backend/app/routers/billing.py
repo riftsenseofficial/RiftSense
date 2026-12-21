@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.accounts import ensure_user
 from app.auth import current_user_id
 from app.deps import db_session
 from app.models import SubscriptionTier, User
@@ -62,9 +63,9 @@ async def checkout(
     """Returns a Paddle checkout URL for the chosen package; the client opens it in the browser."""
     if body.tier == SubscriptionTier.free:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_paid_tier")
-    user = await session.get(User, user_id)
-    if user is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "user_not_registered")
+    # A paying player may not have linked a Riot ID yet: the row is made here, the package is
+    # still decided only by the Paddle webhook.
+    user = await ensure_user(session, user_id, request.app.state.settings.riot_platform)
     try:
         url = await create_checkout(request.app.state.http, request.app.state.settings, user, body.tier)
     except PaddleError as exc:
