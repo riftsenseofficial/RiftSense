@@ -5,7 +5,7 @@ import uuid
 import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
 
-from app.config import Settings
+from app.config import Settings, admin_key, hs256_secret
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +69,10 @@ def decode_claims(token: str, settings: Settings) -> dict:
             claims = jwt.decode(token, key, algorithms=ASYMMETRIC, audience=settings.jwt_audience,
                                 issuer=expected_issuer(settings), leeway=settings.jwt_leeway_seconds, options=options)
         else:
-            claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm],
+            secret = hs256_secret(settings)
+            if secret is None:
+                raise AuthError("HS256 token but JWT_SECRET is not set (only the project's ES256 tokens are accepted)")
+            claims = jwt.decode(token, secret, algorithms=[settings.jwt_algorithm],
                                 audience=settings.jwt_audience, leeway=settings.jwt_leeway_seconds, options=options)
         uuid.UUID(claims["sub"])
         return claims
@@ -124,5 +127,6 @@ async def require_admin(
     x_admin_key: str | None = Header(default=None),
     settings: Settings = Depends(get_settings_dep),
 ) -> None:
-    if not x_admin_key or not hmac.compare_digest(x_admin_key, settings.admin_api_key):
+    expected = admin_key(settings)
+    if not x_admin_key or expected is None or not hmac.compare_digest(x_admin_key.encode(), expected.encode()):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")

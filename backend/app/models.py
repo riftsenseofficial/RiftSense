@@ -43,7 +43,8 @@ class User(Base):
     __tablename__ = "users"
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    riot_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # "GameName#TAG"
+    # "GameName#TAG". NULL until the player links a Riot ID (rows are made on the first valid login).
+    riot_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     subscription_tier: Mapped[SubscriptionTier] = mapped_column(
         Enum(SubscriptionTier, name="subscription_tier", values_callable=lambda e: [m.value for m in e]),
         default=SubscriptionTier.free,

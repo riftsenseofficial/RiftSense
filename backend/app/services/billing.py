@@ -145,6 +145,52 @@ async def apply_event(session: AsyncSession, payload: dict, settings: Settings) 
     return BillingResult("updated", None, user.user_id, new_tier, expires)
 
 
+# ---- Supabase profiles mirror ------------------------------------------------
+
+class ProfileSyncError(Exception):
+    pass
+
+
+def supabase_sync_configured(settings: Settings) -> bool:
+    return bool(settings.supabase_url and settings.supabase_service_role_key)
+
+
+async def sync_profile_package(
+    http: httpx.AsyncClient, settings: Settings, user_id: uuid.UUID,
+    tier: SubscriptionTier, expires_at: datetime | None,
+) -> None:
+    """Writes the package the server decided into Supabase `public.profiles`, which the desktop app
+    reads after login. Without this the app showed Free to a player who had paid (billing
+    split-brain: the webhook wrote only Postgres).
+
+    Upsert on `id` with the service role key (only the service role may change these columns,
+    see supabase/migrations/20261128_profiles.sql); only the two package columns are touched.
+    Raises ProfileSyncError on any failure so the caller can let Paddle retry.
+    """
+    if not supabase_sync_configured(settings):
+        raise ProfileSyncError("supabase_not_configured")
+    key = settings.supabase_service_role_key
+    try:
+        r = await http.post(
+            f"{settings.supabase_url.rstrip('/')}/rest/v1/profiles",
+            params={"on_conflict": "id"},
+            headers={
+                "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates,return=minimal",
+            },
+            json={
+                "id": str(user_id),
+                "subscription_tier": SubscriptionTier(tier).value,
+                "subscription_expires_at": expires_at.isoformat() if expires_at else None,
+            },
+            timeout=settings.user_flags_timeout,
+        )
+    except httpx.HTTPError as exc:
+        raise ProfileSyncError(f"supabase_unreachable:{type(exc).__name__}") from exc
+    if r.status_code not in (200, 201, 204):
+        raise ProfileSyncError(f"supabase_http_{r.status_code}")
+
+
 # ---- checkout ---------------------------------------------------------------
 
 class PaddleError(Exception):

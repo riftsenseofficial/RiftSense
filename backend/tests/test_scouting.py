@@ -40,7 +40,7 @@ async def seed_matchup(client, champion, opponent, wins, games, items=(3020,)):
     uid = await register(client)
     t0 = datetime(2026, 11, 20, tzinfo=UTC)
     for i in range(games):
-        g = {"match_id": f"EUW1_{champion}{opponent}{i}", "patch": "16.23", "champion": champion,
+        g = {"match_id": f"EUW1_{i + 1}", "patch": "16.23", "champion": champion,
              "opponent_champion": opponent, "items": list(items), "win": i < wins, "duration_seconds": 1800,
              "played_at": (t0 + timedelta(minutes=i)).isoformat()}
         assert (await client.post("/api/v1/matches", json=g, headers=auth(uid))).status_code == 201

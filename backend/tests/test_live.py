@@ -176,7 +176,8 @@ def _close_code(tc, url, **kw):
 def test_ws_rejects_without_token_and_free_users(ws_app):
     assert _close_code(ws_app, "/api/v1/coach/live") == 4401
     assert _close_code(ws_app, "/api/v1/coach/live?token=garbage") == 4401
-    assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(uuid.uuid4())}") == 4403
+    # A valid token without an account row gets a free row: closed as "no package", not 4403.
+    assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(uuid.uuid4())}") == 4402
     free = _user(ws_app, "free")
     assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(free)}") == 4402
 
