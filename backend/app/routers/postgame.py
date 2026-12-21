@@ -51,6 +51,7 @@ async def post_game(
     try:
         return await analyse(session=session, memory=memory, static=static, user_id=user_id, match=match,
                              timeline=timeline, puuid=puuid, deep=deep, min_games=state.settings.postgame_min_games,
-                             llm=getattr(state, "llm", None))
+                             llm=getattr(state, "llm", None),
+                             knowledge_min_games=state.settings.knowledge_min_games)
     except LookupError:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "player_not_in_match") from None

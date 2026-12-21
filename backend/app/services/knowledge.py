@@ -1,0 +1,232 @@
+"""RiftSense knowledge layer: verified facts that feed the Coach and the LLM.
+
+The idea ("RiftSense mozak"): our own data decides WHAT the Coach says, Gemini only decides
+HOW to say it. Every number the Coach shows comes from a fact built here, and every Gemini
+answer goes through `grounded()` before anyone sees it: a number that isn't in the facts
+means the answer is thrown away and the rule text is used.
+
+Sources (all already collected, nothing new is fetched from Riot here):
+  - meta_games / meta_picks: Challenger + Grandmaster ranked solo games sampled by
+    meta_collector (champion, role, win, items, game length). Opponent = the pick of the
+    other team in the same role of the same game (in ranked the two have opposite results).
+  - the player's own memory in Qdrant (their past mistakes on this champion): retrieval,
+    the "R" of RAG, scoped to that one player by PlayerMemory.
+
+Every win rate is pulled towards a prior (Bayes shrinkage) so 4 wins out of 5 games never
+looks like an 80 % champion, and every fact carries its sample size.
+
+These facts are for champ select, loading screen and post-game. Riot's rules forbid
+in-game notifications that draw conclusions or announce power spikes, so nothing here is
+meant to be pushed during a game.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Iterable
+
+from pydantic import BaseModel
+from sqlalchemy import Integer, and_, case, cast, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from app.models import MetaGame, MetaPick
+from app.riot import StaticData
+from app.services.llm import LINE_SCHEMA, LLM, short
+
+RANKED = 420
+PRIOR_GAMES = 20.0  # pseudo-games of the prior in every shrunk win rate
+MIN_GAMES = 20  # below this the champion (or matchup, or bucket) gets no fact
+EARLY_END = 25 * 60
+LATE_START = 32 * 60
+SCALING_GAP = 0.03  # 3 pp between short and long games = "jak early" / "jak late"
+CORE_SHARE = 0.25  # an item counts as core when at least this share of the games end with it
+# Trinkets, wards, potions, elixirs and similar non-build slots.
+NON_BUILD = frozenset({2003, 2031, 2033, 2055, 2138, 2139, 2140, 3340, 3363, 3364, 3330, 3513})
+
+
+class Fact(BaseModel):
+    id: str  # winrate | scaling | matchup | item:<id>
+    text: str  # ready to show, every number already formatted
+    games: int
+    value: float | None = None
+
+
+class Brief(BaseModel):
+    champion: str
+    role: str | None
+    opponent: str | None
+    patch: str | None  # None = every stored patch (last 30 days)
+    games: int
+    facts: list[Fact]
+    personal: list[str] = []  # the player's own past mistakes on this champion
+    summary: str | None = None
+    source: str = "rules"  # "gemini" | "rules"
+
+
+def shrink(wins: int, games: int, prior: float, k: float = PRIOR_GAMES) -> float:
+    return (wins + k * prior) / (games + k) if games + k > 0 else prior
+
+
+def pct(v: float) -> str:
+    return f"{v * 100:.1f}".replace(".", ",") + " %"
+
+
+def pp(v: float) -> str:
+    sign = "+" if v >= 0 else "−"
+    return f"{sign}{abs(v) * 100:.1f}".replace(".", ",") + " pp"
+
+
+# ---- grounding ------------------------------------------------------------
+
+_NUM = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def numbers(text: str) -> list[float]:
+    return [float(m.replace(",", ".")) for m in _NUM.findall(str(text))]
+
+
+def grounded(text: str, sources: Iterable[str]) -> bool:
+    """True when every number in `text` also appears in `sources` (rounding allowed).
+
+    "52 %" is fine for a fact that says "52,4 %"; "55 %" is not. Times like "18:20" are
+    checked as 18 and 20. This is the guard that keeps Gemini from inventing statistics.
+    """
+    allowed = [n for s in sources for n in numbers(s)]
+    for n in numbers(text):
+        ok = any(
+            abs(n - a) <= 0.051 or (n == int(n) and (n == round(a) or n == math.floor(a)))
+            for a in allowed
+        )
+        if not ok:
+            return False
+    return True
+
+
+# ---- facts from the sampled high-elo games --------------------------------
+
+def _scope(champion: str, role: str | None, patch: str | None) -> list:
+    conds = [MetaGame.queue_id == RANKED, MetaPick.champion == champion]
+    if role:
+        conds.append(MetaPick.role == role)
+    if patch:
+        conds.append(MetaGame.patch == patch)
+    return conds
+
+
+async def _totals(session: AsyncSession, conds: list) -> tuple[int, int]:
+    g, w = (await session.execute(
+        select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+        .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id).where(*conds)
+    )).one()
+    return int(g), int(w)
+
+
+async def champion_facts(session: AsyncSession, champion: str, *, role: str | None = None,
+                         opponent: str | None = None, patch: str | None = None,
+                         static: StaticData | None = None, min_games: int = MIN_GAMES) -> Brief:
+    """Facts about one champion (optionally in one role and against one lane opponent).
+
+    Uses the given patch when it has enough games, otherwise every stored patch.
+    """
+    games, wins = await _totals(session, _scope(champion, role, patch))
+    if patch and games < min_games:
+        patch = None
+        games, wins = await _totals(session, _scope(champion, role, None))
+    brief = Brief(champion=champion, role=role, opponent=opponent, patch=patch, games=games, facts=[])
+    if games < min_games:
+        return brief
+    conds = _scope(champion, role, patch)
+    wr = shrink(wins, games, 0.5)
+    where = f" ({role})" if role else ""
+    brief.facts.append(Fact(id="winrate", games=games, value=round(wr, 4),
+                            text=f"{champion}{where} u Challenger/GM uzorku: {pct(wr)} pobjeda u {games} partija."))
+
+    # Short vs long games: measured early/late strength instead of a hand-written "scaling".
+    bucket = case((MetaGame.duration_seconds < EARLY_END, "early"),
+                  (MetaGame.duration_seconds > LATE_START, "late"), else_="mid")
+    rows = (await session.execute(
+        select(bucket, func.count(), func.sum(cast(MetaPick.win, Integer)))
+        .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+        .where(*conds).group_by(bucket)
+    )).all()
+    by = {b: (int(g), int(w)) for b, g, w in rows}
+    e, lt = by.get("early", (0, 0)), by.get("late", (0, 0))
+    if e[0] >= min_games and lt[0] >= min_games:
+        ew, lw = shrink(e[1], e[0], wr), shrink(lt[1], lt[0], wr)
+        gap = ew - lw
+        label = "jači u kraćim partijama" if gap >= SCALING_GAP else "jači u dugim partijama" if gap <= -SCALING_GAP else "ravnomjeran"
+        brief.facts.append(Fact(
+            id="scaling", games=e[0] + lt[0], value=round(gap, 4),
+            text=f"{champion} je {label}: {pct(ew)} do 25 min ({e[0]} partija), {pct(lw)} poslije 32 min ({lt[0]} partija).",
+        ))
+
+    if opponent:
+        opp = aliased(MetaPick)
+        mg, mw = (await session.execute(
+            select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+            .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+            .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
+                            opp.win != MetaPick.win, opp.champion == opponent))
+            .where(*conds)
+        )).one()
+        mg, mw = int(mg), int(mw)
+        if mg >= min_games:
+            mwr = shrink(mw, mg, wr)
+            brief.facts.append(Fact(id="matchup", games=mg, value=round(mwr, 4),
+                                    text=f"Protiv {opponent}: {pct(mwr)} pobjeda u {mg} partija ({pp(mwr - wr)} u odnosu na prosjek šampiona)."))
+        else:
+            brief.facts.append(Fact(id="matchup", games=mg,
+                                    text=f"Protiv {opponent} ima samo {mg} partija u uzorku, premalo za ocjenu."))
+
+    # Core items: what most of these games end with, and how those games went.
+    item = func.unnest(MetaPick.items).label("item")
+    sub = (select(item, MetaPick.win).select_from(MetaPick)
+           .join(MetaGame, MetaGame.match_id == MetaPick.match_id).where(*conds).subquery())
+    rows = (await session.execute(
+        select(sub.c.item, func.count(), func.sum(cast(sub.c.win, Integer)))
+        .group_by(sub.c.item).order_by(func.count().desc()).limit(12)
+    )).all()
+    core = [(int(i), int(g), int(w)) for i, g, w in rows if int(i) not in NON_BUILD and g >= CORE_SHARE * games][:3]
+    for i, g, w in core:
+        name = static.item(i) if static else f"item {i}"
+        iwr = shrink(w, g, wr)
+        brief.facts.append(Fact(id=f"item:{i}", games=g, value=round(iwr, 4),
+                                text=f"{name}: u {round(100 * g / games)} % partija, {pct(iwr)} pobjeda."))
+    return brief
+
+
+# ---- the brief the Coach shows before / after a game ----------------------
+
+BRIEF_TASK = (
+    "Zadatak: kratak brief prije meča. Dobijaš 'facts' (statistika iz Challenger/GM partija) i 'personal' "
+    "(greške koje je igrač ranije pravio na ovom šampionu). Napiši naslov do 40 znakova i tekst do 280 znakova: "
+    "šta je najvažnije za ovaj meč. Koristi samo brojeve koji piše u 'facts', bez novih brojeva i procjena. "
+    "Ako postoji 'personal', jedna rečenica neka podsjeti na tu grešku. Bez emojija."
+)
+
+
+def rules_summary(brief: Brief) -> str | None:
+    if not brief.facts:
+        return None
+    pick = [f for f in brief.facts if f.id in ("matchup", "scaling")] or brief.facts[:1]
+    text = " ".join(f.text for f in pick[:2])
+    if brief.personal:
+        text += f" Pazi: {brief.personal[0]}"
+    return short(text, 300)
+
+
+async def summarise(llm: LLM | None, brief: Brief, *, timeout: float | None = None) -> Brief:
+    """Adds a short summary: Gemini's wording when it passes `grounded`, otherwise the rule text."""
+    fallback = rules_summary(brief)
+    if llm is None or not brief.facts:
+        return brief.model_copy(update={"summary": fallback, "source": "rules"})
+    data = {"champion": brief.champion, "role": brief.role, "opponent": brief.opponent,
+            "facts": [f.text for f in brief.facts], "personal": brief.personal}
+    out = await llm.generate_json(task=BRIEF_TASK, data=data, schema=LINE_SCHEMA, timeout=timeout)
+    text = str(out.get("text", "")).strip() if isinstance(out, dict) else ""
+    sources = [f.text for f in brief.facts] + brief.personal
+    if text and grounded(text, sources) and grounded(str(out.get("title", "")), sources):
+        return brief.model_copy(update={"summary": short(text, 300), "source": "gemini"})
+    return brief.model_copy(update={"summary": fallback, "source": "rules"})
