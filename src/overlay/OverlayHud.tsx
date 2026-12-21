@@ -5,6 +5,9 @@ import { useTftAdvice, type TftAdvice } from '../hooks/useTftAdvice';
 import { cx } from '../lib/cx';
 import type { LiveGame } from '../types/live';
 import { loadCurrentBuild } from './buildStore';
+import { planSourceFor } from '../engine/dynamicBuild';
+import { findLiveChampion } from '../lib/liveChampion';
+import type { Build } from '../types/build';
 import { MODULES, PACK_MODULES, PACK_TEST, moduleFitsMap, useOverlaySettings, type Anchor, type GameKind, type ModuleId } from './settings';
 import { useOverlayMode, useTftState, type TftState } from './tftState';
 import { useOverlayFeed, useOverlayInfo } from './useOverlayFeed';
@@ -42,6 +45,18 @@ const SAMPLE_COACH_CARDS: CoachCard[] = [
   { kind: 'card', severity: 'critical', title: 'Baron in 0:45', text: '2 enemies dead for 25 seconds.' },
   { kind: 'card', severity: 'info', title: '1,300 gold', text: 'Enough for Lost Chapter.' },
 ];
+
+/** Shop pop-ups from the meta core when Live Draft saved no build for this champion (no runes, no starter). */
+function metaBuild(championId: number, core: number[]): Build {
+  return {
+    id: `meta:${championId}`,
+    label: 'Meta build',
+    championId,
+    runes: { primaryStyleId: 0, subStyleId: 0, selectedPerkIds: [] },
+    spells: [0, 0],
+    items: { starter: [], core, situational: {} },
+  };
+}
 
 interface LolCtx { analysis: LiveAnalysis | null; game: LiveGame | null; preview: boolean; coachCards: CoachCard[] }
 
@@ -123,7 +138,19 @@ export default function OverlayHud() {
 
   // Pop-ups: the build chosen in Live Draft (re-read when Live Draft saves a new one).
   const dd = useDDragon();
-  const build = useMemo(() => loadCurrentBuild() ?? (lolPreview ? DEMO_BUILD : null), [lolPreview, game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only the Live Draft build of the champion being played: a build left over from the last game
+  // (another champion) showed wrong shop / rune pop-ups. Without one, the meta core of this
+  // champion drives the shop pop-ups (runes need a Live Draft build).
+  const champKey = dd.ready && game?.active ? findLiveChampion(dd.allChampions(), game.active)?.key ?? null : null;
+  const savedBuild = useMemo(() => loadCurrentBuild(), [lolPreview, game?.active?.championName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const metaCore = !lolPreview && game?.active && dd.ready && !(savedBuild && champKey !== null && savedBuild.championId === champKey)
+    ? planSourceFor(game, dd, null).core.join(',')
+    : '';
+  const build = useMemo<Build | null>(() => {
+    if (lolPreview) return savedBuild ?? DEMO_BUILD;
+    if (savedBuild && (champKey === null || savedBuild.championId === champKey)) return savedBuild;
+    return metaCore ? metaBuild(champKey ?? 0, metaCore.split(',').map(Number)) : null;
+  }, [lolPreview, savedBuild, champKey, metaCore]);
   const popupEnabled = useMemo(
     () => (testDef ? {} : Object.fromEntries([...POPUP_MODULES].map((id) => [id, settings.enabled[id]]))),
     [testDef, settings.enabled],
