@@ -1,126 +1,150 @@
-import { BarChart3, ClipboardList, House, Layers, Radio, Settings, type LucideIcon } from 'lucide-react';
+import { openPaywall } from '../../coach/paywall';
+import { useAccount } from '../../coach/useAccount';
 import { useLcu } from '../../context/LcuContext';
+import { GAME_NAV, openNavItem, useTftTab, type GameNavItem } from '../../flow/gameNav';
 import { cx } from '../../lib/cx';
-import type { View } from '../../types';
-import { RsEmblem } from '../brand/RsEmblem';
-import { VAL_SECTION_META } from '../../valorant/sectionMeta';
-import { VAL_SECTIONS, openValSection, useValNav, type ValSection } from '../../valorant/state';
-import MiniProfile from './MiniProfile';
-import RailTip from './RailTip';
+import type { GameId, View } from '../../types';
+import { useValNav } from '../../valorant/state';
+import { GAME_META, RIOT_GAMES, RsIcon, RsLogo } from '../brand/RsIcons';
 
-interface NavItem {
-  view: View;
-  label: string;
-  Icon: LucideIcon;
-}
-
-/** v2.6.0 launcher rail, top to bottom. TFT opens from the game selector in the header. */
-const MAIN: NavItem[] = [
-  { view: 'home', label: 'Home', Icon: House },
-  { view: 'live', label: 'Live Game', Icon: Radio },
-  { view: 'champions', label: 'Tier List & Builds', Icon: BarChart3 },
-  { view: 'overlays', label: 'Overlay & Voice', Icon: Layers },
-  { view: 'history', label: 'Post-match review', Icon: ClipboardList },
-];
-
-/** v2.8.0: while VALORANT is open the rail lists its five sections. */
-function ValItem({ section, active }: { section: ValSection; active: boolean }) {
-  const { label, Icon } = VAL_SECTION_META[section];
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => openValSection(section, section === 'agents' ? { agentId: null } : {})}
-        aria-current={active ? 'page' : undefined}
-        aria-label={label}
-        className={cx(
-          'group relative flex h-11 w-11 items-center justify-center rounded-[14px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-          active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
-        )}
-      >
-        <Icon size={20} strokeWidth={active ? 2.4 : 2} />
-        <RailTip side="right">
-          <span>{label}</span>
-        </RailTip>
-      </button>
-    </li>
-  );
-}
-
-/** Phases where the Live Game entry shows a pulsing dot. */
+/** Phases where the Live draft entry shows a pulsing dot. */
 const IN_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
+
+const OVERLAY_TEXT: Partial<Record<GameId, string>> = {
+  lol: 'Builds and timers right over the game, no alt-tab.',
+  tft: 'Your comp and items on screen while you play.',
+};
 
 interface SidebarProps {
   view: View;
+  game: GameId;
   onNavigate: (view: View) => void;
+  /** Switch game (the flow asks for its Riot link first when needed). */
+  onSwitchGame: (game: GameId) => void;
+  onSignOut: () => void;
 }
 
-/** Left icon rail (68 px): emblem, five sections, settings and the profile. Names are tooltips + aria-labels. */
-export default function Sidebar({ view, onNavigate }: SidebarProps) {
+/**
+ * v3.0 left sidebar of the client design: logo, game switcher (LoL / VAL / TFT), the entries of the
+ * chosen game, the overlay card, Settings and Sign out.
+ */
+export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOut }: SidebarProps) {
   const { gameflow } = useLcu();
   const val = useValNav();
+  const tftTab = useTftTab();
+  const items = GAME_NAV[game === 'valorant' ? 'valorant' : game === 'tft' ? 'tft' : 'lol'];
   const liveTag = IN_GAME.has(gameflow) ? 'LIVE' : gameflow === 'ChampSelect' ? 'DRAFT' : null;
-  // Search results / the player page belong to no entry; the old 'lol' page maps to Live Game.
   const current = view === 'lol' ? 'live' : view;
 
-  const item = ({ view: id, label, Icon }: NavItem) => {
-    const active = current === id;
-    const tag = id === 'live' ? liveTag : null;
-    return (
-      <li key={id}>
-        <button
-          type="button"
-          onClick={() => onNavigate(id)}
-          aria-current={active ? 'page' : undefined}
-          aria-label={label}
-          className={cx(
-            'group relative flex h-11 w-11 items-center justify-center rounded-[14px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary',
-            active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
-          )}
-        >
-          <Icon size={20} strokeWidth={active ? 2.4 : 2} />
-          {tag && <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 animate-pulse-soft rounded-full bg-status-danger-text ring-2 ring-obsidian-card" />}
-          <RailTip side="right">
-            <span>{label}</span>
-            {tag && <span className="text-[10.5px] text-status-danger-text">{tag}</span>}
-          </RailTip>
-        </button>
-      </li>
-    );
+  const isActive = (it: GameNavItem) => {
+    if (it.view !== current) return false;
+    if (it.valSection) return val.section === it.valSection;
+    if (it.tftTab) return (tftTab ?? 'comps') === it.tftTab;
+    return true;
   };
 
+  const overlay = OVERLAY_TEXT[game];
+  const account = useAccount();
+  const badge = account.status === 'ready' ? account.badge : null;
+
   return (
-    <nav aria-label="Main" className="relative z-30 my-2.5 ml-2.5 flex w-[68px] shrink-0 flex-col items-center rounded-[22px] border border-line bg-obsidian-card py-4">
-      <button
-        type="button"
-        aria-label="RiftSense"
-        onClick={() => onNavigate('home')}
-        className="rounded-lg p-1 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
-      >
-        <RsEmblem size={28} />
+    <aside aria-label="Main" className="relative z-30 flex w-[248px] shrink-0 flex-col gap-6 border-r border-[#22203D] bg-[#121124] px-5 pb-6 pt-7">
+      <button type="button" onClick={() => onNavigate('home')} className="self-start rounded-lg pl-1.5 transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
+        <RsLogo size={34} />
       </button>
-      {/* The empty rail area drags the window, like the header. */}
-      <div data-tauri-drag-region className="min-h-4 w-full flex-1" />
-      {view === 'valorant' ? (
-        <ul className="flex flex-col items-center gap-2.5" aria-label="VALORANT">
-          {item(MAIN[0])}
-          <li aria-hidden className="my-0.5 flex h-6 w-6 items-center justify-center">
-            <img src="/games/icons/val.png" alt="" className="h-4 w-4 object-contain opacity-80" draggable={false} />
-          </li>
-          {VAL_SECTIONS.map((s) => (
-            <ValItem key={s} section={s} active={val.section === s} />
-          ))}
-        </ul>
-      ) : (
-        <ul className="flex flex-col gap-2.5">{MAIN.map(item)}</ul>
+
+      <div className="flex flex-col gap-2.5">
+        <span className="pl-1.5 text-[11px] font-bold tracking-[0.12em] text-ink-muted">GAME</span>
+        <div className="flex gap-2" role="radiogroup" aria-label="Game">
+          {RIOT_GAMES.map((g) => {
+            const m = GAME_META[g];
+            const on = g === game;
+            return (
+              <button
+                key={g}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={m.name}
+                title={m.name}
+                data-no-i18n
+                onClick={() => !on && onSwitchGame(g)}
+                className="flex h-11 flex-1 items-center justify-center rounded-[10px] border text-[12px] font-black transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                style={{ color: on ? '#0E0D19' : m.accent, background: on ? m.accent : '#1A1930', borderColor: on ? m.accent : '#2A2847' }}
+              >
+                {m.short}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <nav className="flex min-h-0 flex-col gap-1 overflow-y-auto" aria-label={GAME_META[game].name}>
+        {items.map((it) => {
+          const on = isActive(it);
+          const tag = it.view === 'live' ? liveTag : null;
+          return (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => openNavItem(it, onNavigate)}
+              aria-current={on ? 'page' : undefined}
+              className={cx(
+                'relative flex h-11 shrink-0 items-center gap-3.5 rounded-[10px] px-4 text-left text-[14px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
+                on ? 'bg-brand-primary font-bold text-white shadow-[0_8px_20px_-8px_rgba(123,92,250,0.8)]' : 'font-medium text-ink-muted hover:bg-obsidian-raised hover:text-ink',
+              )}
+            >
+              <it.Icon size={18} />
+              <span className="min-w-0 flex-1 truncate">{it.label}</span>
+              {tag && (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-status-danger-text">
+                  <i className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-status-danger-text" />
+                  {tag}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div data-tauri-drag-region className="min-h-2 flex-1" />
+
+      {overlay && (
+        <div className="relative flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-[#2E2A5C] bg-rs-promo p-[18px]">
+          <div aria-hidden className="absolute -right-[30px] -top-[30px] h-[110px] w-[110px] rounded-full bg-brand-primary/45" />
+          <RsIcon.layers size={22} className="relative text-[#C9BCFF]" />
+          <span className="relative text-[14px] font-bold leading-[1.35]">In-game overlay</span>
+          <span className="relative text-[12px] leading-[1.45] text-[#B4B0D2]">{overlay}</span>
+          <button
+            type="button"
+            onClick={() => (game === 'tft' ? openNavItem(GAME_NAV.tft[5], onNavigate) : onNavigate('overlays'))}
+            className="relative mt-1 self-start rounded-lg bg-white px-3.5 py-2 text-[12px] font-bold text-[#1A1640] transition hover:bg-[#ECE8FF]"
+          >
+            Set up overlay
+          </button>
+        </div>
       )}
-      <div data-tauri-drag-region className="min-h-4 w-full flex-1" />
-      <ul className="flex flex-col items-center gap-2.5">
-        {item({ view: 'settings', label: 'Settings', Icon: Settings })}
-        <li>
-          <MiniProfile />
-        </li>
-      </ul>
-    </nav>
+
+      <div className="flex flex-col gap-0.5">
+        <button
+          type="button"
+          onClick={() => onNavigate('settings')}
+          aria-current={view === 'settings' ? 'page' : undefined}
+          className={cx('flex h-10 items-center gap-3.5 rounded-[10px] px-4 text-[14px] font-medium transition hover:text-ink', view === 'settings' ? 'bg-obsidian-raised text-ink' : 'text-ink-muted')}
+        >
+          <RsIcon.sliders size={18} />
+          Settings
+        </button>
+        <button type="button" onClick={() => void openPaywall('settings')} className="flex h-10 items-center gap-3.5 rounded-[10px] px-4 text-[14px] font-medium text-ink-muted transition hover:text-ink">
+          <RsIcon.user size={18} />
+          <span className="flex-1 text-left">Account</span>
+          {badge && <span data-no-i18n className="rounded-md bg-brand-primary/20 px-1.5 py-0.5 text-[10.5px] font-bold text-brand-soft">{badge}</span>}
+        </button>
+        <button type="button" onClick={onSignOut} className="flex h-10 items-center gap-3.5 rounded-[10px] px-4 text-[14px] font-medium text-ink-muted transition hover:text-ink">
+          <RsIcon.logout size={18} />
+          Sign out
+        </button>
+      </div>
+    </aside>
   );
 }

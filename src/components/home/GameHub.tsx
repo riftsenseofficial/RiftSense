@@ -168,7 +168,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute inset-0 overflow-hidden rounded-b-2xl rounded-t-[32px] border bg-obsidian-card transition duration-300',
-          selected ? 'border-brand-primary shadow-[0_0_0_1px_#7B5CFA,0_18px_50px_rgba(123, 92, 250,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
+          selected ? 'border-brand-primary shadow-[0_0_0_1px_#7B5CFA,0_18px_50px_rgba(123,92,250,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
           'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-brand-primary',
         )}
       />
@@ -196,9 +196,9 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-obsidian/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
-          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(123, 92, 250,0.6)]',
+          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(123,92,250,0.6)]',
           card.live ? 'border-brand-primary/60' : 'border-white/25',
-          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(123, 92, 250,0.5)]',
+          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(123,92,250,0.5)]',
         )}
       >
         <img

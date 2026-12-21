@@ -2,7 +2,6 @@ import { toggleLang, useLang } from '../i18n';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight, Languages, RotateCw, Search, X } from 'lucide-react';
 import SearchResults, { type SearchRow } from './SearchResults';
-import GameSelector from './shell/GameSelector';
 import NotificationBell from './shell/NotificationBell';
 import RiotIdChip from './shell/RiotIdChip';
 import WindowControls from './WindowControls';
@@ -17,8 +16,9 @@ import type { View } from '../types';
 export type SearchSelection = { type: 'player'; player: PlayerQuery } | { type: 'target'; target: SearchTarget };
 
 interface TitleBarProps {
-  view: View;
-  onNavigate: (view: View) => void;
+  /** Kept for callers; v3.0 moved the game picker to the sidebar. */
+  view?: View;
+  onNavigate?: (view: View) => void;
   canBack: boolean;
   canForward: boolean;
   onBack: () => void;
@@ -61,8 +61,6 @@ const ICON_BTN =
  * so the non-interactive children inside a drag region use `pointer-events-none`.
  */
 export default function TitleBar({
-  view,
-  onNavigate,
   canBack,
   canForward,
   onBack,
@@ -180,14 +178,11 @@ export default function TitleBar({
         <button type="button" aria-label="Refresh" onClick={onRefresh} className={ICON_BTN}>
           <RotateCw size={15} />
         </button>
-        <div className="ml-2">
-          <GameSelector view={view} onNavigate={onNavigate} />
-        </div>
 
         <form
           onSubmit={submit}
           role="search"
-          className="relative ml-2 flex h-10 min-w-[220px] max-w-[520px] flex-1 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(123, 92, 250,0.18)]"
+          className="relative ml-2 flex h-10 min-w-[220px] max-w-[520px] flex-1 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-3 pr-1.5 transition focus-within:border-brand-accent focus-within:shadow-[0_0_0_3px_rgba(123,92,250,0.18)]"
         >
           <Search size={15} className="shrink-0 text-ink-muted" />
           <input

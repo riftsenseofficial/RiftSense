@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useLcu } from '../context/LcuContext';
 import { GAME_META, GameBadge, RsIcon } from '../components/brand/RsIcons';
-import type { GameId } from '../types';
 import FlowChrome from './FlowChrome';
 import { REGIONS, RIOT_ID_RE, linkRiotAccount, normRiotId, type Region } from './clientFlow';
 

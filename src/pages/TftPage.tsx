@@ -17,6 +17,7 @@ import { patchTft, setOverlayMode, useTftState } from '../overlay/tftState';
 import { useOverlayInfo } from '../overlay/useOverlayFeed';
 import { consumeSearchNav, useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
+import { TFT_TAB_CHANGED_EVENT, TFT_TAB_EVENT, type TftTab } from '../flow/gameNav';
 
 type Tab = 'comps' | 'items' | 'tiers' | 'planner' | 'overlays';
 const TABS: { id: Tab; label: string }[] = [
@@ -51,7 +52,17 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
     } catch {
       /* ignore */
     }
+    window.dispatchEvent(new Event(TFT_TAB_CHANGED_EVENT));
   }, [tab]);
+  // v3.0 sidebar: the TFT entries of the left menu switch the tab of an open TFT Hub.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<TftTab>).detail;
+      if (TABS.some((x) => x.id === t)) setTab(t);
+    };
+    window.addEventListener(TFT_TAB_EVENT, on);
+    return () => window.removeEventListener(TFT_TAB_EVENT, on);
+  }, []);
   const [rank, setRank] = useState('All ranks');
   const [playstyle, setPlaystyle] = useState('All playstyles');
   // Title bar search: jump to a comp (or the first comp using a unit), the Item Calculator or the Tier List.

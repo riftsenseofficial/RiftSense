@@ -100,7 +100,7 @@ function PlayerRow({ p, enemy, extras }: { p: PlayerScout; enemy: boolean; extra
         'relative grid items-center gap-x-4 gap-y-2 overflow-hidden rounded-xl border py-2.5 pl-4 pr-4',
         'grid-cols-[minmax(0,1fr)_auto] min-[1100px]:grid-cols-[minmax(0,1fr)_150px_110px_130px_90px]',
         DT.card,
-        p.is_me ? 'border-[#7B5CFA] shadow-[0_0_14px_rgba(123, 92, 250,0.22)]' : 'border-[#2A2F3D]',
+        p.is_me ? 'border-[#7B5CFA] shadow-[0_0_14px_rgba(123,92,250,0.22)]' : 'border-[#2A2F3D]',
       )}
     >
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />

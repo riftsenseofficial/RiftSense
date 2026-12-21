@@ -218,7 +218,7 @@ export default function SuggestionsView(p: Props) {
                       className={cx(
                         'flex h-full w-full flex-col gap-3 rounded-2xl p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA] disabled:opacity-50',
                         DT.card,
-                        active ? 'border border-[#7B5CFA]/70 shadow-[0_0_0_1px_rgba(123, 92, 250,0.35)]' : cx(DT.border, 'hover:border-[#7B5CFA]/40'),
+                        active ? 'border border-[#7B5CFA]/70 shadow-[0_0_0_1px_rgba(123,92,250,0.35)]' : cx(DT.border, 'hover:border-[#7B5CFA]/40'),
                       )}
                     >
                       <span className="flex items-center gap-3">

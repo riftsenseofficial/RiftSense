@@ -168,7 +168,7 @@ function EntryCard({ entry, highlight }: { entry: PatchEntry; highlight: boolean
       id={`patch-${entry.id}`}
       className={cx(
         'panel scroll-mt-4 flex flex-col gap-4 px-5 py-4 transition-shadow duration-700',
-        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(123, 92, 250,0.6),0_0_24px_rgba(123, 92, 250,0.25)]',
+        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(123,92,250,0.6),0_0_24px_rgba(123,92,250,0.25)]',
       )}
     >
       <header className="flex items-center gap-3">

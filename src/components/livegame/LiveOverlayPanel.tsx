@@ -22,7 +22,7 @@ function Glass({ title, icon, right, children, className }: { title: string; ico
   return (
     <section
       className={cx('flex flex-col gap-2.5 rounded-xl border border-[#7B5CFA]/35 p-3.5 shadow-[0_8px_26px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(110,231,183,0.08)]', className)}
-      style={{ background: 'linear-gradient(180deg, rgba(123, 92, 250,0.07) 0%, rgba(123, 92, 250,0) 40%), rgba(13,17,24,0.92)' }}
+      style={{ background: 'linear-gradient(180deg, rgba(123,92,250,0.07) 0%, rgba(123,92,250,0) 40%), rgba(13,17,24,0.92)' }}
     >
       <div className="flex items-center gap-1.5">
         <span className="text-[#7B5CFA]">{icon}</span>
@@ -110,7 +110,7 @@ function SkillPath({ game }: { game: LiveGame }) {
               key={lv}
               className={cx(
                 'flex flex-col items-center rounded-md border py-1 text-center',
-                now ? 'border-[#7B5CFA] bg-[#7B5CFA]/20 shadow-[0_0_10px_rgba(123, 92, 250,0.35)]' : done ? 'border-[#2A2F3D] bg-[#20242E] opacity-60' : 'border-[#2A2F3D] bg-[#181B22]',
+                now ? 'border-[#7B5CFA] bg-[#7B5CFA]/20 shadow-[0_0_10px_rgba(123,92,250,0.35)]' : done ? 'border-[#2A2F3D] bg-[#20242E] opacity-60' : 'border-[#2A2F3D] bg-[#181B22]',
               )}
             >
               <span className="num text-[9px] text-ink-muted">{lv}</span>

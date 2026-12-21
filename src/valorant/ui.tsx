@@ -65,7 +65,7 @@ export function MapArt({ id, className, variant = 'splash' }: { id: string; clas
   return src && !broken ? (
     <img src={src} alt="" draggable={false} onError={() => setBroken(true)} className={cx('object-cover', className)} />
   ) : (
-    <span className={cx('block bg-[radial-gradient(circle_at_30%_20%,rgba(123, 92, 250,0.35),transparent_60%),linear-gradient(135deg,#1E1C36,#0E0D19)]', className)} />
+    <span className={cx('block bg-[radial-gradient(circle_at_30%_20%,rgba(123,92,250,0.35),transparent_60%),linear-gradient(135deg,#1E1C36,#0E0D19)]', className)} />
   );
 }
 

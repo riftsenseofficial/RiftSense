@@ -98,7 +98,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
       className={cx(
         'relative flex min-w-0 flex-col items-center gap-1 overflow-hidden rounded-xl px-2 pb-2 pt-2 text-center',
         DT.card,
-        p.is_me ? 'border-2 border-[#7B5CFA] shadow-[0_0_14px_rgba(123, 92, 250,0.25)]' : 'border border-[#2A2F3D]',
+        p.is_me ? 'border-2 border-[#7B5CFA] shadow-[0_0_14px_rgba(123,92,250,0.25)]' : 'border border-[#2A2F3D]',
       )}
     >
       {art && <img src={art} alt="" aria-hidden draggable={false} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-[0.32]" onError={(e) => (e.currentTarget.style.display = 'none')} />}

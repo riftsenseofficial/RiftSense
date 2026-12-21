@@ -29,7 +29,7 @@ export default function PageShell<T extends string>({ Icon, title, subtitle, tab
     <div className="h-full overflow-y-auto bg-hub-glow">
       <div className={cx('mx-auto flex w-full flex-col gap-5 px-5 pb-8 pt-6 min-[1150px]:px-8', wide ? 'max-w-[1480px]' : 'max-w-[1360px]')}>
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-brand-active/40 bg-gradient-to-br from-brand-primary/40 to-brand-accent/10 shadow-[0_0_24px_rgba(123, 92, 250,0.2)]">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-brand-active/40 bg-gradient-to-br from-brand-primary/40 to-brand-accent/10 shadow-[0_0_24px_rgba(123,92,250,0.2)]">
             <Icon size={22} className="text-brand-soft" />
           </span>
           <div className="min-w-0">
