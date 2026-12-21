@@ -33,6 +33,7 @@ from sqlalchemy.orm import aliased
 
 from app.models import MetaGame, MetaPick
 from app.riot import StaticData
+from app.services.lessons import Lesson
 from app.services.llm import LINE_SCHEMA, LLM, short
 
 RANKED = 420
@@ -41,7 +42,9 @@ MIN_GAMES = 20  # below this the champion (or matchup, or bucket) gets no fact
 EARLY_END = 25 * 60
 LATE_START = 32 * 60
 SCALING_GAP = 0.03  # 3 pp between short and long games = "jak early" / "jak late"
-CORE_SHARE = 0.25  # an item counts as core when at least this share of the games end with it
+CORE_SHARE = 0.25
+VS_ITEM_SHARE = 0.20  # an item bought in at least this share of the games against one opponent ...
+VS_ITEM_GAP = 0.10  # ... and at least this much more often than in the champion's games overall  # an item counts as core when at least this share of the games end with it
 # Trinkets, wards, potions, elixirs and similar non-build slots.
 NON_BUILD = frozenset({2003, 2031, 2033, 2055, 2138, 2139, 2140, 3340, 3363, 3364, 3330, 3513})
 
@@ -61,6 +64,7 @@ class Brief(BaseModel):
     games: int
     facts: list[Fact]
     personal: list[str] = []  # the player's own past mistakes on this champion
+    lessons: list[Lesson] = []  # macro / micro lessons picked for this champion, matchup and the player's mistakes
     summary: str | None = None
     source: str = "rules"  # "gemini" | "rules"
 
@@ -162,8 +166,9 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
             text=f"{champion} je {label}: {pct(ew)} do 25 min ({e[0]} partija), {pct(lw)} poslije 32 min ({lt[0]} partija).",
         ))
 
+    opp = aliased(MetaPick)
+    mg = 0
     if opponent:
-        opp = aliased(MetaPick)
         mg, mw = (await session.execute(
             select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
             .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
@@ -186,14 +191,41 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
            .join(MetaGame, MetaGame.match_id == MetaPick.match_id).where(*conds).subquery())
     rows = (await session.execute(
         select(sub.c.item, func.count(), func.sum(cast(sub.c.win, Integer)))
-        .group_by(sub.c.item).order_by(func.count().desc()).limit(12)
+        .group_by(sub.c.item).order_by(func.count().desc())
     )).all()
-    core = [(int(i), int(g), int(w)) for i, g, w in rows if int(i) not in NON_BUILD and g >= CORE_SHARE * games][:3]
+    rows = [(int(i), int(g), int(w)) for i, g, w in rows if int(i) not in NON_BUILD]
+    core = [(i, g, w) for i, g, w in rows if g >= CORE_SHARE * games][:3]
     for i, g, w in core:
         name = static.item(i) if static else f"item {i}"
         iwr = shrink(w, g, wr)
         brief.facts.append(Fact(id=f"item:{i}", games=g, value=round(iwr, 4),
                                 text=f"{name}: u {round(100 * g / games)} % partija, {pct(iwr)} pobjeda."))
+
+    # Build against this opponent: items bought clearly more often in these lane matchups.
+    if opponent and mg >= min_games:
+        share = {i: g / games for i, g, _ in rows}
+        vs_sub = (select(func.unnest(MetaPick.items).label("item")).select_from(MetaPick)
+                  .join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+                  .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
+                                  opp.win != MetaPick.win, opp.champion == opponent))
+                  .where(*conds).subquery())
+        vs_rows = (await session.execute(
+            select(vs_sub.c.item, func.count()).group_by(vs_sub.c.item).order_by(func.count().desc())
+        )).all()
+        extra = []
+        for i, g in vs_rows:
+            i, g = int(i), int(g)
+            vs_share = g / mg
+            if i in NON_BUILD or vs_share < VS_ITEM_SHARE or vs_share < share.get(i, 0) + VS_ITEM_GAP:
+                continue
+            extra.append((i, vs_share))
+        for i, vs_share in extra[:2]:
+            name = static.item(i) if static else f"item {i}"
+            brief.facts.append(Fact(
+                id=f"vs_item:{i}", games=mg, value=round(vs_share, 4),
+                text=f"Protiv {opponent} se češće kupuje {name}: u {round(100 * vs_share)} % partija "
+                     f"(inače u {round(100 * share.get(i, 0))} %).",
+            ))
     return brief
 
 
@@ -203,7 +235,8 @@ BRIEF_TASK = (
     "Zadatak: kratak brief prije meča. Dobijaš 'facts' (statistika iz Challenger/GM partija) i 'personal' "
     "(greške koje je igrač ranije pravio na ovom šampionu). Napiši naslov do 40 znakova i tekst do 280 znakova: "
     "šta je najvažnije za ovaj meč. Koristi samo brojeve koji piše u 'facts', bez novih brojeva i procjena. "
-    "Ako postoji 'personal', jedna rečenica neka podsjeti na tu grešku. Bez emojija."
+    "Ako postoji 'personal', jedna rečenica neka podsjeti na tu grešku. Ako postoji 'lessons', možeš u jednoj "
+    "rečenici prenijeti savjet iz prve lekcije. Bez emojija."
 )
 
 
@@ -223,10 +256,186 @@ async def summarise(llm: LLM | None, brief: Brief, *, timeout: float | None = No
     if llm is None or not brief.facts:
         return brief.model_copy(update={"summary": fallback, "source": "rules"})
     data = {"champion": brief.champion, "role": brief.role, "opponent": brief.opponent,
-            "facts": [f.text for f in brief.facts], "personal": brief.personal}
+            "facts": [f.text for f in brief.facts], "personal": brief.personal,
+            "lessons": [f"{les.title}: {les.text}" for les in brief.lessons[:2]]}
     out = await llm.generate_json(task=BRIEF_TASK, data=data, schema=LINE_SCHEMA, timeout=timeout)
     text = str(out.get("text", "")).strip() if isinstance(out, dict) else ""
-    sources = [f.text for f in brief.facts] + brief.personal
+    sources = [f.text for f in brief.facts] + brief.personal + [les.text for les in brief.lessons]
     if text and grounded(text, sources) and grounded(str(out.get("title", "")), sources):
         return brief.model_copy(update={"summary": short(text, 300), "source": "gemini"})
     return brief.model_copy(update={"summary": fallback, "source": "rules"})
+
+
+# ---- counters: lane matchups from the sampled high-elo games ---------------
+
+class Matchup(BaseModel):
+    opponent: str
+    games: int
+    value: float  # shrunk win rate of the champion against this opponent
+    diff: float  # value minus the champion's own (shrunk) win rate
+    text: str
+
+
+class Counters(BaseModel):
+    champion: str
+    role: str
+    games: int
+    winrate: float | None
+    hardest: list[Matchup] = []  # opponents the champion loses to most
+    easiest: list[Matchup] = []
+
+
+class PoolPick(BaseModel):
+    champion: str
+    games: int  # games of this champion against the enemy in the sample
+    value: float | None = None  # None = too few games to rate
+    text: str
+
+
+def _vs_query(conds: list):
+    opp = aliased(MetaPick)
+    return (select(MetaPick.champion, opp.champion, func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+            .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+            .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role, opp.win != MetaPick.win))
+            .where(MetaGame.queue_id == RANKED, *conds(opp))
+            .group_by(MetaPick.champion, opp.champion))
+
+
+async def counters(session: AsyncSession, champion: str, role: str, *, min_games: int = MIN_GAMES,
+                   limit: int = 3) -> Counters:
+    """The lane opponents this champion does worst and best against (every stored patch:
+    one patch rarely has enough games per matchup)."""
+    games, wins = await _totals(session, _scope(champion, role, None))
+    out = Counters(champion=champion, role=role, games=games, winrate=None)
+    if games < min_games:
+        return out
+    wr = shrink(wins, games, 0.5)
+    out.winrate = round(wr, 4)
+    rows = (await session.execute(
+        _vs_query(lambda opp: [MetaPick.champion == champion, MetaPick.role == role])
+    )).all()
+    ms = []
+    for _, opponent, g, w in rows:
+        g, w = int(g), int(w)
+        if g < min_games:
+            continue
+        v = shrink(w, g, wr)
+        ms.append(Matchup(opponent=opponent, games=g, value=round(v, 4), diff=round(v - wr, 4),
+                          text=f"{champion} protiv {opponent}: {pct(v)} pobjeda u {g} partija ({pp(v - wr)})."))
+    ms.sort(key=lambda m: m.diff)
+    out.hardest = [m for m in ms if m.diff < 0][:limit]
+    out.easiest = [m for m in reversed(ms) if m.diff > 0][:limit]
+    return out
+
+
+async def pool_vs(session: AsyncSession, enemy: str, role: str, pool: list[str], *,
+                  min_games: int = MIN_GAMES) -> list[PoolPick]:
+    """Rates ONLY the player's own champions against one lane opponent. Never adds a champion
+    from outside the pool: an empty pool gives an empty answer."""
+    pool = list(dict.fromkeys(c for c in pool if c and c != enemy))
+    if not pool:
+        return []
+    own = dict()
+    for champ, g, w in (await session.execute(
+        select(MetaPick.champion, func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+        .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+        .where(MetaGame.queue_id == RANKED, MetaPick.role == role, MetaPick.champion.in_(pool))
+        .group_by(MetaPick.champion)
+    )).all():
+        own[champ] = shrink(int(w), int(g), 0.5)
+    vs = {champ: (int(g), int(w)) for champ, _, g, w in (await session.execute(
+        _vs_query(lambda opp: [MetaPick.role == role, MetaPick.champion.in_(pool), opp.champion == enemy])
+    )).all()}
+    rated, unrated = [], []
+    for champ in pool:
+        g, w = vs.get(champ, (0, 0))
+        if g >= min_games:
+            v = shrink(w, g, own.get(champ, 0.5))
+            rated.append(PoolPick(champion=champ, games=g, value=round(v, 4),
+                                  text=f"{champ} protiv {enemy}: {pct(v)} pobjeda u {g} partija."))
+        else:
+            unrated.append(PoolPick(champion=champ, games=g,
+                                    text=f"{champ} protiv {enemy}: premalo partija u uzorku ({g}) za ocjenu."))
+    rated.sort(key=lambda p: p.value or 0, reverse=True)
+    return rated + unrated
+
+
+def tags(brief: Brief) -> list[str]:
+    """Measured tags for picking lessons: early / late from scaling, hard / easy matchup."""
+    out = []
+    by = {f.id: f for f in brief.facts}
+    s, m, w = by.get("scaling"), by.get("matchup"), by.get("winrate")
+    if s and s.value is not None and abs(s.value) >= SCALING_GAP:
+        out.append("early" if s.value > 0 else "late")
+    if m and m.value is not None and w and w.value is not None:
+        if m.value - w.value <= -0.02:
+            out.append("hard_matchup")
+        elif m.value - w.value >= 0.02:
+            out.append("easy_matchup")
+    return out
+
+
+# ---- progress: the player's own mistakes across their last games ---------
+
+CATEGORY_NAMES = {"deaths": "Previše smrti", "objective": "Smrt prije objektiva", "farming": "Farma",
+                  "vision": "Vision", "build": "Build"}
+
+
+class CategoryTrend(BaseModel):
+    category: str
+    name: str
+    recent: int  # games with this mistake among the last `window` analysed games
+    previous: int  # the same among the `window` games before those
+    trend: str  # better | worse | same | new (no earlier games to compare)
+    text: str
+
+
+class Progress(BaseModel):
+    games: int  # analysed games found in memory
+    window: int
+    categories: list[CategoryTrend] = []
+    focus: str | None = None  # the category to work on next
+    lessons: list[Lesson] = []  # filled by the route from `focus` and the other recurring categories
+    summary: str | None = None
+
+
+def progress(mistakes: Iterable, *, window: int = 5) -> Progress:
+    """Compares the last `window` analysed games with the `window` before them, per mistake
+    category. Counts games, not mistakes, so one bad game can't dominate."""
+    games: dict[str, tuple] = {}
+    for m in mistakes:
+        if not m.match_id:
+            continue
+        first, cats = games.get(m.match_id, (m.created_at, set()))
+        cats.add(m.category)
+        games[m.match_id] = (min(first, m.created_at), cats)
+    order = sorted(games.values(), key=lambda g: g[0], reverse=True)
+    recent, previous = order[:window], order[window:2 * window]
+    out = Progress(games=len(order), window=window)
+    if not recent:
+        return out
+    cats = list(dict.fromkeys(c for _, cs in recent + previous for c in sorted(cs)))
+    for c in cats:
+        r = sum(c in cs for _, cs in recent)
+        p = sum(c in cs for _, cs in previous)
+        if not previous:
+            trend = "new"
+        else:
+            rr, pr = r / len(recent), p / len(previous)
+            trend = "better" if rr < pr - 1e-9 else "worse" if rr > pr + 1e-9 else "same"
+        name = CATEGORY_NAMES.get(c, c)
+        text = f"{name}: u {r} od zadnjih {len(recent)} analiziranih mečeva"
+        if previous:
+            text += f" (prije toga u {p} od {len(previous)})"
+        out.categories.append(CategoryTrend(category=c, name=name, recent=r, previous=p, trend=trend, text=text + "."))
+    out.categories.sort(key=lambda t: (-t.recent, t.previous - t.recent))
+    worst = [t for t in out.categories if t.recent > 0]
+    out.focus = worst[0].category if worst else None
+    better = [t for t in out.categories if t.trend == "better"]
+    parts = []
+    if worst:
+        parts.append(f"Najčešća greška: {worst[0].text}")
+    if better:
+        parts.append(f"Napredak: {better[0].text}")
+    out.summary = " ".join(parts) or None
+    return out
