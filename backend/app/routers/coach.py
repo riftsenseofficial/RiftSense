@@ -232,6 +232,47 @@ async def coach_counters(
                                               s.meta_cache_ttl, build))
 
 
+@router.get("/matchup", response_model=knowledge.MatchupSetup)
+async def coach_matchup(
+    request: Request,
+    champion: str = Query(min_length=1, max_length=32, pattern=CHAMP),
+    role: str = Query(pattern=ROLE),
+    opponent: str = Query(min_length=1, max_length=32, pattern=CHAMP),
+    platform: str | None = Query(default=None, pattern=PLATFORM),
+    session: AsyncSession = Depends(db_session),
+    redis: Redis = Depends(redis_client),
+    user_id: uuid.UUID = Depends(paid_user_id),
+) -> knowledge.MatchupSetup:
+    """Champ select / loading screen: runes (keystone + secondary tree), summoner spells and counter
+    items against this lane opponent, counted from the Challenger/GM sample (Summoner's Rift ranked)
+    and compared with the champion's games in general, plus hand-written lessons for this
+    opponent's type, wards, map control and tactics. Not for in-game notifications."""
+    s = request.app.state.settings
+    plat = await _platform(session, user_id, platform)
+    try:
+        static = await request.app.state.ddragon.load()
+    except Exception:  # noqa: BLE001  names are nice to have, the ids work without them
+        static = None
+
+    async def build():
+        return (await knowledge.matchup_setup(session, champion, role, opponent, static=static,
+                                              min_games=s.knowledge_min_games, platform=plat)).model_dump()
+
+    res = knowledge.MatchupSetup(**await _cached(
+        redis, f"matchup:v1:{plat}:{champion}:{role}:{opponent}:{s.knowledge_min_games}", s.meta_cache_ttl, build))
+    tags = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,
+                                  own=champion) if static else []
+    if res.diff is not None:
+        tags += ["hard_matchup"] if res.diff <= -0.02 else ["easy_matchup"] if res.diff >= 0.02 else []
+    picked = lessons.for_brief(role=role, categories=[], tags=tags, phase="champ_select", limit=2)
+    for topic in ("vision", "map", "tactics"):
+        for les in lessons.pick(role=role, topic=topic, tags=tags, phase="champ_select", limit=1):
+            if les not in picked:
+                picked.append(les)
+    res.lessons = picked[:5]
+    return res
+
+
 @router.get("/counter-picks", response_model=list[knowledge.PoolPick])
 async def coach_counter_picks(
     request: Request,
