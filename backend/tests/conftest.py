@@ -77,7 +77,7 @@ async def app(settings, http_client):
     )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
-            await conn.execute(text("TRUNCATE match_summaries, users, meta_picks, meta_games, val_picks, val_games RESTART IDENTITY CASCADE"))
+            await conn.execute(text("TRUNCATE match_summaries, users, meta_picks, meta_games, division_picks, val_picks, val_games RESTART IDENTITY CASCADE"))
         yield application
 
 

@@ -168,6 +168,41 @@ class MetaPick(Base):
     items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
 
 
+class DivisionPick(Base):
+    """One player of a ranked solo game sampled per division (Iron ... Diamond, Master, Apex), for
+    "compare me with my division". Separate from meta_games/meta_picks on purpose: those stay a
+    pure Challenger/GM sample, so no tier list or brief changes because of these rows.
+
+    `tier` is the tier of the ladder player the game was sampled from. Matchmaking puts players
+    of similar rank together, so it stands for the whole game (an approximation, said in the API).
+    Only per-player numbers that are already public in Match-V5 are kept, no names or ids.
+    """
+
+    __tablename__ = "division_picks"
+    __table_args__ = (
+        Index("ix_division_picks_tier_role", "tier", "role", "champion"),
+        Index("ix_division_picks_played", "played_at"),
+    )
+
+    match_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    slot: Mapped[int] = mapped_column(Integer, primary_key=True)  # participant 0-9
+    platform: Mapped[str] = mapped_column(String(8))
+    tier: Mapped[str] = mapped_column(String(12))  # IRON ... DIAMOND | MASTER | APEX (Grandmaster + Challenger)
+    patch: Mapped[str] = mapped_column(String(16))
+    queue_id: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(16))
+    champion: Mapped[str] = mapped_column(String(32))
+    win: Mapped[bool] = mapped_column(Boolean)
+    duration_seconds: Mapped[int] = mapped_column(Integer)
+    kills: Mapped[int] = mapped_column(Integer)
+    deaths: Mapped[int] = mapped_column(Integer)
+    assists: Mapped[int] = mapped_column(Integer)
+    cs: Mapped[int] = mapped_column(Integer)
+    vision_score: Mapped[int] = mapped_column(Integer)
+    gold_earned: Mapped[int] = mapped_column(Integer)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ValGame(Base):
     """One VALORANT competitive match sampled from val-match-v1 for the public agent statistics.
 

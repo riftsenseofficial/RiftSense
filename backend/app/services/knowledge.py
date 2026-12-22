@@ -70,6 +70,7 @@ class Brief(BaseModel):
     scope: Scope | None = None  # which servers the numbers come from (own server, its region, all)
     note: str | None = None  # why there are no numbers, when there are none
     personal: list[str] = []  # the player's own past mistakes on this champion
+    recurring: list[str] = []  # mistakes that came back in the last games in a row on this champion
     lessons: list[Lesson] = []  # macro / micro lessons picked for this champion, matchup and the player's mistakes
     summary: str | None = None
     source: str = "rules"  # "gemini" | "rules"
@@ -290,7 +291,8 @@ BRIEF_TASK = (
     "Zadatak: kratak brief prije meča. Dobijaš 'facts' (statistika iz Challenger/GM partija) i 'personal' "
     "(greške koje je igrač ranije pravio na ovom šampionu). Napiši naslov do 40 znakova i tekst do 280 znakova: "
     "šta je najvažnije za ovaj meč. Koristi samo brojeve koji piše u 'facts', bez novih brojeva i procjena. "
-    "Ako postoji 'personal', jedna rečenica neka podsjeti na tu grešku. Ako postoji 'lessons', možeš u jednoj "
+    "Ako postoji 'recurring' (greška koja se ponavlja više mečeva zaredom), podsjeti na nju; inače, ako postoji "
+    "'personal', jedna rečenica neka podsjeti na tu grešku. Ako postoji 'lessons', možeš u jednoj "
     "rečenici prenijeti savjet iz prve lekcije. Bez emojija."
 )
 
@@ -300,7 +302,9 @@ def rules_summary(brief: Brief) -> str | None:
         return None
     pick = [f for f in brief.facts if f.id in ("matchup", "scaling")] or brief.facts[:1]
     text = " ".join(f.text for f in pick[:2])
-    if brief.personal:
+    if brief.recurring:
+        text += f" Pazi: {brief.recurring[0]}"
+    elif brief.personal:
         text += f" Pazi: {brief.personal[0]}"
     return short(text, 300)
 
@@ -311,11 +315,11 @@ async def summarise(llm: LLM | None, brief: Brief, *, timeout: float | None = No
     if llm is None or not brief.facts:
         return brief.model_copy(update={"summary": fallback, "source": "rules"})
     data = {"champion": brief.champion, "role": brief.role, "opponent": brief.opponent,
-            "facts": [f.text for f in brief.facts], "personal": brief.personal,
+            "facts": [f.text for f in brief.facts], "personal": brief.personal, "recurring": brief.recurring,
             "lessons": [f"{les.title}: {les.text}" for les in brief.lessons[:2]]}
     out = await llm.generate_json(task=BRIEF_TASK, data=data, schema=LINE_SCHEMA, timeout=timeout)
     text = str(out.get("text", "")).strip() if isinstance(out, dict) else ""
-    sources = [f.text for f in brief.facts] + brief.personal + [les.text for les in brief.lessons]
+    sources = [f.text for f in brief.facts] + brief.personal + brief.recurring + [les.text for les in brief.lessons]
     if text and grounded(text, sources) and grounded(str(out.get("title", "")), sources):
         return brief.model_copy(update={"summary": short(text, 300), "source": "gemini"})
     return brief.model_copy(update={"summary": fallback, "source": "rules"})
@@ -477,17 +481,34 @@ class Progress(BaseModel):
     summary: str | None = None
 
 
-def progress(mistakes: Iterable, *, window: int = 5) -> Progress:
-    """Compares the last `window` analysed games with the `window` before them, per mistake
-    category. Counts games, not mistakes, so one bad game can't dominate."""
+def _games(mistakes: Iterable, played: Iterable[tuple[str, object]] = ()) -> list[tuple]:
+    """Analysed games newest first, each (time, {categories}). `played` = (match_id, played_at) of
+    every analysed game (match_summaries): a game where post-game found nothing still counts, as a
+    clean game, so a fixed habit shows up as fixed."""
     games: dict[str, tuple] = {}
+    for mid, at in played:
+        games[mid] = (at, set())
+    known = set(games)
     for m in mistakes:
         if not m.match_id:
             continue
         first, cats = games.get(m.match_id, (m.created_at, set()))
         cats.add(m.category)
-        games[m.match_id] = (min(first, m.created_at), cats)
-    order = sorted(games.values(), key=lambda g: g[0], reverse=True)
+        games[m.match_id] = (first if m.match_id in known else min(first, m.created_at), cats)
+    return sorted(games.values(), key=lambda g: _ts(g[0]), reverse=True)
+
+
+def _ts(at) -> float:
+    try:
+        return at.timestamp()
+    except AttributeError:
+        return 0.0
+
+
+def progress(mistakes: Iterable, *, window: int = 5, played: Iterable[tuple[str, object]] = ()) -> Progress:
+    """Compares the last `window` analysed games with the `window` before them, per mistake
+    category. Counts games, not mistakes, so one bad game can't dominate."""
+    order = _games(mistakes, list(played))
     recent, previous = order[:window], order[window:2 * window]
     out = Progress(games=len(order), window=window)
     if not recent:
@@ -516,4 +537,197 @@ def progress(mistakes: Iterable, *, window: int = 5) -> Progress:
     if better:
         parts.append(f"Napredak: {better[0].text}")
     out.summary = " ".join(parts) or None
+    return out
+
+
+# ---- tracking: the same mistake from game to game, per champion ------------
+
+class CategoryTrack(BaseModel):
+    category: str
+    name: str
+    streak: int  # the last games in a row (newest first) that had this mistake
+    recent: int
+    previous: int
+    trend: str  # better | worse | same | new
+    fixed: bool  # it was there before and not once in the recent games
+    text: str
+
+
+class ChampionTrack(BaseModel):
+    champion: str
+    games: int
+    categories: list[CategoryTrack] = []
+    summary: str | None = None
+
+
+def track(mistakes: Iterable, *, played: Iterable[tuple[str, str | None, object]] = (), window: int = 3,
+          limit: int = 10) -> list[ChampionTrack]:
+    """Per champion (one mode, filtered by the caller): which mistake keeps coming back from game to
+    game, which one stopped. `played` = (match_id, champion, played_at) of every analysed game.
+    Champions with the most analysed games first."""
+    played = list(played)
+    mistakes = list(mistakes)
+    champs = list(dict.fromkeys([c for _, c, _ in played if c] + [m.champion for m in mistakes if m.champion]))
+    out = []
+    for champ in champs:
+        mine = [m for m in mistakes if m.champion == champ]
+        games = _games(mine, [(mid, at) for mid, c, at in played if c == champ])
+        if not games:
+            continue
+        res = progress(mine, window=window, played=[(mid, at) for mid, c, at in played if c == champ])
+        ct = ChampionTrack(champion=champ, games=len(games))
+        for t in res.categories:
+            streak = 0
+            for _, cats in games:
+                if t.category not in cats:
+                    break
+                streak += 1
+            fixed = t.previous > 0 and t.recent == 0
+            if streak >= 2:
+                text = f"{champ}: {t.name.lower()} u {streak} zadnja meča zaredom."
+            elif fixed:
+                text = f"{champ}: {t.name.lower()} nije se ponovilo u zadnjih {min(window, len(games))} meča."
+            else:
+                text = f"{champ}: {t.text}"
+            ct.categories.append(CategoryTrack(category=t.category, name=t.name, streak=streak, recent=t.recent,
+                                               previous=t.previous, trend=t.trend, fixed=fixed, text=text))
+        ct.categories.sort(key=lambda c: (-c.streak, -c.recent, c.fixed))
+        rep = [c for c in ct.categories if c.streak >= 2]
+        fix = [c for c in ct.categories if c.fixed]
+        ct.summary = " ".join(x.text for x in (rep[:1] + fix[:1])) or None
+        out.append(ct)
+    out.sort(key=lambda c: -c.games)
+    return out[:limit]
+
+
+# ---- matchup setup: runes, summoner spells and items against one lane opponent ----
+
+OPTION_SHARE_GAP = 0.10  # "more than usual": at least this much more often than in all the champion's games
+
+
+class Option(BaseModel):
+    kind: str  # rune | spells | item
+    ids: list[int]
+    name: str
+    games: int  # games against this opponent with this choice
+    share: float  # of the games against this opponent
+    usual_share: float  # of all the champion's games in the role
+    winrate: float | None = None  # shrunk towards the champion's win rate in this matchup; None = too few games
+    more_than_usual: bool = False
+    text: str
+
+
+class MatchupSetup(BaseModel):
+    champion: str
+    opponent: str
+    role: str
+    games: int  # games of the champion against this opponent in the sample
+    winrate: float | None = None
+    diff: float | None = None  # winrate minus the champion's own win rate in the role
+    scope: Scope | None = None
+    runes: list[Option] = []
+    spells: list[Option] = []
+    items: list[Option] = []
+    lessons: list[Lesson] = []  # hand-written lessons for this opponent's type and the matchup (no numbers)
+    note: str | None = None
+
+
+def _option_rows(rows, key) -> dict[tuple, tuple[int, int]]:
+    out: dict[tuple, list[int]] = {}
+    for r in rows:
+        for k in key(r):
+            g = out.setdefault(k, [0, 0])
+            g[0] += 1
+            g[1] += 1 if r.win else 0
+    return {k: (g, w) for k, (g, w) in out.items()}
+
+
+def _options(kind: str, vs: dict, base: dict, mg: int, games: int, mwr: float, min_option: int, name, opponent: str,
+             limit: int) -> list[Option]:
+    out = []
+    for ids, (g, w) in sorted(vs.items(), key=lambda kv: -kv[1][0]):
+        share = g / mg
+        usual = base.get(ids, (0, 0))[0] / games if games else 0.0
+        if g < min_option and not (share >= usual + OPTION_SHARE_GAP and g >= 2):
+            continue
+        wr = shrink(w, g, mwr) if g >= min_option else None
+        more = share >= usual + OPTION_SHARE_GAP
+        text = f"{name(ids)} protiv {opponent}: u {round(100 * share)} % partija (inače {round(100 * usual)} %)"
+        text += f", {pct(wr)} pobjeda u {g} partija." if wr is not None else "."
+        out.append(Option(kind=kind, ids=list(ids), name=name(ids), games=g, share=round(share, 4),
+                          usual_share=round(usual, 4), winrate=round(wr, 4) if wr is not None else None,
+                          more_than_usual=more, text=text))
+        if len(out) >= limit:
+            break
+    return out
+
+
+async def matchup_setup(session: AsyncSession, champion: str, role: str, opponent: str, *,
+                        static: StaticData | None = None, min_games: int = MIN_GAMES,
+                        platform: str | None = None, limit: int = 3) -> MatchupSetup:
+    """What the Challenger/GM sample runs against this lane opponent: keystone + secondary tree,
+    summoner spells and items, each with how often it is taken here compared with the champion's
+    games in general. Every number is counted from meta_picks; nothing is written by hand.
+    Scope: the narrowest of server, region, every server where the matchup has enough games
+    (every stored patch: one patch rarely has enough games of one matchup)."""
+    out = MatchupSetup(champion=champion, opponent=opponent, role=role, games=0)
+    opp = aliased(MetaPick)
+    ladder = regions.ladder(platform)
+    chosen = None
+    for sc in ladder:
+        conds = _scope(champion, role, None, platforms=sc.platforms)
+        vs_rows = (await session.execute(
+            select(MetaPick.perks, MetaPick.sub_style, MetaPick.spells, MetaPick.items, MetaPick.win)
+            .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+            .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
+                            opp.win != MetaPick.win, opp.champion == opponent))
+            .where(*conds)
+        )).all()
+        out.games, out.scope = len(vs_rows), sc
+        if len(vs_rows) >= min_games:
+            chosen = (sc, conds, vs_rows)
+            break
+    if chosen is None:
+        out.note = f"Protiv {opponent} ima samo {out.games} partija u uzorku, premalo za rune, spellove i iteme."
+        return out
+    sc, conds, vs_rows = chosen
+    base_rows = (await session.execute(
+        select(MetaPick.perks, MetaPick.sub_style, MetaPick.spells, MetaPick.items, MetaPick.win)
+        .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id).where(*conds)
+    )).all()
+    games, mg = len(base_rows), len(vs_rows)
+    wr = shrink(sum(r.win for r in base_rows), games, 0.5)
+    mwr = shrink(sum(r.win for r in vs_rows), mg, wr)
+    out.winrate, out.diff = round(mwr, 4), round(mwr - wr, 4)
+    min_option = max(5, min_games // 4)
+
+    def rune_key(r):
+        return [(r.perks[0], r.sub_style)] if r.perks and r.sub_style else []
+
+    def spell_key(r):
+        return [tuple(sorted(s for s in r.spells if s))] if r.spells and all(r.spells) else []
+
+    def item_key(r):
+        return [(i,) for i in dict.fromkeys(r.items or []) if i and i not in NON_BUILD]
+
+    def rune_name(ids):
+        return f"{static.rune(ids[0])} + {static.rune(ids[1])}" if static else f"runa {ids[0]} + stablo {ids[1]}"
+
+    def spell_name(ids):
+        return " + ".join(static.spell(i) if static else f"spell {i}" for i in ids)
+
+    def item_name(ids):
+        return static.item(ids[0]) if static else f"item {ids[0]}"
+
+    out.runes = _options("rune", _option_rows(vs_rows, rune_key), _option_rows(base_rows, rune_key), mg, games, mwr,
+                         min_option, rune_name, opponent, limit)
+    out.spells = _options("spells", _option_rows(vs_rows, spell_key), _option_rows(base_rows, spell_key), mg, games,
+                          mwr, min_option, spell_name, opponent, limit)
+    items = _options("item", _option_rows(vs_rows, item_key), _option_rows(base_rows, item_key), mg, games, mwr,
+                     min_option, item_name, opponent, limit + 3)
+    # Counter items (bought more than usual here) first, then the most common ones.
+    items.sort(key=lambda o: (not o.more_than_usual, -o.games))
+    out.items = items[:limit + 1]
+    if not (out.runes or out.spells or out.items):
+        out.note = f"Protiv {opponent} nijedan izbor nema dovoljno partija za ocjenu."
     return out

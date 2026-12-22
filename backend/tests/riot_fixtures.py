@@ -19,6 +19,17 @@ def ddragon_routes() -> dict:
         f"{DD}/cdn/{VERSION}/data/en_US/item.json": (
             200, {"data": {"3157": {"name": "Zhonya's Hourglass"}, "3020": {"name": "Sorcerer's Shoes"},
                            "3089": {"name": "Rabadon's Deathcap"}, "6655": {"name": "Luden's Companion"}}}),
+        f"{DD}/cdn/{VERSION}/data/en_US/runesReforged.json": (200, [
+            {"id": 8100, "name": "Domination", "slots": [{"runes": [{"id": 8112, "name": "Electrocute"}]},
+                                                         {"runes": [{"id": 8143, "name": "Sudden Impact"}]}]},
+            {"id": 8200, "name": "Sorcery", "slots": [{"runes": [{"id": 8229, "name": "Arcane Comet"}]},
+                                                      {"runes": [{"id": 8226, "name": "Manaflow Band"}]}]},
+            {"id": 8000, "name": "Precision", "slots": [{"runes": [{"id": 8010, "name": "Conqueror"}]}]},
+        ]),
+        f"{DD}/cdn/{VERSION}/data/en_US/summoner.json": (200, {"data": {
+            "SummonerFlash": {"key": "4", "name": "Flash"}, "SummonerDot": {"key": "14", "name": "Ignite"},
+            "SummonerTeleport": {"key": "12", "name": "Teleport"}, "SummonerExhaust": {"key": "3", "name": "Exhaust"},
+            "SummonerBarrier": {"key": "21", "name": "Barrier"}}}),
     }
 
 

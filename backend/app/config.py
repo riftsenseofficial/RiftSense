@@ -189,6 +189,13 @@ class Settings(BaseSettings):
         "arena": [1700],
         "arena_3v3": [],
     }
+    # Division sample (Coach "compare me with my division"): every cycle also takes a few players of
+    # one division of every tier below (League-V4 entries, one page cached 6 h, a cursor walks through
+    # tiers and divisions) and stores their ranked solo games in division_picks. Same pacer as the
+    # apex sample: the request rate does not change, cycles only get longer. 0 players = off.
+    meta_division_tiers: list[str] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"]
+    meta_division_players_per_cycle: int = 2
+    meta_division_matches_per_player: int = 5
     # Fewer games per player for the side modes (apex players mostly play ranked).
     meta_side_matches_per_player: int = 4
     # A champion needs this many games of a mode for its tier there (side modes have smaller samples).

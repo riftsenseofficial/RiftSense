@@ -32,7 +32,7 @@ ARAMS = ("aram", "aram_mayhem")
 
 class Lesson(BaseModel):
     id: str
-    topic: str  # wave | trading | recall | vision | objectives | rotation | roam | teamfight | tracking | farming | build | matchup | mindset
+    topic: str  # wave | trading | recall | vision | objectives | rotation | roam | teamfight | tracking | farming | build | matchup | mindset | map | tactics
     kind: str  # macro | micro
     title: str
     text: str
@@ -306,6 +306,99 @@ LESSONS: list[Lesson] = [
        "Enchanter štiti i liječi svog ADC-a, pa duga razmjena ide njima u korist. Napadni kad potroši štit ili kad "
        "nije blizu svog ADC-a. Anti-heal i Serpent's Fang protiv štitova smanjuju njegov uticaj.",
        roles=("BOTTOM", "UTILITY"), tags=("vs_enchanter",), categories=("build",), phases=PRE + ("death",)),
+
+    # ---- map control and tactics (topics map / tactics; wards by game state) ----------
+    _l("map-river", "map", "macro", "Kontrola rijeke",
+       "Rijeka je put kojim junglere i roameri dolaze do linija i objektiva. Tim koji drži vision u rijeci zna gdje "
+       "je protivnik i može da reaguje prvi. Kad tvoja linija ima prioritet, iskoristi to da postaviš ward u rijeci.",
+       categories=("vision", "objective")),
+    _l("map-jungle-entrance", "map", "macro", "Ulazi u jungle prije objektiva",
+       "Prije objektiva bitnije je držati ulaze u jungle sa svoje strane nego sam objektiv. Tim koji zatvori ulaze "
+       "tjera protivnika da prolazi kroz mjesta koja ti vidiš.",
+       categories=("objective", "vision")),
+    _l("map-deny-vision", "map", "macro", "Uskrati protivniku vision",
+       "Čišćenje protivničkih wardova vrijedi koliko i postavljanje svojih. Kad protivnik ne vidi, mora da igra "
+       "oprezno ili da rizikuje. Sweeper i Control Ward čiste put prije nego što tim krene.",
+       categories=("vision",)),
+    _l("map-prio", "map", "macro", "Igraj oko linije koja ima prioritet",
+       "Linija sa prioritetom je ona čiji talas je gurnut prema protivniku, pa njen igrač može da se pomjeri prvi. "
+       "Jungler i support neka igraju na strani mape gdje tvoje linije mogu prve da dođu.",
+       categories=("objective",), roles=("JUNGLE", "UTILITY", "MIDDLE")),
+    _l("tactic-split", "tactics", "macro", "Split push",
+       "Kad si jak sam na sporednoj liniji, guraj talas i tjeraj protivnika da pošalje jednog ili više igrača na tebe. "
+       "Tvoj tim tada ne smije da ulazi u borbu: čeka, drži vision i uzima ono što protivnik ostavi.",
+       roles=("TOP", "MIDDLE"), categories=("objective",), tags=("late",)),
+    _l("tactic-131", "tactics", "macro", "Raspored jedan, tri, jedan",
+       "Dva igrača drže sporedne linije, ostatak tima drži sredinu i ne prihvata borbu. Protivnik mora da bira koju "
+       "liniju brani. Radi samo kad igrači na sporednim linijama mogu da pobjegnu ili da pobijede sami.",
+       categories=("objective",), tags=("late",)),
+    _l("tactic-siege", "tactics", "macro", "Opsada tornja",
+       "Sa poke šampionima ili kad imaš prednost, ne ulazi ispod tornja: gurni talas, napadaj protivnike izdaleka i "
+       "čekaj da se toranj sam otvori. Ako protivnik izađe da brani, borba je na tvojim uslovima.",
+       categories=("objective", "deaths")),
+    _l("tactic-pick", "tactics", "macro", "Pick prije objektiva",
+       "Uhvatiti jednog protivnika samog na ivici mape otvara objektiv bez prave borbe. Postavi vision tamo gdje "
+       "protivnik mora da prođe da bi farmao, i napadni kad je sam.",
+       categories=("objective", "vision")),
+    _l("tactic-behind", "tactics", "macro", "Igra iz zaostatka",
+       "Kad tvoj tim zaostaje, ne traži velike borbe: farmaj na sigurnoj strani mape, postavljaj defanzivne wardove "
+       "i čekaj grešku protivnika. Razmijeni objektiv koji ne možeš da braniš za nešto na drugoj strani.",
+       categories=("deaths", "objective")),
+    _l("tactic-ahead", "tactics", "macro", "Zatvori partiju kad vodiš",
+       "Prednost se gubi kad tim čeka. Kad vodiš, gurni sporedne talase, postavi duboki vision i uzmi sledeći objektiv "
+       "zajedno. Ne idi sam u protivnički jungle: jedna smrt vraća protivnika u igru.",
+       categories=("objective", "deaths")),
+    _l("tactic-cross-map", "tactics", "macro", "Razmjena na suprotnoj strani mape",
+       "Ako protivnik uzima objektiv koji ne možeš da braniš, uzmi nešto na drugoj strani mape: toranj, jungle kampove "
+       "ili drugi objektiv. Tim koji uzalud trči u izgubljenu borbu gubi oboje.",
+       categories=("objective", "deaths")),
+    _l("ward-ahead", "vision", "macro", "Wardovi kad vodiš",
+       "Kad vodiš, postavljaj wardove duboko u protivnički jungle: vidiš gdje farmaju i možeš da ih uhvatiš. "
+       "Idi da postaviš te wardove samo sa timom ili kad znaš gdje su protivnici.",
+       categories=("vision",)),
+    _l("ward-behind", "vision", "macro", "Wardovi kad gubiš",
+       "Kad gubiš, postavljaj wardove u svoj jungle i na ulaze u njega. Cilj nije da vidiš protivnika daleko, već da "
+       "ne budeš iznenađen dok farmaš i braniš.",
+       categories=("vision", "deaths")),
+
+    # ---- by division (tags div_low / div_mid / div_high / div_apex, services.divisions) ----
+    _l("div-low-deaths", "mindset", "macro", "Iron do Silver: manje smrti dobija partije",
+       "Na ovom nivou partije se najčešće gube zbog smrti koje nisu bile potrebne: jurenje za killom, ostajanje sa "
+       "malo zdravlja, ulazak u protivnički jungle bez informacije. Prije svake borbe pitaj se da li vidiš "
+       "protivnike koji mogu doći. Ako ne vidiš, igraj sigurnije.",
+       categories=("deaths",), tags=("div_low",)),
+    _l("div-low-farm", "farming", "micro", "Iron do Silver: farma prije svega",
+       "Svaki minion je zlato koje ti niko ne može oduzeti. Vježbaj last-hit u Practice Tool-u i u partiji ostani na "
+       "liniji dok talas ne očistiš, umjesto da lutaš bez cilja. Stalna farma ti daje prednost i kad izgubiš razmjenu.",
+       roles=("TOP", "JUNGLE", "MIDDLE", "BOTTOM"), categories=("farming",), tags=("div_low",)),
+    _l("div-low-one-thing", "mindset", "macro", "Jedna stvar po partiji",
+       "Ne pokušavaj da popraviš sve odjednom. Izaberi jednu naviku za ovu partiju, na primjer pogled na mapu "
+       "posle svakog last-hita, i drži se samo nje. Kad postane automatska, pređi na sledeću.",
+       tags=("div_low",)),
+    _l("div-mid-objectives", "objectives", "macro", "Gold do Emerald: pretvori prednost u objektiv",
+       "Ovdje igrači dobijaju razmjene i killove, ali prednost često ostane neiskorišćena. Posle svake dobre borbe "
+       "pitaj tim šta sledeće uzimate: toranj, zmaja ili jungle protivnika. Kill bez objektiva brzo se zaboravi.",
+       categories=("objective",), tags=("div_mid",)),
+    _l("div-mid-vision", "vision", "macro", "Gold do Emerald: vision vodi tim",
+       "Tim koji ima vision oko sledećeg objektiva bira borbu. Kupuj Control Ward na svakom povratku i postavi ga "
+       "tamo gdje će tim biti uskoro, ne tamo gdje je bio. Wardovi u bazi ne pomažu nikome.",
+       categories=("vision",), tags=("div_mid",)),
+    _l("div-mid-tempo", "recall", "macro", "Gold do Emerald: tempo povratka",
+       "Mnoge borbe ovdje se izgube jer pola tima nije tu. Idi u bazu kad je talas gurnut i prije nego što objektiv "
+       "postane aktivan, pa se vrati zajedno s timom.",
+       categories=("objective", "deaths"), tags=("div_mid",)),
+    _l("div-high-plan", "rotation", "macro", "Diamond i Master: plan prije borbe",
+       "Na ovom nivou svi znaju mehaniku: razliku pravi plan. Prije svakog objektiva dogovori ko gura koji talas, ko "
+       "postavlja vision i ko čeka na sporednoj liniji. Tim sa planom ulazi u borbu na svojim uslovima.",
+       categories=("objective", "vision"), tags=("div_high", "div_apex")),
+    _l("div-high-build", "build", "macro", "Diamond i Master: build prema partiji",
+       "Isti build svake partije gubi protiv tima koji se prilagođava. Pogledaj ko kod protivnika nosi štetu i kakvu, "
+       "pa kupi odbranu ili penetraciju kad ti stvarno treba, ne po navici.",
+       categories=("build",), tags=("div_high", "div_apex")),
+    _l("div-apex-details", "mindset", "macro", "Grandmaster i Challenger: sitne prednosti",
+       "Ovdje se partije dobijaju sitnicama: jedan talas više prije objektiva, jedan ward koji je vidio rotaciju, "
+       "jedna sposobnost sačuvana za pravi trenutak. Posle partije traži te trenutke, ne samo velike greške.",
+       tags=("div_apex",)),
 
     # ---- ARAM (one lane, random champions, shopping only after a death) ----------------
     _l("aram-deaths", "teamfight", "macro", "Smrt u ARAM-u",
