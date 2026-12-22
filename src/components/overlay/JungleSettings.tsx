@@ -9,7 +9,7 @@ import { setOverlayMode } from '../../overlay/tftState';
 import { useOverlayInfo } from '../../overlay/useOverlayFeed';
 import { HotkeyButton } from './OverlayModuleRow';
 
-const box = 'rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted';
+const box = 'rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted';
 
 export function Slider({ label, value, min, max, unit = '', onChange }: { label: ReactNode; value: number; min: number; max: number; unit?: string; onChange: (v: number) => void }) {
   return (
@@ -23,7 +23,7 @@ export function Slider({ label, value, min, max, unit = '', onChange }: { label:
           max={max}
           value={value}
           onChange={(e) => e.target.value !== '' && onChange(Number(e.target.value))}
-          className="num h-7 w-14 rounded-md border border-line bg-obsidian px-1.5 text-right text-[12px] text-ink"
+          className="num h-7 w-14 rounded-md border border-line bg-obsidian px-1.5 text-right text-[13px] text-ink"
         />
         {unit && <span className="w-4 text-ink-muted">{unit}</span>}
       </span>
@@ -50,7 +50,7 @@ function TimeInput({ value, isDefault, onCommit }: { value: number; isDefault: b
         setText(null);
       }}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      className={cx('num h-7 w-14 rounded-md border bg-obsidian px-1.5 text-center text-[12px]', isDefault ? 'border-line text-ink-body' : 'border-brand-accent text-ink')}
+      className={cx('num h-7 w-14 rounded-md border bg-obsidian px-1.5 text-center text-[13px]', isDefault ? 'border-line text-ink-body' : 'border-brand-accent text-ink')}
       aria-label="m:ss"
     />
   );
@@ -85,7 +85,7 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
             type="button"
             onClick={calibrate}
             className={cx(
-              'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition',
+              'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold transition',
               calibrating ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-white hover:brightness-110',
             )}
           >
@@ -98,7 +98,7 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
           <select
             value={mm.side}
             onChange={(e) => set({ side: e.target.value as MinimapSettings['side'] })}
-            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[12px] text-ink"
+            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[13px] text-ink"
           >
             <option value="right">Right (League default)</option>
             <option value="left">Left (flipped)</option>
@@ -108,7 +108,7 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
         <Slider label="Fine X" value={mm.offsetX} min={-400} max={400} unit="px" onChange={(v) => set({ offsetX: v })} />
         <Slider label="Fine Y" value={mm.offsetY} min={-400} max={400} unit="px" onChange={(v) => set({ offsetY: v })} />
         <Slider label="Map border" value={mm.inset} min={0} max={12} unit="%" onChange={(v) => set({ inset: v })} />
-        <p className="text-[11px] leading-snug">
+        <p className="text-[12px] leading-snug">
           Set Minimap Scale to the value in League (Settings &gt; Interface). Then press Calibrate with League open in Borderless and nudge Fine
           size / X / Y until the dashed frame sits exactly on your minimap. If the camp dots sit a little inside or outside their camps, change Map border.
         </p>
@@ -120,7 +120,7 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
           <select
             value={s.jungleStart}
             onChange={(e) => overlayActions.setJungleStart(e.target.value as JungleStart)}
-            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[12px] text-ink"
+            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[13px] text-ink"
           >
             <option value="auto">Auto (buff next to bot lane)</option>
             <option value="red">Red Brambleback</option>
@@ -133,8 +133,8 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
             <HotkeyButton value={s.actionHotkeys[a.id] ?? ''} onChange={setAction(a.id)} />
           </div>
         ))}
-        {ACTIONS.filter((a) => a.group === 'jungle').map((a) => hotkeyErrors[a.id] && <p key={`${a.id}-err`} className="col-span-2 text-[11px] text-status-danger-text">{hotkeyErrors[a.id]}</p>)}
-        <p className="col-span-2 text-[11px] leading-snug">
+        {ACTIONS.filter((a) => a.group === 'jungle').map((a) => hotkeyErrors[a.id] && <p key={`${a.id}-err`} className="col-span-2 text-[12px] text-status-danger-text">{hotkeyErrors[a.id]}</p>)}
+        <p className="col-span-2 text-[12px] leading-snug">
           League does not report jungle camp kills to apps, so press {s.actionHotkeys['jungle:clear'] || 'the Camp cleared hotkey'} when you finish
           the highlighted camp: its respawn timer starts and the route moves on. First spawns are timed from the game clock.
         </p>
@@ -158,8 +158,8 @@ export default function JungleSettings({ hotkeyErrors }: { hotkeyErrors: Partial
             );
           })}
           <div className="mt-1 flex items-center justify-between gap-2">
-            <p className="text-[11px] leading-snug">Riot retunes camps some patches: change a value here (m:ss) and it applies right away.</p>
-            <button type="button" onClick={() => overlayActions.resetCampTimers()} className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-ink-body hover:text-ink">
+            <p className="text-[12px] leading-snug">Riot retunes camps some patches: change a value here (m:ss) and it applies right away.</p>
+            <button type="button" onClick={() => overlayActions.resetCampTimers()} className="flex shrink-0 items-center gap-1 text-[12px] font-semibold text-ink-body hover:text-ink">
               <RotateCcw size={11} /> Defaults
             </button>
           </div>

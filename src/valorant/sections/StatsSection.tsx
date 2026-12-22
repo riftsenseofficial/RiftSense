@@ -32,7 +32,7 @@ function AgentTable() {
           <AgentAvatar id={r.agentId} size={32} />
           <span>
             <span className="block font-semibold text-ink" data-no-i18n>{AGENT_BY_ID[r.agentId].name}</span>
-            <span className="block text-[11px] text-ink-muted">{AGENT_BY_ID[r.agentId].role}</span>
+            <span className="block text-[12px] text-ink-muted">{AGENT_BY_ID[r.agentId].role}</span>
           </span>
         </span>
       ),
@@ -60,7 +60,7 @@ function AgentTable() {
     >
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented value={role} onChange={setRole} options={[{ id: 'all', label: 'All roles' }, ...ROLES.map((r) => ({ id: r, label: r }))]} />
-        <p className="ml-auto text-[11.5px] text-ink-muted" data-no-i18n>
+        <p className="ml-auto text-[12.5px] text-ink-muted" data-no-i18n>
           {data.matches.toLocaleString('en-US')} matches · {data.patch}
         </p>
       </div>
@@ -122,11 +122,11 @@ function Leaderboard() {
         <Segmented value={region} onChange={(v) => (setRegion(v), setPage(0))} options={REGIONS.map((r) => ({ id: r.id, label: r.label }))} />
         <label className="ml-auto flex h-9 items-center gap-2 rounded-xl border border-line bg-obsidian-bar px-3 focus-within:border-brand-primary">
           <Search size={14} className="text-ink-muted" />
-          <input value={query} onChange={(e) => (setQuery(e.target.value), setPage(0))} placeholder="Find a player" className="w-40 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-muted" />
+          <input value={query} onChange={(e) => (setQuery(e.target.value), setPage(0))} placeholder="Find a player" className="w-40 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted" />
         </label>
       </div>
       <DataTable rows={shown} columns={columns} rowKey={(p) => `${p.position}`} onRow={(p) => openValSection('profile', { riotId: `${p.gameName}#${p.tagLine}` })} empty="No player with that name." />
-      <div className="mt-4 flex items-center justify-end gap-2 text-[12px] text-ink-muted">
+      <div className="mt-4 flex items-center justify-end gap-2 text-[13px] text-ink-muted">
         <span data-no-i18n>
           {filtered.length ? page * PAGE + 1 : 0}–{Math.min(filtered.length, (page + 1) * PAGE)} / {filtered.length}
         </span>

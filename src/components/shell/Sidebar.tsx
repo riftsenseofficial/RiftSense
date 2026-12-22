@@ -4,6 +4,7 @@ import { useLcu } from '../../context/LcuContext';
 import { GAME_NAV, openNavItem, useTftTab, type GameNavItem } from '../../flow/gameNav';
 import { cx } from '../../lib/cx';
 import type { GameId, View } from '../../types';
+import overlayArt from '../../assets/gallery/jungle-timers.webp';
 import { useValNav } from '../../valorant/state';
 import { GAME_META, RIOT_GAMES, RsIcon, RsLogo } from '../brand/RsIcons';
 
@@ -54,7 +55,7 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
       </button>
 
       <div className="flex flex-col gap-2.5">
-        <span className="pl-1.5 text-[11px] font-bold tracking-[0.12em] text-ink-muted">GAME</span>
+        <span className="pl-1.5 text-[12px] font-bold tracking-[0.12em] text-ink-muted">GAME</span>
         <div className="flex gap-2" role="radiogroup" aria-label="Game">
           {RIOT_GAMES.map((g) => {
             const m = GAME_META[g];
@@ -69,9 +70,10 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
                 title={m.name}
                 data-no-i18n
                 onClick={() => !on && onSwitchGame(g)}
-                className="flex h-11 flex-1 items-center justify-center rounded-[10px] border text-[12px] font-black transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-                style={{ color: on ? '#0E0D19' : m.accent, background: on ? m.accent : '#1A1930', borderColor: on ? m.accent : '#2A2847' }}
+                className="flex h-[62px] flex-1 flex-col items-center justify-center gap-1 rounded-[10px] border text-[13px] font-black transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+                style={{ color: on ? '#FFFFFF' : '#B7B4D0', background: on ? `${m.accent}38` : '#1A1930', borderColor: on ? m.accent : '#2A2847' }}
               >
+                <img src={m.icon} alt="" draggable={false} className={cx('h-6 w-6 object-contain', !on && 'opacity-75')} />
                 {m.short}
               </button>
             );
@@ -97,7 +99,7 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
               <it.Icon size={18} />
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               {tag && (
-                <span className="flex items-center gap-1 text-[10px] font-bold text-status-danger-text">
+                <span className="flex items-center gap-1 text-[11px] font-bold text-status-danger-text">
                   <i className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-status-danger-text" />
                   {tag}
                 </span>
@@ -111,14 +113,13 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
 
       {overlay && (
         <div className="relative flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-[#2E2A5C] bg-rs-promo p-[18px]">
-          <div aria-hidden className="absolute -right-[30px] -top-[30px] h-[110px] w-[110px] rounded-full bg-brand-primary/45" />
-          <RsIcon.layers size={22} className="relative text-[#C9BCFF]" />
+          <img src={overlayArt} alt="" draggable={false} className="-mx-[18px] -mt-[18px] mb-1 h-[84px] w-[calc(100%+36px)] max-w-none object-cover [@media(max-height:960px)]:hidden" />
           <span className="relative text-[14px] font-bold leading-[1.35]">In-game overlay</span>
-          <span className="relative text-[12px] leading-[1.45] text-[#B4B0D2]">{overlay}</span>
+          <span className="relative text-[13px] leading-[1.45] text-[#DEDCEE]">{overlay}</span>
           <button
             type="button"
             onClick={() => (game === 'tft' ? openNavItem(GAME_NAV.tft[5], onNavigate) : onNavigate('overlays'))}
-            className="relative mt-1 self-start rounded-lg bg-white px-3.5 py-2 text-[12px] font-bold text-[#1A1640] transition hover:bg-[#ECE8FF]"
+            className="relative mt-1 self-start rounded-lg bg-white px-3.5 py-2 text-[13px] font-bold text-[#1A1640] transition hover:bg-[#ECE8FF]"
           >
             Set up overlay
           </button>
@@ -138,7 +139,7 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
         <button type="button" onClick={() => void openPaywall('settings')} className="flex h-10 items-center gap-3.5 rounded-[10px] px-4 text-[14px] font-medium text-ink-muted transition hover:text-ink">
           <RsIcon.user size={18} />
           <span className="flex-1 text-left">Account</span>
-          {badge && <span data-no-i18n className="rounded-md bg-brand-primary/20 px-1.5 py-0.5 text-[10.5px] font-bold text-brand-soft">{badge}</span>}
+          {badge && <span data-no-i18n className="rounded-md bg-brand-primary/20 px-1.5 py-0.5 text-[12px] font-bold text-brand-soft">{badge}</span>}
         </button>
         <button type="button" onClick={onSignOut} className="flex h-10 items-center gap-3.5 rounded-[10px] px-4 text-[14px] font-medium text-ink-muted transition hover:text-ink">
           <RsIcon.logout size={18} />

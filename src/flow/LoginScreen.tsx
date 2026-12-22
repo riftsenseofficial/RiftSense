@@ -6,7 +6,9 @@ import { GoogleSignInError, cancelGoogleSignIn, signInWithGoogle } from '../coac
 import { emitAccessChanged } from '../coach/paywall';
 import { supabase } from '../coach/supabase';
 import WindowControls from '../components/WindowControls';
-import { GameChip, RsBoltArt, RsIcon, RsLogo } from '../components/brand/RsIcons';
+import { GameChip, RsIcon, RsLogo } from '../components/brand/RsIcons';
+import { SceneArt } from '../components/brand/SceneArt';
+import type { GameId } from '../types';
 import { cx } from '../lib/cx';
 import { isTauri } from '../lib/tauri';
 import { setRememberMe, rememberMe } from './remember';
@@ -20,7 +22,7 @@ import { setRememberMe, rememberMe } from './remember';
 type Mode = 'signin' | 'signup';
 
 const FIELD = 'flex h-[50px] items-center gap-3 rounded-[10px] border border-line bg-obsidian-raised px-4 transition focus-within:border-brand-primary focus-within:ring-2 focus-within:ring-brand-primary/40';
-const INPUT = 'min-w-0 flex-1 bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-[#7E7B9C]';
+const INPUT = 'min-w-0 flex-1 bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-[#A5A2C2]';
 
 function PasswordField({ id, value, onChange, onEnter, autoComplete, placeholder }: {
   id: string;
@@ -33,30 +35,43 @@ function PasswordField({ id, value, onChange, onEnter, autoComplete, placeholder
   const [show, setShow] = useState(false);
   return (
     <div className={FIELD}>
-      <RsIcon.lock className="shrink-0 text-[#7E7B9C]" />
+      <RsIcon.lock className="shrink-0 text-[#A5A2C2]" />
       <input id={id} className={INPUT} type={show ? 'text' : 'password'} autoComplete={autoComplete} value={value} placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && onEnter()} />
       <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'}
-        className="flex h-8 w-8 items-center justify-center rounded-md text-[#7E7B9C] transition hover:text-ink">
+        className="flex h-8 w-8 items-center justify-center rounded-md text-[#A5A2C2] transition hover:text-ink">
         {show ? <RsIcon.eyeOff size={17} /> : <RsIcon.eye size={17} />}
       </button>
     </div>
   );
 }
 
+const HERO_ART: { game: GameId; left: string; width: string; clip: string }[] = [
+  { game: 'lol', left: '0%', width: '46%', clip: 'polygon(0 0, 44% 0, 30% 100%, 0 100%)' },
+  { game: 'valorant', left: '31%', width: '44%', clip: 'polygon(44.8% 0, 74% 0, 60% 100%, 30.8% 100%)' },
+  { game: 'tft', left: '60%', width: '40%', clip: 'polygon(74.8% 0, 100% 0, 100% 100%, 60.8% 100%)' },
+];
+
 function Hero({ version }: { version: string }) {
   return (
     <section className="relative hidden h-full w-[54%] max-w-[780px] shrink-0 overflow-hidden rounded-3xl bg-rs-hero min-[980px]:block">
-      <div aria-hidden className="absolute -top-[200px] left-[44%] h-[640px] w-[640px] rounded-full bg-[linear-gradient(135deg,rgba(123,92,250,0.6),rgba(91,63,224,0.12))]" />
-      <div aria-hidden className="absolute -top-[90px] left-[60%] h-[420px] w-[420px] rounded-full bg-[linear-gradient(135deg,rgba(162,140,255,0.38),rgba(123,92,250,0.04))]" />
-      <div aria-hidden className="absolute -left-[260px] top-[62%] h-[520px] w-[520px] rounded-full bg-[linear-gradient(135deg,rgba(123,92,250,0.32),rgba(42,31,107,0))]" />
-      <RsBoltArt style={{ position: 'absolute', right: 40, top: 96 }} />
+      {/* The three games side by side, cut on the slant of the RiftSense mark. */}
+      <div aria-hidden className="absolute inset-0">
+        {HERO_ART.map((h) => (
+          <div key={h.game} className="absolute inset-0" style={{ clipPath: h.clip }}>
+            <div className="absolute inset-y-0" style={{ left: h.left, width: h.width }}>
+              <SceneArt game={h.game} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,13,25,0.72)_0%,rgba(14,13,25,0.05)_20%,rgba(14,13,25,0.15)_38%,rgba(20,16,48,0.93)_66%,#14102F_100%)]" />
       <div className="absolute left-12 top-11">
         <RsLogo size={38} />
       </div>
       <div className="absolute bottom-14 left-12 flex w-[min(560px,80%)] flex-col gap-5">
         {version && (
-          <span className="self-start rounded-full bg-white/[0.08] px-3 py-1.5 text-[11px] font-bold tracking-[0.12em] text-[#C9BCFF]">
+          <span className="self-start rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-bold tracking-[0.12em] text-[#C9BCFF]">
             DESKTOP CLIENT · v{version}
           </span>
         )}
@@ -65,7 +80,7 @@ function Hero({ version }: { version: string }) {
           <br />
           WIN MORE OFTEN.
         </h1>
-        <p className="m-0 max-w-[480px] text-[16px] leading-[1.55] text-[#B4B0D2]">
+        <p className="m-0 max-w-[480px] text-[16px] leading-[1.55] font-medium text-[#DEDCEE]">
           Live draft, builds, tier lists and match analysis for League of Legends, VALORANT and TFT, all in one place.
         </p>
         <div className="flex flex-wrap gap-2.5">
@@ -214,16 +229,16 @@ export default function LoginScreen() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="rs-email" className="text-[13px] font-medium text-ink-muted">E-mail address</label>
+            <label htmlFor="rs-email" className="text-[14px] font-medium text-ink-muted">E-mail address</label>
             <div className={FIELD}>
-              <RsIcon.mail className="shrink-0 text-[#7E7B9C]" />
+              <RsIcon.mail className="shrink-0 text-[#A5A2C2]" />
               <input id="rs-email" type="email" autoComplete="email" autoFocus className={INPUT} placeholder="name@email.com"
                 value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setEmail(normEmail(email))} />
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="rs-password" className="text-[13px] font-medium text-ink-muted">Password</label>
+            <label htmlFor="rs-password" className="text-[14px] font-medium text-ink-muted">Password</label>
             <PasswordField id="rs-password" value={password} onChange={setPassword} onEnter={submit}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'} />
@@ -231,7 +246,7 @@ export default function LoginScreen() {
 
           {mode === 'signup' && (
             <div className="flex flex-col gap-2">
-              <label htmlFor="rs-confirm" className="text-[13px] font-medium text-ink-muted">Confirm password</label>
+              <label htmlFor="rs-confirm" className="text-[14px] font-medium text-ink-muted">Confirm password</label>
               <PasswordField id="rs-confirm" value={confirm} onChange={setConfirm} onEnter={submit} autoComplete="new-password" placeholder="Type the password again" />
             </div>
           )}
@@ -255,7 +270,7 @@ export default function LoginScreen() {
             {mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
 
-          <div className="flex items-center gap-4 text-[13px] text-[#7E7B9C]">
+          <div className="flex items-center gap-4 text-[14px] text-[#A5A2C2]">
             <i className="h-px flex-1 bg-line" />
             or
             <i className="h-px flex-1 bg-line" />
@@ -267,14 +282,14 @@ export default function LoginScreen() {
             Continue with Google
           </button>
           {googleWaiting && (
-            <p className="m-0 flex items-center gap-2 rounded-[10px] border border-brand-primary/40 bg-brand-primary/10 px-3 py-2 text-[12.5px] text-brand-soft">
+            <p className="m-0 flex items-center gap-2 rounded-[10px] border border-brand-primary/40 bg-brand-primary/10 px-3 py-2 text-[13.5px] text-brand-soft">
               <span className="flex-1">Finish signing in in your browser. RiftSense signs you in as soon as you come back.</span>
               <button type="button" onClick={cancelGoogleSignIn} className="font-semibold hover:underline">Cancel</button>
             </p>
           )}
 
-          {info && <p role="status" className="m-0 text-[13px] text-status-success-text">{info}</p>}
-          {error && <p role="alert" className="m-0 text-[13px] text-status-danger-text">{error}</p>}
+          {info && <p role="status" className="m-0 text-[14px] text-status-success-text">{info}</p>}
+          {error && <p role="alert" className="m-0 text-[14px] text-status-danger-text">{error}</p>}
 
           <p className="m-0 mt-1 text-center text-[14px] text-ink-muted">
             {mode === 'signin' ? 'No account yet?' : 'Already have an account?'}{' '}
@@ -283,7 +298,7 @@ export default function LoginScreen() {
             </button>
           </p>
         </form>
-        <p className="absolute bottom-2 m-0 text-[12px] text-[#7E7B9C]">© 2026 RiftSense · Not affiliated with Riot Games</p>
+        <p className="absolute bottom-2 m-0 text-[13px] text-[#A5A2C2]">© 2026 RiftSense · Not affiliated with Riot Games</p>
       </div>
     </div>
   );

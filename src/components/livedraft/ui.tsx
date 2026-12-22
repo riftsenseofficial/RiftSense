@@ -41,4 +41,4 @@ export function SectionHead({ title, toggle, right }: { title: string; toggle?: 
 }
 
 export const SELECT_CLS =
-  'h-9 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3 text-[13px] font-semibold text-ink outline-none transition hover:bg-[#20242E] focus-visible:border-[#7B5CFA]';
+  'h-9 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3 text-[14px] font-semibold text-ink outline-none transition hover:bg-[#20242E] focus-visible:border-[#7B5CFA]';

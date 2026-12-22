@@ -60,7 +60,7 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
         <div className="ml-auto flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Metric">
           {metrics.map((m) => (
             <button key={m} type="button" aria-pressed={metric === m} onClick={() => { setPicked(m); setHover(null); }}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', metric === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
+              className={cx('rounded-md px-3 py-1 text-[13px] font-semibold transition', metric === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
               {LABEL[m]}
             </button>
           ))}
@@ -118,13 +118,13 @@ export default function AdvantageChart({ analysis, selectedTpId, onSelectTp }: P
         )}
       </svg>
 
-      <div className="mt-1 flex h-5 items-center gap-4 text-[11px] text-ink-muted">
+      <div className="mt-1 flex h-5 items-center gap-4 text-[12px] text-ink-muted">
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-accent" /> You</span>
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 border-t border-dashed border-ink-muted" /> {analysis.baselineTier} average (approx.)</span>
         {h && <span className="num ml-auto text-ink-body">{h.minute}:00 · you {fmt(h.you)} · avg {fmt(h.avg)}</span>}
       </div>
 
-      <p className="mt-3 rounded-lg bg-obsidian-raised px-3 py-2 text-[12.5px] leading-snug text-ink-body">
+      <p className="mt-3 rounded-lg bg-obsidian-raised px-3 py-2 text-[13.5px] leading-snug text-ink-body">
         {metric === 'gold' ? analysis.goldSummary : analysis.csSummary}
       </p>
       </>
@@ -207,14 +207,14 @@ function GoldDiffView({ data, points, selectedTpId, onSelectTp, summary }: {
         )}
       </svg>
 
-      <div className="mt-1 flex h-5 items-center gap-4 text-[11px] text-ink-muted">
+      <div className="mt-1 flex h-5 items-center gap-4 text-[12px] text-ink-muted">
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-status-success" /> Your team ahead</span>
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-status-danger" /> Enemy team ahead</span>
         {h && <span className="num ml-auto text-ink-body">{h.minute}:00 · {fmtLead(h.diff)} gold</span>}
       </div>
 
       {summary.length > 0 && (
-        <p className="mt-3 flex flex-wrap gap-x-1 rounded-lg bg-obsidian-raised px-3 py-2 text-[12.5px] leading-snug text-ink-body">
+        <p className="mt-3 flex flex-wrap gap-x-1 rounded-lg bg-obsidian-raised px-3 py-2 text-[13.5px] leading-snug text-ink-body">
           {summary.map((line) => <span key={line}>{line}</span>)}
         </p>
       )}

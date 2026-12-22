@@ -47,7 +47,7 @@ function Card({ title, Icon, aside, className, children }: { title: string; Icon
     <section className={cx('panel flex flex-col p-5', className)}>
       <div className="mb-4 flex items-center gap-2">
         <Icon size={15} className="text-brand-accent" />
-        <h2 className="text-[12px] font-bold uppercase tracking-wide text-ink-muted">{title}</h2>
+        <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{title}</h2>
         {aside && <div className="ml-auto">{aside}</div>}
       </div>
       {children}
@@ -56,7 +56,7 @@ function Card({ title, Icon, aside, className, children }: { title: string; Icon
 }
 
 const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="flex flex-1 items-center rounded-lg border border-dashed border-line px-4 py-5 text-[12.5px] text-ink-muted">{children}</p>
+  <p className="flex flex-1 items-center rounded-lg border border-dashed border-line px-4 py-5 text-[13.5px] text-ink-muted">{children}</p>
 );
 
 interface HomeProps {
@@ -151,7 +151,7 @@ export default function Home({ onNavigate }: HomeProps) {
                     <p className={cx('font-display text-[18px] font-bold', last.remake ? 'text-ink-muted' : last.win ? 'text-status-success-text' : 'text-status-danger-text')}>
                       {last.remake ? 'Remake' : last.win ? 'Victory' : 'Defeat'}
                     </p>
-                    <p className="truncate text-[12px] text-ink-muted">
+                    <p className="truncate text-[13px] text-ink-muted">
                       {queueName(last)}
                       {LANE_LABEL[last.lane] ? ` • ${LANE_LABEL[last.lane]}` : ''} • {duration(last.durationSec)} • {ago(last.createdAt)}
                     </p>
@@ -165,11 +165,11 @@ export default function Home({ onNavigate }: HomeProps) {
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-lg bg-obsidian-raised py-2">
                       <p className="num text-[14px] font-bold text-ink">{v}</p>
-                      <p className="text-[10.5px] uppercase tracking-wide text-ink-muted">{k}</p>
+                      <p className="text-[12px] uppercase tracking-wide text-ink-muted">{k}</p>
                     </div>
                   ))}
                 </div>
-                <button type="button" onClick={() => openReview(last)} className="mt-auto flex items-center justify-center gap-2 rounded-lg border border-brand-active/40 bg-brand-primary/15 py-2 text-[12.5px] font-semibold text-brand-soft transition hover:bg-brand-primary/25">
+                <button type="button" onClick={() => openReview(last)} className="mt-auto flex items-center justify-center gap-2 rounded-lg border border-brand-active/40 bg-brand-primary/15 py-2 text-[13.5px] font-semibold text-brand-soft transition hover:bg-brand-primary/25">
                   <Sparkles size={14} />
                   Open Match Review
                 </button>
@@ -191,13 +191,13 @@ export default function Home({ onNavigate }: HomeProps) {
                 {soloWr !== null && (
                   <div>
                     <div className="flex items-baseline justify-between">
-                      <span className="text-[12px] font-semibold text-ink-body">Ranked Solo/Duo</span>
+                      <span className="text-[13px] font-semibold text-ink-body">Ranked Solo/Duo</span>
                       <span className={cx('num text-[26px] font-bold', soloWr >= 50 ? 'text-status-success-text' : 'text-status-danger-text')}>{soloWr}%</span>
                     </div>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-status-danger/30">
                       <div className="h-full rounded-full bg-status-success" style={{ width: `${soloWr}%` }} />
                     </div>
-                    <p className="num mt-1.5 text-[11.5px] text-ink-muted">
+                    <p className="num mt-1.5 text-[12.5px] text-ink-muted">
                       {solo!.wins}W {solo!.losses}L · {formatRank(solo)}
                     </p>
                   </div>
@@ -205,7 +205,7 @@ export default function Home({ onNavigate }: HomeProps) {
                 {recentWr !== null && (
                   <div>
                     <div className="flex items-baseline justify-between">
-                      <span className="text-[12px] font-semibold text-ink-body">Last {games.length} games</span>
+                      <span className="text-[13px] font-semibold text-ink-body">Last {games.length} games</span>
                       <span className={cx('num text-[20px] font-bold', recentWr >= 50 ? 'text-status-success-text' : 'text-status-danger-text')}>{recentWr}%</span>
                     </div>
                     <div className="mt-2 flex gap-1" aria-label="Recent results, newest first">
@@ -227,7 +227,7 @@ export default function Home({ onNavigate }: HomeProps) {
             title={role ? `Recommended for you · ${META_ROLE_LABEL[role]}` : 'Recommended for you'}
             Icon={Sparkles}
             aside={
-              <button type="button" onClick={() => onNavigate('champions')} className="flex items-center gap-1 text-[12px] font-semibold text-brand-soft hover:text-ink">
+              <button type="button" onClick={() => onNavigate('champions')} className="flex items-center gap-1 text-[13px] font-semibold text-brand-soft hover:text-ink">
                 Full tier list <ArrowRight size={13} />
               </button>
             }
@@ -265,11 +265,11 @@ export default function Home({ onNavigate }: HomeProps) {
                           <TierPill tier={r.tier} />
                         </span>
                         <div className="p-2.5">
-                          <p className="truncate text-[13.5px] font-bold text-ink" data-no-i18n>
+                          <p className="truncate text-[14px] font-bold text-ink" data-no-i18n>
                             {c.name}
                           </p>
-                          <p className="text-[11px] text-ink-muted">{r.role === 'ALL' ? '' : META_ROLE_LABEL[r.role]}</p>
-                          <p className="num mt-1 text-[12px] font-semibold">
+                          <p className="text-[12px] text-ink-muted">{r.role === 'ALL' ? '' : META_ROLE_LABEL[r.role]}</p>
+                          <p className="num mt-1 text-[13px] font-semibold">
                             <span className={r.winRate >= 50 ? 'text-status-success-text' : 'text-status-danger-text'}>{r.winRate.toFixed(1)}%</span>
                             <span className="text-ink-muted"> WR</span>
                           </p>
@@ -278,7 +278,7 @@ export default function Home({ onNavigate }: HomeProps) {
                     );
                   })}
                 </div>
-                <p className="mt-3 text-[11px] text-ink-muted">
+                <p className="mt-3 text-[12px] text-ink-muted">
                   {role ? 'Your main role from your recent games.' : 'Best champion of each role (play a few games and this follows your main role).'}{' '}
                   {tl.data?.source ? `Statistics: ${tl.data.source}${tl.data.display_patch ? `, patch ${tl.data.display_patch}` : ''}.` : ''}
                 </p>

@@ -1,3 +1,4 @@
+import { SceneArt, splashUrl } from '../components/brand/SceneArt';
 import { ChevronLeft, KeyRound, RotateCw, SearchX, TimerReset, TrendingDown, TrendingUp, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import DdIcon from '../components/DdIcon';
@@ -236,7 +237,10 @@ export default function PlayerPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="h-full overflow-y-auto bg-hub-glow px-8 pb-6 pt-5">
       <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-5">
-        <div className="flex items-center gap-3">
+        <div className="relative isolate flex min-h-[116px] items-center gap-4 overflow-hidden rounded-2xl border border-line bg-obsidian-card px-6 py-5">
+          <div aria-hidden className="absolute inset-y-0 right-0 -z-10 w-[46%] [mask-image:linear-gradient(90deg,transparent,#000_40%)]">
+            <SceneArt wide game="lol" src={splashUrl('Ezreal')} />
+          </div>
           <button
             type="button"
             aria-label="Back"
@@ -245,7 +249,7 @@ export default function PlayerPage({ onBack }: { onBack: () => void }) {
           >
             <ChevronLeft size={18} />
           </button>
-          <h1 className="font-display text-xl font-bold">
+          <h1 className="font-display text-[26px] font-extrabold text-glow">
             {player ? (
               <>
                 {player.gameName}
@@ -263,7 +267,7 @@ export default function PlayerPage({ onBack }: { onBack: () => void }) {
               type="button"
               onClick={() => load(true)}
               disabled={state.status === 'loading'}
-              className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink disabled:opacity-40"
+              className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink disabled:opacity-40"
             >
               <RotateCw size={13} className={cx(state.status === 'loading' && 'animate-spin')} />
               Update
@@ -293,7 +297,7 @@ function Notice({ icon, title, children, action }: { icon: ReactNode; title: str
   return (
     <div className="panel flex items-start gap-3 p-5">
       <span className="mt-0.5 text-brand-accent">{icon}</span>
-      <div className="flex-1 text-[13px] leading-relaxed text-ink-body">
+      <div className="flex-1 text-[14px] leading-relaxed text-ink-body">
         <p className="mb-1 font-display text-[15px] font-bold text-ink">{title}</p>
         {children}
       </div>
@@ -304,7 +308,7 @@ function Notice({ icon, title, children, action }: { icon: ReactNode; title: str
 
 function ErrorNotice({ code, detail, player, onRetry }: { code: ErrorCode; detail?: string; player: PlayerQuery; onRetry: () => void }) {
   const retry = (
-    <button type="button" onClick={onRetry} className="rounded-lg border border-line px-3 py-1.5 text-[12px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink">
+    <button type="button" onClick={onRetry} className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink">
       Try again
     </button>
   );
@@ -433,30 +437,30 @@ function Profile({ profile }: { profile: PlayerProfile }) {
               {profile.gameName}
               <span className="font-normal text-ink-muted">#{profile.tagLine}</span>
             </h2>
-            <p className="num text-[12px] text-ink-muted">{profile.summonerLevel ? `Level ${profile.summonerLevel}` : 'No League profile on this server'}</p>
+            <p className="num text-[13px] text-ink-muted">{profile.summonerLevel ? `Level ${profile.summonerLevel}` : 'No League profile on this server'}</p>
           </div>
           <span className="pill border border-brand-accent/40 bg-brand-primary/20 text-brand-soft" title="Ranked Solo/Duo">
             {solo ? rankText(solo) : 'Unranked'}
           </span>
           {wins + losses > 0 && <WinRing wins={wins} losses={losses} />}
-          <p className="text-[11px] text-ink-muted">{solo ? 'Ranked Solo/Duo record' : `Last ${stats.games} ${rift.length ? "Summoner's Rift " : ''}games`}</p>
+          <p className="text-[12px] text-ink-muted">{solo ? 'Ranked Solo/Duo record' : `Last ${stats.games} ${rift.length ? "Summoner's Rift " : ''}games`}</p>
         </div>
 
         {profile.ranked.length > 0 && (
           <div className="panel px-4 py-4">
-            <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Ranked</h3>
+            <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Ranked</h3>
             <ul className="flex flex-col gap-2.5">
               {profile.ranked.map((r) => {
                 const total = r.wins + r.losses;
                 return (
                   <li key={r.queue} className="row-surface flex items-center justify-between gap-3 px-3 py-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[12px] text-ink-muted">{QUEUE_LABEL[r.queue] ?? title(r.queue.replace(/_/g, ' '))}</p>
-                      <p className="truncate text-[13px] font-semibold text-ink">{rankText(r)}</p>
+                      <p className="truncate text-[13px] text-ink-muted">{QUEUE_LABEL[r.queue] ?? title(r.queue.replace(/_/g, ' '))}</p>
+                      <p className="truncate text-[14px] font-semibold text-ink">{rankText(r)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="num text-[13px] font-bold text-ink">{total ? Math.round((100 * r.wins) / total) : 0}%</p>
-                      <p className="num text-[10px] text-ink-muted">{r.wins}W {r.losses}L</p>
+                      <p className="num text-[14px] font-bold text-ink">{total ? Math.round((100 * r.wins) / total) : 0}%</p>
+                      <p className="num text-[11px] text-ink-muted">{r.wins}W {r.losses}L</p>
                     </div>
                   </li>
                 );
@@ -466,22 +470,22 @@ function Profile({ profile }: { profile: PlayerProfile }) {
         )}
 
         <div className="panel px-4 py-4">
-          <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Top champions · last {stats.games}</h3>
+          <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Top champions · last {stats.games}</h3>
           <ul className="flex flex-col gap-2.5">
             {stats.top.map((c) => (
               <li key={c.championId} className="row-surface flex items-center gap-3 px-3 py-2">
                 <DdIcon src={dd.champion(c.championId)?.iconUrl} alt={dd.championName(c.championId)} size={38} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-ink">{dd.championName(c.championId)}</p>
-                  <p className="num text-[11px] text-ink-muted">{c.kda} KDA · {c.csPerMin} CS/m</p>
+                  <p className="truncate text-[14px] font-semibold text-ink">{dd.championName(c.championId)}</p>
+                  <p className="num text-[12px] text-ink-muted">{c.kda} KDA · {c.csPerMin} CS/m</p>
                 </div>
                 <div className="text-right">
-                  <p className="num text-[13px] font-bold text-ink">{c.winRate}%</p>
-                  <p className="num text-[10px] text-ink-muted">{c.games} {c.games === 1 ? 'game' : 'games'}</p>
+                  <p className="num text-[14px] font-bold text-ink">{c.winRate}%</p>
+                  <p className="num text-[11px] text-ink-muted">{c.games} {c.games === 1 ? 'game' : 'games'}</p>
                 </div>
               </li>
             ))}
-            {stats.top.length === 0 && <li className="text-[12px] text-ink-muted">No games yet.</li>}
+            {stats.top.length === 0 && <li className="text-[13px] text-ink-muted">No games yet.</li>}
           </ul>
         </div>
       </aside>
@@ -490,7 +494,7 @@ function Profile({ profile }: { profile: PlayerProfile }) {
         {insights ? (
           <InsightsPanel insights={insights} />
         ) : (
-          games.length > 0 && <p className="panel px-5 py-4 text-[12px] text-ink-muted">No Summoner's Rift games in the last {games.length} matches, so there is no player analysis (ARAM and Arena aren't rated).</p>
+          games.length > 0 && <p className="panel px-5 py-4 text-[13px] text-ink-muted">No Summoner's Rift games in the last {games.length} matches, so there is no player analysis (ARAM and Arena aren't rated).</p>
         )}
 
         <ModeChips value={filter.id} onChange={setFilterId} />
@@ -508,9 +512,9 @@ function Profile({ profile }: { profile: PlayerProfile }) {
           <>
             <MatchList matches={games} selectedId={selected?.gameId ?? null} onSelect={setGameId} />
             <LoadMore loading={history.loading} more={history.more} count={games.length} onClick={history.loadMore} />
-            {history.failed && <p className="text-[11px] text-ink-muted">Some matches were skipped (Riot rate limit).</p>}
+            {history.failed && <p className="text-[12px] text-ink-muted">Some matches were skipped (Riot rate limit).</p>}
             {focus && (
-              <div className="panel flex items-center justify-between gap-3 px-4 py-2.5 text-[12px] text-ink-muted">
+              <div className="panel flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-ink-muted">
                 <span>
                   Match Insight for <b className="text-ink">{focus.name}</b>
                   {focus.loading ? ' · loading…' : focus.match ? '' : " · couldn't load this game for them"}
@@ -543,7 +547,7 @@ function ModeChips({ value, onChange }: { value: string; onChange: (id: string) 
           aria-selected={value === f.id}
           onClick={() => onChange(f.id)}
           className={cx(
-            'rounded-full border px-3 py-1 text-[11.5px] font-semibold transition',
+            'rounded-full border px-3 py-1 text-[12.5px] font-semibold transition',
             value === f.id ? 'border-brand-accent bg-brand-primary/25 text-ink' : 'border-line bg-obsidian-raised text-ink-muted hover:text-ink',
           )}
         >
@@ -555,13 +559,13 @@ function ModeChips({ value, onChange }: { value: string; onChange: (id: string) 
 }
 
 function LoadMore({ loading, more, count, onClick }: { loading: boolean; more: boolean; count: number; onClick: () => void }) {
-  if (!more && !loading) return <p className="text-center text-[11px] text-ink-muted">All {count} matches of this season are loaded.</p>;
+  if (!more && !loading) return <p className="text-center text-[12px] text-ink-muted">All {count} matches of this season are loaded.</p>;
   return (
     <button
       type="button"
       disabled={loading}
       onClick={onClick}
-      className="panel w-full py-2.5 text-[12.5px] font-semibold text-ink-body transition hover:text-ink disabled:opacity-60"
+      className="panel w-full py-2.5 text-[13.5px] font-semibold text-ink-body transition hover:text-ink disabled:opacity-60"
     >
       {loading ? 'Loading matches…' : 'Load more matches'}
     </button>
@@ -576,18 +580,18 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
     <section className="panel flex flex-col gap-4 px-5 py-4" aria-label="Player analysis">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Player analysis · last {x.games} Summoner's Rift games</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Player analysis · last {x.games} Summoner's Rift games</p>
           <p className="font-display text-[20px] font-bold leading-tight text-ink">
-            {winRate}% <span className="text-[13px] font-semibold text-ink-muted">win rate</span>
+            {winRate}% <span className="text-[14px] font-semibold text-ink-muted">win rate</span>
           </p>
-          <p className="text-[12px] text-ink-muted">
+          <p className="text-[13px] text-ink-muted">
             Main role: {LANE_LABEL[x.mainLane] || 'Mixed'}
             {x.streak ? ` · ${x.streak.count} ${x.streak.win ? 'win' : 'loss'} streak` : ''}
           </p>
         </div>
         <div className="flex gap-1" aria-label="Recent form, newest first">
           {x.form.slice(0, 10).map((w, i) => (
-            <span key={i} className={cx('flex h-6 w-6 items-center justify-center rounded-md text-[10.5px] font-bold', w ? 'bg-status-success/15 text-status-success-text' : 'bg-status-danger/15 text-status-danger-text')}>
+            <span key={i} className={cx('flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-bold', w ? 'bg-status-success/15 text-status-success-text' : 'bg-status-danger/15 text-status-danger-text')}>
               {w ? 'W' : 'L'}
             </span>
           ))}
@@ -597,10 +601,10 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
           title={`MVP ${x.badges.MVP} · Carry ${x.badges.Carry} · Solid ${x.badges.Solid} · Needs Review ${x.badges['Needs Review']}`}
         >
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">Avg RiftSense Score</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-soft">Avg RiftSense Score</p>
             <p className="num font-display text-[22px] font-extrabold leading-none text-brand-accent">{x.avgScore}</p>
           </div>
-          <p className="text-[11px] leading-snug text-ink-muted">
+          <p className="text-[12px] leading-snug text-ink-muted">
             {x.badges.MVP + x.badges.Carry} carry games
             <br />
             {x.badges['Needs Review']} to review
@@ -611,7 +615,7 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
         {x.metrics.map((m) => (
           <div key={m.key} className="row-surface px-3 py-2">
-            <p className="text-[10.5px] uppercase tracking-wide text-ink-muted">{m.label}</p>
+            <p className="text-[12px] uppercase tracking-wide text-ink-muted">{m.label}</p>
             <p className="num text-[16px] font-bold text-ink">{m.text}</p>
             {m.avgText !== null ? (
               <>
@@ -622,12 +626,12 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
                     style={{ width: `${Math.abs(m.rel) * 50}%` }}
                   />
                 </div>
-                <p className="num mt-1 text-[10.5px] text-ink-muted">
+                <p className="num mt-1 text-[12px] text-ink-muted">
                   {x.tier} avg {m.avgText}
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-[10.5px] text-ink-muted">Not rated for supports</p>
+              <p className="mt-1 text-[12px] text-ink-muted">Not rated for supports</p>
             )}
           </div>
         ))}
@@ -635,23 +639,23 @@ function InsightsPanel({ insights: x }: { insights: PlayerInsights }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="row-surface px-3 py-2.5">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-status-success-text">
+          <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-status-success-text">
             <TrendingUp size={14} /> Strengths
           </p>
-          <ul className="flex flex-col gap-1 text-[12px] text-ink-body">
+          <ul className="flex flex-col gap-1 text-[13px] text-ink-body">
             {x.strengths.length ? x.strengths.map((t) => <li key={t}>• {t}</li>) : <li className="text-ink-muted">Nothing stands out above the average yet.</li>}
           </ul>
         </div>
         <div className="row-surface px-3 py-2.5">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-status-danger-text">
+          <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-status-danger-text">
             <TrendingDown size={14} /> To improve
           </p>
-          <ul className="flex flex-col gap-1 text-[12px] text-ink-body">
+          <ul className="flex flex-col gap-1 text-[13px] text-ink-body">
             {x.weaknesses.length ? x.weaknesses.map((t) => <li key={t}>• {t}</li>) : <li className="text-ink-muted">No clear weak spot in these games.</li>}
           </ul>
         </div>
       </div>
-      <p className="text-[10.5px] text-ink-muted">
+      <p className="text-[12px] text-ink-muted">
         Match numbers (KDA, CS, gold, damage, vision) are exact, straight from Riot. The RiftSense Score and the {x.tier} averages for the player's main role are RiftSense estimates, not official Riot numbers.
       </p>
     </section>
@@ -666,7 +670,7 @@ function MatchDetail({ match, tier, onInsight }: { match: PlayerMatch; tier: str
     return (
       <>
         <MatchBanner match={m} analysis={null} />
-        <p className="text-[11.5px] text-ink-muted">RiftSense Score, turning points and the gold chart are only calculated for Summoner's Rift games.</p>
+        <p className="text-[12.5px] text-ink-muted">RiftSense Score, turning points and the gold chart are only calculated for Summoner's Rift games.</p>
         <Scoreboard match={m} onInsight={onInsight} />
       </>
     );
@@ -682,7 +686,7 @@ function RiftMatchDetail({ match, tier, onInsight }: { match: PlayerMatch; tier:
   return (
     <>
       <MatchBanner match={match} analysis={analysis} />
-      {loading && <p className="text-[12px] text-ink-muted">Loading timeline…</p>}
+      {loading && <p className="text-[13px] text-ink-muted">Loading timeline…</p>}
       <TurningPointCards points={analysis.turningPoints} selectedId={selectedTp} onSelect={setTpId} estimated={analysis.source === 'estimate'} />
       <AdvantageChart analysis={analysis} selectedTpId={selectedTp} onSelectTp={setTpId} />
       <Scoreboard match={match} onInsight={onInsight} />
@@ -706,7 +710,7 @@ function Scoreboard({ match, onInsight }: { match: PlayerMatch; onInsight?: (p: 
         const gold = t.players.reduce((s, p) => s + p.gold, 0);
         return (
           <div key={t.id}>
-            <div className="mb-2 flex flex-wrap items-center gap-3 text-[12px]">
+            <div className="mb-2 flex flex-wrap items-center gap-3 text-[13px]">
               <span className={cx('font-display text-[14px] font-bold', t.line?.win ? 'text-status-success-text' : 'text-status-danger-text')}>
                 {t.line?.win ? 'Victory' : 'Defeat'}
               </span>
@@ -749,14 +753,14 @@ function ScoreLine({ p, maxDamage, minutes, teamKills, onInsight }: { p: ScoreRo
             type="button"
             onClick={() => openPlayer({ gameName: p.gameName, tagLine: p.tagLine })}
             title={`Look up ${p.gameName}#${p.tagLine}`}
-            className="block max-w-full truncate text-left text-[12.5px] font-semibold text-ink hover:text-brand-accent"
+            className="block max-w-full truncate text-left text-[13.5px] font-semibold text-ink hover:text-brand-accent"
           >
             {p.gameName}
           </button>
         ) : (
-          <p className="truncate text-[12.5px] font-semibold text-brand-soft">{p.gameName}</p>
+          <p className="truncate text-[13.5px] font-semibold text-brand-soft">{p.gameName}</p>
         )}
-        <p className="num truncate text-[10.5px] text-ink-muted">
+        <p className="num truncate text-[12px] text-ink-muted">
           Lvl {p.level}
           {LANE_LABEL[p.position] ? ` · ${LANE_LABEL[p.position]}` : ''}
           {onInsight && !p.isMe && p.puuid && (
@@ -770,26 +774,26 @@ function ScoreLine({ p, maxDamage, minutes, teamKills, onInsight }: { p: ScoreRo
         </p>
       </div>
       <div className="w-[84px]">
-        <p className="num text-[12.5px] font-semibold text-ink">
+        <p className="num text-[13.5px] font-semibold text-ink">
           {p.kills}/<span className="text-status-danger-text">{p.deaths}</span>/{p.assists}
         </p>
-        <p className="num text-[10.5px] text-ink-muted">
+        <p className="num text-[12px] text-ink-muted">
           {((p.kills + p.assists) / Math.max(1, p.deaths)).toFixed(1)} KDA · {kp}%
         </p>
       </div>
       <div className="w-[110px]">
-        <p className="num text-[11.5px] text-ink-body">{(p.damage / 1000).toFixed(1)}k dmg</p>
+        <p className="num text-[12.5px] text-ink-body">{(p.damage / 1000).toFixed(1)}k dmg</p>
         <div className="mt-1 h-1 rounded-full bg-obsidian-slate">
           <span className="block h-full rounded-full bg-brand-accent" style={{ width: `${(100 * p.damage) / maxDamage}%` }} />
         </div>
       </div>
       <div className="w-[70px]">
-        <p className="num text-[11.5px] text-ink-body">{p.cs} CS</p>
-        <p className="num text-[10.5px] text-ink-muted">{(p.cs / minutes).toFixed(1)}/m</p>
+        <p className="num text-[12.5px] text-ink-body">{p.cs} CS</p>
+        <p className="num text-[12px] text-ink-muted">{(p.cs / minutes).toFixed(1)}/m</p>
       </div>
       <div className="w-[64px]">
-        <p className="num text-[11.5px] text-ink-body">{(p.gold / 1000).toFixed(1)}k</p>
-        <p className="num text-[10.5px] text-ink-muted" title={`${p.wardsPlaced} wards placed · ${p.controlWards} control wards`}>
+        <p className="num text-[12.5px] text-ink-body">{(p.gold / 1000).toFixed(1)}k</p>
+        <p className="num text-[12px] text-ink-muted" title={`${p.wardsPlaced} wards placed · ${p.controlWards} control wards`}>
           {p.vision} vis
         </p>
       </div>
@@ -817,7 +821,7 @@ function ArenaBoard({ match, onInsight }: { match: PlayerMatch; onInsight?: (p: 
         const place = duo[0].placement;
         return (
           <div key={duo[0].subteam}>
-            <p className={cx('mb-1.5 font-display text-[13px] font-bold', place && place <= 4 ? 'text-status-success-text' : 'text-ink-muted')}>
+            <p className={cx('mb-1.5 font-display text-[14px] font-bold', place && place <= 4 ? 'text-status-success-text' : 'text-ink-muted')}>
               {place ? `#${place}` : 'Unplaced'}
             </p>
             <ul className="flex flex-col gap-1.5">

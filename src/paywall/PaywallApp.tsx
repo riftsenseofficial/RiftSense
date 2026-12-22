@@ -1,3 +1,4 @@
+import { SceneArt } from '../components/brand/SceneArt';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { emit } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -58,7 +59,7 @@ const closeWindow = () => {
 
 const INPUT = 'h-10 w-full rounded-lg border border-line bg-obsidian-bar px-3 text-[13px] text-ink outline-none transition placeholder:text-ink-muted focus:border-brand-active';
 const PRIMARY = 'flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 text-[13px] font-semibold text-white transition hover:bg-brand-primary-hover disabled:opacity-50';
-const SECONDARY = 'flex h-9 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[12px] font-semibold text-ink-body transition hover:border-line-strong hover:text-ink disabled:opacity-50';
+const SECONDARY = 'flex h-9 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-body transition hover:border-line-strong hover:text-ink disabled:opacity-50';
 
 export default function PaywallApp() {
   const [step, setStep] = useState<Step>('loading');
@@ -135,7 +136,7 @@ export default function PaywallApp() {
       <div className="panel flex flex-col items-center gap-3 px-6 py-8 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-status-success/15 text-status-success-text"><Check size={24} /></span>
         <p className="font-display text-[18px] font-bold">Paket {TIER_LABEL[user?.subscription_tier ?? 'basic']} je aktivan</p>
-        <p className="text-[12.5px] text-ink-muted">Match Insight, post-match analiza i RiftSense Coach u overlay-u su otključani.</p>
+        <p className="text-[13.5px] text-ink-muted">Match Insight, post-match analiza i RiftSense Coach u overlay-u su otključani.</p>
         <button type="button" className={PRIMARY} onClick={closeWindow}>Nazad u RiftSense</button>
       </div>
     );
@@ -155,16 +156,19 @@ export default function PaywallApp() {
 
       <main className="flex-1 overflow-y-auto bg-hub-glow px-6 py-4">
         <div className={cx('mx-auto w-full', step === 'plans' ? 'max-w-[1320px]' : 'max-w-md')}>
-        <div className="mb-3 flex items-center gap-2">
-          <Sparkles size={18} className="text-brand-accent" />
-          <h1 className={cx('font-display font-bold', step === 'plans' ? 'text-[24px]' : 'text-[18px]')}>
+        <div className="relative isolate mb-4 flex min-h-[104px] items-center gap-3.5 overflow-hidden rounded-2xl border border-line bg-obsidian-card px-5 py-4">
+          <div aria-hidden className="absolute inset-y-0 right-0 -z-10 w-[46%] [mask-image:linear-gradient(90deg,transparent,#000_40%)]">
+            <SceneArt wide game="lol" />
+          </div>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-white"><Sparkles size={20} /></span>
+          <h1 className={cx('max-w-[62%] font-display font-extrabold leading-tight text-glow', step === 'plans' ? 'text-[26px]' : 'text-[20px]')}>
             {step === 'onboard' ? 'Dobrodošao u RiftSense' : 'Otključaj RiftSense Coach'}
           </h1>
         </div>
-        {error && <p className="mb-3 rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
+        {error && <p className="mb-3 rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[13px] text-status-danger-text">{error}</p>}
         {body}
         {coachConfigured && user && step !== 'loading' && (
-          <p className={cx('mt-3 text-ink-muted', step === 'plans' ? 'text-[13.5px]' : 'text-[11.5px]')}>
+          <p className={cx('mt-3 text-ink-muted', step === 'plans' ? 'text-[13.5px]' : 'text-[12.5px]')}>
             Prijavljen kao <b className="text-ink-body" data-no-i18n>{user.riot_id || authUser?.email || ''}</b>
             {user.riot_platform && ` · ${PLATFORMS.find((p) => p.id === user.riot_platform)?.label ?? user.riot_platform.toUpperCase()}`}
             {' · '}
@@ -172,10 +176,10 @@ export default function PaywallApp() {
           </p>
         )}
         {coachConfigured && !user && (step === 'onboard') && (
-          <button type="button" onClick={() => void signOut()} className="mt-4 text-[11.5px] font-semibold text-brand-soft hover:underline">Odjavi se</button>
+          <button type="button" onClick={() => void signOut()} className="mt-4 text-[12.5px] font-semibold text-brand-soft hover:underline">Odjavi se</button>
         )}
         <p className="mt-4">
-          <CheckUpdatesButton className="text-[11.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50" />
+          <CheckUpdatesButton className="text-[12.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50" />
         </p>
         </div>
       </main>
@@ -322,7 +326,7 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
 
   const submit = () => void (mode === 'signin' ? signIn() : signUp());
   const tab = (m: Mode) => cx(
-    'flex h-9 flex-1 items-center justify-center rounded-md text-[12.5px] font-semibold transition',
+    'flex h-9 flex-1 items-center justify-center rounded-md text-[13.5px] font-semibold transition',
     mode === m ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
   );
 
@@ -340,36 +344,36 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
         {busy === 'google' ? <Loader2 size={17} className="animate-spin" /> : <GoogleLogo />} Nastavi sa Google-om
       </button>
       {googleWaiting && (
-        <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[12px] text-brand-soft">
+        <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[13px] text-brand-soft">
           <span className="flex-1">Završi prijavu u browseru. RiftSense će te prijaviti čim se vratiš.</span>
           <button type="button" onClick={cancelGoogleSignIn} className="font-semibold hover:underline">Otkaži</button>
         </p>
       )}
 
-      <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+      <div className="flex items-center gap-3 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
         <span className="h-px flex-1 bg-line" /><span>ili emailom</span><span className="h-px flex-1 bg-line" />
       </div>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">E-mail</span>
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">E-mail</span>
         <input className={INPUT} type="email" autoComplete="email" autoFocus value={email} placeholder="ime@primjer.com"
           onChange={(e) => setEmail(e.target.value)} onBlur={() => setEmail(normEmail(email))} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Lozinka</span>
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Lozinka</span>
         <PasswordInput value={password} onChange={setPassword} onEnter={submit}
           autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
           placeholder={mode === 'signup' ? 'Najmanje 6 karaktera' : undefined} />
       </label>
       {mode === 'signup' && (
         <label className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Potvrdi lozinku</span>
+          <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Potvrdi lozinku</span>
           <PasswordInput value={confirm} onChange={setConfirm} onEnter={submit} autoComplete="new-password" />
         </label>
       )}
       {mode === 'signin' && (
         <button type="button" onClick={() => void forgotPassword()} disabled={busy !== null}
-          className="self-start text-[11.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50">
+          className="self-start text-[12.5px] font-semibold text-brand-soft hover:underline disabled:opacity-50">
           {busy === 'reset' ? 'Šaljem link…' : 'Zaboravio sam lozinku'}
         </button>
       )}
@@ -377,21 +381,21 @@ function LoginStep({ email, setEmail, onDone }: { email: string; setEmail: (v: s
         {(busy === 'in' || busy === 'up') && <Loader2 size={15} className="animate-spin" />}
         {mode === 'signin' ? 'Prijavi se' : 'Napravi nalog'}
       </button>
-      <p className="text-[11.5px] text-ink-muted">
+      <p className="text-[12.5px] text-ink-muted">
         {mode === 'signin' ? 'Nemaš nalog?' : 'Već imaš nalog?'}{' '}
         <button type="button" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} className="font-semibold text-brand-soft hover:underline">
           {mode === 'signin' ? 'Napravi nalog' : 'Prijavi se'}
         </button>
       </p>
-      {info && <p className="text-[12px] text-status-success-text">{info}</p>}
-      {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
+      {info && <p className="text-[13px] text-status-success-text">{info}</p>}
+      {error && <p className="text-[13px] text-status-danger-text">{error}</p>}
     </section>
   );
 }
 
 // ------------------------------------------------------------------ step 2: Personalizuj svoje okruženje (v2.5.0)
 
-const LABEL = 'text-[11px] font-semibold uppercase tracking-wide text-ink-muted';
+const LABEL = 'text-[12px] font-semibold uppercase tracking-wide text-ink-muted';
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
@@ -448,7 +452,7 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
     <section className="panel flex flex-col gap-3 px-5 py-5">
       <div>
         <p className="text-[13px] font-semibold text-ink">2. Personalizuj svoje okruženje</p>
-        <p className="mt-0.5 text-[11.5px] text-ink-muted">Samo jednom. Riot ID se prepoznaje sam kad pokreneš League klijent.</p>
+        <p className="mt-0.5 text-[12.5px] text-ink-muted">Samo jednom. Riot ID se prepoznaje sam kad pokreneš League klijent.</p>
       </div>
       <label className="flex flex-col gap-1.5">
         <span className={LABEL}>Ime i prezime</span>
@@ -467,7 +471,7 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
         <legend className={cx(LABEL, 'mb-1.5')}>Igre koje pratiš</legend>
         <div className="grid grid-cols-2 gap-1.5">
           {GAMES.map((g) => (
-            <label key={g.id} className={cx('flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[12.5px] transition',
+            <label key={g.id} className={cx('flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[13.5px] transition',
               games.includes(g.id) ? 'border-brand-active bg-brand-primary/10 text-ink' : 'border-line bg-obsidian-bar text-ink-body hover:border-line-strong')}>
               <input type="checkbox" className="accent-[#7B5CFA]" checked={games.includes(g.id)} onChange={() => toggleGame(g.id)} />
               <span data-no-i18n>{g.label}</span>
@@ -487,15 +491,15 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
           <input className={cx(INPUT, 'uppercase')} value={promo} placeholder="DUKELA" maxLength={32} onChange={(e) => setPromo(e.target.value)} data-no-i18n />
         </label>
       </div>
-      <label className="flex cursor-pointer items-start gap-2 text-[12px] text-ink-body">
+      <label className="flex cursor-pointer items-start gap-2 text-[13px] text-ink-body">
         <input type="checkbox" className="mt-0.5 accent-[#7B5CFA]" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
         <span>Želim obavještenja o popustima i novim funkcijama na email (možeš se odjaviti bilo kada).</span>
       </label>
       <button type="button" className={PRIMARY} disabled={busy || !ready} onClick={() => void submit()}>
         {busy && <Loader2 size={15} className="animate-spin" />} Sačuvaj i uđi u RiftSense
       </button>
-      {offline && <p className="text-[12px] text-status-success-text">Profil je sačuvan na ovom računaru. Server će ga dobiti čim bude dostupan.</p>}
-      {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
+      {offline && <p className="text-[13px] text-status-success-text">Profil je sačuvan na ovom računaru. Server će ga dobiti čim bude dostupan.</p>}
+      {error && <p className="text-[13px] text-status-danger-text">{error}</p>}
     </section>
   );
 }
@@ -580,12 +584,12 @@ function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: 
       {plans && <PlanPicker plans={plans} active={active} busy={busy} onBuy={(t) => void buy(t)} />}
 
       {waiting && (
-        <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[12px] text-brand-soft">
+        <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[13px] text-brand-soft">
           <Loader2 size={14} className="animate-spin" /> Završi plaćanje u browseru (Paddle). Ovaj prozor će se sam osvježiti.
         </p>
       )}
-      {checked && <p className="text-[12px] text-ink-muted">{checked}</p>}
-      {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
+      {checked && <p className="text-[13px] text-ink-muted">{checked}</p>}
+      {error && <p className="text-[13px] text-status-danger-text">{error}</p>}
       <div className="flex items-center gap-3">
         {plans && <button type="button" className={SECONDARY} onClick={() => void check(true)}>Provjeri status</button>}
         <p className="text-[13px] text-ink-muted">Plaćanje obrađuje Paddle.com (Merchant of Record). Otkazivanje bilo kada.</p>

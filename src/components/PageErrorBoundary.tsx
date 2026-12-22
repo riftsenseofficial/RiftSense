@@ -52,19 +52,19 @@ export default class PageErrorBoundary extends Component<Props, State> {
       <div className="h-full overflow-y-auto bg-hub-glow px-8 pb-6 pt-5">
         <div className="panel mx-auto mt-6 flex max-w-[640px] flex-col items-start gap-3 p-5">
           <p className="font-display text-[15px] font-bold text-ink">Something went wrong on this page</p>
-          <p className="text-[12px] text-ink-muted">{this.state.error.message}</p>
+          <p className="text-[13px] text-ink-muted">{this.state.error.message}</p>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => this.setState({ error: null })}
-              className="rounded-lg border border-line px-3 py-1.5 text-[12px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink"
+              className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink"
             >
               Try again
             </button>
             <button
               type="button"
               onClick={this.props.onHome}
-              className="rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-brand-primary-hover"
+              className="rounded-lg bg-brand-primary px-3 py-1.5 text-[13px] font-semibold text-white transition hover:bg-brand-primary-hover"
             >
               Back to home
             </button>

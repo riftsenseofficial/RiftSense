@@ -40,7 +40,7 @@ export default function OverlayGallery({ onOpen }: { onOpen: () => void }) {
     <section aria-label="Overlay gallery" className="flex min-w-0 flex-col gap-3">
       <div className="flex items-baseline gap-3">
         <h2 className="font-display text-[16px] font-bold text-ink">OVERLAY GALLERY</h2>
-        <p className="truncate text-[12px] text-ink-muted">Click a module to see all of them on your screen.</p>
+        <p className="truncate text-[13px] text-ink-muted">Click a module to see all of them on your screen.</p>
       </div>
       <div className="relative">
         <ul ref={strip} className="flex snap-x gap-3 overflow-x-auto pr-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -57,7 +57,7 @@ export default function OverlayGallery({ onOpen }: { onOpen: () => void }) {
                     <img src={ART[id]} alt="" draggable={false} className="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-[1.04]" />
                   </span>
                   <span className="flex w-full items-center gap-2 px-3 py-2.5">
-                    <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">{MODULES.find((m) => m.id === id)?.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{MODULES.find((m) => m.id === id)?.title}</span>
                     <span title={on ? 'On in game' : 'Off in game'} className={cx('h-2 w-2 shrink-0 rounded-full', on ? 'bg-brand-primary' : 'bg-ink-muted/30')} />
                   </span>
                 </button>

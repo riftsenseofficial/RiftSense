@@ -28,10 +28,10 @@ export default function VoicePlayer() {
         {busy ? <Loader2 size={20} className="animate-spin" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
       </button>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-bold text-ink" data-no-i18n>
+        <p className="truncate text-[14px] font-bold text-ink" data-no-i18n>
           {neuralVoiceName(s.lang)}
         </p>
-        <p role="status" aria-live="polite" title={line} className={cx('truncate text-[11.5px]', status.state === 'error' && s.enabled ? 'text-status-warning-text' : 'text-ink-muted')}>
+        <p role="status" aria-live="polite" title={line} className={cx('truncate text-[12.5px]', status.state === 'error' && s.enabled ? 'text-status-warning-text' : 'text-ink-muted')}>
           {line}
         </p>
       </div>
@@ -59,7 +59,7 @@ export default function VoicePlayer() {
           onChange={(e) => setVoiceSettings({ volume: Number(e.target.value) / 100 })}
           className="w-24 accent-brand-primary disabled:opacity-40 min-[1340px]:w-36"
         />
-        <span className="num w-9 text-right text-[12px] text-ink-body">{percent}%</span>
+        <span className="num w-9 text-right text-[13px] text-ink-body">{percent}%</span>
       </div>
     </section>
   );

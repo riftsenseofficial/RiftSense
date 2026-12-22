@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useLcu } from '../context/LcuContext';
 import { GAME_META, GameBadge, RsIcon } from '../components/brand/RsIcons';
+import { SceneArt } from '../components/brand/SceneArt';
 import FlowChrome from './FlowChrome';
 import { REGIONS, RIOT_ID_RE, linkRiotAccount, normRiotId, type Region } from './clientFlow';
 
@@ -100,26 +101,26 @@ export default function RiotLinkScreen({ game, userId, user, onBack, onLinked }:
     <FlowChrome step={3} user={user}>
       <main className="flex min-h-full gap-10 px-[clamp(24px,5vw,80px)] pb-10 pt-14">
         <section className="flex w-full max-w-[620px] flex-col gap-6">
-          <button type="button" onClick={onBack} className="flex items-center gap-2 self-start text-[13px] font-semibold text-ink-muted transition hover:text-ink">
+          <button type="button" onClick={onBack} className="flex items-center gap-2 self-start text-[14px] font-semibold text-ink-muted transition hover:text-ink">
             <RsIcon.arrowLeft size={16} />
             Change game
           </button>
           <div className="flex items-center gap-3 self-start rounded-xl border border-line bg-obsidian-card py-2 pl-2 pr-3.5">
             <GameBadge game={game} size={36} />
             <span className="flex flex-col">
-              <span className="text-[11px] font-semibold tracking-[0.08em] text-ink-muted">SELECTED GAME</span>
+              <span className="text-[12px] font-semibold tracking-[0.08em] text-ink-muted">SELECTED GAME</span>
               <span data-no-i18n className="text-[14px] font-bold">{g.name}</span>
             </span>
           </div>
           <div className="flex flex-col gap-3">
-            <span className="text-[12px] font-bold tracking-[0.14em] text-[#B6A6FF]">STEP 3 OF 3</span>
+            <span className="text-[13px] font-bold tracking-[0.14em] text-[#B6A6FF]">STEP 3 OF 3</span>
             <h1 className="m-0 text-[40px] font-extrabold tracking-[0.02em]">LINK YOUR RIOT ACCOUNT</h1>
             <p className="m-0 max-w-[560px] text-[15px] leading-[1.55] text-ink-muted">{copy.intro}</p>
           </div>
 
           {primary}
           {primary && (
-            <div className="flex items-center gap-4 text-[13px] text-ink-muted">
+            <div className="flex items-center gap-4 text-[14px] text-ink-muted">
               <i className="h-px flex-1 bg-line" />
               or enter your Riot ID
               <i className="h-px flex-1 bg-line" />
@@ -134,12 +135,12 @@ export default function RiotLinkScreen({ game, userId, user, onBack, onLinked }:
             }}
           >
             <div className="flex min-w-[220px] flex-1 flex-col gap-2">
-              <label htmlFor="rs-riot-id" className="text-[13px] font-medium text-ink-muted">Riot ID</label>
+              <label htmlFor="rs-riot-id" className="text-[14px] font-medium text-ink-muted">Riot ID</label>
               <input id="rs-riot-id" value={riotId} onChange={(e) => setRiotId(e.target.value)} placeholder="Name#Tag" autoComplete="off" spellCheck={false}
-                className="h-[50px] rounded-[10px] border border-line bg-obsidian-raised px-4 text-[14px] font-medium text-ink outline-none transition placeholder:text-[#7E7B9C] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/40" />
+                className="h-[50px] rounded-[10px] border border-line bg-obsidian-raised px-4 text-[14px] font-medium text-ink outline-none transition placeholder:text-[#A5A2C2] focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/40" />
             </div>
             <div className="flex w-[130px] flex-col gap-2">
-              <label htmlFor="rs-region" className="text-[13px] font-medium text-ink-muted">Region</label>
+              <label htmlFor="rs-region" className="text-[14px] font-medium text-ink-muted">Region</label>
               <select id="rs-region" value={region} onChange={(e) => setRegion(e.target.value as Region)}
                 className="h-[50px] rounded-[10px] border border-line bg-obsidian-raised px-3 text-[14px] font-semibold text-ink outline-none focus:border-brand-primary">
                 {REGIONS[game].map((r) => (
@@ -157,29 +158,28 @@ export default function RiotLinkScreen({ game, userId, user, onBack, onLinked }:
               Link
             </button>
           </form>
-          {error && <p role="alert" className="m-0 text-[13px] text-status-danger-text">{error}</p>}
+          {error && <p role="alert" className="m-0 text-[14px] text-status-danger-text">{error}</p>}
 
-          <p className="m-0 flex items-start gap-2.5 text-[13px] leading-normal text-ink-muted">
+          <p className="m-0 flex items-start gap-2.5 text-[14px] leading-normal text-ink-muted">
             <RsIcon.shield className="mt-px shrink-0 text-status-success" />
             RiftSense never asks for your Riot password. You can change the linked account any time from the dashboard.
           </p>
         </section>
 
         <aside
-          className="relative hidden min-h-[620px] flex-1 overflow-hidden rounded-3xl border border-line min-[1100px]:block"
-          style={{ background: `linear-gradient(160deg, ${g.accent} 0%, ${g.accent}40 38%, #16152A 78%)` }}
+          className="relative hidden min-h-[620px] flex-1 overflow-hidden rounded-3xl border-2 min-[1100px]:block"
+          style={{ borderColor: `${g.accent}80` }}
         >
-          <span aria-hidden data-no-i18n className="absolute -right-5 -top-10 text-[220px] font-black tracking-[-0.03em] text-white/[0.09]">{g.short}</span>
-          <div aria-hidden className="absolute left-[40%] top-[60px] h-[340px] w-[340px] rounded-full border border-white/[0.16]" />
-          <div aria-hidden className="absolute left-[52%] top-[140px] h-[180px] w-[180px] rounded-full border border-white/[0.12]" />
+          <SceneArt game={game} />
+          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,13,25,0)_25%,rgba(14,13,25,0.88)_62%,#0E0D19_100%)]" />
           <div className="absolute inset-x-10 bottom-10 flex flex-col gap-[18px]">
-            <span className="text-[12px] font-bold tracking-[0.14em] text-white/75">WHAT YOU GET</span>
+            <span className="text-[13px] font-bold tracking-[0.14em] text-white/75">WHAT YOU GET</span>
             <span className="text-[26px] font-extrabold leading-[1.2]">
               Your <span data-no-i18n>{g.name}</span> space in the RiftSense client
             </span>
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {copy.perks.map((p) => (
-                <li key={p} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[rgba(14,13,25,0.55)] px-4 py-3.5 text-[14px] font-medium">
+                <li key={p} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[rgba(14,13,25,0.82)] px-4 py-3.5 text-[14px] font-medium">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-success/15 text-status-success">
                     <RsIcon.check size={13} strokeWidth={3} />
                   </span>

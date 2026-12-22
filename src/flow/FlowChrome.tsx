@@ -13,7 +13,7 @@ const STEPS = ['Sign in', 'Choose a game', 'Riot account'] as const;
 
 function Stepper({ step }: { step: 2 | 3 }) {
   return (
-    <ol className="flex items-center gap-3.5 text-[13px] font-semibold" aria-label="Setup progress">
+    <ol className="flex items-center gap-3.5 text-[14px] font-semibold" aria-label="Setup progress">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const done = n < step;
@@ -24,7 +24,7 @@ function Stepper({ step }: { step: 2 | 3 }) {
             <span className={cx('flex items-center gap-2.5', !done && !now && 'text-ink-muted')}>
               <span
                 className={cx(
-                  'flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold',
+                  'flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold',
                   done && 'border border-status-success bg-status-success/15 text-status-success',
                   now && 'bg-brand-primary text-white',
                   !done && !now && 'border border-line bg-obsidian-raised',

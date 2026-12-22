@@ -41,8 +41,8 @@ export default {
         // Text
         ink: {
           DEFAULT: '#F8FAFC',
-          body: '#C9C6E0',
-          muted: '#9A97B8',
+          body: '#DEDCEE',
+          muted: '#B7B4D0',
         },
       },
       borderColor: {
@@ -60,8 +60,8 @@ export default {
         sans: ['"Montserrat Variable"', 'Montserrat', '"Inter Variable"', 'system-ui', 'sans-serif'],
       },
       fontSize: {
-        micro: ['0.6875rem', { lineHeight: '1rem' }], // 11px
-        eyebrow: ['0.65625rem', { lineHeight: '1rem', letterSpacing: '0.06em' }], // 10.5px
+        micro: ['0.75rem', { lineHeight: '1rem' }], // 12px
+        eyebrow: ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.04em' }], // 12px
       },
       height: {
         titlebar: '2.5rem', // 40px

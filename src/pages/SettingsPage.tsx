@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Download, Languages, Layers, LifeBuoy, Settings, UserRound } from 'lucide-react';
 import { version as APP_VERSION } from '../../package.json';
+import { splashUrl } from '../components/brand/SceneArt';
 import PageShell from '../components/shell/PageShell';
 import { openPaywall } from '../coach/paywall';
 import { useAccount } from '../coach/useAccount';
@@ -14,7 +15,7 @@ import type { View } from '../types';
 function Card({ Icon, title, children }: { Icon: typeof Settings; title: string; children: ReactNode }) {
   return (
     <section className="panel flex flex-col gap-3 p-5">
-      <h2 className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-ink-muted">
+      <h2 className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-wide text-ink-muted">
         <Icon size={15} className="text-brand-accent" />
         {title}
       </h2>
@@ -23,7 +24,7 @@ function Card({ Icon, title, children }: { Icon: typeof Settings; title: string;
   );
 }
 
-const BTN = 'rounded-lg px-3.5 py-2 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
+const BTN = 'rounded-lg px-3.5 py-2 text-[13.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
 const PRIMARY = cx(BTN, 'bg-brand-primary text-white hover:bg-brand-primary-hover');
 const SECONDARY = cx(BTN, 'border border-line bg-obsidian-raised text-ink-body hover:border-line-strong hover:text-ink');
 
@@ -45,10 +46,10 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (v: View) => 
   };
 
   return (
-    <PageShell Icon={Settings} title="Settings" subtitle="Language, account, League client and updates.">
+    <PageShell art={{ game: 'lol', src: splashUrl('Thresh') }} Icon={Settings} title="Settings" subtitle="Language, account, League client and updates.">
       <div className="grid gap-5 min-[1000px]:grid-cols-2">
         <Card Icon={Languages} title="Language">
-          <p className="text-[13px] text-ink-body">The whole app and the overlay follow this language.</p>
+          <p className="text-[14px] text-ink-body">The whole app and the overlay follow this language.</p>
           <div className="flex gap-2" data-no-i18n>
             {(
               [
@@ -64,7 +65,7 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (v: View) => 
         </Card>
 
         <Card Icon={UserRound} title="RiftSense account">
-          <p className="text-[13px] text-ink-body">
+          <p className="text-[14px] text-ink-body">
             {account.status === 'ready'
               ? `Signed in${account.email ? ` as ${account.email}` : ''} · ${account.badge}`
               : account.status === 'signed_out'
@@ -81,7 +82,7 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (v: View) => 
         </Card>
 
         <Card Icon={LifeBuoy} title="League client">
-          <p className="text-[13px] text-ink-body">
+          <p className="text-[14px] text-ink-body">
             {status === 'connected' && summoner
               ? `Connected as ${summoner.gameName}#${summoner.tagLine} · ${formatRank(ranked?.soloDuo)}`
               : status === 'searching'
@@ -100,7 +101,7 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (v: View) => 
         </Card>
 
         <Card Icon={Download} title="Updates">
-          <p className="text-[13px] text-ink-body">
+          <p className="text-[14px] text-ink-body">
             <span data-no-i18n>RiftSense v{APP_VERSION}</span>
             {' · '}
             {update.status === 'latest'

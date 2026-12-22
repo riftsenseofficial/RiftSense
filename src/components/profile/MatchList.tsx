@@ -27,7 +27,7 @@ export default function MatchList({ matches, selectedId, onSelect }: Props) {
           >
             <span className={cx('h-7 w-1 rounded-sm', m.win ? 'bg-status-success-text' : 'bg-status-danger-text')} />
             <DdIcon src={dd.champion(m.championId)?.iconUrl} alt={dd.championName(m.championId)} size={30} />
-            <span className="num text-[11.5px] leading-tight">
+            <span className="num text-[12.5px] leading-tight">
               <span className="block font-semibold text-ink">{m.kills}/{m.deaths}/{m.assists}</span>
               <span className="block text-ink-muted">{ago(m.createdAt)}</span>
             </span>

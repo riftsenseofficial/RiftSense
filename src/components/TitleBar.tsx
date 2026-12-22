@@ -203,7 +203,7 @@ export default function TitleBar({
             spellCheck={false}
             aria-label="Search"
             placeholder="Search players (Name#TAG), champions, items..."
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-ink outline-none placeholder:text-ink-muted"
+            className="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-ink outline-none placeholder:text-ink-muted"
           />
           {query && (
             <button
@@ -227,7 +227,7 @@ export default function TitleBar({
             onChange={(e) => setRegion(e.target.value)}
             onMouseDown={(e) => e.stopPropagation()}
             data-no-i18n
-            className="h-7 shrink-0 cursor-pointer rounded-lg border border-line bg-obsidian-raised px-1.5 text-[11.5px] font-semibold text-ink-body outline-none transition hover:border-line-strong focus-visible:border-brand-accent"
+            className="h-7 shrink-0 cursor-pointer rounded-lg border border-line bg-obsidian-raised px-1.5 text-[12.5px] font-semibold text-ink-body outline-none transition hover:border-line-strong focus-visible:border-brand-accent"
           >
             {REGIONS.map(([id, label]) => (
               <option key={id || 'auto'} value={id}>
@@ -236,8 +236,8 @@ export default function TitleBar({
             ))}
           </select>
           <span className="hidden gap-1 min-[1300px]:flex">
-            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[10.5px] font-semibold text-ink-muted">Ctrl</kbd>
-            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">K</kbd>
+            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[12px] font-semibold text-ink-muted">Ctrl</kbd>
+            <kbd className="rounded-[5px] border border-ink-muted/20 bg-obsidian px-1.5 py-0.5 text-[12px] font-semibold text-ink">K</kbd>
           </span>
           {showResults && (
             <SearchResults
@@ -256,7 +256,7 @@ export default function TitleBar({
       </div>
 
       <div data-tauri-drag-region className="flex h-full shrink-0 items-center gap-2 pr-2">
-        <span role="status" title={dot.label} aria-label={dot.label} className="pointer-events-none flex items-center gap-2 rounded-lg px-2 text-[11.5px] font-semibold text-ink-muted">
+        <span role="status" title={dot.label} aria-label={dot.label} className="pointer-events-none flex items-center gap-2 rounded-lg px-2 text-[12.5px] font-semibold text-ink-muted">
           <span className={cx('h-2.5 w-2.5 rounded-full', dot.dot)} />
           <span className="hidden min-[1120px]:inline">{status === 'connected' ? 'Client' : status === 'searching' ? 'Searching' : 'Offline'}</span>
         </span>

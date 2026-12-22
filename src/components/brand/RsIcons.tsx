@@ -85,35 +85,26 @@ export const GAME_META: Record<GameId, GameMeta> = {
 export const GAME_ORDER: GameId[] = ['lol', 'valorant', 'tft', 'cs2'];
 export const RIOT_GAMES: GameId[] = ['lol', 'valorant', 'tft'];
 
-/** Square game badge with the short name on the game's accent (design: "LoL", "VAL", "TFT"). */
-export function GameBadge({ game, size = 36, muted = false }: { game: GameId; size?: number; muted?: boolean }) {
+/** Square badge with the game's own icon, framed in the game's accent. */
+export function GameBadge({ game, size = 36 }: { game: GameId; size?: number }) {
   const g = GAME_META[game];
   return (
     <span
-      data-no-i18n
       aria-hidden="true"
-      className="flex shrink-0 items-center justify-center font-black"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: Math.round(size * 0.25),
-        background: muted ? '#1A1930' : g.accent,
-        color: muted ? g.accent : g.onAccent,
-        fontSize: Math.max(9, Math.round(size * 0.33)),
-        border: `1px solid ${muted ? '#2A2847' : g.accent}`,
-      }}
+      className="flex shrink-0 items-center justify-center bg-obsidian"
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.25), border: `1.5px solid ${g.accent}` }}
     >
-      {g.short}
+      <img src={g.icon} alt="" draggable={false} style={{ width: size * 0.62, height: size * 0.62 }} className="object-contain" />
     </span>
   );
 }
 
-/** Small coloured dot + game name chip of the login hero. */
+/** Game icon + name chip of the login hero. */
 export function GameChip({ game }: { game: GameId }) {
   const g = GAME_META[game];
   return (
-    <span data-no-i18n className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.06] px-3.5 py-2 text-[13px] font-semibold">
-      <i className="h-2 w-2 rounded-full" style={{ background: g.accent }} />
+    <span data-no-i18n className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[rgba(14,13,25,0.7)] px-3.5 py-2 text-[14px] font-semibold">
+      <img src={g.icon} alt="" draggable={false} className="h-5 w-5 object-contain" />
       {game === 'tft' ? 'TFT' : g.name}
     </span>
   );

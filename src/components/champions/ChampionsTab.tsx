@@ -61,7 +61,7 @@ export default function ChampionsTab() {
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold capitalize transition', view === v ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[13px] font-semibold capitalize transition', view === v ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               {v}
             </button>
@@ -75,7 +75,7 @@ export default function ChampionsTab() {
             onChange={(e) => setQuery(e.target.value)}
             aria-label={view === 'champions' ? 'Search champions' : 'Search items'}
             placeholder={view === 'champions' ? `Search ${champions.length || ''} champions…` : 'Search items…'}
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-ink-muted"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-ink-muted"
           />
         </label>
       </div>
@@ -96,7 +96,7 @@ export default function ChampionsTab() {
                 className="group flex w-full flex-col items-center gap-1.5 rounded-xl border border-transparent bg-obsidian-card p-2.5 transition hover:-translate-y-0.5 hover:border-brand-accent/50 hover:shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
               >
                 <DdIcon src={c.iconUrl} alt={c.name} size={64} />
-                <span className="w-full truncate text-center text-[12px] font-semibold">{c.name}</span>
+                <span className="w-full truncate text-center text-[13px] font-semibold">{c.name}</span>
               </button>
             </li>
           ))}

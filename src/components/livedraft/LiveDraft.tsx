@@ -265,7 +265,7 @@ export default function LiveDraft() {
               role="tab"
               aria-selected={shownView === id}
               onClick={() => setView(id)}
-              className={cx('flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', shownView === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#7B5CFA]' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex items-center gap-1.5 rounded-md px-3 py-1 text-[13.5px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', shownView === id ? 'bg-[#20242E] text-ink shadow-[inset_0_-2px_0_#7B5CFA]' : 'text-ink-muted hover:text-ink')}
             >
               {Icon ? <Icon size={13} /> : <span className="h-2.5 w-2.5 rounded-[3px] bg-[#7B5CFA]" />}
               {label}
@@ -281,27 +281,27 @@ export default function LiveDraft() {
               aria-checked={prefs.layout === id}
               onClick={() => setLayout(id)}
               title={id === 'combined' ? 'Player cards and builds on one page' : 'Scouting and Builds as separate tabs'}
-              className={cx('rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition', prefs.layout === id ? 'bg-[#7B5CFA]/15 text-[#34D399]' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-2.5 py-1 text-[12.5px] font-semibold transition', prefs.layout === id ? 'bg-[#7B5CFA]/15 text-[#34D399]' : 'text-ink-muted hover:text-ink')}
             >
               {label}
             </button>
           ))}
         </div>
         {live && (
-          <span className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
+          <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
             <span className="h-2 w-2 rounded-full bg-[#7B5CFA]" /> Live · {ROLE_UI[role]}
           </span>
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted" title="When on, builds are imported to the client automatically (on lock-in, and when you pick a build)">
+          <label className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-muted" title="When on, builds are imported to the client automatically (on lock-in, and when you pick a build)">
             Live sync
             <Toggle on={liveSync} onChange={setLiveSync} label="Live sync" />
           </label>
-          <select aria-label="Queue" value={prefs.queue} onChange={(e) => setQueue(e.target.value)} className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]')}>
+          <select aria-label="Queue" value={prefs.queue} onChange={(e) => setQueue(e.target.value)} className={cx(SELECT_CLS, 'h-8 px-2 text-[13px]')}>
             {QUEUES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
           </select>
-          <span className={cx('flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-semibold', DT.card, DT.border)} aria-label="Selected champion">
+          <span className={cx('flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold', DT.card, DT.border)} aria-label="Selected champion">
             <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'No champion'} size={20} className="rounded-full" />
             {champ?.name ?? 'Champion'}
           </span>
@@ -310,17 +310,17 @@ export default function LiveDraft() {
             value={role}
             disabled={roleLocked}
             onChange={(e) => setRoleFallback(e.target.value as Role)}
-            className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]', roleLocked && 'opacity-70')}
+            className={cx(SELECT_CLS, 'h-8 px-2 text-[13px]', roleLocked && 'opacity-70')}
           >
             {ROLES.map((r) => <option key={r} value={r}>{ROLE_UI[r]}</option>)}
           </select>
-          <span className="text-[11.5px] text-ink-muted">vs</span>
-          <select aria-label="Enemy lane opponent" value={String(vs)} onChange={(e) => setVs(e.target.value === 'auto' || e.target.value === 'none' ? e.target.value : Number(e.target.value))} className={cx(SELECT_CLS, 'h-8 px-2 text-[12px]')}>
+          <span className="text-[12.5px] text-ink-muted">vs</span>
+          <select aria-label="Enemy lane opponent" value={String(vs)} onChange={(e) => setVs(e.target.value === 'auto' || e.target.value === 'none' ? e.target.value : Number(e.target.value))} className={cx(SELECT_CLS, 'h-8 px-2 text-[13px]')}>
             <option value="auto">{analysis?.matchup.laneOpponent ? `Auto: ${analysis.matchup.laneOpponent.name}` : 'Auto (lane opponent)'}</option>
             <option value="none">No matchup</option>
             {enemies.map((id) => <option key={id} value={id}>{dd.championName(id)}</option>)}
           </select>
-          {patch && <span className="num text-[11.5px] text-ink-muted">Patch {patch}</span>}
+          {patch && <span className="num text-[12.5px] text-ink-muted">Patch {patch}</span>}
         </div>
       </div>
 
@@ -329,7 +329,7 @@ export default function LiveDraft() {
         <div className="grid grid-cols-2 gap-3">
           {([['Your Team Damage', split(allyDmg), 'text-[#7B5CFA]'], ['Enemy Team Damage', split(enemyDmg), 'text-status-danger-text']] as const).map(([label, s, cls]) => (
             <div key={label} className={cx('flex flex-col gap-1 rounded-lg px-3 py-1.5', DT.card, DT.border)}>
-              <span className={cx('text-[11px] font-semibold uppercase tracking-wide', cls)}>{label}</span>
+              <span className={cx('text-[12px] font-semibold uppercase tracking-wide', cls)}>{label}</span>
               <DamageBar split={s} />
             </div>
           ))}
@@ -350,7 +350,7 @@ export default function LiveDraft() {
         <div className={cx('rounded-xl p-6 text-sm', DT.card, DT.border)}>
           <p className="font-semibold text-status-danger-text">Couldn't load Data Dragon</p>
           <p className="mt-1 text-ink-muted">{dd.error}</p>
-          <button type="button" onClick={dd.retry} className="mt-3 rounded-lg bg-[#7B5CFA] px-4 py-2 text-[13px] font-bold text-[#04130D]">Retry</button>
+          <button type="button" onClick={dd.retry} className="mt-3 rounded-lg bg-[#7B5CFA] px-4 py-2 text-[14px] font-bold text-[#04130D]">Retry</button>
         </div>
       ) : !dd.ready ? (
         <div className={cx('rounded-xl p-6 text-sm text-ink-muted', DT.card, DT.border)}>Loading champion data…</div>
@@ -358,7 +358,7 @@ export default function LiveDraft() {
         <div className={cx('flex flex-col items-center gap-3 rounded-xl px-6 py-12 text-center', DT.card, DT.border)}>
           <Loader2 size={22} className="animate-spin text-[#7B5CFA]" />
           <p className="font-display text-[16px] font-semibold text-ink">{inGame ? 'Game is loading' : 'Waiting for a real match'}</p>
-          <p className="max-w-[520px] text-[13px] text-ink-muted">
+          <p className="max-w-[520px] text-[14px] text-ink-muted">
             {inGame
               ? 'Pre-Game Scouting of all 10 players is above (and on the in-game overlay). Suggestions and Builds come back in your next champion select.'
               : lcu.status !== 'connected'

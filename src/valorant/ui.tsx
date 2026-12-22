@@ -52,7 +52,7 @@ export function AbilityIcon({ agentId, slot, size = 34 }: { agentId: string; slo
   return (
     <span className="relative flex shrink-0 items-center justify-center rounded-lg border border-line bg-obsidian" style={{ width: size, height: size }}>
       {src && !broken ? <img src={src} alt="" draggable={false} onError={() => setBroken(true)} className="h-[70%] w-[70%] object-contain" /> : <Shield size={size * 0.5} className="text-brand-accent" />}
-      <kbd className="absolute -bottom-1.5 -right-1.5 rounded-md border border-brand-primary/50 bg-obsidian px-1 text-[9.5px] font-extrabold text-brand-primary">{slot}</kbd>
+      <kbd className="absolute -bottom-1.5 -right-1.5 rounded-md border border-brand-primary/50 bg-obsidian px-1 text-[11px] font-extrabold text-brand-primary">{slot}</kbd>
     </span>
   );
 }
@@ -84,13 +84,13 @@ export function WeaponArt({ id, className }: { id: string; className?: string })
   return src && !broken ? (
     <img src={src} alt="" draggable={false} onError={() => setBroken(true)} className={cx('object-contain opacity-90 [filter:drop-shadow(0_2px_4px_rgba(0,0,0,0.6))]', className)} />
   ) : (
-    <span className={cx('flex items-center text-[10px] font-bold uppercase tracking-wider text-ink-muted', className)}>{WEAPON_BY_ID[id]?.class ?? ''}</span>
+    <span className={cx('flex items-center text-[11px] font-bold uppercase tracking-wider text-ink-muted', className)}>{WEAPON_BY_ID[id]?.class ?? ''}</span>
   );
 }
 
 export function RoleBadge({ role }: { role: ValRole }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold" style={{ borderColor: `${ROLE_HUE[role]}55`, color: ROLE_HUE[role], background: `${ROLE_HUE[role]}14` }}>
+    <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-bold" style={{ borderColor: `${ROLE_HUE[role]}55`, color: ROLE_HUE[role], background: `${ROLE_HUE[role]}14` }}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: ROLE_HUE[role] }} />
       {role}
     </span>
@@ -105,14 +105,14 @@ export function TierBadge({ tier }: { tier: 'S' | 'A' | 'B' | 'C' | 'D' }) {
     C: 'border-line bg-white/[0.04] text-ink-body',
     D: 'border-line bg-white/[0.02] text-ink-muted',
   };
-  return <span className={cx('inline-flex h-6 w-6 items-center justify-center rounded-md border text-[11.5px] font-extrabold', style[tier])}>{tier}</span>;
+  return <span className={cx('inline-flex h-6 w-6 items-center justify-center rounded-md border text-[12.5px] font-extrabold', style[tier])}>{tier}</span>;
 }
 
 export function RankBadge({ tier, division, size = 'md' }: { tier: RankTier; division?: 1 | 2 | 3 | null; size?: 'md' | 'lg' }) {
   const c = RANK_COLOR[tier];
   return (
     <span
-      className={cx('inline-flex items-center gap-1.5 rounded-full border font-extrabold', size === 'lg' ? 'px-3 py-1 text-[13px]' : 'px-2 py-0.5 text-[11px]')}
+      className={cx('inline-flex items-center gap-1.5 rounded-full border font-extrabold', size === 'lg' ? 'px-3 py-1 text-[14px]' : 'px-2 py-0.5 text-[12px]')}
       style={{ borderColor: `${c}80`, color: c, background: `${c}18` }}
       data-no-i18n
     >
@@ -137,7 +137,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
           className={cx(
-            'rounded-lg px-3.5 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
+            'rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
             value === o.id ? 'bg-brand-primary text-white shadow-glow-accent' : 'text-ink-muted hover:bg-obsidian-raised hover:text-ink',
           )}
         >
@@ -150,12 +150,12 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 
 export function Picker<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <label className="flex items-center gap-2 rounded-xl border border-line bg-obsidian-bar py-1 pl-3 pr-1.5 text-[12px] text-ink-muted">
+    <label className="flex items-center gap-2 rounded-xl border border-line bg-obsidian-bar py-1 pl-3 pr-1.5 text-[13px] text-ink-muted">
       {label}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="cursor-pointer rounded-lg border-0 bg-obsidian-raised py-1 pl-2 pr-1 text-[12px] font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+        className="cursor-pointer rounded-lg border-0 bg-obsidian-raised py-1 pl-2 pr-1 text-[13px] font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
       >
         {options.map((o) => (
           <option key={o.id} value={o.id} className="bg-obsidian-card">
@@ -169,11 +169,11 @@ export function Picker<T extends string>({ value, options, onChange, label }: { 
 
 export function SourceChip({ source }: { source: DataSource }) {
   return source === 'riot' ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary/50 bg-brand-primary/10 px-2.5 py-1 text-[11px] font-semibold text-brand-primary-hover">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary/50 bg-brand-primary/10 px-2.5 py-1 text-[12px] font-semibold text-brand-primary-hover">
       <span className="h-1.5 w-1.5 rounded-full bg-brand-primary shadow-[0_0_8px_#7B5CFA]" /> VALORANT API
     </span>
   ) : (
-    <span title="Built-in preview data until the VALORANT API is connected" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+    <span title="Built-in preview data until the VALORANT API is connected" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-[12px] font-semibold text-ink-muted">
       <Database size={12} /> Preview data
     </span>
   );
@@ -182,11 +182,11 @@ export function SourceChip({ source }: { source: DataSource }) {
 export function StatTile({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: ReactNode; accent?: 'gold' | 'primary' }) {
   return (
     <div className="rounded-xl border border-line bg-obsidian-raised/70 px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{label}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{label}</p>
       <p className={cx('mt-1 font-display text-[22px] font-bold leading-none', accent === 'gold' ? 'text-brand-gold-text' : accent === 'primary' ? 'text-brand-primary-hover' : 'text-ink')} data-no-i18n>
         {value}
       </p>
-      {hint && <p className="mt-1 text-[11px] text-ink-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-[12px] text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -215,7 +215,7 @@ export function DataTable<R>({ rows, columns, initialSort, rowKey, onRow, empty 
   const align = (c: Column<R>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left');
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-separate border-spacing-0 text-[12.5px]">
+      <table className="w-full min-w-[720px] border-separate border-spacing-0 text-[13.5px]">
         <thead>
           <tr>
             {columns.map((c) => {

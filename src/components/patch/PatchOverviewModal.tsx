@@ -24,7 +24,7 @@ function ChangeRow({ game, entry, onOpen }: { game: PatchGame; entry: PatchEntry
         <FramedIcon src={iconOf(game, entry)} tag={entry.tag} game={game} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
-            <span className="text-[13px] font-semibold">{entry.name}</span>
+            <span className="text-[14px] font-semibold">{entry.name}</span>
             <span className={cx('text-micro font-bold tracking-[0.05em]', t.text)}>{t.label}</span>
           </span>
           <span className="truncate text-xs text-ink-muted">{shortDescription(entry)}</span>
@@ -51,17 +51,17 @@ function STierColumn({ role, changed }: { role: MetaRole; changed: Map<string, P
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">S-Tier picks · {META_ROLE_LABEL[role]}</h3>
-        {data && <span className="text-[11px] text-ink-muted">patch {data.display_patch}</span>}
+        <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">S-Tier picks · {META_ROLE_LABEL[role]}</h3>
+        {data && <span className="text-[12px] text-ink-muted">patch {data.display_patch}</span>}
       </div>
-      {tl.status === 'loading' && <p className="text-[12px] text-ink-muted">Loading the tier list…</p>}
+      {tl.status === 'loading' && <p className="text-[13px] text-ink-muted">Loading the tier list…</p>}
       {tl.status === 'offline' && (
-        <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[12px] leading-relaxed text-ink-muted">
+        <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[13px] leading-relaxed text-ink-muted">
           The RiftSense server isn't reachable, so there are no live tier numbers right now. Start the backend (docker compose up) and press refresh.
         </p>
       )}
       {data && picks.length === 0 && (
-        <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[12px] leading-relaxed text-ink-muted">
+        <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[13px] leading-relaxed text-ink-muted">
           Not enough high-elo games for this role yet ({data.games} games sampled, a champion needs {data.min_games}). The list fills in as games are collected.
         </p>
       )}
@@ -76,19 +76,19 @@ function STierColumn({ role, changed }: { role: MetaRole; changed: Map<string, P
               ) : (
                 <span className="h-[30px] w-[30px] rounded-md border border-line bg-obsidian-raised" />
               )}
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">
                 {champ?.name ?? e.champion}
                 {change && <span className={cx('ml-1.5 text-micro font-bold', TAG_UI[change.tag].text)}>{TAG_UI[change.tag].label}</span>}
               </span>
-              <span className="num w-[52px] text-right text-[12px] text-ink-body" title="Win rate">{pct(e.win_rate)}</span>
-              <span className="num w-[44px] text-right text-[11px] text-ink-muted" title="Pick rate">{pct(e.pick_rate)}</span>
-              <span className={cx('inline-flex h-6 min-w-8 items-center justify-center rounded-md border px-1 font-display text-[12px] font-extrabold', TIER_STYLE[e.tier])}>{e.tier}</span>
+              <span className="num w-[52px] text-right text-[13px] text-ink-body" title="Win rate">{pct(e.win_rate)}</span>
+              <span className="num w-[44px] text-right text-[12px] text-ink-muted" title="Pick rate">{pct(e.pick_rate)}</span>
+              <span className={cx('inline-flex h-6 min-w-8 items-center justify-center rounded-md border px-1 font-display text-[13px] font-extrabold', TIER_STYLE[e.tier])}>{e.tier}</span>
             </li>
           );
         })}
       </ol>
       {data && picks.length > 0 && (
-        <p className="text-[11px] leading-relaxed text-ink-muted">
+        <p className="text-[12px] leading-relaxed text-ink-muted">
           {data.games.toLocaleString()} ranked solo games of Challenger / Grandmaster players ({data.platforms.join(', ').toUpperCase()}). Win rate · pick rate · tier.
           {!data.sample_ok && ' Small sample so far: treat as early.'}
         </p>
@@ -148,11 +148,11 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
           <h2 id="patch-overview-title" className="font-display text-lg font-semibold">
             Patch overview
           </h2>
-          {patchLabel && <span className="text-[12px] text-ink-muted">{patchLabel}</span>}
+          {patchLabel && <span className="text-[13px] text-ink-muted">{patchLabel}</span>}
           <button
             type="button"
             onClick={tl.reload}
-            className="ml-auto flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink"
+            className="ml-auto flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12.5px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink"
           >
             <RefreshCw size={12} className={tl.status === 'loading' ? 'animate-spin' : undefined} /> Refresh meta
           </button>
@@ -168,7 +168,7 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[13px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               {t.label} <span className="num opacity-70">{t.count}</span>
             </button>
@@ -177,7 +177,7 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
 
         <div className={cx('grid gap-5', tab === 'items' || tab === 'tft' ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')}>
           <section className="flex min-w-0 flex-col gap-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
               {tab === 'items' ? 'Item changes' : tab === 'tft' ? 'TFT changes' : `Patch changes · ${META_ROLE_LABEL[tab]}`}
             </h3>
             {list.length ? (
@@ -187,7 +187,7 @@ export default function PatchOverviewModal({ lol, tft, onClose, onOpen }: PatchO
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[12px] text-ink-muted">
+              <p className="rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[13px] text-ink-muted">
                 {(tab === 'tft' ? tft : lol) ? 'No changes here this patch.' : 'Patch notes are still loading (or the desktop app is offline).'}
               </p>
             )}

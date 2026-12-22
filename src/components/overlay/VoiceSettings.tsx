@@ -10,7 +10,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', on ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
+      className={cx('rounded-lg px-3 py-1 text-[12px] font-bold transition', on ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
     >
       {on ? 'ON' : 'OFF'}
     </button>
@@ -28,9 +28,9 @@ export default function VoiceSettings() {
   const busy = status.state === 'loading';
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[12px] text-ink-muted">
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[13px] text-ink-muted">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+        <span className="flex items-center gap-2 text-[14px] font-semibold text-ink">
           <Volume2 size={15} className="text-brand-accent" /> Voice Alerts
         </span>
         <Switch on={s.enabled} onChange={(v) => setVoiceSettings({ enabled: v })} label="Voice alerts" />
@@ -41,7 +41,7 @@ export default function VoiceSettings() {
               key={l}
               type="button"
               onClick={() => setVoiceSettings({ lang: l })}
-              className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', s.lang === l ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1 text-[13px] font-semibold transition', s.lang === l ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               {l.toUpperCase()}
             </button>
@@ -65,7 +65,7 @@ export default function VoiceSettings() {
           type="button"
           onClick={() => void testVoice(s)}
           disabled={busy}
-          className="ml-auto rounded-lg disabled:opacity-60 border border-[#7B5CFA]/50 px-3 py-1.5 text-[12px] font-semibold text-[#6EE7B7] transition hover:bg-[#7B5CFA]/10"
+          className="ml-auto rounded-lg disabled:opacity-60 border border-[#7B5CFA]/50 px-3 py-1.5 text-[13px] font-semibold text-[#6EE7B7] transition hover:bg-[#7B5CFA]/10"
         >
           Test Voice
         </button>
@@ -86,7 +86,7 @@ export default function VoiceSettings() {
         </label>
       </div>
 
-      <p className="text-[11px] leading-snug" role="status" aria-live="polite">
+      <p className="text-[12px] leading-snug" role="status" aria-live="polite">
         {status.state === 'ok' && status.lang === s.lang ? (
           <span className="font-semibold text-[#6EE7B7]">Glas: {neuralVoiceName(status.lang)}</span>
         ) : status.state === 'error' ? (

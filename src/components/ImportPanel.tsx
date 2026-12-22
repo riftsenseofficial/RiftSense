@@ -17,7 +17,7 @@ interface ImportPanelProps {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="w-[84px] shrink-0 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
+      <span className="w-[84px] shrink-0 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
@@ -60,7 +60,7 @@ export default function ImportPanel({ build }: ImportPanelProps) {
       </header>
 
       {build.note && (
-        <p className="rounded-lg border border-brand-accent/30 bg-brand-accent/10 px-3 py-2 text-[12px] leading-snug text-brand-soft">
+        <p className="rounded-lg border border-brand-accent/30 bg-brand-accent/10 px-3 py-2 text-[13px] leading-snug text-brand-soft">
           {build.note}
         </p>
       )}
@@ -79,7 +79,7 @@ export default function ImportPanel({ build }: ImportPanelProps) {
           {build.spells.map((id) => (
             <DdIcon key={id} src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={28} />
           ))}
-          {!inChampSelect && <span className="text-[11px] text-ink-muted">applied during champ select</span>}
+          {!inChampSelect && <span className="text-[12px] text-ink-muted">applied during champ select</span>}
         </Row>
         <Row label="Starter">
           {build.items.starter.map((id, i) => (
@@ -108,7 +108,7 @@ export default function ImportPanel({ build }: ImportPanelProps) {
       )}
 
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-        <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold">
+        <label className="flex cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
           <button
             type="button"
             role="switch"
@@ -134,7 +134,7 @@ export default function ImportPanel({ build }: ImportPanelProps) {
           disabled={!canImport || busy}
           title={canImport ? undefined : 'Start the League client first'}
           onClick={() => void importBuild(build)}
-          className="flex h-9 items-center gap-2 rounded-lg bg-brand-primary px-4 text-[13px] font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+          className="flex h-9 items-center gap-2 rounded-lg bg-brand-primary px-4 text-[14px] font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
           Import Now

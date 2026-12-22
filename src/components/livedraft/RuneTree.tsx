@@ -47,7 +47,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
     <div className="grid grid-cols-2 gap-4 overflow-hidden px-1">
       {/* Primary */}
       <div className="flex min-w-0 flex-col items-center gap-3">
-        <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: pColor }}>
+        <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: pColor }}>
           {primary && <img src={primary.iconUrl} alt="" width={18} height={18} />}
           {primary?.name ?? 'Primary'}
         </div>
@@ -67,7 +67,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
 
       {/* Secondary + shards */}
       <div className="flex min-w-0 flex-col items-center gap-3">
-        <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: sColor }}>
+        <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: sColor }}>
           {secondary && <img src={secondary.iconUrl} alt="" width={18} height={18} />}
           {secondary?.name ?? 'Secondary'}
         </div>

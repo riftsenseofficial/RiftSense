@@ -70,14 +70,14 @@ export default function RiotIdChip() {
           setOpen((o) => !o);
         }}
         title="Riot ID (optional): recognised automatically when the League client runs"
-        className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-obsidian-card px-2.5 text-[11.5px] font-semibold text-ink-muted transition hover:border-line-strong hover:text-ink"
+        className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-obsidian-card px-2.5 text-[12.5px] font-semibold text-ink-muted transition hover:border-line-strong hover:text-ink"
       >
         <UserRound size={13} />
         <span className="hidden max-w-[140px] truncate min-[1100px]:inline" data-no-i18n={saved ? true : undefined}>{saved ?? 'Riot ID'}</span>
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-50 flex w-[260px] flex-col gap-2 rounded-xl border border-line bg-obsidian-card p-3 shadow-xl">
-          <p className="text-[11.5px] text-ink-muted">Optional. With the League client running, your Riot ID is recognised automatically.</p>
+          <p className="text-[12.5px] text-ink-muted">Optional. With the League client running, your Riot ID is recognised automatically.</p>
           <div className="flex gap-1.5">
             <input
               autoFocus
@@ -86,7 +86,7 @@ export default function RiotIdChip() {
               onKeyDown={(e) => e.key === 'Enter' && void save()}
               placeholder="Name#TAG"
               data-no-i18n
-              className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-obsidian-bar px-2 text-[12.5px] text-ink outline-none focus:border-brand-active"
+              className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-obsidian-bar px-2 text-[13.5px] text-ink outline-none focus:border-brand-active"
             />
             <button
               type="button"
@@ -98,7 +98,7 @@ export default function RiotIdChip() {
               <Check size={15} />
             </button>
           </div>
-          {error && <p className="text-[11px] text-status-danger-text">{error}</p>}
+          {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
-import { GAME_META, GameBadge, RsBoltArt, RsIcon } from '../components/brand/RsIcons';
+import { GAME_META, GameBadge, RsIcon } from '../components/brand/RsIcons';
+import { SceneArt, carrySlug, splashUrl } from '../components/brand/SceneArt';
 import { useLcu } from '../context/LcuContext';
 import { COMPS } from '../data/tftComps';
 import { GAME_NAV, openNavItem } from '../flow/gameNav';
@@ -36,8 +37,9 @@ interface Top {
   badge: string;
   tag: string;
   bg: string;
-  initial: string;
+  /** Wide picture of the tile; the game's key art shows until it loads. */
   image?: string;
+  focus?: string;
   onOpen?: () => void;
 }
 interface Row {
@@ -47,6 +49,7 @@ interface Row {
   mode: string;
   score: string;
   color: string;
+  icon?: string;
 }
 
 const tile = (a: string, b: string) => `linear-gradient(135deg, ${a}, ${b})`;
@@ -64,8 +67,16 @@ function Panel({ title, action, children }: { title: string; action?: ReactNode;
   );
 }
 
-function EmptyNote({ children }: { children: ReactNode }) {
-  return <p className="m-0 rounded-xl border border-dashed border-line px-4 py-6 text-[13px] text-ink-muted">{children}</p>;
+/** Nothing to list yet: says what to do, next to a picture of the game. */
+function EmptyNote({ game, src, children }: { game: GameId; src?: string; children: ReactNode }) {
+  return (
+    <div className="relative isolate flex min-h-[148px] items-center overflow-hidden rounded-2xl border border-line bg-obsidian-card px-5 py-6">
+      <div aria-hidden className="absolute inset-y-0 right-0 -z-10 w-[46%] [mask-image:linear-gradient(90deg,transparent,#000_45%)]">
+        <SceneArt wide game={game} src={src} />
+      </div>
+      <p className="m-0 max-w-[58%] text-[14px] font-medium leading-normal text-ink-body">{children}</p>
+    </div>
+  );
 }
 
 interface Props {
@@ -124,8 +135,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
             badge: `${Math.round((c.w / c.n) * 100)}%`,
             tag: 'WR',
             bg: tile(...TILE_PAIRS[i % 3]),
-            initial: name.slice(0, 1),
-            image: champ?.iconUrl,
+            image: champ ? splashUrl(champ.id) : undefined,
             onOpen: () => open('champions'),
           };
         });
@@ -136,6 +146,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         mode: `${queueName(m)} · ${duration(m.durationSec)} · ${ago(m.createdAt)}`,
         score: `${m.kills}/${m.deaths}/${m.assists} · ${kdaRatio(m)}`,
         color: m.remake ? N : m.win ? W : L,
+        icon: dd.champion(m.championId)?.iconUrl,
       }));
       return {
         stats, top, rows,
@@ -164,7 +175,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
           badge: c.avgPlace.toFixed(1),
           tag: `Tier ${c.tier}`,
           bg: tile(...TILE_PAIRS[i % 3]),
-          initial: c.name.slice(0, 1),
+          image: splashUrl(carrySlug(c.units)),
           onOpen: () => open('comps'),
         }));
       return {
@@ -191,8 +202,8 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         badge: a.role,
         tag: 'Agent',
         bg: tile(a.hue, TILE_PAIRS[i % 3][1]),
-        initial: a.name.slice(0, 1),
-        image: art?.icon,
+        image: art?.portrait,
+        focus: '50% 12%',
         onOpen: () => open('agents'),
       };
     });
@@ -205,6 +216,9 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
     };
   }, [game, history.matches, ranked, clientOn, dd, link, valAssets]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // LoL: the splash of your most played champion; VALORANT: a map; otherwise the game's key art.
+  const heroArt = game === 'lol' ? data.top[0]?.image : game === 'valorant' ? valAssets.maps.ascent?.splash : undefined;
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-8 pb-8 pt-4">
@@ -212,32 +226,31 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
           <div className="flex items-center gap-3">
             <GameBadge game={game} size={40} />
             <div className="flex flex-col">
-              <span className="text-[11px] font-bold tracking-[0.12em] text-ink-muted">DASHBOARD</span>
+              <span className="text-[12px] font-bold tracking-[0.12em] text-ink-muted">DASHBOARD</span>
               <span data-no-i18n className="text-[18px] font-extrabold">{g.name}</span>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2.5 rounded-[10px] border border-line bg-obsidian-card py-[7px] pl-2.5 pr-2">
             <GameBadge game={game} size={28} />
             <span className="flex flex-col">
-              <span data-no-i18n className="text-[13px] font-bold">{link?.riotId ?? '—'}</span>
-              <span className="text-[11px] font-semibold text-status-success">Riot account linked</span>
+              <span data-no-i18n className="text-[14px] font-bold">{link?.riotId ?? '—'}</span>
+              <span className="text-[12px] font-semibold text-status-success">Riot account linked</span>
             </span>
-            <button type="button" onClick={onChangeRiot} className="ml-2 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-[#B6A6FF] transition hover:bg-obsidian-raised hover:text-[#D3C9FF]">
+            <button type="button" onClick={onChangeRiot} className="ml-2 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#B6A6FF] transition hover:bg-obsidian-raised hover:text-[#D3C9FF]">
               Change
             </button>
           </div>
         </div>
 
-        <section className="relative h-[248px] shrink-0 overflow-hidden rounded-[22px]" style={{ background: `linear-gradient(120deg, #6C4DF0 0%, #4A33C4 45%, ${g.accent}AA 100%)` }}>
-          <div aria-hidden className="absolute -top-[110px] right-[120px] h-[420px] w-[420px] rounded-full bg-white/[0.08]" />
-          <div aria-hidden className="absolute -right-[60px] top-10 h-[300px] w-[300px] rounded-full" style={{ background: `${g.accent}73` }} />
-          <span aria-hidden data-no-i18n className="absolute -bottom-12 right-9 text-[200px] font-black tracking-[-0.03em] text-white/[0.12]">{g.short}</span>
-          <RsBoltArt width={190} height={250} gradient={false} style={{ position: 'absolute', right: 300, top: 10, opacity: 0.85 }} />
-          <div className="absolute left-9 top-[26px] flex w-[min(540px,60%)] flex-col gap-3">
-            <span className="self-start rounded-full bg-[rgba(14,13,25,0.35)] px-[11px] py-[5px] text-[11px] font-bold tracking-[0.12em]">{data.hero.kicker}</span>
+        <section className="relative flex min-h-[248px] shrink-0 items-center overflow-hidden rounded-[22px]" style={{ background: `linear-gradient(120deg, #6C4DF0 0%, #4A33C4 45%, ${g.accent} 100%)` }}>
+          <div aria-hidden className="absolute inset-y-0 right-0 w-[52%] [mask-image:linear-gradient(90deg,transparent,#000_35%)]">
+            <SceneArt wide game={game} src={heroArt} focus={game === 'valorant' ? '50% 40%' : undefined} />
+          </div>
+          <div className="relative ml-9 flex w-[min(540px,52%)] py-6 flex-col gap-3">
+            <span className="self-start rounded-full bg-[rgba(14,13,25,0.35)] px-[11px] py-[5px] text-[12px] font-bold tracking-[0.12em]">{data.hero.kicker}</span>
             <h1 className="m-0 text-[30px] font-extrabold leading-[1.15]">{data.hero.title}</h1>
-            <p className="m-0 text-[14px] leading-normal text-white/85">{data.hero.text}</p>
-            <button type="button" onClick={() => open(data.hero.go)} className="mt-1 self-start rounded-[9px] bg-white px-5 py-[11px] text-[13px] font-bold text-[#2B1F70] transition hover:bg-[#ECE8FF]">
+            <p className="m-0 text-[14px] leading-normal font-medium text-white">{data.hero.text}</p>
+            <button type="button" onClick={() => open(data.hero.go)} className="mt-1 self-start rounded-[9px] bg-white px-5 py-[11px] text-[14px] font-bold text-[#2B1F70] transition hover:bg-[#ECE8FF]">
               {data.hero.cta}
             </button>
           </div>
@@ -246,9 +259,9 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         <div className="grid grid-cols-2 gap-4 min-[1100px]:grid-cols-4">
           {data.stats.map((s) => (
             <div key={s.label} className="flex flex-col gap-1.5 rounded-2xl border border-line bg-obsidian-card px-5 py-[18px]">
-              <span className="text-[12px] font-semibold text-ink-muted">{s.label}</span>
-              <span data-no-i18n className="num truncate text-[24px] font-extrabold">{s.value}</span>
-              <span className="text-[12px] font-semibold" style={{ color: s.color ?? N }}>{s.sub}</span>
+              <span className="text-[13px] font-semibold text-ink-muted">{s.label}</span>
+              <span data-no-i18n className="num truncate text-[27px] font-extrabold">{s.value}</span>
+              <span className="text-[13px] font-semibold" style={{ color: s.color ?? N }}>{s.sub}</span>
             </div>
           ))}
         </div>
@@ -260,26 +273,22 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
                 <div className="grid grid-cols-3 gap-3.5">
                   {data.top.map((t) => (
                     <button key={t.key} type="button" onClick={t.onOpen} className="overflow-hidden rounded-2xl border border-line bg-obsidian-card text-left transition hover:-translate-y-0.5 hover:border-brand-primary/60">
-                      <div className="relative h-28 overflow-hidden" style={{ background: t.bg }}>
-                        <span className="absolute left-2.5 top-2.5 rounded-md bg-brand-primary px-2 py-1 text-[11px] font-bold">{t.tag}</span>
-                        {t.image ? (
-                          <img src={t.image} alt="" draggable={false} className="absolute -bottom-2 right-2 h-[84px] w-[84px] rounded-xl object-cover opacity-90" onError={(e) => (e.currentTarget.style.display = 'none')} />
-                        ) : (
-                          <span aria-hidden className="absolute -bottom-3.5 right-2.5 text-[64px] font-black text-white/[0.18]">{t.initial}</span>
-                        )}
+                      <div className="relative h-36 overflow-hidden" style={{ background: t.bg }}>
+                        <SceneArt game={game} src={t.image} focus={t.focus ?? '50% 20%'} cutout={game === 'valorant'} />
+                        <span className="absolute left-2.5 top-2.5 rounded-md bg-brand-primary px-2 py-1 text-[12px] font-bold">{t.tag}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2 px-3.5 py-3">
                         <span className="flex min-w-0 flex-col gap-0.5">
-                          <span data-no-i18n className="truncate text-[13px] font-bold">{t.name}</span>
-                          <span className="truncate text-[11px] text-ink-muted">{t.meta}</span>
+                          <span data-no-i18n className="truncate text-[14px] font-bold">{t.name}</span>
+                          <span className="truncate text-[12px] text-ink-muted">{t.meta}</span>
                         </span>
-                        <span data-no-i18n className="shrink-0 rounded-[7px] bg-brand-primary px-2 py-[5px] text-[12px] font-bold">{t.badge}</span>
+                        <span data-no-i18n className="shrink-0 rounded-[7px] bg-brand-primary px-2 py-[5px] text-[13px] font-bold">{t.badge}</span>
                       </div>
                     </button>
                   ))}
                 </div>
               ) : (
-                <EmptyNote>{data.emptyTop}</EmptyNote>
+                <EmptyNote game={game} src={game === 'lol' ? splashUrl('Lux') : undefined}>{data.emptyTop}</EmptyNote>
               )}
             </Panel>
           </div>
@@ -287,7 +296,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
             <Panel
               title="RECENT MATCHES"
               action={
-                <button type="button" onClick={() => open(game === 'lol' ? 'history' : game === 'valorant' ? 'profile' : 'planner')} className="text-[13px] font-semibold text-[#B6A6FF] hover:text-[#D3C9FF]">
+                <button type="button" onClick={() => open(game === 'lol' ? 'history' : game === 'valorant' ? 'profile' : 'planner')} className="text-[14px] font-semibold text-[#B6A6FF] hover:text-[#D3C9FF]">
                   {game === 'lol' ? 'All matches' : game === 'valorant' ? 'Player profile' : 'Team planner'}
                 </button>
               }
@@ -296,24 +305,25 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {data.rows.map((m) => (
                     <li key={m.key} className="flex items-center gap-3 rounded-xl border border-line bg-obsidian-card px-3.5 py-[9px]">
-                      <i className="h-[26px] w-1 rounded-sm" style={{ background: m.color }} />
-                      <span className="w-[72px] text-[12px] font-bold" style={{ color: m.color }}>{m.result}</span>
+                      <i className="h-9 w-1 rounded-sm" style={{ background: m.color }} />
+                      {m.icon && <img src={m.icon} alt="" draggable={false} className="h-9 w-9 rounded-lg object-cover" />}
+                      <span className="w-[72px] text-[13px] font-bold" style={{ color: m.color }}>{m.result}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span data-no-i18n className="truncate text-[13px] font-bold">{m.pick}</span>
-                        <span className="truncate text-[11px] text-ink-muted">{m.mode}</span>
+                        <span data-no-i18n className="truncate text-[14px] font-bold">{m.pick}</span>
+                        <span className="truncate text-[12px] text-ink-muted">{m.mode}</span>
                       </span>
-                      <span data-no-i18n className="num text-[13px] font-bold">{m.score}</span>
+                      <span data-no-i18n className="num text-[14px] font-bold">{m.score}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <EmptyNote>{data.emptyRows}</EmptyNote>
+                <EmptyNote game={game} src={game === 'lol' ? splashUrl('Garen') : game === 'valorant' ? valAssets.maps.haven?.splash : splashUrl('Ekko')}>{data.emptyRows}</EmptyNote>
               )}
             </Panel>
           </div>
         </div>
 
-        <p className="m-0 flex items-center gap-2 text-[12px] text-ink-muted">
+        <p className="m-0 flex items-center gap-2 text-[13px] text-ink-muted">
           <RsIcon.shield size={14} className="text-status-success" />
           {g.name === 'VALORANT' ? 'VALORANT data from Riot and valorant-api.com.' : clientOn ? 'Live data from your League client.' : 'Start the League client for live rank and match data.'}
         </p>
