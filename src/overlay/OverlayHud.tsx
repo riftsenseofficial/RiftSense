@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEMO_BUILD } from '../data/mockBuild';
 import { type LiveAnalysis } from '../engine/liveGameEngine';
-import { useTftAdvice, type TftAdvice } from '../hooks/useTftAdvice';
 import { cx } from '../lib/cx';
 import type { LiveGame } from '../types/live';
 import { loadCurrentBuild } from './buildStore';
@@ -98,10 +97,10 @@ const SCREEN_RENDERERS: Partial<Record<ModuleId, (c: LolCtx) => ReactNode>> = {
 /** Modules that only draw pop-ups (they have no box of their own). */
 const POPUP_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>(['shop-overlay', 'trinket-alert', 'minimap-objectives']);
 
-interface TftCtx { advice: TftAdvice; state: TftState }
+interface TftCtx { state: TftState }
 const TFT_RENDERERS: Partial<Record<ModuleId, (c: TftCtx) => ReactNode>> = {
   'tft-pivot': (c) => <TftPivotWidget {...c} />,
-  'tft-economy': (c) => <TftEconomyWidget {...c} />,
+  'tft-economy': () => <TftEconomyWidget />,
 };
 
 /** "Overlay active" hint for a few seconds after the overlay is shown, so an empty HUD is never a mystery. */
@@ -131,7 +130,6 @@ export default function OverlayHud() {
   // The LoL mock game only runs in LoL preview; in TFT mode the TFT state drives the HUD.
   const { game, analysis } = useOverlayFeed(lolPreview);
   const tftState = useTftState();
-  const tftAdvice = useTftAdvice(tftState);
   // RiftSense Coach (backend/ WebSocket). Empty unless the coach is configured and the user is logged in.
   const liveCoachCards = useCoachLive(game, lolPreview);
   const coachCards = liveCoachCards.length === 0 && lolPreview ? SAMPLE_COACH_CARDS : liveCoachCards;
@@ -194,7 +192,7 @@ export default function OverlayHud() {
     if (!pack && (testDef ? m.id !== testDef.id : !settings.enabled[m.id])) continue;
     // ARAM-only modules stay off Summoner's Rift and Rift-only ones off Howling Abyss.
     if (!pack && !testDef && !info.preview && game && !moduleFitsMap(m, game.mapNumber)) continue;
-    if (mode === 'tft') add(m.id, TFT_RENDERERS[m.id]?.({ advice: tftAdvice, state: tftState }));
+    if (mode === 'tft') add(m.id, TFT_RENDERERS[m.id]?.({ state: tftState }));
     else if (m.id === 'ai-coach') add(m.id, coachCards.length ? <CoachCards cards={coachCards} /> : null);
     else if (SCREEN_RENDERERS[m.id]) {
       const node = SCREEN_RENDERERS[m.id]!({ analysis, game, preview: info.preview, coachCards });

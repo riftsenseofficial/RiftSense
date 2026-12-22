@@ -19,7 +19,8 @@ Read on 2026-12-22: [Riot developer support, Teamfight Tactics](https://support-
 | No win rates for legend augments; care with augment statistics | Augments appear only as names in the user's own match, when Riot sends them. No augment statistics anywhere. |
 | Before a game: static content. After a game: analysis | Compositions come from the trait table and carry no win rate. The rest uses finished matches or boards built by hand. |
 
-This covers the code of this phase only. The older in-game TFT overlay was not changed here and needs its own review.
+The older in-game TFT overlay gave pivot, economy and opponent hints. It now shows only fixed information: the comp the
+player tracks, and a table of shop odds and XP. The hub simulator with those hints is closed during a match.
 
 ## Where things are
 

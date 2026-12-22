@@ -2,9 +2,11 @@ import { Play } from 'lucide-react';
 import { COMPS } from '../../data/tftComps';
 import { useTftAdvice } from '../../hooks/useTftAdvice';
 import { cx } from '../../lib/cx';
+import { useLcu } from '../../context/LcuContext';
 import { patchTft, type TftState } from '../../overlay/tftState';
 import EconomyCard from './EconomyCard';
 import PivotCopilot from './PivotCopilot';
+import { PLAYING } from './lab/TftLab';
 
 const ALL_UNITS = [...new Set(COMPS.flatMap((c) => c.units.map((u) => u.name)))].sort();
 
@@ -25,12 +27,16 @@ interface Props {
   onPreview: () => void;
 }
 
-/** Right column: live copy of what the overlay shows + the manual board inputs that drive it. */
+/** Right column: advice for a hand-typed example, only between matches. */
 export default function SimulatorPanel({ state, previewing, onPreview }: Props) {
   const advice = useTftAdvice(state);
+  const lcu = useLcu();
   const toggleUnit = (u: string) =>
     patchTft({ ownedUnits: state.ownedUnits.includes(u) ? state.ownedUnits.filter((x) => x !== u) : [...state.ownedUnits, u] });
 
+  if (PLAYING.has(lcu.gameflow)) {
+    return <aside className="rounded-xl border border-line bg-obsidian-card p-4 text-[13px] leading-snug text-ink-muted">This simulator is closed during a match. Riot does not allow advice from a running TFT game.</aside>;
+  }
   return (
     <aside className="flex flex-col gap-4">
       <div className="rounded-xl border border-line bg-obsidian-card p-4">
@@ -52,7 +58,7 @@ export default function SimulatorPanel({ state, previewing, onPreview }: Props) 
           <Play size={14} /> {previewing ? 'Stop TFT Overlay Preview' : 'Preview TFT Overlay HUD'}
         </button>
         <p className="mt-2 text-[12px] leading-snug text-ink-muted">
-          TFT has no live board API, so the Copilot reads the values below. Update them as you play (or while testing here).
+          The advice above is for the example you type below, before or after a match. The overlay shows only the comp you track and a fixed table.
         </p>
       </div>
 
