@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, status
 
+from app.net import client_ip
 from app.riot import RiotError, RiotNotConfigured, RiotNotFound, RiotRateLimited
 from app.services import player_profile as pp
 
@@ -26,10 +27,7 @@ MATCH_ID = Path(..., pattern=r"^[A-Za-z0-9]{2,5}_[0-9]{1,15}$")
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    return client_ip(request)  # not the spoofable leftmost X-Forwarded-For (app/net.py)
 
 
 async def _limit(request: Request, bucket: str, max_calls: int) -> None:

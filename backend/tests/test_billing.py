@@ -144,7 +144,7 @@ async def test_out_of_order_event_ignored(client):
     now = datetime.now(UTC)
     await send(client, event(uid, price="pri_premium", updated=now))
     r = await send(client, event(uid, status="canceled", updated=now - timedelta(minutes=5)))
-    assert r.json() == {"status": "ignored", "reason": "stale_event", "tier": None, "expires_at": None}
+    assert r.json() == {"status": "ignored", "reason": "stale_event", "tier": None, "expires_at": None, "profile_synced": None}
     assert (await me(client, uid))["subscription_tier"] == "premium"
 
 

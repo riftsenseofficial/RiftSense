@@ -315,7 +315,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               hotkeyError={hotkeyErrors[m.id]}
               testing={info.previewModule === m.id}
               onTest={() => testModule(m.id)}
-              guardEnable={m.id === 'ai-coach' ? (go) => void requireCoachAccess(go, 'overlay', 'basic') : undefined}
+              guardEnable={m.id === 'ai-coach' ? (go) => void requireCoachAccess(go, 'overlay', 'standard') : undefined}
               hidePosition={m.id === 'jungle-pathing' || m.id === 'skill-order' || m.id === 'jungle-timers'}
             >
               {(m.id === 'jungle-pathing' || m.id === 'jungle-timers') && <JungleSettings hotkeyErrors={hotkeyErrors} />}
