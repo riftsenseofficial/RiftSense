@@ -101,6 +101,8 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Item calculator', 'Kalkulator itema'],
   ['Training lab', 'Trening laboratorija'],
   ['Training Lab', 'Trening laboratorija'],
+  ['Video review', 'Pregled snimka'],
+  ['Video Review', 'Pregled snimka'],
   ['Team planner', 'Planer tima'],
   ['In-game overlays', 'Overlay-i u igri'],
   ['In-game overlay', 'Overlay u igri'],

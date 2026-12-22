@@ -4,9 +4,9 @@ import { text, type MatchRef, type Participant, type Text } from '../../intellig
 import TimelineView from './TimelineView';
 import { Empty, useText } from './shared';
 import { BuildView, CoachView, DecisionsView, EconomyView, FightsView, ObjectivesView, TrainingView, TrendsView, type ViewProps } from './views';
-import type { CoachTab } from './tabs';
+import type { CoachTab, MatchTab } from './tabs';
 
-const VIEWS: Record<Exclude<CoachTab, 'overview' | 'timeline'>, (p: ViewProps) => JSX.Element> = {
+const VIEWS: Record<Exclude<MatchTab, 'timeline'>, (p: ViewProps) => JSX.Element> = {
   coach: CoachView, trends: TrendsView, decisions: DecisionsView, objectives: ObjectivesView, economy: EconomyView, fights: FightsView, build: BuildView, training: TrainingView,
 };
 const ERROR = {
@@ -18,7 +18,7 @@ const ERROR = {
 const ROLES: Record<NonNullable<Participant['role']>, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
 
 /** Post-game coach of one match: everything below the tab row. Loaded only when a coach tab is opened. */
-export default function LolCoach({ match, tab, onTab }: { match: MatchRef; tab: Exclude<CoachTab, 'overview'>; onTab: (t: CoachTab) => void }) {
+export default function LolCoach({ match, tab, onTab }: { match: MatchRef; tab: MatchTab; onTab: (t: CoachTab) => void }) {
   const tx = useText();
   // The same object while the match is the same, whatever the parent passes on each render.
   const ref = useMemo(() => match, [match.gameId, match.participantId]); // eslint-disable-line react-hooks/exhaustive-deps

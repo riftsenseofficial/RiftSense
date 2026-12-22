@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useLang } from '../../i18n';
 import type { StoredRecord } from '../../intelligence/lol';
@@ -7,20 +7,23 @@ import DdIcon from '../DdIcon';
 import LolCoach from './LolCoach';
 import { CoachTabs, type CoachTab } from './tabs';
 
+const VisionReview = lazy(() => import('../vision/VisionReview'));
+
 /** While the League client is closed: the newest matches that are stored in full on this computer. */
 export default function StoredReviews() {
   const lang = useLang();
   const dd = useDDragon();
-  const [records, setRecords] = useState<StoredRecord[]>([]);
+  const [records, setRecords] = useState<StoredRecord[] | null>(null);
   const [at, setAt] = useState(0);
   const [tab, setTab] = useState<CoachTab>('coach');
   useEffect(() => {
     let off = false;
-    import('../../intelligence/app').then((m) => m.lol.records()).then((r) => { if (!off) setRecords(r); }, (e) => console.warn('[lol coach]', e));
+    import('../../intelligence/app').then((m) => m.lol.records()).then((r) => { if (!off) setRecords(r); }, (e) => { console.warn('[lol coach]', e); if (!off) setRecords([]); });
     return () => { off = true; };
   }, []);
-  const r = records[at]?.record;
-  if (!r) return null;
+  if (!records) return null;
+  const r = records[at]?.record, video = <Suspense fallback={null}><VisionReview game="lol" /></Suspense>;
+  if (!r) return video;
   const say = (en: string, sr: string) => (lang === 'sr' ? sr : en);
   return (
     <div className="flex flex-col gap-4">
@@ -43,7 +46,7 @@ export default function StoredReviews() {
         </div>
       </section>
       <CoachTabs tab={tab} onTab={setTab} overview={false} />
-      {tab !== 'overview' && <LolCoach key={r.identity.matchId} match={{ gameId: r.identity.sourceId, platform: r.identity.platform, participantId: r.me, championId: records[at]!.championId }} tab={tab} onTab={setTab} />}
+      {tab === 'video' ? video : tab !== 'overview' && <LolCoach key={r.identity.matchId} match={{ gameId: r.identity.sourceId, platform: r.identity.platform, participantId: r.me, championId: records[at]!.championId }} tab={tab} onTab={setTab} />}
     </div>
   );
 }

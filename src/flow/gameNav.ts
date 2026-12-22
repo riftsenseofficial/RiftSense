@@ -9,7 +9,7 @@ import { openValSection, type ValSection } from '../valorant/state';
  * dashboard ('home').
  */
 
-export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'review' | 'lab' | 'overlays';
+export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'review' | 'video' | 'lab' | 'overlays';
 const TFT_TAB_KEY = 'riftsense:tft-tab';
 export const TFT_TAB_EVENT = 'riftsense:tft-tab';
 /** The TFT Hub announces its tab, so the sidebar highlights the right entry. */
@@ -79,6 +79,7 @@ export const GAME_NAV: Record<'lol' | 'valorant' | 'tft', GameNavItem[]> = {
     { id: 'items', label: 'Item calculator', Icon: RsIcon.calc, view: 'tft', tftTab: 'items' },
     { id: 'tiers', label: 'Tier list', Icon: RsIcon.list, view: 'tft', tftTab: 'tiers' },
     { id: 'review', label: 'Post-game Coach', Icon: RsIcon.list, view: 'tft', tftTab: 'review' },
+    { id: 'video', label: 'Video review', Icon: RsIcon.trend, view: 'tft', tftTab: 'video' },
     { id: 'lab', label: 'Training lab', Icon: RsIcon.target, view: 'tft', tftTab: 'lab' },
     { id: 'planner', label: 'Team planner', Icon: RsIcon.star, view: 'tft', tftTab: 'planner' },
     { id: 'overlays', label: 'In-game overlays', Icon: RsIcon.pkg, view: 'tft', tftTab: 'overlays' },
