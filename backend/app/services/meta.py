@@ -6,11 +6,12 @@ champion with 3/3 wins doesn't outrank one with 550/1000.
 
 import math
 
-from sqlalchemy import Integer, cast, func, select
+from sqlalchemy import Integer, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import MatchSummary
 from app.schemas import ChampionMeta, ChampionStat, ItemStat, MatchupStat
+from app.services.game_modes import Mode
 
 Z = 1.96
 
@@ -85,6 +86,14 @@ async def matchup_stats(
     return out[:limit]
 
 
+def mode_filter(mode: Mode):
+    """MatchSummary rows of one mode. Rows without a queue (older uploads) count as the Rift."""
+    queues = list(mode.queues)
+    if mode.is_rift:
+        return or_(MatchSummary.queue_id.in_(queues), MatchSummary.queue_id.is_(None))
+    return MatchSummary.queue_id.in_(queues)
+
+
 async def item_stats(
     session: AsyncSession,
     champion: str,
@@ -93,10 +102,13 @@ async def item_stats(
     opponent: str | None = None,
     min_games: int = 20,
     limit: int = 10,
+    mode: Mode | None = None,
 ) -> list[ItemStat]:
     conds = [MatchSummary.champion == champion, *_filters(patch)]
     if opponent:
         conds.append(MatchSummary.opponent_champion == opponent)
+    if mode is not None:
+        conds.append(mode_filter(mode))
     # One row per (game, distinct item) so a doubled item isn't counted twice.
     per_game = (
         select(MatchSummary.id, func.unnest(MatchSummary.items).label("item_id"), MatchSummary.win)

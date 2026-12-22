@@ -469,6 +469,20 @@ TEXTS = {
 }
 NO_HIT_QUESTION = TEXTS["sr"]["no_hit"]
 
+OTHER_MODE = {
+    "sr": "Baza znanja Coach-a za sada pokriva Summoner's Rift. Za {mode} ne dajem savjete iz nje, jer zmaj, "
+          "wardovi, laning i povratak u bazu tamo ne postoje ili rade drugačije.",
+    "en": "The Coach's knowledge base covers Summoner's Rift for now. I won't give advice from it for {mode}, "
+          "because dragons, wards, laning and recalls don't exist there or work differently.",
+}
+
+
+def other_mode_answer(mode, *, role: str | None, phase: str, lang: str = "sr") -> Answer:
+    """Answer for a question about ARAM / Arena / URF / TFT: no Rift lessons pretending to fit."""
+    lang = to_lang(lang)
+    return Answer(role=role, phase=phase, lang=lang, answer=OTHER_MODE[lang].format(mode=mode.name),
+                  lessons=[], confident=False)
+
 ANSWER_FORMAT = {
     "sr": (
         "\n\nFormat za RiftSense: odgovori na bosanskom/hrvatskom/srpskom (latinica). Dobijaš 'pitanje', 'uloga', "

@@ -26,6 +26,8 @@ CATEGORIES = ("deaths", "objective", "farming", "vision", "build")
 PRE = ("champ_select", "loading")
 POST = ("death", "postgame")
 ALL = PHASES
+RIFT = "summoners_rift"
+ARAMS = ("aram", "aram_mayhem")
 
 
 class Lesson(BaseModel):
@@ -38,11 +40,12 @@ class Lesson(BaseModel):
     categories: list[str] = []
     tags: list[str] = []
     phases: list[str] = list(ALL)
+    modes: list[str] = [RIFT]  # services.game_modes ids the lesson is true in
 
 
-def _l(id, topic, kind, title, text, roles=(), categories=(), tags=(), phases=ALL) -> Lesson:
+def _l(id, topic, kind, title, text, roles=(), categories=(), tags=(), phases=ALL, modes=(RIFT,)) -> Lesson:
     return Lesson(id=id, topic=topic, kind=kind, title=title, text=text, roles=list(roles),
-                  categories=list(categories), tags=list(tags), phases=list(phases))
+                  categories=list(categories), tags=list(tags), phases=list(phases), modes=list(modes))
 
 
 LESSONS: list[Lesson] = [
@@ -303,13 +306,41 @@ LESSONS: list[Lesson] = [
        "Enchanter štiti i liječi svog ADC-a, pa duga razmjena ide njima u korist. Napadni kad potroši štit ili kad "
        "nije blizu svog ADC-a. Anti-heal i Serpent's Fang protiv štitova smanjuju njegov uticaj.",
        roles=("BOTTOM", "UTILITY"), tags=("vs_enchanter",), categories=("build",), phases=PRE + ("death",)),
+
+    # ---- ARAM (one lane, random champions, shopping only after a death) ----------------
+    _l("aram-deaths", "teamfight", "macro", "Smrt u ARAM-u",
+       "U ARAM-u kupuješ iteme tek kad pogineš, ali svaka smrt ostavlja tim s manje igrača u borbi. Ako nisi tank, "
+       "ne ulazi prvi: čekaj da protivnik potroši glavne sposobnosti, pa tek onda kreni.",
+       categories=("deaths",), modes=ARAMS),
+    _l("aram-relic", "teamfight", "micro", "Health relic",
+       "Paket zdravlja na mapi vraća zdravlje i manu i pojavljuje se ponovo tek nakon nekog vremena. Uzmi ga kad ti "
+       "zaista treba, a prepusti ga saigraču kome treba više. Protivnički paket je često razlog za borbu.",
+       categories=("deaths",), modes=ARAMS),
+    _l("aram-build", "build", "micro", "Build prema protivničkom timu",
+       "Timovi su nasumični, pa build prati protivnike: protiv puno liječenja anti-heal, protiv puno magijske štete "
+       "magic resist, protiv puno autoattack-a armor. Prvi item biraj prema tome ima li tvoj tim dovoljno frontline-a.",
+       categories=("build",), modes=ARAMS),
+    _l("aram-poke-engage", "teamfight", "macro", "Poke ili engage",
+       "Poke tim pobjeđuje prije borbe: troši protivnike iz daljine i ulazi tek kad su niski. Engage tim mora brzo "
+       "zatvoriti razmak, prije nego što izgubi previše zdravlja na poke-u. Prepoznaj šta je tvoj tim i igraj na to.",
+       categories=("deaths",), modes=ARAMS),
+
+    # ---- Arena (2v2 rounds, augments) -------------------------------------------------
+    _l("arena-build", "build", "micro", "Augmenti i itemi u Areni",
+       "Između rundi biraš augmente i iteme. Prati koji par te pobjeđuje i kupi odbranu protiv njihove vrste štete, "
+       "a augmente biraj da se slažu s tvojim šampionom i s partnerom.",
+       categories=("build",), modes=("arena",)),
+    _l("arena-focus", "teamfight", "micro", "Fokus u Areni",
+       "Runda se dobija kad oba igrača napadaju istu metu. Dogovori se s partnerom ko je meta i čuvaj kontrolu za "
+       "trenutak kad protivnik pokuša da pobjegne ili da se izliječi.",
+       modes=("arena",)),
 ]
 
 BY_ID = {lesson.id: lesson for lesson in LESSONS}
 
 
 def pick(*, role: str | None = None, categories: list[str] | tuple = (), tags: list[str] | tuple = (),
-         phase: str | None = None, topic: str | None = None, limit: int = 3) -> list[Lesson]:
+         phase: str | None = None, topic: str | None = None, limit: int = 3, mode: str = RIFT) -> list[Lesson]:
     """The lessons that fit best: mistake category first, then measured tags, then role-specific ones.
 
     Deterministic (same input = same lessons) so the Coach doesn't jump around between screens.
@@ -326,6 +357,8 @@ def pick(*, role: str | None = None, categories: list[str] | tuple = (), tags: l
 
     out = []
     for lesson in LESSONS:
+        if mode not in lesson.modes:
+            continue
         if phase and phase not in lesson.phases:
             continue
         if role and lesson.roles and role not in lesson.roles:
@@ -339,8 +372,8 @@ def pick(*, role: str | None = None, categories: list[str] | tuple = (), tags: l
     return out[:limit]
 
 
-def for_mistake(category: str, role: str | None = None, phase: str = "postgame") -> Lesson | None:
-    found = pick(role=role, categories=[category], phase=phase, limit=1)
+def for_mistake(category: str, role: str | None = None, phase: str = "postgame", mode: str = RIFT) -> Lesson | None:
+    found = pick(role=role, categories=[category], phase=phase, limit=1, mode=mode)
     return found[0] if found and category in found[0].categories else None
 
 
@@ -375,15 +408,15 @@ def archetype_tags(opponent: str | None, *, tags: dict[str, list[str]], ranges: 
 
 
 def for_brief(*, role: str | None, categories: list[str], tags: list[str], phase: str = "loading",
-              limit: int = 3) -> list[Lesson]:
+              limit: int = 3, mode: str = RIFT) -> list[Lesson]:
     """Lessons for a champ select / loading brief: the lesson for this lane opponent's type first
     (if there is one), then the ones for the player's own recurring mistakes and measured tags."""
     out: list[Lesson] = []
     vs = [t for t in tags if t.startswith("vs_")]
     if vs:
-        out += [les for les in pick(role=role, tags=vs, phase=phase, limit=1) if set(vs) & set(les.tags)]
+        out += [les for les in pick(role=role, tags=vs, phase=phase, limit=1, mode=mode) if set(vs) & set(les.tags)]
     for les in pick(role=role, categories=categories, tags=[t for t in tags if not t.startswith("vs_")],
-                    phase=phase, limit=limit + 1):
+                    phase=phase, limit=limit + 1, mode=mode):
         if les not in out:
             out.append(les)
     return out[:limit]

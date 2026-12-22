@@ -33,6 +33,9 @@ from sqlalchemy.orm import aliased
 
 from app.models import MetaGame, MetaPick
 from app.riot import StaticData
+from app.services import game_modes, regions
+from app.services.game_modes import Mode
+from app.services.regions import Scope
 from app.services.lessons import Lesson
 from app.services.llm import LINE_SCHEMA, LLM, short
 
@@ -63,6 +66,9 @@ class Brief(BaseModel):
     patch: str | None  # None = every stored patch (last 30 days)
     games: int
     facts: list[Fact]
+    mode: str = "summoners_rift"  # services.game_modes id
+    scope: Scope | None = None  # which servers the numbers come from (own server, its region, all)
+    note: str | None = None  # why there are no numbers, when there are none
     personal: list[str] = []  # the player's own past mistakes on this champion
     lessons: list[Lesson] = []  # macro / micro lessons picked for this champion, matchup and the player's mistakes
     summary: str | None = None
@@ -110,13 +116,31 @@ def grounded(text: str, sources: Iterable[str]) -> bool:
 
 # ---- facts from the sampled high-elo games --------------------------------
 
-def _scope(champion: str, role: str | None, patch: str | None) -> list:
-    conds = [MetaGame.queue_id == RANKED, MetaPick.champion == champion]
+def _base(queues: Iterable[int] = (RANKED,), platforms: list[str] | None = None) -> list:
+    """Mode and server conditions shared by every query: the queues of the mode, and the servers
+    of the scope (None = every server)."""
+    conds = [MetaGame.queue_id.in_(list(queues))]
+    if platforms:
+        conds.append(MetaGame.platform.in_(platforms))
+    return conds
+
+
+def _scope(champion: str, role: str | None, patch: str | None, *, queues: Iterable[int] = (RANKED,),
+           platforms: list[str] | None = None) -> list:
+    conds = _base(queues, platforms) + [MetaPick.champion == champion]
     if role:
         conds.append(MetaPick.role == role)
     if patch:
         conds.append(MetaGame.patch == patch)
     return conds
+
+
+def sample_name(mode: Mode) -> str:
+    return "Challenger/GM uzorku" if mode.is_rift else f"{mode.name} partijama Challenger/GM igrača"
+
+
+def _no_stats_note(mode: Mode) -> str:
+    return f"Za {mode.name} još nema statistike u RiftSense bazi."
 
 
 async def _totals(session: AsyncSession, conds: list) -> tuple[int, int]:
@@ -129,23 +153,45 @@ async def _totals(session: AsyncSession, conds: list) -> tuple[int, int]:
 
 async def champion_facts(session: AsyncSession, champion: str, *, role: str | None = None,
                          opponent: str | None = None, patch: str | None = None,
-                         static: StaticData | None = None, min_games: int = MIN_GAMES) -> Brief:
-    """Facts about one champion (optionally in one role and against one lane opponent).
+                         static: StaticData | None = None, min_games: int = MIN_GAMES,
+                         mode: Mode = game_modes.SUMMONERS_RIFT, platform: str | None = None) -> Brief:
+    """Facts about one champion (optionally in one role and against one lane opponent) in one mode.
 
-    Uses the given patch when it has enough games, otherwise every stored patch.
+    Scope: the player's server first, then its region, then every server; inside each scope the
+    given patch when it has enough games, otherwise every stored patch. Modes without roles
+    (ARAM, Arena, URF) have no role, lane opponent or matchup facts.
     """
-    games, wins = await _totals(session, _scope(champion, role, patch))
-    if patch and games < min_games:
-        patch = None
-        games, wins = await _totals(session, _scope(champion, role, None))
-    brief = Brief(champion=champion, role=role, opponent=opponent, patch=patch, games=games, facts=[])
-    if games < min_games:
+    if not mode.roles:
+        role, opponent = None, None
+    ladder = regions.ladder(platform)
+    brief = Brief(champion=champion, role=role, opponent=opponent, patch=patch, games=0, facts=[], mode=mode.id,
+                  scope=ladder[-1])
+    if not mode.stats_queues:
+        brief.note = _no_stats_note(mode)
         return brief
-    conds = _scope(champion, role, patch)
+    queues = mode.stats_queues
+    chosen = None
+    for idx, sc in enumerate(ladder):
+        for p in dict.fromkeys([patch, None]):
+            games, wins = await _totals(session, _scope(champion, role, p, queues=queues, platforms=sc.platforms))
+            if games >= min_games:
+                chosen = (idx, sc, p, games, wins)
+                break
+        if chosen:
+            break
+    if chosen is None:
+        # Too few games everywhere: report the widest count, no numbers.
+        brief.patch = None
+        brief.games = games
+        return brief
+    idx, sc, patch, games, wins = chosen
+    brief.scope, brief.patch, brief.games = sc, patch, games
+    conds = _scope(champion, role, patch, queues=queues, platforms=sc.platforms)
     wr = shrink(wins, games, 0.5)
     where = f" ({role})" if role else ""
     brief.facts.append(Fact(id="winrate", games=games, value=round(wr, 4),
-                            text=f"{champion}{where} u Challenger/GM uzorku: {pct(wr)} pobjeda u {games} partija."))
+                            text=f"{champion}{where} u {sample_name(mode)}{regions.where(sc)}: "
+                                 f"{pct(wr)} pobjeda u {games} partija."))
 
     # Short vs long games: measured early/late strength instead of a hand-written "scaling".
     bucket = case((MetaGame.duration_seconds < EARLY_END, "early"),
@@ -168,20 +214,29 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
 
     opp = aliased(MetaPick)
     mg = 0
+    vs_conds = conds
     if opponent:
-        mg, mw = (await session.execute(
-            select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
-            .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
-            .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
-                            opp.win != MetaPick.win, opp.champion == opponent))
-            .where(*conds)
-        )).one()
-        mg, mw = int(mg), int(mw)
+        # A single matchup needs many more games than the champion: widen the scope for it alone
+        # (and say so) before giving up.
+        for msc in ladder[idx:]:
+            vs_conds = conds if msc is sc else _scope(champion, role, None, queues=queues, platforms=msc.platforms)
+            mg, mw = (await session.execute(
+                select(func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+                .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+                .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
+                                opp.win != MetaPick.win, opp.champion == opponent))
+                .where(*vs_conds)
+            )).one()
+            mg, mw = int(mg), int(mw)
+            if mg >= min_games:
+                break
         if mg >= min_games:
             mwr = shrink(mw, mg, wr)
+            wider = regions.where(msc) if msc is not sc else ""
             brief.facts.append(Fact(id="matchup", games=mg, value=round(mwr, 4),
-                                    text=f"Protiv {opponent}: {pct(mwr)} pobjeda u {mg} partija ({pp(mwr - wr)} u odnosu na prosjek šampiona)."))
+                                    text=f"Protiv {opponent}{wider}: {pct(mwr)} pobjeda u {mg} partija ({pp(mwr - wr)} u odnosu na prosjek šampiona)."))
         else:
+            vs_conds = conds
             brief.facts.append(Fact(id="matchup", games=mg,
                                     text=f"Protiv {opponent} ima samo {mg} partija u uzorku, premalo za ocjenu."))
 
@@ -208,7 +263,7 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
                   .join(MetaGame, MetaGame.match_id == MetaPick.match_id)
                   .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role,
                                   opp.win != MetaPick.win, opp.champion == opponent))
-                  .where(*conds).subquery())
+                  .where(*vs_conds).subquery())
         vs_rows = (await session.execute(
             select(vs_sub.c.item, func.count()).group_by(vs_sub.c.item).order_by(func.count().desc())
         )).all()
@@ -281,6 +336,7 @@ class Counters(BaseModel):
     role: str
     games: int
     winrate: float | None
+    scope: Scope | None = None
     hardest: list[Matchup] = []  # opponents the champion loses to most
     easiest: list[Matchup] = []
 
@@ -290,29 +346,36 @@ class PoolPick(BaseModel):
     games: int  # games of this champion against the enemy in the sample
     value: float | None = None  # None = too few games to rate
     text: str
+    scope: Scope | None = None
 
 
-def _vs_query(conds: list):
+def _vs_query(conds, platforms: list[str] | None = None):
     opp = aliased(MetaPick)
     return (select(MetaPick.champion, opp.champion, func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
             .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
             .join(opp, and_(opp.match_id == MetaPick.match_id, opp.role == MetaPick.role, opp.win != MetaPick.win))
-            .where(MetaGame.queue_id == RANKED, *conds(opp))
+            .where(*_base((RANKED,), platforms), *conds(opp))
             .group_by(MetaPick.champion, opp.champion))
 
 
 async def counters(session: AsyncSession, champion: str, role: str, *, min_games: int = MIN_GAMES,
-                   limit: int = 3) -> Counters:
+                   limit: int = 3, platform: str | None = None) -> Counters:
     """The lane opponents this champion does worst and best against (every stored patch:
-    one patch rarely has enough games per matchup)."""
-    games, wins = await _totals(session, _scope(champion, role, None))
-    out = Counters(champion=champion, role=role, games=games, winrate=None)
+    one patch rarely has enough games per matchup). Summoner's Rift ranked only (lanes).
+    Scope: the player's server, else its region, else every server: the first one where the
+    champion has enough games."""
+    ladder = regions.ladder(platform)
+    for sc in ladder:
+        games, wins = await _totals(session, _scope(champion, role, None, platforms=sc.platforms))
+        if games >= min_games:
+            break
+    out = Counters(champion=champion, role=role, games=games, winrate=None, scope=sc)
     if games < min_games:
         return out
     wr = shrink(wins, games, 0.5)
     out.winrate = round(wr, 4)
     rows = (await session.execute(
-        _vs_query(lambda opp: [MetaPick.champion == champion, MetaPick.role == role])
+        _vs_query(lambda opp: [MetaPick.champion == champion, MetaPick.role == role], sc.platforms)
     )).all()
     ms = []
     for _, opponent, g, w in rows:
@@ -329,31 +392,46 @@ async def counters(session: AsyncSession, champion: str, role: str, *, min_games
 
 
 async def pool_vs(session: AsyncSession, enemy: str, role: str, pool: list[str], *,
-                  min_games: int = MIN_GAMES) -> list[PoolPick]:
+                  min_games: int = MIN_GAMES, platform: str | None = None) -> list[PoolPick]:
     """Rates ONLY the player's own champions against one lane opponent. Never adds a champion
-    from outside the pool: an empty pool gives an empty answer."""
+    from outside the pool: an empty pool gives an empty answer. Every champion is rated in the
+    narrowest scope (server, region, all servers) where its matchup has enough games."""
     pool = list(dict.fromkeys(c for c in pool if c and c != enemy))
     if not pool:
         return []
-    own = dict()
-    for champ, g, w in (await session.execute(
-        select(MetaPick.champion, func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
-        .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
-        .where(MetaGame.queue_id == RANKED, MetaPick.role == role, MetaPick.champion.in_(pool))
-        .group_by(MetaPick.champion)
-    )).all():
-        own[champ] = shrink(int(w), int(g), 0.5)
-    vs = {champ: (int(g), int(w)) for champ, _, g, w in (await session.execute(
-        _vs_query(lambda opp: [MetaPick.role == role, MetaPick.champion.in_(pool), opp.champion == enemy])
-    )).all()}
+    ladder = regions.ladder(platform)
+    found: dict[str, tuple] = {}  # champion -> (games, wins, own win rate, scope)
+    last: dict[str, int] = {}
+    for sc in ladder:
+        todo = [c for c in pool if c not in found]
+        if not todo:
+            break
+        own = {}
+        for champ, g, w in (await session.execute(
+            select(MetaPick.champion, func.count(), func.coalesce(func.sum(cast(MetaPick.win, Integer)), 0))
+            .select_from(MetaPick).join(MetaGame, MetaGame.match_id == MetaPick.match_id)
+            .where(*_base((RANKED,), sc.platforms), MetaPick.role == role, MetaPick.champion.in_(todo))
+            .group_by(MetaPick.champion)
+        )).all():
+            own[champ] = shrink(int(w), int(g), 0.5)
+        vs = {champ: (int(g), int(w)) for champ, _, g, w in (await session.execute(
+            _vs_query(lambda opp: [MetaPick.role == role, MetaPick.champion.in_(todo), opp.champion == enemy],
+                      sc.platforms)
+        )).all()}
+        for champ in todo:
+            g, w = vs.get(champ, (0, 0))
+            last[champ] = g
+            if g >= min_games:
+                found[champ] = (g, w, own.get(champ, 0.5), sc)
     rated, unrated = [], []
     for champ in pool:
-        g, w = vs.get(champ, (0, 0))
-        if g >= min_games:
-            v = shrink(w, g, own.get(champ, 0.5))
-            rated.append(PoolPick(champion=champ, games=g, value=round(v, 4),
-                                  text=f"{champ} protiv {enemy}: {pct(v)} pobjeda u {g} partija."))
+        if champ in found:
+            g, w, base, sc = found[champ]
+            v = shrink(w, g, base)
+            rated.append(PoolPick(champion=champ, games=g, value=round(v, 4), scope=sc,
+                                  text=f"{champ} protiv {enemy}{regions.where(sc)}: {pct(v)} pobjeda u {g} partija."))
         else:
+            g = last.get(champ, 0)
             unrated.append(PoolPick(champion=champ, games=g,
                                     text=f"{champ} protiv {enemy}: premalo partija u uzorku ({g}) za ocjenu."))
     rated.sort(key=lambda p: p.value or 0, reverse=True)

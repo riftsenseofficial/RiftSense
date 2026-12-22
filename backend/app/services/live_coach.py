@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from app.models import SubscriptionTier
+from app.services import game_modes
+from app.services.game_modes import BARON, DRAGON, RECALL, Mode
 from app.services.llm import LINE_SCHEMA, LLM, clean, short
 from app.services.memory import PlayerMemory
 from app.services.tts import TTSProvider, encode_audio
@@ -59,6 +61,11 @@ class LiveSnapshot(BaseModel):
     allies: list[LivePlayer] = []
     enemies: list[LivePlayer] = []
     events: list[LiveEvent] = []
+    # Which mode is being played (Live Client gameData.gameMode / mapNumber, or the queue id from
+    # the lobby). Older app versions send none of them: then the coach assumes Summoner's Rift.
+    game_mode: str | None = Field(default=None, max_length=32)
+    map_id: int | None = None
+    queue_id: int | None = None
 
 
 class Card(BaseModel):
@@ -97,7 +104,9 @@ QUESTION_TASK = (
     "trener koji mu govori na uho: najviše 2 kratke rečenice, do 220 znakova, bez emojija. "
     "Odgovaraj činjenicama iz stanja meča i opštim znanjem o igri (itemi, šampioni); ne naređuj potez za ovaj trenutak "
     "(Riot pravila zabranjuju da aplikacija diktira akciju iz stanja igre). "
-    "Oslanjaj se na stanje meča iz 'game'. Ako pitanje nije o igri ili ga nisi razumio, kratko to reci."
+    "Oslanjaj se na stanje meča iz 'game'. Igra se mod iz 'mode': ne pominji ništa od onoga što je u "
+    "'not_in_mode' (u ARAM-u nema zmaja, barona, wardova ni povratka u bazu). "
+    "Ako pitanje nije o igri ili ga nisi razumio, kratko to reci."
 )
 QUESTION_SCHEMA = {
     "type": "OBJECT",
@@ -133,12 +142,19 @@ class LiveCoachSession:
     def voice_enabled(self) -> bool:
         return has_tier(self.tier, SubscriptionTier.premium)
 
+    @property
+    def mode(self) -> Mode:
+        s = self._last_snap
+        if s is None:
+            return game_modes.SUMMONERS_RIFT
+        return game_modes.detect_or(queue_id=s.queue_id, game_mode=s.game_mode, map_id=s.map_id)
+
     def _game_state(self) -> dict:
         s = self._last_snap
         if s is None:
             return {"in_game": False}
         return {
-            "in_game": True, "game_time_s": int(s.game_time), "champion": clean(s.champion), "level": s.level,
+            "in_game": True, "mode": self.mode.name, "game_time_s": int(s.game_time), "champion": clean(s.champion), "level": s.level,
             "gold": int(s.current_gold), "health_pct": round(s.health_pct * 100), "is_dead": s.is_dead,
             "allies": [{"champion": clean(a.champion), "dead": a.is_dead, "level": a.level} for a in s.allies],
             "enemies": [{"champion": clean(e.champion), "dead": e.is_dead, "respawn_s": int(e.respawn_timer), "level": e.level}
@@ -164,11 +180,14 @@ class LiveCoachSession:
 
         out = None
         if self.llm is not None:
-            data = {"question": clean(text, 300), "game": self._game_state()}
+            mode = self.mode
+            data = {"question": clean(text, 300), "game": self._game_state(), "mode": mode.name,
+                    "not_in_mode": game_modes.missing(mode)}
             kw = {"audio": audio} if audio is not None else {}
             out = await self.llm.generate_json(task=QUESTION_TASK, data=data, schema=QUESTION_SCHEMA,
                                                timeout=self.settings.question_timeout, **kw)
-        if isinstance(out, dict) and str(out.get("answer", "")).strip():
+        if (isinstance(out, dict) and str(out.get("answer", "")).strip()
+                and game_modes.fits(str(out["answer"]), self.mode)):
             heard, answer, source = short(out.get("heard") or text or "", 120), short(out["answer"], 220), "gemini"
         else:
             heard, source = text or "", "rules"
@@ -177,6 +196,8 @@ class LiveCoachSession:
         return {"type": "answer", "question": heard, "text": answer, "audio_b64": audio_b64, "mime": mime, "source": source}
 
     def _rules(self, s: LiveSnapshot) -> list[Card]:
+        """Rule cards, only about things that exist in the mode being played."""
+        mode = self.mode
         cards: list[Card] = []
         t = s.game_time
         dead_enemies = [e for e in s.enemies if e.is_dead]
@@ -196,20 +217,22 @@ class LiveCoachSession:
         can_fight = not s.is_dead and allies_up >= 3
         if not can_fight:
             pass
-        elif len(dead_enemies) >= 3 and min_respawn >= 15 and t >= baron_at:
+        elif mode.has(BARON) and len(dead_enemies) >= 3 and min_respawn >= 15 and t >= baron_at:
             cards.append(Card(kind="numbers_baron", severity="critical", title="Baron je otvoren",
                               text=f"{len(dead_enemies)} protivnika mrtva još {min_respawn:.0f}s. Baron je gore."))
-        elif len(dead_enemies) >= 2 and min_respawn >= 15 and t >= dragon_at:
+        elif mode.has(DRAGON) and len(dead_enemies) >= 2 and min_respawn >= 15 and t >= dragon_at:
             cards.append(Card(kind="numbers_dragon", severity="critical", title="Zmaj je otvoren",
                               text=f"{len(dead_enemies)} protivnika mrtva još {min_respawn:.0f}s. Zmaj je gore."))
 
         for name, at in (("dragon", dragon_at), ("baron", baron_at)):
+            if not mode.has(name):
+                continue
             if 30 <= at - t <= 60 and not (name == "baron" and t < BARON_FIRST - 60):
                 label = "Zmaj" if name == "dragon" else "Baron"
                 cards.append(Card(kind=f"{name}_soon:{int(at)}", severity="warning", title=f"{label} za {at - t:.0f}s",
                                   text=f"Pojavljuje se u {int(at) // 60}:{int(at) % 60:02d}."))
 
-        if not s.is_dead and s.current_gold >= self.settings.back_gold and s.health_pct < 0.5:
+        if mode.has(RECALL) and not s.is_dead and s.current_gold >= self.settings.back_gold and s.health_pct < 0.5:
             cards.append(Card(kind="back", severity="info", title=f"{s.current_gold:.0f} golda",
                               text=f"Imaš {s.current_gold:.0f} golda i {s.health_pct * 100:.0f}% HP-a."))
         return cards
@@ -229,8 +252,11 @@ class LiveCoachSession:
         self._reminded.add(context)
         # v2.9.1: only mistakes from games on THIS champion (a reminder from another champion read
         # as random advice).
-        hits = await self.memory.search(query, limit=1, champion=s.champion)
-        if not hits or (hits[0].score is not None and hits[0].score < 0.15):
+        # Only mistakes from games of the SAME mode, and never a line about something this mode
+        # doesn't have (a dragon reminder in ARAM).
+        mode = self.mode
+        hits = await self.memory.search(query, limit=1, champion=s.champion, mode=mode.id)
+        if not hits or (hits[0].score is not None and hits[0].score < 0.15) or not game_modes.fits(hits[0].text, mode):
             return None
         text = hits[0].text
         return Card(kind=f"memory:{context}", severity="info", title="Podsjetnik iz prošlih mečeva",
@@ -248,6 +274,8 @@ class LiveCoachSession:
         out = await self.llm.generate_json(task=LIVE_TASK, data=data, schema=LINE_SCHEMA, timeout=self.settings.llm_timeout)
         if not isinstance(out, dict) or not str(out.get("text", "")).strip() or not str(out.get("title", "")).strip():
             return card
+        if not game_modes.fits(f"{out['title']} {out['text']}", self.mode):
+            return card
         return card.model_copy(update={"title": short(out["title"], 30), "text": short(out["text"], 110)})
 
     async def handle(self, s: LiveSnapshot) -> list[dict]:
@@ -255,7 +283,7 @@ class LiveCoachSession:
         self._last_snap = s
         t = s.game_time
         out: list[dict] = []
-        if t < MIN_GAME_TIME:
+        if t < MIN_GAME_TIME or not self.mode.live:
             return out
         cards = self._rules(s)
 

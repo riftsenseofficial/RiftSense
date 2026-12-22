@@ -1,18 +1,53 @@
 """AI Coach routes. Everything here sits behind PaywallMiddleware (/api/v1/coach)."""
 
 import json
+import uuid
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel
 from redis.asyncio import Redis
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import db_session, player_memory, redis_client
+from app.deps import db_session, paid_user_id, player_memory, redis_client
+from app.models import MetaGame, User
 from app.schemas import ChampionMeta, ChampionStat, MistakeIn, MistakeOut
-from app.services import knowledge, lessons, meta
+from app.services import game_modes, knowledge, lessons, meta, regions
 from app.services.tierlist import latest_meta_patch
 from app.services.memory import PlayerMemory
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
+
+PLATFORM = r"^[A-Za-z0-9]{2,5}$"
+MODE = r"^[a-z_]{3,20}$"
+
+
+async def _platform(session: AsyncSession, user_id: uuid.UUID, platform: str | None) -> str | None:
+    """The server the statistics are scoped to: ?platform= first, else the one saved on the
+    account. None (no server known) = every server. Unknown values are a 422."""
+    if platform:
+        p = regions.known(platform)
+        if p is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_platform")
+        return p
+    user = await session.get(User, user_id)
+    return regions.known(user.riot_platform) if user and user.riot_platform else None
+
+
+def _mode(mode: str | None, queue_id: int | None) -> game_modes.Mode:
+    """?queue_id= (from the lobby / LCU) or ?mode= (services.game_modes id); default the Rift."""
+    if queue_id is not None:
+        found = game_modes.detect(queue_id=queue_id)
+        if found is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_queue")
+        return found
+    if mode:
+        found = game_modes.get(mode)
+        if found is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_mode")
+        return found
+    return game_modes.SUMMONERS_RIFT
 
 
 async def _cached(redis: Redis, key: str, ttl: int, build):
@@ -71,15 +106,28 @@ async def coach_brief(
     champion: str = Query(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9' .&]+$"),
     role: str | None = Query(default=None, pattern=r"^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$"),
     opponent: str | None = Query(default=None, max_length=32, pattern=r"^[A-Za-z0-9' .&]+$"),
+    platform: str | None = Query(default=None, pattern=PLATFORM),
+    mode: str | None = Query(default=None, pattern=MODE),
+    queue_id: int | None = Query(default=None, ge=0, le=100000),
     session: AsyncSession = Depends(db_session),
     redis: Redis = Depends(redis_client),
     memory: PlayerMemory = Depends(player_memory),
+    user_id: uuid.UUID = Depends(paid_user_id),
 ) -> knowledge.Brief:
     """Champ select / loading screen brief: verified facts from the Challenger/GM sample, the
     player's own past mistakes on this champion, and a short summary (Gemini wording only
-    when every number in it is in the facts). Not meant for in-game notifications."""
+    when every number in it is in the facts). Not meant for in-game notifications.
+
+    Numbers are per server (`platform`, default the account's server), widened to the region and
+    then to every server when the server has too few games; `scope` says which one was used.
+    `mode` / `queue_id` pick the game mode: ARAM, Arena and URF get their own statistics and no
+    role, lane opponent or Rift-only lessons."""
     s = request.app.state.settings
+    gm = _mode(mode, queue_id)
+    plat = await _platform(session, user_id, platform)
     patch = await latest_meta_patch(session)
+    if not gm.roles:
+        role, opponent = None, None
 
     try:
         static = await request.app.state.ddragon.load()
@@ -88,17 +136,18 @@ async def coach_brief(
 
     async def build():
         res = await knowledge.champion_facts(session, champion, role=role, opponent=opponent, patch=patch,
-                                             static=static, min_games=s.knowledge_min_games)
+                                             static=static, min_games=s.knowledge_min_games, mode=gm, platform=plat)
         return res.model_dump()
 
-    brief = knowledge.Brief(**await _cached(redis, f"brief:{champion}:{role}:{opponent}:{patch}:{s.knowledge_min_games}",
-                                            s.meta_cache_ttl, build))
-    mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion)
+    key = f"brief:v2:{gm.id}:{plat}:{champion}:{role}:{opponent}:{patch}:{s.knowledge_min_games}"
+    brief = knowledge.Brief(**await _cached(redis, key, s.meta_cache_ttl, build))
+    mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion, mode=gm.id)
+    mistakes = [m for m in mistakes if game_modes.fits(m.text, gm)]
     brief.personal = [m.text for m in mistakes]
     vs = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,
-                                own=champion) if static else []
+                                own=champion) if static and gm.roles else []
     brief.lessons = lessons.for_brief(role=role, categories=[m.category for m in mistakes],
-                                      tags=knowledge.tags(brief) + vs, phase="loading", limit=3)
+                                      tags=knowledge.tags(brief) + vs, phase="loading", limit=3, mode=gm.id)
     return await knowledge.summarise(getattr(request.app.state, "llm", None), brief,
                                      timeout=s.gemini_question_timeout)
 
@@ -118,11 +167,17 @@ async def coach_lessons(
     limit: int = Query(default=5, ge=1, le=50),
     champion: str | None = Query(default=None, max_length=32, pattern=CHAMP),
     opponent: str | None = Query(default=None, max_length=32, pattern=CHAMP),
+    mode: str | None = Query(default=None, pattern=MODE),
+    queue_id: int | None = Query(default=None, ge=0, le=100000),
 ) -> list[lessons.Lesson]:
     """The macro / micro textbook: lessons for a role, a mistake category, a measured tag
     (early, late, hard_matchup, easy_matchup, vs_*) and the screen they are shown on.
-    With `opponent` the lesson for that opponent's type (assassin, mage, tank, ...) comes first."""
+    With `opponent` the lesson for that opponent's type (assassin, mage, tank, ...) comes first.
+    `mode` / `queue_id`: only lessons that are true in that mode (default Summoner's Rift)."""
+    gm = _mode(mode, queue_id)
     tags = tag[:5]
+    if not gm.roles:
+        role, opponent = None, None
     if opponent:
         try:
             static = await request.app.state.ddragon.load()
@@ -131,8 +186,9 @@ async def coach_lessons(
         except Exception:  # noqa: BLE001  without Data Dragon the lessons still work, just not per opponent
             pass
         return lessons.for_brief(role=role, categories=category[:5], tags=tags, phase=phase or "champ_select",
-                                 limit=limit)
-    return lessons.pick(role=role, categories=category[:5], tags=tags, phase=phase, topic=topic, limit=limit)
+                                 limit=limit, mode=gm.id)
+    return lessons.pick(role=role, categories=category[:5], tags=tags, phase=phase, topic=topic, limit=limit,
+                        mode=gm.id)
 
 
 @router.get("/counters", response_model=knowledge.Counters)
@@ -140,16 +196,22 @@ async def coach_counters(
     request: Request,
     champion: str = Query(min_length=1, max_length=32, pattern=CHAMP),
     role: str = Query(pattern=ROLE),
+    platform: str | None = Query(default=None, pattern=PLATFORM),
     session: AsyncSession = Depends(db_session),
     redis: Redis = Depends(redis_client),
+    user_id: uuid.UUID = Depends(paid_user_id),
 ) -> knowledge.Counters:
-    """Lane opponents the champion does worst and best against in the Challenger/GM sample."""
+    """Lane opponents the champion does worst and best against in the Challenger/GM sample
+    (Summoner's Rift ranked), on the player's server or, with too few games there, its region
+    or every server (`scope`)."""
     s = request.app.state.settings
+    plat = await _platform(session, user_id, platform)
 
     async def build():
-        return (await knowledge.counters(session, champion, role, min_games=s.knowledge_min_games)).model_dump()
+        return (await knowledge.counters(session, champion, role, min_games=s.knowledge_min_games,
+                                         platform=plat)).model_dump()
 
-    return knowledge.Counters(**await _cached(redis, f"counters:{champion}:{role}:{s.knowledge_min_games}",
+    return knowledge.Counters(**await _cached(redis, f"counters:v2:{plat}:{champion}:{role}:{s.knowledge_min_games}",
                                               s.meta_cache_ttl, build))
 
 
@@ -159,25 +221,78 @@ async def coach_counter_picks(
     enemy: str = Query(min_length=1, max_length=32, pattern=CHAMP),
     role: str = Query(pattern=ROLE),
     pool: str = Query(min_length=1, max_length=600, pattern=r"^[A-Za-z0-9' .&,]+$"),
+    platform: str | None = Query(default=None, pattern=PLATFORM),
     session: AsyncSession = Depends(db_session),
+    user_id: uuid.UUID = Depends(paid_user_id),
 ) -> list[knowledge.PoolPick]:
     """Which of the player's OWN champions (comma-separated `pool`, sent by the app) does best
-    against `enemy` in this role. Nothing outside the pool is ever suggested."""
+    against `enemy` in this role. Nothing outside the pool is ever suggested. Per server first."""
     names = [c.strip() for c in pool.split(",") if c.strip()][:20]
-    return await knowledge.pool_vs(session, enemy, role, names, min_games=request.app.state.settings.knowledge_min_games)
+    plat = await _platform(session, user_id, platform)
+    return await knowledge.pool_vs(session, enemy, role, names, min_games=request.app.state.settings.knowledge_min_games,
+                                   platform=plat)
 
 
 @router.get("/progress", response_model=knowledge.Progress)
 async def coach_progress(
     window: int = Query(default=5, ge=2, le=20),
+    mode: str | None = Query(default=None, pattern=MODE),
+    queue_id: int | None = Query(default=None, ge=0, le=100000),
     memory: PlayerMemory = Depends(player_memory),
 ) -> knowledge.Progress:
     """Tracks the player's progress: each mistake category in the last `window` analysed games
-    against the `window` before, plus lessons for what keeps coming back."""
-    res = knowledge.progress(await memory.recent(limit=500), window=window)
+    against the `window` before, plus lessons for what keeps coming back. One mode at a time
+    (default Summoner's Rift): ARAM games don't mix into the Rift trend."""
+    gm = _mode(mode, queue_id)
+    mine = [m for m in await memory.recent(limit=500) if game_modes.same_mode(m.mode, gm)]
+    res = knowledge.progress(mine, window=window)
     order = [t.category for t in res.categories if t.recent > 0]
-    res.lessons = lessons.pick(categories=order, phase="postgame", limit=3) if order else []
+    res.lessons = lessons.pick(categories=order, phase="postgame", limit=3, mode=gm.id) if order else []
     return res
+
+
+class CoverageRow(BaseModel):
+    platform: str
+    name: str
+    mode: str
+    games: int
+
+
+class Coverage(BaseModel):
+    days: int
+    rows: list[CoverageRow]
+    collecting: list[str]  # servers the meta collector samples now (META_PLATFORMS)
+
+
+@router.get("/coverage", response_model=Coverage)
+async def coach_coverage(
+    request: Request,
+    days: int = Query(default=30, ge=1, le=90),
+    session: AsyncSession = Depends(db_session),
+    redis: Redis = Depends(redis_client),
+) -> Coverage:
+    """How many sampled games every server has per mode: shows where the Coach's numbers are the
+    server's own and where they fall back to the region or to every server."""
+    s = request.app.state.settings
+    since = datetime.now(UTC) - timedelta(days=days)
+    by_queue = {q: m.id for m in game_modes.MODES.values() for q in m.stats_queues}
+
+    async def build():
+        rows = (await session.execute(
+            select(MetaGame.platform, MetaGame.queue_id, func.count())
+            .where(MetaGame.played_at >= since).group_by(MetaGame.platform, MetaGame.queue_id)
+        )).all()
+        agg: dict[tuple[str, str], int] = {}
+        for plat, q, n in rows:
+            m = by_queue.get(int(q))
+            if m:
+                agg[(plat, m)] = agg.get((plat, m), 0) + int(n)
+        return Coverage(days=days, collecting=list(s.meta_platforms), rows=[
+            CoverageRow(platform=p, name=regions.PLATFORM_NAMES.get(p, p.upper()), mode=m, games=n)
+            for (p, m), n in sorted(agg.items(), key=lambda kv: (kv[0][0], -kv[1]))
+        ]).model_dump()
+
+    return Coverage(**await _cached(redis, f"coverage:{days}", s.meta_cache_ttl, build))
 
 
 @router.post("/memory/mistakes", response_model=MistakeOut, status_code=status.HTTP_201_CREATED)
