@@ -16,10 +16,11 @@ tauri-build = { version = "2", features = [] }
 # sections your create-tauri-app template generated (the lib name must match src-tauri/src/main.rs).
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }   # v2.1.0: system tray
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }   # v2.1.0: system tray; protocol-asset: play picked recordings (vision.rs)
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"      # Step 5: Alt+O / Alt+Shift+O overlay hotkeys
 tauri-plugin-updater = "2"              # Auto-update from GitHub Releases (latest.json)
+tauri-plugin-dialog = "2"                # System dialog to pick a recording (vision.rs)
 tauri-plugin-process = "2"              # Restart after an update is installed
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -29,6 +30,11 @@ tokio = { version = "1", features = ["time"] }
 
 # HTTPS to the League client and 127.0.0.1:2999. On Windows the default TLS is schannel: no OpenSSL needed.
 reqwest = { version = "0.12", features = ["json"] }
+
+# Checking and unpacking the video module (vision_install.rs). The updater already brings all three.
+minisign-verify = "0.3"
+base64 = "0.23"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # League client process lookup + live memory figure for the title bar
 sysinfo = "0.33"

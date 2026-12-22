@@ -17,6 +17,8 @@ mod perf;
 mod riot;
 mod tray;
 mod tts;
+mod vision;
+mod vision_install;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -39,6 +41,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Only used from Rust (vision.rs), to pick a recording: the UI has no permission for it.
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
@@ -67,6 +71,7 @@ pub fn run() {
         .manage(live_state.clone())
         .manage(overlay::OverlayState::new())
         .manage(tray::TrayMenu::new())
+        .manage(Arc::new(vision::VisionState::default()))
         // X on the main window hides it to the tray (v2.1.0); "Quit" in the tray menu exits.
         .on_window_event(|window, event| tray::on_window_event(window, event))
         .invoke_handler(tauri::generate_handler![
@@ -112,7 +117,17 @@ pub fn run() {
             tts::fetch_tts_audio,
             localdb::local_db_read,
             localdb::local_db_write,
-            localdb::local_db_path
+            localdb::local_db_path,
+            vision::vision_status,
+            vision::vision_pick,
+            vision::vision_open,
+            vision::vision_run,
+            vision::vision_cancel,
+            vision::vision_report,
+            vision::vision_forget,
+            vision::vision_show_clips,
+            vision_install::vision_install,
+            vision_install::vision_uninstall
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.

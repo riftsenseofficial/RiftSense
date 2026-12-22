@@ -22,7 +22,7 @@ services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is st
 | **RS Core** | Shared types, runtime validation, ids, patches, confidence | nothing | always works | **built** |
 | **RS Data** | Bring in, check, merge and keep matches, timelines, files and static data | Core | keeps what it has | **built** |
 | **RS Memory** | What is known about one user; corrections, goals, deletion | Core, Data | fully works | **built** |
-| RS Vision | Observations from recordings of finished games | Core, Data (`Recording`) | switched off | outline |
+| RS Vision | Observations from recordings of finished games ([docs](RIFTSENSE_VISION.md)) | Core, Data (`Recording`) | local module, closed during matches; a separate signed download | built; LoL not checked on real recordings |
 | RS Brain | Choose what to analyse and combine producers (rules first, then an optional model) | Core, Memory | rules only | outline |
 | RS Theory | Deterministic fight, item, rune and build simulator per patch ([RIFTSENSE_THEORY.md](RIFTSENSE_THEORY.md)) | Core | works | Build Lab |
 | RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | outline; brief cut off here |

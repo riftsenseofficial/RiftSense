@@ -4,7 +4,7 @@ import TftLab from '../components/tft/lab/TftLab';
 import { invoke } from '@tauri-apps/api/core';
 import { PageBanner } from '../components/brand/SceneArt';
 import { ChevronLeft } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import ComponentBar from '../components/tft/ComponentBar';
 import CompCard from '../components/tft/CompCard';
 import ItemCalculator from '../components/tft/ItemCalculator';
@@ -23,6 +23,8 @@ import { consumeSearchNav, useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
 import { TFT_TAB_CHANGED_EVENT, TFT_TAB_EVENT, type TftTab } from '../flow/gameNav';
 
+const VisionReview = lazy(() => import('../components/vision/VisionReview'));
+
 type Tab = TftTab;
 const TABS: { id: Tab; label: string }[] = [
   { id: 'comps', label: 'Meta Comps' },
@@ -30,6 +32,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },
   { id: 'review', label: 'Post-game Coach' },
+  { id: 'video', label: 'Video Review' },
   { id: 'lab', label: 'Training Lab' },
   { id: 'overlays', label: 'In-Game Overlays' },
 ];
@@ -153,6 +156,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
         </div>
 
         {tab === 'review' && <div className="flex flex-col gap-8"><TftHistory /><PostGameCoach /></div>}
+        {tab === 'video' && <Suspense fallback={null}><VisionReview game="tft" /></Suspense>}
         {tab === 'lab' && <TftLab />}
         {tab === 'comps' && (
           <>

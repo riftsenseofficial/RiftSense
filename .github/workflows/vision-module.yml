@@ -1,0 +1,81 @@
+# Builds the RiftSense Vision module for Windows (see docs/RIFTSENSE_VISION.md).
+# Started by hand only (Actions > Vision module > Run workflow). Without "publish" the result is only a
+# zip on the page of the run. With it, on main, the zip is signed with the key of the app updates and put
+# on a release of its own, `module-vision-<version>`, where the app downloads it from. That tag does not start
+# release.yml (`v*`), and the release is never "latest", because the app looks for its own updates there.
+# A published version is not replaced: raise `__version__` in vision/riftsense_vision/__init__.py and
+# VERSION in src-tauri/src/vision_install.rs together.
+
+name: Vision module
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish it for the app to download (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: vision
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: vision/requirements.lock
+      - run: pip install -r requirements.lock pyinstaller==6.22.3 pytest==9.2.0
+      - run: python -m pytest -q
+      - run: python packaging/build.py out
+      - name: Read a drawn recording with the finished program
+        run: python packaging/smoke.py out/riftsense-vision/riftsense-vision.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riftsense-vision-windows
+          path: vision/out/riftsense-vision-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: windows
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # only the signing tool, in the version this repository locks, and no install scripts next to the key
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: riftsense-vision-windows
+          path: module
+      - name: Sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri signer sign "$(ls module/*.zip)" > /dev/null
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' vision/riftsense_vision/__init__.py)"
+          file="module/riftsense-vision-${version}-windows-x64.zip"
+          test -s "$file" && test -s "$file.sig"
+          gh release create "module-vision-${version}" "$file" "$file.sig" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Video module ${version}" \
+            --notes "Part of RiftSense for reviewing recordings of finished games. The app downloads it by itself: Video Review > Download the video module. Licenses are inside, in THIRD_PARTY_LICENSES.txt."

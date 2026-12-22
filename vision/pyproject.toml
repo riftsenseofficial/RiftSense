@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "riftsense-vision"
+version = "0.1.0"
+description = "Local, offline analysis of completed League of Legends and TFT recordings"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python-headless>=4.9",
+  "pillow>=10",
+  "pydantic>=2.6",
+  "onnxruntime>=1.17",
+  "rapidocr>=3.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# NVIDIA: install this INSTEAD of onnxruntime, not next to it.
+gpu = ["onnxruntime-gpu>=1.17"]
+package = ["pyinstaller>=6"]
+
+[project.scripts]
+riftsense-vision = "riftsense_vision.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["riftsense_vision*"]
+
+[tool.setuptools.package-data]
+riftsense_vision = ["layouts/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -21,6 +21,7 @@ import type { MatchSummary, RosterEntry } from '../types/match';
 
 const LolCoach = lazy(() => import('../components/lolcoach/LolCoach'));
 const StoredReviews = lazy(() => import('../components/lolcoach/StoredReviews'));
+const VisionReview = lazy(() => import('../components/vision/VisionReview'));
 
 /**
  * Screen 5: My Profile + post-match Match Insight.
@@ -103,7 +104,7 @@ export default function ProfileTab() {
             <MatchList matches={shown} selectedId={entry?.gameId ?? null} onSelect={(id) => { setGameId(id); setTpId(null); }} />
             {match && <MatchBanner match={match} analysis={analysis} />}
             <CoachTabs tab={tab} onTab={setTab} />
-            {tab === 'overview' ? (
+            {tab === 'video' ? <Suspense fallback={null}><VisionReview game="lol" /></Suspense> : tab === 'overview' ? (
               <>
                 {loading && <p className="text-[13px] text-ink-muted">Loading timeline…</p>}
                 {analysis && (

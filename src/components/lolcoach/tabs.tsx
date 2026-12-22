@@ -13,8 +13,11 @@ const TABS = {
   fights: { en: 'Team Fights', sr: 'Teamfightovi' },
   build: { en: 'Build', sr: 'Build' },
   training: { en: 'Training Plan', sr: 'Plan treninga' },
+  video: { en: 'Video Review', sr: 'Pregled snimka' },
 };
 export type CoachTab = keyof typeof TABS;
+/** Tabs about one match. The video review works with recordings instead. */
+export type MatchTab = Exclude<CoachTab, 'overview' | 'video'>;
 
 export function CoachTabs({ tab, onTab, overview = true }: { tab: CoachTab; onTab: (t: CoachTab) => void; overview?: boolean }) {
   const lang = useLang();
