@@ -1,0 +1,107 @@
+{
+ "namespace": "lol-coach-sr",
+ "correction_set": "2026-12-18-qa-pr35",
+ "record_version": "1.0.1",
+ "note": "Reviewed text corrections from the independent QA of PR #35. Applied by scripts/apply_lol_coach_corrections.py. Each change is applied only where the current text still equals 'before'; anything else is reported as a conflict and nothing is written. Correction data only: not searchable knowledge, never sent to the model.",
+ "changes": [
+  {
+   "kind": "lesson",
+   "id": "MAK-09",
+   "language": "sr",
+   "field": "izuzetak",
+   "before": "Ako nema vizije ili vaši waveovi već ugrožavaju vlastitu bazu, zasjeda može koštati kraj partije. Ako nema vremena, izaberi najbolju preostalu priliku.",
+   "after": "Ako nema vizije ili protivnički waveovi već ugrožavaju vašu bazu, zbog zasjede možete izgubiti partiju. Ako nema vremena, izaberi najbolju preostalu priliku.",
+   "reason": "Logička greška: bazu ugrožavaju protivnički, ne vaši waveovi."
+  },
+  {
+   "kind": "lesson",
+   "id": "MAK-09",
+   "language": "en",
+   "field": "izuzetak",
+   "before": "If there's no vision or your waves already threaten your own base, an ambush can cost you the game. If there's no time, take the best remaining chance.",
+   "after": "If there's no vision or enemy waves already threaten your base, an ambush can cost you the game. If there's no time, take the best remaining chance.",
+   "reason": "Same logic fix as the BCS text: enemy waves threaten your base."
+  },
+  {
+   "kind": "lesson",
+   "id": "MAP-06",
+   "language": "en",
+   "field": "signal",
+   "before": "The enemy jungler showed on the opposite side and you want to take their camp or a deep ward.",
+   "after": "The enemy jungler showed on the opposite side and you want to steal one of their camps or place a deep ward.",
+   "reason": "Clearer: steal one of their camps or place a deep ward."
+  },
+  {
+   "kind": "lesson",
+   "id": "MAP-08",
+   "language": "en",
+   "field": "izuzetak",
+   "before": "If you can't safely reach the crossroads, place a closer ward on the safe side of the wall and leave earlier. A deep ward only pays off if you survive placing it.",
+   "after": "If you can't safely reach the crossroads, place a closer ward from the safe side of the wall and leave earlier. A deep ward only pays off if you survive placing it.",
+   "reason": "A ward is placed from the safe side of the wall."
+  },
+  {
+   "kind": "lesson",
+   "id": "MAP-13",
+   "language": "en",
+   "field": "savjet",
+   "before": "Compare the time until the last hit with the time until the enemy arrives. If you get there first, ping the objective and give your jungler space. If not, and you can win the fight, stop hitting in time and attack the exposed enemy together.",
+   "after": "Compare the time until the last hit with the time until the enemy arrives. If you can finish Baron before the enemy jungler gets into range, ping Baron and give your jungler room to secure it. If not, and you can win the fight, stop hitting in time and attack the exposed enemy together.",
+   "reason": "Names the objective (Baron, per the lesson title) and what to compare."
+  },
+  {
+   "kind": "lesson",
+   "id": "MAK-10",
+   "language": "en",
+   "field": "izuzetak",
+   "before": "If there's an open path to the Nexus, end. If the enemy easily fights four of you or nobody can go side alone, stay together with the wave.",
+   "after": "If there's an open path to the Nexus, end. If the enemy can easily engage on the remaining four players or nobody can safely push a side lane alone, stay together with the wave.",
+   "reason": "Clearer wording of 'fights four of you' and 'go side alone'."
+  },
+  {
+   "kind": "lesson",
+   "id": "ROL-08",
+   "language": "en",
+   "field": "savjet",
+   "before": "Attack the most valuable target you can hit without stepping into the main threat's range. If that's the tank, hit him while moving toward protection. Pick a new target when the enemy uses their jump or crowd control.",
+   "after": "Attack the most valuable target you can hit without stepping into the main threat's range. If that's the tank, hit him while moving toward protection. Reassess which target you can safely hit after the enemy uses their gap closer or crowd control.",
+   "reason": "'Pick a new target' -> reassess which target is safe after the gap closer or CC."
+  },
+  {
+   "kind": "lesson",
+   "id": "LAN-07",
+   "language": "en",
+   "field": "tema",
+   "before": "Slow push before a planned back",
+   "after": "Slow push before a recall or roam",
+   "reason": "BCS 'planirani odlazak' covers a recall or a roam, not only a back."
+  },
+  {
+   "kind": "lesson",
+   "id": "LAN-14",
+   "language": "en",
+   "field": "savjet",
+   "before": "Before the first hit, check who tanks the tower, who can stop the target, how you get out and where enemy help can come from. Wait for the minions to be under the tower. Once you damage the defender, expect the tower to switch to you.",
+   "after": "Before the first hit, check who tanks the tower, who can stop the target, how you get out and where enemy help can come from. Wait for the minions to be under the tower. Once you damage the defender, be ready for the turret to switch aggro to you.",
+   "reason": "Turret aggro wording."
+  },
+  {
+   "kind": "drill",
+   "id": "Q06",
+   "language": "en",
+   "field": "feedback.2",
+   "before": "You can reach your teammates first. Come back as soon as the chance closes or going back would cost too much.",
+   "after": "You can reach your teammates first. Head back as soon as the opportunity closes or staying longer would cost you too much in mid.",
+   "reason": "Clearer feedback. Reviewed wording: 'cost you too much in mid' instead of the suggested 'the next mid wave', which the BCS source does not say."
+  },
+  {
+   "kind": "drill",
+   "id": "Q09",
+   "language": "en",
+   "field": "question",
+   "before": "You're coming back from base. There may be a gank in mid, but bot a big enemy wave is reaching your tower. Your ADC is alone and hurt, and the enemy duo stays with the wave. You can arrive in time only by going straight back. What do you do?",
+   "after": "You're coming back from base. There may be a gank in mid, but a large enemy wave is about to hit your bot tower. Your ADC is alone and hurt, and the enemy duo stays with the wave. You can arrive in time only by going straight back. What do you do?",
+   "reason": "Fixes the broken sentence about the bot wave."
+  }
+ ]
+}
