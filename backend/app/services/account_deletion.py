@@ -2,7 +2,7 @@
 
 What goes, in this order:
   1. Qdrant: every remembered mistake of the player (player memory).
-  2. Postgres: the `users` row. coach_progress goes with it (ON DELETE CASCADE); match summaries
+  2. Postgres: the `users` row. coach_progress and the voice usage numbers go with it (ON DELETE CASCADE); match summaries
      stay only as anonymous rows (user_id SET NULL), they carry no Riot ID or name.
   3. Redis: cached package, VIP / FOUNDER answers, limits and challenges keyed by the user id.
   4. Supabase: the auth user (Auth admin API, service role). `profiles` and the other per-user
@@ -29,7 +29,7 @@ from app.models import SubscriptionTier, User
 log = logging.getLogger("riftsense.account_deletion")
 
 REDIS_KEYS = ("sub:{u}", "flags:{u}", "founder:pro:{u}", "founder:tries:{u}", "founder:chal:{u}", "ingest:{u}",
-              "llm:player:{u}")
+              "llm:player:{u}", "voice:rl:{u}")
 
 
 class ActiveSubscription(Exception):

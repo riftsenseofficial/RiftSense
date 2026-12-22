@@ -15,13 +15,14 @@ from app.db import Base, make_engine, make_sessionmaker
 from app.net import install_log_redaction
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, webhooks, welcome
+from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, voice, webhooks, welcome
 from app.services.llm_gateway import build_gateway
 from app.services.meta_collector import MetaCollector
 from app.services.valorant_collector import ValorantApi, ValorantCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
 from app.services.edge_voice import EdgeVoice
 from app.services.tts import ElevenLabsTTS, NullTTS
+from app.services.voice import build_voice
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ def create_app(
         )
         app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size)
         app.state.llm = build_gateway(settings, h, r)
+        app.state.voice = build_voice(settings, h, r, app.state.sessionmaker, app.state.llm, app.state.edge_voice)
         collector_task = None
         if settings.meta_collector_enabled and settings.riot_api_key:
             app.state.meta_collector = MetaCollector(settings, app.state.riot, app.state.ddragon, r,
@@ -114,6 +116,8 @@ def create_app(
     if settings.lol_coach_kb_enabled:
         app.include_router(coach_training.router)
     app.include_router(personal_coach.router)
+    if settings.voice_enabled:
+        app.include_router(voice.router)
     app.include_router(scouting.router)
     app.include_router(postgame.router)
     app.include_router(live.router)

@@ -11,15 +11,17 @@ trusted. No tool, no lookup and no second call depends on what a model writes.
 
 from __future__ import annotations
 
+import contextlib
 import re
-from typing import Literal
+from collections.abc import AsyncIterator
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app.services import coach_kb
 from app.services.knowledge import grounded
 from app.services.llm import short
-from app.services.llm_gateway import LLMGateway
+from app.services.llm_gateway import LLMGateway, Result
 
 PROMPT_VERSION = "personal-coach@1"
 MAX_CHARS = 14_000  # question, facts, draft, conversation and lessons together
@@ -88,7 +90,7 @@ LANGUAGE = {
 }
 
 
-def system_text(p: ChatIn) -> str:
+def system_text(p: ChatIn, *, spoken: bool = False) -> str:
     game = "League of Legends" if p.game == "lol" else "Teamfight Tactics"
     return "\n".join([
         f"You are RiftSense Coach for {game}. The player asks about matches that are over.",
@@ -107,6 +109,9 @@ def system_text(p: ChatIn) -> str:
         "7. A decision rarely has one right answer: name the condition under which the other choice is better.",
         "8. No links, no markup, no lists. At most 5 short paragraphs.",
         f"Tone: {VOICE[p.personality]} Always respectful.", LANGUAGE[p.lang],
+        *(["The answer is read aloud: at most 3 paragraphs of one or two short sentences each, the answer itself first.",
+           "Never tell the player what to do in a match that is being played right now. If they ask for that, say that you talk "
+           "about finished matches and preparation."] if spoken else []),
     ])
 
 
@@ -174,6 +179,35 @@ def problem_in(paragraphs: list[dict], data: dict) -> str | None:
     return None
 
 
+def _written(paragraphs: list[dict], lessons: list[coach_kb.KbLesson], lang: str) -> dict:
+    used = {r for x in paragraphs for r in x["refs"]}
+    return {"lessons": [coach_kb.card(x, lang) for x in lessons if x.id in used], "knowledge_version": coach_kb.load().version if lessons else None}
+
+
+async def stream_answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, timeout: float) -> AsyncIterator[Paragraph | tuple[ChatOut, Any]]:
+    """The spoken answer. Every paragraph is checked on its own before it leaves the server, because one
+    that was already spoken cannot be taken back. The first one that fails ends the answer.
+    Yields paragraphs, then the closing (ChatOut without paragraphs, gateway result or None)."""
+    lessons = lessons_for(p)
+    if gateway is None or (not p.facts and not lessons):
+        yield ChatOut(source="rules", reason="off" if gateway is None else "nothing_to_say"), None
+        return
+    data, shown, bad, end = request_data(p, lessons), [], None, None
+    run = gateway.stream(system=system_text(p, spoken=True), data=data, schema=SCHEMA, items="paragraphs", purpose="voice_answer", player=player, timeout=timeout)
+    async with contextlib.aclosing(run):
+        async for x in run:
+            if isinstance(x, Result):
+                end = x
+            elif bad is None:
+                bad = "length" if len(shown) >= 6 else problem_in([x], data)
+                if bad is None:
+                    shown.append(x)
+                    yield Paragraph(text=short(x["text"], 900), refs=x["refs"])
+            # After a failed check the rest is read to its end only for the token count.
+    reason = f"check_{bad}" if bad else end.status if end is not None and end.status not in ("ok", "cached") else None
+    yield (ChatOut(source="written" if shown else "rules", reason=reason, **(_written(shown, lessons, p.lang) if shown else {})), end)
+
+
 async def answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, timeout: float) -> ChatOut:
     if gateway is None:
         return ChatOut(source="rules", reason="off")
@@ -187,6 +221,4 @@ async def answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, timeout:
     out = res.value["paragraphs"]
     if (bad := problem_in(out, data)) is not None:
         return ChatOut(source="rules", reason=f"check_{bad}")
-    used = {r for x in out for r in x["refs"]}
-    return ChatOut(source="written", paragraphs=[Paragraph(text=short(x["text"], 900), refs=x["refs"]) for x in out],
-                   lessons=[coach_kb.card(x, p.lang) for x in lessons if x.id in used], knowledge_version=coach_kb.load().version if lessons else None)
+    return ChatOut(source="written", paragraphs=[Paragraph(text=short(x["text"], 900), refs=x["refs"]) for x in out], **_written(out, lessons, p.lang))

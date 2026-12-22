@@ -22,7 +22,9 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -31,7 +33,7 @@ import httpx
 from redis.asyncio import Redis
 
 from app.config import Settings
-from app.services.llm import BASE_RULES, Completion, GeminiClient, ProviderError, http_error
+from app.services.llm import BASE_RULES, Completion, Delta, GeminiClient, ProviderError, http_error, sse_json
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +49,8 @@ class Provider(Protocol):
 
     async def complete(self, *, system: str, data: dict, schema: dict, timeout: float | None = None,
                        audio: tuple[bytes, str] | None = None, max_tokens: int = 1024) -> Completion: ...
+
+    # Optional: `stream(...) -> AsyncIterator[Delta]` for answers in pieces, `hears = False` for no audio.
 
 
 # ---- schemas ----------------------------------------------------------------
@@ -105,6 +109,7 @@ class OpenAICompatible:
     """Any server with POST {base_url}/chat/completions and JSON-schema answers, hosted or local."""
 
     name = "openai"
+    hears = False
 
     def __init__(self, http: httpx.AsyncClient, api_key: str | None, base_url: str, model: str, timeout: float) -> None:
         self.http, self.api_key, self.base_url, self.model, self.timeout = http, api_key, base_url.rstrip("/"), model, timeout
@@ -116,16 +121,9 @@ class OpenAICompatible:
         # The format only allows an object on top, so a list or a line is wrapped.
         wrapped = schema.get("type") != "OBJECT"
         shape = {"type": "OBJECT", "properties": {"value": schema}, "required": ["value"]} if wrapped else schema
-        body = {
-            "model": self.model,
-            "max_completion_tokens": max_tokens,
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": json.dumps(data, ensure_ascii=False, default=str)}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": json_schema(shape)}},
-        }
         try:
-            r = await self.http.post(f"{self.base_url}/chat/completions", json=body, timeout=timeout or self.timeout,
-                                     headers={"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})
+            r = await self.http.post(f"{self.base_url}/chat/completions", json=self._body(system, data, shape, max_tokens),
+                                     timeout=timeout or self.timeout, headers=self._auth())
         except httpx.HTTPError as exc:
             raise ProviderError(f"openai: request failed: {type(exc).__name__}", retry=True) from None
         if r.status_code != 200:
@@ -139,6 +137,24 @@ class OpenAICompatible:
         use = reply.get("usage") or {}
         return Completion(value, use.get("prompt_tokens"), use.get("completion_tokens"))
 
+    async def stream(self, *, system: str, data: dict, schema: dict, timeout: float, max_tokens: int = 1024) -> AsyncIterator[Delta]:
+        body = self._body(system, data, schema, max_tokens) | {"stream": True, "stream_options": {"include_usage": True}}
+        async for event in sse_json("openai", self.http, f"{self.base_url}/chat/completions", self._auth(), body, timeout):
+            use, choices = event.get("usage") or {}, event.get("choices") or [{}]
+            yield Delta((choices[0].get("delta") or {}).get("content") or "", use.get("prompt_tokens"), use.get("completion_tokens"))
+
+    def _auth(self) -> dict:
+        return {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+
+    def _body(self, system: str, data: dict, shape: dict, max_tokens: int) -> dict:
+        return {
+            "model": self.model,
+            "max_completion_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": json.dumps(data, ensure_ascii=False, default=str)}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": json_schema(shape)}},
+        }
+
 
 # ---- the gateway ----------------------------------------------------------------
 
@@ -148,6 +164,30 @@ class Result:
     # ok | cached | too_large | day_limit | player_limit | failed
     status: str = "failed"
     provider: str | None = None
+    model: str | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+
+
+def ready_items(text: str, key: str) -> list:
+    """The finished elements of the list `key` in a JSON object that is still being written."""
+    start = re.search(rf'"{key}"\s*:\s*\[', text)
+    out: list = []
+    at = start.end() if start else len(text)
+    while True:
+        while at < len(text) and text[at] in " \t\r\n,":
+            at += 1
+        # Only objects: a number at the end of the text could still get more digits.
+        if at >= len(text) or text[at] != "{":
+            return out
+        try:
+            value, at = json.JSONDecoder().raw_decode(text, at)
+        except ValueError:
+            return out
+        out.append(value)
+
+
+TRANSCRIPT = {"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]}
 
 
 def _today(offset: int = 0) -> str:
@@ -173,8 +213,7 @@ class LLMGateway:
     async def ask(self, *, system: str, data: dict, schema: dict, purpose: str, player: str | None = None,
                   timeout: float | None = None, max_tokens: int = 1024) -> Result:
         """Cache, the player's daily limit, then a model whose answer must match `schema`."""
-        raw = json.dumps([[(p.name, p.model) for p in self.providers], system, data, schema], ensure_ascii=False, sort_keys=True, default=str)
-        key = "llm:cache:" + hashlib.sha256(raw.encode()).hexdigest()
+        key = self._cache_key(system, data, schema)
         if (hit := await self._quiet(self.redis.get(key))) is not None:
             await self._count(None, purpose, cached=1)
             return Result(json.loads(hit), "cached")
@@ -186,16 +225,93 @@ class LLMGateway:
             await self._quiet(self.redis.set(key, json.dumps(res.value, ensure_ascii=False), ex=self.cache_ttl))
         return res
 
-    async def _run(self, *, system: str, data: dict, schema: dict, timeout: float | None, audio: tuple[bytes, str] | None,
-                   purpose: str, validate: bool, max_tokens: int) -> Result:
+    async def stream(self, *, system: str, data: dict, schema: dict, items: str, purpose: str, player: str | None = None,
+                     timeout: float | None = None, max_tokens: int = 1024) -> AsyncIterator[Any | Result]:
+        """Like `ask`, for an answer that is a list of objects under `items`: every finished object that
+        matches its schema is yielded at once, and a Result comes last. A provider is changed only while
+        nothing was yielded. The cache is shared with `ask`."""
+        key = self._cache_key(system, data, schema)
+        if (hit := await self._quiet(self.redis.get(key))) is not None:
+            await self._count(None, purpose, cached=1)
+            value = json.loads(hit)
+            for x in value[items]:
+                yield x
+            yield Result(value, "cached")
+            return
+        if player is not None and not await self._player_may(player):
+            yield Result(status="player_limit")
+            return
+        if (stop := await self._may_send(system, data, purpose)) is not None:
+            yield Result(status=stop)
+            return
+        shape = schema["properties"][items]["items"]
+        end, now = time.monotonic() + (timeout or self.timeout), time.monotonic()
+        for p in sorted((p for p in self.providers if hasattr(p, "stream")), key=lambda x: self._down.get(x.name, 0) > now):
+            if end - time.monotonic() < 0.2:
+                break
+            text, sent, tin, tout = "", 0, None, None
+            try:
+                async with asyncio.timeout_at(asyncio.get_running_loop().time() + end - time.monotonic()):
+                    async for d in p.stream(system=system, data=data, schema=schema, timeout=end - time.monotonic(), max_tokens=max_tokens):
+                        text += d.text
+                        tin, tout = d.tokens_in if d.tokens_in is not None else tin, d.tokens_out if d.tokens_out is not None else tout
+                        for x in ready_items(text, items)[sent:]:
+                            if (problem := schema_error(x, shape)) is not None:
+                                raise ProviderError(f"{p.name} answer does not match the schema ({problem})")
+                            sent += 1
+                            yield x
+                value = json.loads(text)
+                if (problem := schema_error(value, schema)) is not None:
+                    raise ProviderError(f"{p.name} answer does not match the schema ({problem})")
+            except (ProviderError, TimeoutError, ValueError) as exc:
+                log.warning("llm: %s", exc.reason if isinstance(exc, ProviderError) else f"{p.name}: {type(exc).__name__}")
+                await self._count(p, purpose, done=Completion(None, tin, tout) if tin is not None else None, errors=1)
+                self._down[p.name] = time.monotonic() + COOLDOWN
+                if sent:
+                    yield Result(None, "cut", p.name, p.model, tin, tout)
+                    return
+                continue
+            except (asyncio.CancelledError, GeneratorExit):
+                # The player stopped it. What the provider had already counted is still written down.
+                if tin is not None:
+                    asyncio.get_running_loop().create_task(self._count(p, purpose, done=Completion(None, tin, tout)))
+                raise
+            await self._count(p, purpose, done=Completion(value, tin, tout))
+            self._down.pop(p.name, None)
+            await self._quiet(self.redis.set(key, json.dumps(value, ensure_ascii=False), ex=self.cache_ttl))
+            yield Result(value, "ok", p.name, p.model, tin, tout)
+            return
+        yield Result()
+
+    async def transcribe(self, wav: bytes, system: str, *, timeout: float) -> Result:
+        """Speech to text with a model that hears. The words are data: nothing in them is an instruction."""
+        return await self._run(system=system, data={"task": "transcribe"}, schema=TRANSCRIPT, timeout=timeout, audio=(wav, "audio/wav"),
+                               purpose="voice_stt", validate=True, max_tokens=512)
+
+    @property
+    def hears(self) -> bool:
+        return any(getattr(p, "hears", True) for p in self.providers)
+
+    def _cache_key(self, system: str, data: dict, schema: dict) -> str:
+        raw = json.dumps([[(p.name, p.model) for p in self.providers], system, data, schema], ensure_ascii=False, sort_keys=True, default=str)
+        return "llm:cache:" + hashlib.sha256(raw.encode()).hexdigest()
+
+    async def _may_send(self, system: str, data: dict, purpose: str) -> str | None:
+        """The reason not to call a model at all, or None."""
         if len(system) + len(json.dumps(data, ensure_ascii=False, default=str)) > self.max_chars:
             log.warning("llm: %s input over %s characters, not sent", purpose, self.max_chars)
-            return Result(status="too_large")
+            return "too_large"
         if self.daily_tokens and int(await self._quiet(self.redis.get(f"llm:tokens:{_today()}")) or 0) >= self.daily_tokens:
-            return Result(status="day_limit")
+            return "day_limit"
+        return None
+
+    async def _run(self, *, system: str, data: dict, schema: dict, timeout: float | None, audio: tuple[bytes, str] | None,
+                   purpose: str, validate: bool, max_tokens: int) -> Result:
+        if (stop := await self._may_send(system, data, purpose)) is not None:
+            return Result(status=stop)
         end = time.monotonic() + (timeout or self.timeout)
         now = time.monotonic()
-        for p in sorted(self.providers, key=lambda x: self._down.get(x.name, 0) > now):
+        for p in sorted((p for p in self.providers if audio is None or getattr(p, "hears", True)), key=lambda x: self._down.get(x.name, 0) > now):
             for attempt in range(RETRIES):
                 left = end - time.monotonic()
                 if left < 0.2:
@@ -206,7 +322,7 @@ class LLMGateway:
                     await self._count(p, purpose, done=done, errors=int(problem is not None))
                     if problem is None:
                         self._down.pop(p.name, None)
-                        return Result(done.value, "ok", p.name)
+                        return Result(done.value, "ok", p.name, p.model, done.tokens_in, done.tokens_out)
                     log.warning("llm: %s answer does not match the schema (%s)", p.name, problem)
                     exc = ProviderError("schema", retry=True)
                 except ProviderError as failed:

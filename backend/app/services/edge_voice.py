@@ -85,13 +85,13 @@ class EdgeVoice:
             self._cache.popitem(last=False)
 
     @staticmethod
-    def key(text: str, lang: str, rate: int) -> tuple[str, str, str]:
+    def key(text: str, lang: str, rate: int, voice: str | None = None) -> tuple[str, str, str]:
         # Old (marked) and new (plain) app versions sound the same now, so they share one entry.
-        return VOICES[lang], rate_str(rate), clean_text(text)
+        return voice or VOICES[lang], rate_str(rate), clean_text(text)
 
-    async def speak(self, text: str, lang: str, rate: int = 0) -> tuple[bytes, bool]:
+    async def speak(self, text: str, lang: str, rate: int = 0, voice: str | None = None) -> tuple[bytes, bool]:
         """MP3 for one line and whether it came from the cache. Raises on a service failure."""
-        k = self.key(text, lang, rate)
+        k = self.key(text, lang, rate, voice)
         hit = self.cached(k)
         if hit is not None:
             return hit, True
