@@ -1,0 +1,37 @@
+# Builds the RiftSense Vision module for Windows (see docs/RIFTSENSE_VISION.md).
+# Started by hand only (Actions > Vision module > Run workflow). It publishes nothing: the result is a
+# zip on the page of the run.
+
+name: Vision module
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: vision
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: vision/requirements.lock
+      - run: pip install -r requirements.lock pyinstaller==6.22.3 pytest==9.2.0
+      - run: python -m pytest -q
+      - run: python packaging/build.py out
+      - name: Read a drawn recording with the finished program
+        run: python packaging/smoke.py out/riftsense-vision/riftsense-vision.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riftsense-vision-windows
+          path: vision/out/riftsense-vision
+          if-no-files-found: error
+          retention-days: 30
