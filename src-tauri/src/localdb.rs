@@ -7,7 +7,7 @@
 //!   preferences       preferred games, primary server, last signed-in user
 //!   overlay_positions saved coordinates of the movable overlay panels
 //!   match_history     finished matches (newest first, capped by the UI)
-//!   intelligence_*    RiftSense Intelligence (src/intelligence): matches, timelines, memory, library, lol_*, simulations
+//!   intelligence_*    RiftSense Intelligence (src/intelligence): matches, timelines, memory, library, lol_*, simulations, tft
 //!
 //! Every write goes to `<name>.json.tmp` first and is then renamed over the old file, so a crash
 //! or power cut mid-write never leaves a half-written collection. One mutex serialises writes.
@@ -33,6 +33,7 @@ const COLLECTIONS: &[&str] = &[
     "intelligence_lol_values",
     "intelligence_lol_records",
     "intelligence_simulations",
+    "intelligence_tft",
 ];
 /// A collection bigger than this is refused (the UI keeps them far smaller).
 const MAX_BYTES: usize = 2 * 1024 * 1024;

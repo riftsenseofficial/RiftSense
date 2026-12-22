@@ -123,6 +123,10 @@ export const TftStats = z.strictObject({
   goldLeft: nCount,
   lastRound: nCount,
   playersEliminated: nCount,
+  // The default keeps records written before these two fields existed.
+  damageToPlayers: nCount.default(null),
+  /** Names only, in the player's own history. Riot forbids win rates of augments, so nothing is calculated from them. */
+  augments: z.array(text(80)).max(12).nullable().default(null),
   units: z.array(z.strictObject({ unitId: text(80), stars: z.number().int().min(1).max(5).nullable(), items: z.array(text(80)).max(5) })).max(30).nullable(),
   traits: z.array(z.strictObject({ traitId: text(80), units: nCount, tier: nCount })).max(60).nullable(),
 });

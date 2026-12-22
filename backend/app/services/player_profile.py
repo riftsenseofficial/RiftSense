@@ -350,6 +350,82 @@ async def full_match(riot: RiotClient, redis: Redis, match_id: str) -> dict:
     return {"match": {"info": out}, "timeline": timeline}
 
 
+# What src/intelligence/data/adapters.ts (fromTftMatchV1) reads. The other seven players are dropped on
+# the server: Riot's TFT policy leaves no room for collecting what opponents play.
+TFT_INFO = ("game_datetime", "game_length", "game_version", "queue_id", "queueId", "tft_game_type", "tft_set_number")
+TFT_PLAYER = ("puuid", "placement", "level", "gold_left", "last_round", "players_eliminated", "total_damage_to_players",
+              "time_eliminated", "augments")
+TFT_TRAIT = ("name", "num_units", "tier_current")
+TFT_UNIT = ("character_id", "tier", "itemNames")
+
+
+def _pick(v: dict, keys: tuple[str, ...]) -> dict:
+    return {k: v[k] for k in keys if k in v}
+
+
+def own_tft_match(raw: dict, puuid: str) -> dict | None:
+    """A TFT Match-V1 document with only this player's own row. None when the player is not in it."""
+    info = raw.get("info") or {}
+    me = next((p for p in info.get("participants") or [] if isinstance(p, dict) and p.get("puuid") == puuid), None)
+    match_id = _s(raw.get("metadata"), "match_id")
+    if me is None or not match_id:
+        return None
+    own = _pick(me, TFT_PLAYER)
+    own["traits"] = [_pick(t, TFT_TRAIT) for t in me.get("traits") or [] if isinstance(t, dict)]
+    own["units"] = [_pick(u, TFT_UNIT) for u in me.get("units") or [] if isinstance(u, dict)]
+    return {"metadata": {"match_id": match_id}, "info": {**_pick(info, TFT_INFO), "participants": [own]}}
+
+
+async def tft_matches(riot: RiotClient, redis: Redis, game_name: str, tag_line: str, platform: str | None,
+                      start: int, count: int) -> dict:
+    """One page of a player's finished TFT matches, each reduced to that player.
+
+    The account is looked up here because a PUUID only works with the key that produced it.
+    """
+    account = await riot_get(riot, ACCOUNT_REGION, "/riot/account/v1/accounts/by-riot-id/"
+                             f"{quote(game_name.strip(), safe='')}/{quote(tag_line.strip(), safe='')}")
+    puuid = _s(account, "puuid")
+    if not puuid:
+        raise RiotNotFound(404)
+    try:
+        detected = _s(await riot_get(riot, ACCOUNT_REGION, f"/riot/account/v1/region/by-game/tft/by-puuid/{quote(puuid)}"),
+                      "region").lower()
+    except RiotRateLimited:
+        raise
+    except RiotError as exc:
+        if exc.status in (401, 403):
+            raise
+        detected = ""
+    plat = next((p for p in (detected, (platform or "").lower()) if p in REGIONAL), None)
+    if plat is None:
+        raise RiotNotFound(404)
+    region = regional_for(plat)
+    ids = [x for x in await riot_get(riot, region, f"/tft/match/v1/matches/by-puuid/{quote(puuid)}/ids",
+                                     {"start": start, "count": count}) or [] if isinstance(x, str)]
+
+    async def one(match_id: str) -> dict | None:
+        key = f"player:tft:{puuid}:{match_id}"
+        cached = await redis.get(key)
+        if cached:
+            return json.loads(cached)
+        own = own_tft_match(await riot_get(riot, region, f"/tft/match/v1/matches/{quote(match_id)}"), puuid)
+        if own:
+            await redis.set(key, json.dumps(own), ex=MATCH_TTL)
+        return own
+
+    matches: list[dict] = []
+    all_ok = True
+    for i in range(0, len(ids), MATCH_BATCH):
+        if i:
+            await asyncio.sleep(1.1)
+        for r in await asyncio.gather(*(one(m) for m in ids[i:i + MATCH_BATCH]), return_exceptions=True):
+            if isinstance(r, BaseException):
+                all_ok = False
+            elif r:
+                matches.append(r)
+    return {"puuid": puuid, "platform": plat, "matches": matches, "fetched": len(ids), "allOk": all_ok}
+
+
 async def lookup(riot: RiotClient, redis: Redis, game_name: str, tag_line: str, platform: str | None) -> dict:
     """Riot ID -> account, level, ranked entries and the first page of current-season matches."""
     game_name, tag_line = game_name.strip(), tag_line.strip()

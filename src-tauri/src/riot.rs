@@ -482,6 +482,85 @@ pub async fn riot_match_full(app: tauri::AppHandle, match_id: String) -> Result<
     Ok(serde_json::json!({ "match": game, "timeline": timeline }))
 }
 
+const TFT_INFO: [&str; 7] = ["game_datetime", "game_length", "game_version", "queue_id", "queueId", "tft_game_type", "tft_set_number"];
+const TFT_PLAYER: [&str; 9] = [
+    "puuid", "placement", "level", "gold_left", "last_round", "players_eliminated", "total_damage_to_players", "time_eliminated", "augments",
+];
+
+fn pick(v: &Value, keys: &[&str]) -> serde_json::Map<String, Value> {
+    keys.iter().filter_map(|k| v.get(*k).map(|x| (k.to_string(), x.clone()))).collect()
+}
+
+/// A TFT Match-V1 document with only this player's own row (same as own_tft_match in the backend).
+fn own_tft_match(raw: &Value, puuid: &str) -> Option<Value> {
+    let info = raw.get("info")?;
+    let id = raw.get("metadata")?.get("match_id")?.as_str()?;
+    let me = info.get("participants")?.as_array()?.iter().find(|p| p.get("puuid").and_then(Value::as_str) == Some(puuid))?;
+    let rows = |k: &str, keys: &[&str]| -> Value {
+        me.get(k).and_then(Value::as_array).map(|a| a.iter().map(|x| Value::Object(pick(x, keys))).collect()).unwrap_or_else(|| Value::Array(vec![]))
+    };
+    let mut own = pick(me, &TFT_PLAYER);
+    own.insert("traits".into(), rows("traits", &["name", "num_units", "tier_current"]));
+    own.insert("units".into(), rows("units", &["character_id", "tier", "itemNames"]));
+    let mut out = pick(info, &TFT_INFO);
+    out.insert("participants".into(), Value::Array(vec![Value::Object(own)]));
+    Some(serde_json::json!({ "metadata": { "match_id": id }, "info": out }))
+}
+
+/// One page of the user's own finished TFT matches. Same shape as GET /api/v1/players/tft/matches.
+#[tauri::command]
+pub async fn riot_tft_match_page(
+    app: tauri::AppHandle,
+    game_name: String,
+    tag_line: String,
+    platform: Option<String>,
+    start: u32,
+    count: u32,
+) -> Result<Value, String> {
+    let riot = client(&app)?;
+    let account = riot
+        .get(ACCOUNT_REGION, &["riot", "account", "v1", "accounts", "by-riot-id", game_name.trim(), tag_line.trim()], &[])
+        .await?;
+    let puuid = s(&account, "puuid");
+    if puuid.is_empty() {
+        return Err(err("not_found"));
+    }
+    let detected = match riot.get(ACCOUNT_REGION, &["riot", "account", "v1", "region", "by-game", "tft", "by-puuid", &puuid], &[]).await {
+        Ok(v) => s(&v, "region").to_lowercase(),
+        Err(e) if e == "invalid_key" || e == "rate_limited" => return Err(e),
+        Err(_) => String::new(),
+    };
+    let platform = [detected, platform.unwrap_or_default().to_lowercase()]
+        .into_iter()
+        .find(|p| PLATFORMS.contains(&p.as_str()))
+        .ok_or_else(|| err("not_found"))?;
+    let region = regional(&platform);
+    let query = [("start", start.min(1000).to_string()), ("count", (count as usize).clamp(1, MAX_PAGE).to_string())];
+    let ids = id_list(&riot.get(region, &["tft", "match", "v1", "matches", "by-puuid", &puuid, "ids"], &query).await?);
+    let riot = std::sync::Arc::new(riot);
+    let (mut matches, mut all_ok) = (Vec::new(), true);
+    for (i, chunk) in ids.chunks(MATCH_BATCH).enumerate() {
+        if i > 0 {
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+        }
+        let handles: Vec<_> = chunk
+            .iter()
+            .cloned()
+            .map(|id| {
+                let riot = riot.clone();
+                tauri::async_runtime::spawn(async move { riot.get(region, &["tft", "match", "v1", "matches", &id], &[]).await })
+            })
+            .collect();
+        for h in handles {
+            match h.await {
+                Ok(Ok(m)) => matches.extend(own_tft_match(&m, &puuid)),
+                _ => all_ok = false,
+            }
+        }
+    }
+    Ok(serde_json::json!({ "puuid": puuid, "platform": platform, "matches": matches, "fetched": ids.len(), "allOk": all_ok }))
+}
+
 /// Look up a Riot ID ("Name" + "Tag"): account, level, ranked entries and the last matches.
 /// `platform` is a hint (e.g. the connected client's region); the account's real region wins.
 #[tauri::command]
@@ -592,6 +671,24 @@ async fn lookup(riot: Riot, game_name: String, tag_line: String, platform: Optio
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tft_match_keeps_only_the_own_row() {
+        let raw = serde_json::json!({
+            "metadata": { "match_id": "EUW1_7", "participants": ["me", "other"] },
+            "info": { "queue_id": 1100, "secret": 1, "participants": [
+                { "puuid": "other", "placement": 1, "units": [], "traits": [] },
+                { "puuid": "me", "placement": 3, "riotIdGameName": "Me", "units": [{ "character_id": "A", "tier": 2, "itemNames": ["B"], "rarity": 1 }], "traits": [] }
+            ] }
+        });
+        assert_eq!(super::own_tft_match(&raw, "me").unwrap(), serde_json::json!({
+            "metadata": { "match_id": "EUW1_7" },
+            "info": { "queue_id": 1100, "participants": [
+                { "puuid": "me", "placement": 3, "units": [{ "character_id": "A", "tier": 2, "itemNames": ["B"] }], "traits": [] }
+            ] }
+        }));
+        assert!(super::own_tft_match(&raw, "nobody").is_none());
+    }
+
     /// Live smoke test against Riot (needs RIOT_API_KEY in env or ../.env.local). Writes the JSON the UI gets.
     /// cargo test riot_live -- --ignored --nocapture   (env RIOT_TEST_ID="Name#Tag", RIOT_TEST_OUT=path)
     #[test]
