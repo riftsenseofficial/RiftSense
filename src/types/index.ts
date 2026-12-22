@@ -5,7 +5,7 @@ export type GameId = 'lol' | 'tft' | 'valorant' | 'cs2';
  * Tier List & Champions, Match History, Overlay & Voice, Settings, plus TFT, VALORANT (v2.8.0) and the Player page.
  * 'lol' is the old combined League page: still accepted so a saved view from v2.2 reopens Live.
  */
-export type View = 'home' | 'live' | 'champions' | 'history' | 'overlays' | 'settings' | 'tft' | 'player' | 'valorant' | 'lol';
+export type View = 'home' | 'live' | 'champions' | 'history' | 'overlays' | 'settings' | 'tft' | 'player' | 'valorant' | 'lol' | 'coach';
 
 export type GameStatus = 'available' | 'beta' | 'coming-soon';
 

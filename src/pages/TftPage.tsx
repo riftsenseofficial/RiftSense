@@ -23,6 +23,7 @@ import { consumeSearchNav, useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
 import { TFT_TAB_CHANGED_EVENT, TFT_TAB_EVENT, type TftTab } from '../flow/gameNav';
 
+const PersonalCoach = lazy(() => import('../components/personalcoach/PersonalCoach'));
 const VisionReview = lazy(() => import('../components/vision/VisionReview'));
 
 type Tab = TftTab;
@@ -32,6 +33,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },
   { id: 'review', label: 'Post-game Coach' },
+  { id: 'coach', label: 'Personal Coach' },
   { id: 'video', label: 'Video Review' },
   { id: 'lab', label: 'Training Lab' },
   { id: 'overlays', label: 'In-Game Overlays' },
@@ -156,6 +158,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
         </div>
 
         {tab === 'review' && <div className="flex flex-col gap-8"><TftHistory /><PostGameCoach /></div>}
+        {tab === 'coach' && <Suspense fallback={null}><PersonalCoach game="tft" /></Suspense>}
         {tab === 'video' && <Suspense fallback={null}><VisionReview game="tft" /></Suspense>}
         {tab === 'lab' && <TftLab />}
         {tab === 'comps' && (

@@ -9,7 +9,7 @@ import { openValSection, type ValSection } from '../valorant/state';
  * dashboard ('home').
  */
 
-export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'review' | 'video' | 'lab' | 'overlays';
+export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'review' | 'video' | 'lab' | 'coach' | 'overlays';
 const TFT_TAB_KEY = 'riftsense:tft-tab';
 export const TFT_TAB_EVENT = 'riftsense:tft-tab';
 /** The TFT Hub announces its tab, so the sidebar highlights the right entry. */
@@ -63,6 +63,7 @@ export const GAME_NAV: Record<'lol' | 'valorant' | 'tft', GameNavItem[]> = {
     { id: 'live', label: 'Live draft', Icon: RsIcon.zap, view: 'live' },
     { id: 'champions', label: 'Tier list & builds', Icon: RsIcon.list, view: 'champions' },
     { id: 'history', label: 'Match history', Icon: RsIcon.clock, view: 'history' },
+    { id: 'coach', label: 'Personal coach', Icon: RsIcon.star, view: 'coach' },
     { id: 'overlays', label: 'Overlays & voice', Icon: RsIcon.layers, view: 'overlays' },
   ],
   valorant: [
@@ -79,6 +80,7 @@ export const GAME_NAV: Record<'lol' | 'valorant' | 'tft', GameNavItem[]> = {
     { id: 'items', label: 'Item calculator', Icon: RsIcon.calc, view: 'tft', tftTab: 'items' },
     { id: 'tiers', label: 'Tier list', Icon: RsIcon.list, view: 'tft', tftTab: 'tiers' },
     { id: 'review', label: 'Post-game Coach', Icon: RsIcon.list, view: 'tft', tftTab: 'review' },
+    { id: 'coach', label: 'Personal coach', Icon: RsIcon.star, view: 'tft', tftTab: 'coach' },
     { id: 'video', label: 'Video review', Icon: RsIcon.trend, view: 'tft', tftTab: 'video' },
     { id: 'lab', label: 'Training lab', Icon: RsIcon.target, view: 'tft', tftTab: 'lab' },
     { id: 'planner', label: 'Team planner', Icon: RsIcon.star, view: 'tft', tftTab: 'planner' },
@@ -97,6 +99,6 @@ export function openNavItem(item: GameNavItem, navigate: (v: View) => void) {
 export function gameOfView(view: View): GameId | null {
   if (view === 'valorant') return 'valorant';
   if (view === 'tft') return 'tft';
-  if (view === 'live' || view === 'lol' || view === 'champions' || view === 'history') return 'lol';
+  if (view === 'live' || view === 'lol' || view === 'champions' || view === 'history' || view === 'coach') return 'lol';
   return null;
 }

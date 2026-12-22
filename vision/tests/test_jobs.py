@@ -113,6 +113,7 @@ def test_clip_files(tft_video, tmp_path, monkeypatch):
     monkeypatch.setattr(video.shutil, "which", lambda n: None)
     b = video.extract_clip(tft_video, 2, 6, tmp_path / "d")
     assert b["encoder"] == "opencv" and not b["sound"] and Path(b["path"]).stat().st_size > 1000
+    assert video.probe(b["path"]).duration == pytest.approx(4, abs=0.6)  # not faster than the recording
     with pytest.raises(video.Cancelled):
         video.extract_clip(tft_video, 2, 6, tmp_path / "e", lambda: True)
     assert not list(tmp_path.glob("e*"))

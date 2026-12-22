@@ -15,8 +15,8 @@ from app.db import Base, make_engine, make_sessionmaker
 from app.net import install_log_redaction
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, players, postgame, scouting, tts, users, valorant, webhooks, welcome
-from app.services.llm import GeminiClient
+from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, webhooks, welcome
+from app.services.llm_gateway import build_gateway
 from app.services.meta_collector import MetaCollector
 from app.services.valorant_collector import ValorantApi, ValorantCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
@@ -75,11 +75,7 @@ def create_app(
             else NullTTS()
         )
         app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size)
-        app.state.llm = (
-            GeminiClient(h, settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout)
-            if settings.gemini_api_key
-            else None
-        )
+        app.state.llm = build_gateway(settings, h, r)
         collector_task = None
         if settings.meta_collector_enabled and settings.riot_api_key:
             app.state.meta_collector = MetaCollector(settings, app.state.riot, app.state.ddragon, r,
@@ -117,6 +113,7 @@ def create_app(
     app.include_router(coach.router)
     if settings.lol_coach_kb_enabled:
         app.include_router(coach_training.router)
+    app.include_router(personal_coach.router)
     app.include_router(scouting.router)
     app.include_router(postgame.router)
     app.include_router(live.router)

@@ -28,7 +28,8 @@ from app.models import SubscriptionTier, User
 
 log = logging.getLogger("riftsense.account_deletion")
 
-REDIS_KEYS = ("sub:{u}", "flags:{u}", "founder:pro:{u}", "founder:tries:{u}", "founder:chal:{u}", "ingest:{u}")
+REDIS_KEYS = ("sub:{u}", "flags:{u}", "founder:pro:{u}", "founder:tries:{u}", "founder:chal:{u}", "ingest:{u}",
+              "llm:player:{u}")
 
 
 class ActiveSubscription(Exception):
