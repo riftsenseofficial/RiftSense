@@ -4,7 +4,7 @@ import { useLcu } from '../context/LcuContext';
 import { GAME_META, GameBadge, RsIcon } from '../components/brand/RsIcons';
 import { SceneArt } from '../components/brand/SceneArt';
 import FlowChrome from './FlowChrome';
-import { REGIONS, RIOT_ID_RE, linkRiotAccount, normRiotId, type Region } from './clientFlow';
+import { REGIONS, RIOT_ID_RE, linkRiotAccount, normRiotId, type Region } from './flowState';
 
 /**
  * Step 3: link the Riot account for the chosen game. League of Legends and TFT can take the

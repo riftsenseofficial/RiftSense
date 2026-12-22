@@ -4,7 +4,7 @@ import { SceneArt, carrySlug, splashUrl } from '../components/brand/SceneArt';
 import { useLcu } from '../context/LcuContext';
 import { COMPS } from '../data/tftComps';
 import { GAME_NAV, openNavItem } from '../flow/gameNav';
-import type { RiotLink } from '../flow/clientFlow';
+import type { RiotLink } from '../flow/flowState';
 import { useDDragon } from '../hooks/useDDragon';
 import { useMatchHistory } from '../hooks/useMatchHistory';
 import { LANE_LABEL, ago, duration, kdaRatio, queueName } from '../lib/matchFormat';
