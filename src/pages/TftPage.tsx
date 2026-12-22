@@ -1,3 +1,4 @@
+import PostGameCoach from '../components/tft/PostGameCoach';
 import { invoke } from '@tauri-apps/api/core';
 import { PageBanner } from '../components/brand/SceneArt';
 import { ChevronLeft } from 'lucide-react';
@@ -20,12 +21,13 @@ import { consumeSearchNav, useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
 import { TFT_TAB_CHANGED_EVENT, TFT_TAB_EVENT, type TftTab } from '../flow/gameNav';
 
-type Tab = 'comps' | 'items' | 'tiers' | 'planner' | 'overlays';
+type Tab = TftTab;
 const TABS: { id: Tab; label: string }[] = [
   { id: 'comps', label: 'Meta Comps' },
   { id: 'items', label: 'Item Calculator' },
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },
+  { id: 'review', label: 'Post-game Coach' },
   { id: 'overlays', label: 'In-Game Overlays' },
 ];
 const PLAYSTYLES = [...new Set(COMPS.map((c) => c.playstyle))];
@@ -137,7 +139,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent">
             <ChevronLeft size={18} />
           </button>
-          <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="tablist">
+          <div className="flex flex-wrap rounded-lg border border-line bg-obsidian-bar p-0.5" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                 className={cx('rounded-md px-3 py-1 text-[13px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
@@ -147,6 +149,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
+        {tab === 'review' && <PostGameCoach />}
         {tab === 'comps' && (
           <>
             <ComponentBar
