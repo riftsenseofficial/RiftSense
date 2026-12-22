@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import AdvantageChart from '../components/profile/AdvantageChart';
 import DdIcon from '../components/DdIcon';
 import MatchBanner from '../components/profile/MatchBanner';
@@ -6,6 +6,7 @@ import MatchList from '../components/profile/MatchList';
 import ProfileSidebar from '../components/profile/ProfileSidebar';
 import TurningPointCards from '../components/profile/TurningPointCards';
 import CoachInsightPanel from '../components/coach/CoachInsightPanel';
+import { CoachTabs, type CoachTab } from '../components/lolcoach/tabs';
 import { coachConfigured } from '../coach/config';
 import { useLcu } from '../context/LcuContext';
 import { summarizeMatches } from '../engine/profileStats';
@@ -18,11 +19,15 @@ import { openPlayer } from '../state/searchNav';
 import { useProfileFocus } from '../state/profileFocus';
 import type { MatchSummary, RosterEntry } from '../types/match';
 
+const LolCoach = lazy(() => import('../components/lolcoach/LolCoach'));
+const StoredReviews = lazy(() => import('../components/lolcoach/StoredReviews'));
+
 /**
  * Screen 5: My Profile + post-match Match Insight.
  *   left 26%  identity, rank, win-rate ring, top champions
  *   right 74% mode filter, match picker (whole season, "Load more"), Victory/Defeat banner,
- *             3 turning points, gold/CS advantage chart, both teams (click a player to open them)
+ *             then tabs: Match Overview (3 turning points, gold/CS advantage chart, both teams; click a
+ *             player to open them) and the post-game coach (src/components/lolcoach)
  */
 export default function ProfileTab() {
   const lcu = useLcu();
@@ -30,6 +35,7 @@ export default function ProfileTab() {
   const focus = useProfileFocus();
   const [gameId, setGameId] = useState<number | null>(null);
   const [tpId, setTpId] = useState<string | null>(null);
+  const [tab, setTab] = useState<CoachTab>('overview');
   const [filterId, setFilterId] = useState('all');
   const filter = MODE_FILTERS.find((f) => f.id === filterId) ?? MODE_FILTERS[0]!;
   const shown = useMemo(() => history.matches.filter((m) => matchesMode(filter, m.queueId)), [history.matches, filter]);
@@ -37,6 +43,7 @@ export default function ProfileTab() {
   // "Match Insight" / toast asked for a specific game (or the latest one).
   useEffect(() => {
     if (focus.token === 0) return;
+    setTab('overview');
     setFilterId('all');
     setGameId(focus.gameId ?? history.matches[0]?.gameId ?? null);
     setTpId(null);
@@ -58,6 +65,7 @@ export default function ProfileTab() {
         {history.offline && (
           <p className="panel px-4 py-3 text-[13px] text-ink-muted">The League client is not connected. Start League and your games of this season appear here.</p>
         )}
+        {history.offline && <Suspense fallback={null}><StoredReviews /></Suspense>}
         {history.error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[13px] text-status-danger-text">{history.error}</p>}
 
         {!history.offline && (
@@ -94,15 +102,24 @@ export default function ProfileTab() {
           <>
             <MatchList matches={shown} selectedId={entry?.gameId ?? null} onSelect={(id) => { setGameId(id); setTpId(null); }} />
             {match && <MatchBanner match={match} analysis={analysis} />}
-            {loading && <p className="text-[13px] text-ink-muted">Loading timeline…</p>}
-            {analysis && (
+            <CoachTabs tab={tab} onTab={setTab} />
+            {tab === 'overview' ? (
               <>
-                <TurningPointCards points={analysis.turningPoints} selectedId={selectedTp} onSelect={setTpId} estimated={analysis.source === 'estimate'} />
-                <AdvantageChart analysis={analysis} selectedTpId={selectedTp} onSelectTp={setTpId} />
+                {loading && <p className="text-[13px] text-ink-muted">Loading timeline…</p>}
+                {analysis && (
+                  <>
+                    <TurningPointCards points={analysis.turningPoints} selectedId={selectedTp} onSelect={setTpId} estimated={analysis.source === 'estimate'} />
+                    <AdvantageChart analysis={analysis} selectedTpId={selectedTp} onSelectTp={setTpId} />
+                  </>
+                )}
+                {match && match.roster.length > 0 && <Roster match={match} />}
+                {coachConfigured && <CoachInsightPanel gameId={entry?.gameId ?? null} demo={false} />}
               </>
+            ) : entry && (
+              <Suspense fallback={null}>
+                <LolCoach key={entry.gameId} match={{ gameId: String(entry.gameId), platform: entry.platformId || null, participantId: entry.participantId, championId: entry.championId || null }} tab={tab} onTab={setTab} />
+              </Suspense>
             )}
-            {match && match.roster.length > 0 && <Roster match={match} />}
-            {coachConfigured && <CoachInsightPanel gameId={entry?.gameId ?? null} demo={false} />}
           </>
         )}
         {!history.offline && (history.more || history.loading) && history.matches.length > 0 && (

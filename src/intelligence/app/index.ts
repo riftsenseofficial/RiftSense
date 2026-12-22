@@ -1,11 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { MatchSummary as AppMatch, MatchTimeline as AppTimeline } from '../../types/match';
 import { SEASON_START_MS } from '../../lib/matchModes';
-import { DDRAGON_CDN } from '../../services/ddragon';
+import { DDRAGON_CDN, getAllItems } from '../../services/ddragon';
+import { riotCall } from '../../services/playerApi';
+import { isTauri } from '../../lib/tauri';
 import { patchesFromVersions, type AnalysisJob, type GameId } from '../core/index.ts';
 import { DataStore, JobQueue, TtlCache } from '../data/index.ts';
 import { CoachingMemory, type CoachingReport, type GameCalendar, type WindowKind } from '../memory/index.ts';
 import { rankBenchmark } from './benchmark.ts';
+import { ANALYZERS, LolStore, analyzeHistory, type LolSource } from '../lol/index.ts';
 import { appStorage } from './storage.ts';
 import { syncHistory, syncTftJournal, type LocalPlayer, type SyncSource } from './sync.ts';
 
@@ -20,7 +23,9 @@ export const data = new DataStore(appStorage);
 export const memory = new CoachingMemory(appStorage, data, {
   calendar: () => calendar,
   benchmark: (metricId, game, role) => rankBenchmark(tier)(metricId, game, role),
+  knownMetric: (id, game) => game === 'lol' && ANALYZERS.has(id),
 });
+export const lol = new LolStore(appStorage, data);
 export const jobs = new JobQueue({ mayRun: () => !inGame, retry: { attempts: 5, baseMs: 3000 } });
 
 const source: SyncSource = {
@@ -29,6 +34,29 @@ const source: SyncSource = {
   tftJournal: () => localStorage.getItem('riftsense:tft:ranked-journal:v1'),
   now: () => Date.now(),
 };
+
+const lcu = (path: string) => invoke<unknown>('lcu_read', { path });
+
+/** Where full matches come from. `connected` = the League client is running. */
+export const lolSource = (connected: boolean): LolSource => ({
+  riot: (id) => riotCall(`/api/v1/players/match/${encodeURIComponent(id)}/full`, 'riot_match_full', { matchId: id }),
+  client: connected && isTauri()
+    ? async (gameId) => {
+        const match = await lcu(`/lol-match-history/v1/games/${gameId}`);
+        const timeline = await lcu(`/lol-match-history/v1/game-timelines/${gameId}`).catch(() => null);
+        return { match, timeline };
+      }
+    : null,
+  // Boots and components are not "completed items": three steps deep and expensive.
+  completedItems: () => {
+    const items = getAllItems();
+    return items.length ? new Set(items.filter((i) => i.depth >= 3 && i.gold >= 2000).map((i) => i.id)) : null;
+  },
+  now: () => Date.now(),
+});
+
+export const lolPlayerId = async (puuid: string): Promise<string | null> =>
+  (await data.players()).find((p) => p.aliases.some((a) => a.kind === 'lcu_puuid' && a.value === puuid))?.playerId ?? null;
 
 /** Nothing runs while a game is on: no work during play and nothing that could become live advice. */
 export function setGameState(playing: boolean, rank: string | null): void {
@@ -40,6 +68,11 @@ export function setGameState(playing: boolean, rank: string | null): void {
 export function requestSync(profileId: string, player: LocalPlayer, finishedGame: number | null = null): Promise<AnalysisJob[]> {
   return Promise.all([
     jobs.enqueue('sync-history', `${profileId}:${player.puuid}:${finishedGame ?? ''}`, () => syncHistory(data, memory, source, profileId, player, finishedGame)),
+    // After the sync in the same queue, so the new matches are already there.
+    jobs.enqueue('analyze-lol', player.puuid, async () => {
+      const id = await lolPlayerId(player.puuid);
+      if (id) await analyzeHistory(data, lol, lolSource(true), id, () => !inGame);
+    }),
     jobs.enqueue('sync-tft-journal', profileId, () => syncTftJournal(data, memory, source, profileId)),
   ]);
 }

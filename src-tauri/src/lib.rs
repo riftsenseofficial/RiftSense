@@ -99,6 +99,7 @@ pub fn run() {
             gamecfg::game_hud_config,
             riot::riot_player_lookup,
             riot::riot_match_timeline,
+            riot::riot_match_full,
             riot::riot_match_page,
             riot::riot_match,
             crash::log_frontend_error,

@@ -3,11 +3,12 @@
 Self-contained (fake Riot over httpx.MockTransport + fakeredis), no database needed.
 """
 
+import json
 import httpx
 import pytest
 from fakeredis import FakeAsyncRedis
 
-from app.riot import RiotClient, RiotNotFound
+from app.riot import RiotClient, RiotNotFound, RiotRateLimited
 from app.services import player_profile as pp
 
 EU = "europe.api.riotgames.com"
@@ -97,3 +98,28 @@ async def test_lookup_and_pages():
 async def test_lookup_not_found():
     with pytest.raises(RiotNotFound):
         await pp.lookup(riot_with({}), FakeAsyncRedis(decode_responses=True), "Nobody", "000", None)
+
+
+async def test_full_match_has_all_players_without_names_and_survives_a_missing_timeline():
+    routes = {f"{EU}/lol/match/v5/matches/EUW1_1": (200, game("EUW1_1", 1_000))}
+    out = await pp.full_match(riot_with(routes), FakeAsyncRedis(decode_responses=True), "EUW1_1")
+    info = out["match"]["info"]
+    assert out["timeline"] is None and len(info["participants"]) == 10 and len(info["teams"]) == 2
+    text = json.dumps(out)
+    assert ME not in text and "Me" not in text and "puuid" not in text and "riotId" not in text
+
+    frames = {"info": {"frames": [{"timestamp": 0, "participantFrames": {"1": {"totalGold": 500}}, "events": [], "x": 1}]},
+              "metadata": {"participants": [ME]}}
+    routes[f"{EU}/lol/match/v5/matches/EUW1_1/timeline"] = (200, frames)
+    redis = FakeAsyncRedis(decode_responses=True)
+    out = await pp.full_match(riot_with(routes), redis, "EUW1_1")
+    assert out["timeline"] == {"frames": [{"timestamp": 0, "participantFrames": {"1": {"totalGold": 500}}, "events": []}]}
+    # The second request needs no Riot call.
+    assert (await pp.full_match(riot_with({}), redis, "EUW1_1")) == out
+
+
+async def test_full_match_passes_a_riot_limit_on():
+    routes = {f"{EU}/lol/match/v5/matches/EUW1_1": (200, game("EUW1_1", 1_000)),
+              f"{EU}/lol/match/v5/matches/EUW1_1/timeline": (429, {})}
+    with pytest.raises(RiotRateLimited):
+        await pp.full_match(riot_with(routes), FakeAsyncRedis(decode_responses=True), "EUW1_1")

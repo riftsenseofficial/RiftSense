@@ -13,6 +13,8 @@ export interface MemoryOptions {
   calendar: () => GameCalendar;
   benchmark?: BenchmarkProvider;
   now?: () => number;
+  /** Metrics other modules measure, so that goals can use them too. */
+  knownMetric?: (id: string, game: GameId) => boolean;
 }
 
 export interface CoachingReport {
@@ -115,11 +117,12 @@ export class CoachingMemory {
   }
 
   /** The complete stored memory of a profile, for the user to read or take along. */
-  async inspect(profileId: string): Promise<{ record: MemoryRecord; matches: MatchSummary[]; recordings: Awaited<ReturnType<DataStore['library']>>['recordings'] }> {
+  async inspect(profileId: string): Promise<{ record: MemoryRecord; matches: MatchSummary[]; recordings: Awaited<ReturnType<DataStore['library']>>['recordings']; derived: Record<string, unknown> }> {
     const record = await this.record(profileId);
     const own = (id: string | null): boolean => id !== null && record.profile.playerIds.includes(id);
+    const derived = Object.fromEntries(await Promise.all(record.profile.playerIds.map(async (p) => [p, await this.data.exportDerived(p)] as const)));
     return {
-      record,
+      record, derived,
       matches: (await this.data.matches()).filter((m) => own(m.playerId)),
       recordings: (await this.data.library()).recordings.filter((r) => own(r.playerId)),
     };
@@ -158,7 +161,7 @@ export class CoachingMemory {
   }
 
   addObjective(profileId: string, x: Pick<TrainingObjective, 'game' | 'title' | 'target' | 'topic' | 'createdBy'>): Promise<TrainingObjective> {
-    if (x.target && metric(x.target.metric)?.game !== x.game) return Promise.reject(new DataError('invalid', `unknown metric "${x.target.metric}"`));
+    if (x.target && metric(x.target.metric)?.game !== x.game && !this.o.knownMetric?.(x.target.metric, x.game)) return Promise.reject(new DataError('invalid', `unknown metric "${x.target.metric}"`));
     return this.edit(profileId, (r) => {
       const at = this.now();
       const goal: TrainingObjective = { ...x, id: objectiveId(), status: 'active', createdAt: at, updatedAt: at };

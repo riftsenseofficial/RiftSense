@@ -462,6 +462,26 @@ pub async fn riot_match_timeline(app: tauri::AppHandle, match_id: String, partic
     Ok(parse_timeline(&v, participant_id))
 }
 
+/// One finished match with its raw timeline (null when Riot has none), for the LoL coach. Same shape as
+/// GET /api/v1/players/match/{id}/full; src/intelligence/lol/normalize.ts drops all names.
+#[tauri::command]
+pub async fn riot_match_full(app: tauri::AppHandle, match_id: String) -> Result<Value, String> {
+    let riot = client(&app)?;
+    let platform = match_id.split('_').next().unwrap_or_default().to_lowercase();
+    let region = regional(&platform);
+    let path = ["lol", "match", "v5", "matches", match_id.as_str(), "timeline"];
+    let mut game = riot.get(region, &path[..5], &[]).await?;
+    let timeline = match riot.get(region, &path, &[]).await {
+        Ok(v) => v,
+        Err(e) if e == err("not_found") => Value::Null,
+        Err(e) => return Err(e),
+    };
+    if let Some(m) = game.as_object_mut() {
+        m.remove("metadata");
+    }
+    Ok(serde_json::json!({ "match": game, "timeline": timeline }))
+}
+
 /// Look up a Riot ID ("Name" + "Tag"): account, level, ranked entries and the last matches.
 /// `platform` is a hint (e.g. the connected client's region); the account's real region wins.
 #[tauri::command]

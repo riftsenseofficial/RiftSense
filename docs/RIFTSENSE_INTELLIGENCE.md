@@ -51,6 +51,7 @@ src/intelligence/
   core/     schema.ts (types + validation), ids, patch, confidence
   data/     adapters, store, transport (rate limit, retry, cache), jobs, staticData, records
   memory/   metrics, windows, analysis, memory
+  lol/      League of Legends analysis and coaching, see LOL_INTELLIGENCE.md
   app/      connection to Tauri and React: storage, sync, benchmark, hook
 ```
 
