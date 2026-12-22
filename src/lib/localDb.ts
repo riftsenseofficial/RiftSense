@@ -19,7 +19,9 @@ export type Collection =
   | 'intelligence_matches'
   | 'intelligence_timelines'
   | 'intelligence_memory'
-  | 'intelligence_library';
+  | 'intelligence_library'
+  | 'intelligence_lol_values'
+  | 'intelligence_lol_records';
 
 const lsKey = (c: Collection) => `riftsense:localdb:${c}`;
 const cache = new Map<Collection, unknown>();

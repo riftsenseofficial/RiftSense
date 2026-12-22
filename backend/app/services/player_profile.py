@@ -307,19 +307,47 @@ async def single_match(riot: RiotClient, redis: Redis, match_id: str, puuid: str
     return parsed
 
 
-async def match_timeline(riot: RiotClient, redis: Redis, match_id: str, participant_id: int) -> dict:
+async def _timeline_json(riot: RiotClient, redis: Redis, match_id: str) -> dict:
     key = f"player:timeline:{match_id}"
     cached = await redis.get(key)
     if cached:
-        raw = json.loads(cached)
-    else:
-        region = regional_for(platform_of_match(match_id))
-        raw = await riot_get(riot, region, f"/lol/match/v5/matches/{quote(match_id)}/timeline")
-        # Keep only what parse_timeline reads: the raw payload is several MB.
-        raw = {"frames": [{"timestamp": f.get("timestamp"), "participantFrames": f.get("participantFrames"),
-                           "events": f.get("events")} for f in ((raw.get("info") or raw).get("frames") or [])]}
-        await redis.set(key, json.dumps(raw), ex=TIMELINE_TTL)
-    return parse_timeline(raw, participant_id)
+        return json.loads(cached)
+    region = regional_for(platform_of_match(match_id))
+    raw = await riot_get(riot, region, f"/lol/match/v5/matches/{quote(match_id)}/timeline")
+    # Keep only what parse_timeline and the LoL analysis read: the raw payload is several MB.
+    raw = {"frames": [{"timestamp": f.get("timestamp"), "participantFrames": f.get("participantFrames"),
+                       "events": f.get("events")} for f in ((raw.get("info") or raw).get("frames") or [])]}
+    await redis.set(key, json.dumps(raw), ex=TIMELINE_TTL)
+    return raw
+
+
+async def match_timeline(riot: RiotClient, redis: Redis, match_id: str, participant_id: int) -> dict:
+    return parse_timeline(await _timeline_json(riot, redis, match_id), participant_id)
+
+
+# What src/intelligence/lol/normalize.ts reads of a Match-V5 participant. Names, Riot IDs and PUUIDs
+# are left out: the analysis works with participant numbers only.
+FULL_PARTICIPANT = (
+    "participantId", "teamId", "teamPosition", "championId", "summoner1Id", "summoner2Id", "summoner1Casts",
+    "summoner2Casts", "perks", *(f"item{i}" for i in range(7)), "champLevel", "goldEarned", "champExperience",
+    "kills", "deaths", "assists", "totalMinionsKilled", "neutralMinionsKilled", "totalEnemyJungleMinionsKilled",
+    "totalDamageDealtToChampions", "totalDamageTaken", "damageDealtToObjectives", "visionScore", "wardsPlaced",
+    "wardsKilled", "visionWardsBoughtInGame", "objectivesStolen", "totalTimeSpentDead", "gameEndedInEarlySurrender",
+)
+FULL_INFO = ("gameId", "platformId", "gameVersion", "queueId", "gameCreation", "gameStartTimestamp",
+             "gameEndTimestamp", "gameDuration", "teams")
+
+
+async def full_match(riot: RiotClient, redis: Redis, match_id: str) -> dict:
+    """One finished match with its raw timeline for the LoL analysis. ``timeline`` is null when Riot has none."""
+    info = (await _match_json(riot, redis, match_id)).get("info") or {}
+    out = {k: info[k] for k in FULL_INFO if k in info}
+    out["participants"] = [{k: p[k] for k in FULL_PARTICIPANT if k in p} for p in info.get("participants") or []]
+    try:
+        timeline = await _timeline_json(riot, redis, match_id)
+    except RiotNotFound:
+        timeline = None
+    return {"match": {"info": out}, "timeline": timeline}
 
 
 async def lookup(riot: RiotClient, redis: Redis, game_name: str, tag_line: str, platform: str | None) -> dict:

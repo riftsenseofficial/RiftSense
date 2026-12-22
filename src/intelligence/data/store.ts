@@ -7,7 +7,7 @@ import type { MatchDraft, PlayerDraft, TimelineDraft } from './adapters.ts';
 import { DataError, errorText } from './errors.ts';
 import { Recording, TrainingExample } from './records.ts';
 
-export type DocName = 'matches' | 'timelines' | 'memory' | 'library';
+export type DocName = 'matches' | 'timelines' | 'memory' | 'library' | 'lol_values' | 'lol_records';
 
 /** Where documents live. Both calls must reject on failure: a silent failure would lose data. */
 export interface DocStorage {
@@ -179,11 +179,21 @@ export interface IngestReport {
 
 const sameAlias = (a: PlayerAlias, b: PlayerAlias): boolean => a.kind === b.kind && a.value.toLowerCase() === b.value.toLowerCase();
 
+/** Data another module derives from a player's matches. It is deleted and exported together with them. */
+export interface DerivedData {
+  name: string;
+  /** `matchId` null = everything of this player. */
+  remove(playerId: string, matchId: string | null): Promise<void>;
+  export(playerId: string): Promise<unknown>;
+}
+
 /** RS Data's records: players, matches, timelines and the library. Knows nothing about analysis. */
 export class DataStore {
   private readonly matchesDoc: Doc<MatchesDoc>;
   private readonly timelinesDoc: Doc<{ timelines: MatchTimeline[] }>;
   private readonly libraryDoc: Doc<{ recordings: Recording[]; training: TrainingExample[] }>;
+
+  private readonly derived: DerivedData[] = [];
 
   constructor(storage: DocStorage) {
     this.matchesDoc = new Doc(storage, 'matches', (raw) => {
@@ -204,6 +214,14 @@ export class DataStore {
       recordings: sift(Recording, raw?.recordings, []),
       training: sift(TrainingExample, raw?.training, []),
     }));
+  }
+
+  attach(d: DerivedData): void {
+    this.derived.push(d);
+  }
+
+  async exportDerived(playerId: string): Promise<Record<string, unknown>> {
+    return Object.fromEntries(await Promise.all(this.derived.map(async (d) => [d.name, await d.export(playerId)] as const)));
   }
 
   /** Adds or completes matches of one player. `automatic` = a background sync, which respects deletions. */
@@ -286,12 +304,14 @@ export class DataStore {
       doc.deleted = [...doc.deleted, `${playerId}|${matchId}`].slice(-2000);
       return true;
     });
+    if (found) for (const d of this.derived) await d.remove(playerId, matchId);
     if (found) await this.timelinesDoc.update((doc) => void (doc.timelines = doc.timelines.filter((t) => !(t.playerId === playerId && t.matchId === matchId))));
     return found;
   }
 
   /** Deletes everything about a player. Background syncs may only add matches played after `now`. */
   async forgetPlayer(playerId: string, now: number): Promise<void> {
+    for (const d of this.derived) await d.remove(playerId, null);
     await this.timelinesDoc.update((doc) => void (doc.timelines = doc.timelines.filter((t) => t.playerId !== playerId)));
     await this.libraryDoc.update((doc) => void (doc.recordings = doc.recordings.filter((r) => r.playerId !== playerId)));
     await this.matchesDoc.update((doc) => {

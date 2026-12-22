@@ -4,6 +4,7 @@ GET /api/v1/players/lookup?game_name=&tag_line=[&platform=]   account, rank, fir
 GET /api/v1/players/matches?puuid=&platform=&start=[&count=][&queue=..]   "Load more" / mode filter
 GET /api/v1/players/match/{match_id}?puuid=                   one game seen from another participant
 GET /api/v1/players/match/{match_id}/timeline?participant_id=   gold / kill timeline for Match Insight
+GET /api/v1/players/match/{match_id}/full                     all ten players (no names) + raw timeline, LoL coach
 
 No login: the Riot key stays on the server. A light per-IP limit keeps one client from spending
 the whole Riot rate limit. Error `detail` codes match the ones the Rust commands return
@@ -104,5 +105,14 @@ async def timeline(request: Request, match_id: str = MATCH_ID, participant_id: i
     await _limit(request, "pages", LIMIT_PAGES)
     try:
         return await pp.match_timeline(request.app.state.riot, request.app.state.redis, match_id, participant_id)
+    except RiotError as exc:
+        raise _http(exc) from None
+
+
+@router.get("/match/{match_id}/full")
+async def full_match(request: Request, match_id: str = MATCH_ID) -> dict:
+    await _limit(request, "pages", LIMIT_PAGES)
+    try:
+        return await pp.full_match(request.app.state.riot, request.app.state.redis, match_id)
     except RiotError as exc:
         raise _http(exc) from None
