@@ -62,8 +62,8 @@ function useDismiss(open: boolean, close: () => void) {
   return ref;
 }
 
-interface PickRow { id: string; name: string; icon?: string; note?: ReactNode; aside?: ReactNode; group: number }
-function Picker({ label, rows, onPick, groups, children, triggerClass }: { label: string; rows: PickRow[]; onPick: (id: string) => void; groups: Text[]; children: ReactNode; triggerClass: string }) {
+export interface PickRow { id: string; name: string; icon?: string; note?: ReactNode; aside?: ReactNode; group: number }
+export function Picker({ label, rows, onPick, groups, children, triggerClass }: { label: string; rows: PickRow[]; onPick: (id: string) => void; groups: Text[]; children: ReactNode; triggerClass: string }) {
   const tx = useText();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');

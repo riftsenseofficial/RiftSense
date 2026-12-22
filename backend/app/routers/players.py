@@ -5,6 +5,7 @@ GET /api/v1/players/matches?puuid=&platform=&start=[&count=][&queue=..]   "Load 
 GET /api/v1/players/match/{match_id}?puuid=                   one game seen from another participant
 GET /api/v1/players/match/{match_id}/timeline?participant_id=   gold / kill timeline for Match Insight
 GET /api/v1/players/match/{match_id}/full                     all ten players (no names) + raw timeline, LoL coach
+GET /api/v1/players/tft/matches?game_name=&tag_line=[&platform=][&start=][&count=]   own finished TFT matches
 
 No login: the Riot key stays on the server. A light per-IP limit keeps one client from spending
 the whole Riot rate limit. Error `detail` codes match the ones the Rust commands return
@@ -114,5 +115,22 @@ async def full_match(request: Request, match_id: str = MATCH_ID) -> dict:
     await _limit(request, "pages", LIMIT_PAGES)
     try:
         return await pp.full_match(request.app.state.riot, request.app.state.redis, match_id)
+    except RiotError as exc:
+        raise _http(exc) from None
+
+
+@router.get("/tft/matches")
+async def tft_matches(
+    request: Request,
+    game_name: str = Query(..., min_length=1, max_length=32),
+    tag_line: str = Query(..., min_length=1, max_length=8),
+    platform: str | None = None,
+    start: int = Query(0, ge=0, le=1000),
+    count: int = Query(pp.MATCH_COUNT, ge=1, le=pp.MAX_PAGE),
+) -> dict:
+    await _limit(request, "tft", LIMIT_LOOKUPS)
+    try:
+        return await pp.tft_matches(request.app.state.riot, request.app.state.redis, game_name, tag_line,
+                                    _platform(platform), start, count)
     except RiotError as exc:
         raise _http(exc) from None

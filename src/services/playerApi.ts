@@ -54,3 +54,7 @@ export const matchPath = (matchId: string, puuid: string) => `/api/v1/players/ma
 
 export const timelinePath = (matchId: string, participantId: number) =>
   `/api/v1/players/match/${encodeURIComponent(matchId)}/timeline?${q({ participant_id: participantId })}`;
+
+/** The user's own finished TFT matches (the server keeps only their own row of each match). */
+export const tftMatchesPath = (gameName: string, tagLine: string, platform: string | null, start: number, count: number) =>
+  `/api/v1/players/tft/matches?${q({ game_name: gameName, tag_line: tagLine, platform, start, count })}`;

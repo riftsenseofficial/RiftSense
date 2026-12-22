@@ -118,7 +118,7 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
           <span className="relative text-[13px] leading-[1.45] text-[#DEDCEE]">{overlay}</span>
           <button
             type="button"
-            onClick={() => (game === 'tft' ? openNavItem(GAME_NAV.tft[5], onNavigate) : onNavigate('overlays'))}
+            onClick={() => (game === 'tft' ? openNavItem(GAME_NAV.tft.find((i) => i.id === 'overlays')!, onNavigate) : onNavigate('overlays'))}
             className="relative mt-1 self-start rounded-lg bg-white px-3.5 py-2 text-[13px] font-bold text-[#1A1640] transition hover:bg-[#ECE8FF]"
           >
             Set up overlay

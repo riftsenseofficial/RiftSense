@@ -2,7 +2,7 @@ import type { GameId, PlayerAlias } from '../core/index.ts';
 import type { MatchSummary as AppMatch, MatchTimeline as AppTimeline } from '../../types/match.ts';
 import { history } from '../../engine/tftReview.ts';
 import { DataError, errorText } from '../data/errors.ts';
-import { fromAppMatch, fromAppTimeline, fromTftJournal, type PlayerDraft } from '../data/adapters.ts';
+import { fromAppMatch, fromAppTimeline, fromTftJournal, fromTftMatchV1, type MatchDraft, type PlayerDraft } from '../data/adapters.ts';
 import type { DataStore } from '../data/store.ts';
 import type { CoachingMemory } from '../memory/memory.ts';
 import { excludedBecause } from '../memory/metrics.ts';
@@ -97,4 +97,26 @@ export async function syncTftJournal(data: DataStore, memory: CoachingMemory, sr
   const game: GameId = 'tft';
   await memory.snapshot(profileId, report.playerId, game);
   return report.added.length;
+}
+
+/** One page of GET /api/v1/players/tft/matches: Match-V1 documents holding only this player's row. */
+export interface TftPage { puuid: string; matches: unknown[]; fetched: number; allOk: boolean }
+export interface TftLoad { added: number; found: number; rejected: number; complete: boolean; more: boolean }
+
+/**
+ * The signed-in player's own finished TFT matches, asked for by a click. `player` is always the account
+ * of the running client: there is no way to load somebody else here.
+ */
+export async function syncTftMatches(data: DataStore, memory: CoachingMemory, page: (start: number, count: number) => Promise<TftPage>, profileId: string, player: LocalPlayer, start: number, now: number): Promise<TftLoad> {
+  const count = 20;
+  const got = await page(start, count);
+  const drafts: MatchDraft[] = [];
+  let rejected = 0;
+  for (const raw of got.matches) {
+    try { drafts.push(fromTftMatchV1(raw, got.puuid, 'riot_api', now)); } catch { rejected++; }
+  }
+  const report = await data.ingest(playerDraft(player), drafts, { automatic: false });
+  await memory.linkPlayer(profileId, report.playerId);
+  await memory.snapshot(profileId, report.playerId, 'tft');
+  return { added: report.added.length, found: got.fetched, rejected, complete: got.allOk, more: got.fetched === count };
 }

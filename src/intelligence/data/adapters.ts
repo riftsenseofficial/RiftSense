@@ -131,6 +131,8 @@ export function fromTftMatchV1(raw: unknown, puuid: string, kind: 'riot_api' | '
       goldLeft: int(me.gold_left),
       lastRound: int(me.last_round),
       playersEliminated: int(me.players_eliminated),
+      damageToPlayers: int(me.total_damage_to_players),
+      augments: Array.isArray(me.augments) ? list(me.augments).filter((x): x is string => str(x) !== null) : null,
       units: Array.isArray(me.units) ? units : null,
       traits: Array.isArray(me.traits) ? traits : null,
     },
@@ -253,7 +255,7 @@ export function fromTftJournal(row: Finish, fetchedAt: number): MatchDraft {
     playedAt: row.time,
     durationSec: null,
     result: null,
-    stats: { game: 'tft', placement: row.place, level: row.level, goldLeft: row.gold, lastRound: null, playersEliminated: null, units: null, traits: null },
+    stats: { game: 'tft', placement: row.place, level: row.level, goldLeft: row.gold, lastRound: null, playersEliminated: null, damageToPlayers: null, augments: null, units: null, traits: null },
     sources: [source('local_record', 'tft-journal@1', fetchedAt)],
   };
 }
@@ -274,7 +276,7 @@ const EMPTY_LOL: LolStats = {
   game: 'lol', championId: null, role: null, level: null, kills: null, deaths: null, assists: null, cs: null, gold: null,
   damage: null, visionScore: null, items: null, teamKills: null, teamDamage: null,
 };
-const EMPTY_TFT: TftStats = { game: 'tft', placement: null, level: null, goldLeft: null, lastRound: null, playersEliminated: null, units: null, traits: null };
+const EMPTY_TFT: TftStats = { game: 'tft', placement: null, level: null, goldLeft: null, lastRound: null, playersEliminated: null, damageToPlayers: null, augments: null, units: null, traits: null };
 
 /** A game typed in by the user: whatever they did not fill in stays unknown. */
 export function fromManual(m: ManualMatch, fetchedAt: number): MatchDraft {

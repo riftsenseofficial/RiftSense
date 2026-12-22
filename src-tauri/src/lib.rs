@@ -101,6 +101,7 @@ pub fn run() {
             riot::riot_match_timeline,
             riot::riot_match_full,
             riot::riot_match_page,
+            riot::riot_tft_match_page,
             riot::riot_match,
             crash::log_frontend_error,
             crash::crash_log_path,

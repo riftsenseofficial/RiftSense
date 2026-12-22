@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { MatchSummary as AppMatch, MatchTimeline as AppTimeline } from '../../types/match';
 import { SEASON_START_MS } from '../../lib/matchModes';
 import { DDRAGON_CDN, getAllItems } from '../../services/ddragon';
-import { riotCall } from '../../services/playerApi';
+import { riotCall, tftMatchesPath } from '../../services/playerApi';
 import { isTauri } from '../../lib/tauri';
 import { patchesFromVersions, type AnalysisJob, type GameId } from '../core/index.ts';
 import { DataStore, JobQueue, TtlCache } from '../data/index.ts';
@@ -10,7 +10,7 @@ import { CoachingMemory, type CoachingReport, type GameCalendar, type WindowKind
 import { rankBenchmark } from './benchmark.ts';
 import { ANALYZERS, LolStore, analyzeHistory, type LolSource } from '../lol/index.ts';
 import { appStorage } from './storage.ts';
-import { syncHistory, syncTftJournal, type LocalPlayer, type SyncSource } from './sync.ts';
+import { syncHistory, syncTftJournal, syncTftMatches, type LocalPlayer, type SyncSource, type TftLoad, type TftPage } from './sync.ts';
 
 /** RiftSense Intelligence inside the app: everything local, no key, no AI provider, no server needed. */
 
@@ -75,6 +75,13 @@ export function requestSync(profileId: string, player: LocalPlayer, finishedGame
     }),
     jobs.enqueue('sync-tft-journal', profileId, () => syncTftJournal(data, memory, source, profileId)),
   ]);
+}
+
+/** The signed-in player's own finished TFT matches, on a click. Not while a game is on. */
+export function loadTftMatches(profileId: string, player: LocalPlayer, start: number): Promise<TftLoad> {
+  if (inGame) return Promise.reject(new Error('playing'));
+  const page = (from: number, count: number) => riotCall<TftPage>(tftMatchesPath(player.gameName, player.tagLine, null, from, count), 'riot_tft_match_page', { gameName: player.gameName, tagLine: player.tagLine, platform: null, start: from, count });
+  return syncTftMatches(data, memory, page, profileId, player, start, Date.now());
 }
 
 /** For a future screen: loads the patch list first. Offline, the patch windows are "unavailable". */

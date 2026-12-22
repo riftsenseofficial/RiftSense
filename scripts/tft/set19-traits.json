@@ -1,0 +1,1132 @@
+{
+ "name": "Prismatic Tour",
+ "patch": "19.2",
+ "source": "traits, breakpoints, range and unlocks: mobalytics.gg set 19 pages, op.gg and metasrc.com, read 2026-12-22; item changes: official 19.2 patch notes",
+ "units": {
+  "Elise": {
+   "traits": [
+    "Ionic Spark",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Gnar": {
+   "traits": [
+    "Pentakill",
+    "Trickshot"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Katarina": {
+   "traits": [
+    "Classical",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Kayn": {
+   "traits": [
+    "Heartsteel",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Kennen": {
+   "traits": [
+    "True Damage",
+    "Bodyguard"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Kobuko": {
+   "traits": [
+    "Hyperpop",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Lillia": {
+   "traits": [
+    "K/DA",
+    "Bodyguard"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Neeko": {
+   "traits": [
+    "K/DA",
+    "Encore",
+    "Prodigy"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Olaf": {
+   "traits": [
+    "Pentakill",
+    "Rock",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Sett": {
+   "traits": [
+    "Heartsteel",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Taric": {
+   "traits": [
+    "Beach Pop",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": null
+  },
+  "Varus": {
+   "traits": [
+    "Rock",
+    "Encore"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Yunara": {
+   "traits": [
+    "Ionic Spark",
+    "Swiftstriker"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Ziggs": {
+   "traits": [
+    "Hyperpop",
+    "Arcanist",
+    "Swiftstriker"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Zoe": {
+   "traits": [
+    "Beach Pop",
+    "Arcanist"
+   ],
+   "range": 4,
+   "unlock": null
+  },
+  "Annie": {
+   "traits": [
+    "Ionic Spark",
+    "Arcanist",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Ashe": {
+   "traits": [
+    "Beach Pop",
+    "Swiftstriker"
+   ],
+   "range": 5,
+   "unlock": true
+  },
+  "Camille": {
+   "traits": [
+    "Rock",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Ezreal": {
+   "traits": [
+    "Heartsteel",
+    "Encore"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Gragas": {
+   "traits": [
+    "K/DA",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Illaoi": {
+   "traits": [
+    "Illbeats",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Jax": {
+   "traits": [
+    "EDM",
+    "Bodyguard",
+    "Swiftstriker"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Karthus": {
+   "traits": [
+    "Pentakill",
+    "Arcanist"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Lucian": {
+   "traits": [
+    "Jazz",
+    "Hitmaker",
+    "Encore"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Lulu": {
+   "traits": [
+    "Hyperpop",
+    "Choreographer"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Lux": {
+   "traits": [
+    "Ionic Spark",
+    "Prodigy"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Nasus": {
+   "traits": [
+    "Classical",
+    "Bodyguard"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Qiyana": {
+   "traits": [
+    "True Damage",
+    "Renegade"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Renata Glasc": {
+   "traits": [
+    "Classical",
+    "Choreographer"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Renekton": {
+   "traits": [
+    "Beach Pop",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Samira": {
+   "traits": [
+    "Classical",
+    "Renegade",
+    "Trickshot"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Seraphine": {
+   "traits": [
+    "Indie"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Tristana": {
+   "traits": [
+    "Hyperpop",
+    "Hitmaker"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Amumu": {
+   "traits": [
+    "Emo"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Bard": {
+   "traits": [
+    "Jazz",
+    "Swiftstriker"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Braum": {
+   "traits": [
+    "Illbeats",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Briar": {
+   "traits": [
+    "Ionic Spark",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Draven": {
+   "traits": [
+    "Illbeats",
+    "Trickshot"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Ekko": {
+   "traits": [
+    "True Damage",
+    "Juggernaut",
+    "Prodigy"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Evelynn": {
+   "traits": [
+    "K/DA",
+    "Renegade"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Galio": {
+   "traits": [
+    "Jazz",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "K'Sante": {
+   "traits": [
+    "Heartsteel",
+    "Bodyguard"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Kai'Sa": {
+   "traits": [
+    "K/DA",
+    "Trickshot"
+   ],
+   "range": 5,
+   "unlock": false
+  },
+  "Malzahar": {
+   "traits": [
+    "Composer",
+    "Prodigy"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Senna": {
+   "traits": [
+    "True Damage",
+    "Hitmaker"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Swain": {
+   "traits": [
+    "Rock",
+    "Arcanist",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Syndra": {
+   "traits": [
+    "Beach Pop",
+    "Choreographer"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Tibbers": {
+   "traits": [
+    "Ionic Spark",
+    "Bodyguard"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Viego": {
+   "traits": [
+    "Pentakill",
+    "Choreographer",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Ahri": {
+   "traits": [
+    "K/DA",
+    "Choreographer"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Alistar": {
+   "traits": [
+    "Country"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Alune": {
+   "traits": [
+    "Heartsteel",
+    "Manager",
+    "Prodigy"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Aurora": {
+   "traits": [
+    "Ionic Spark",
+    "Renegade"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Garen": {
+   "traits": [
+    "Synthwave",
+    "Choreographer"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Graves": {
+   "traits": [
+    "Beach Pop",
+    "Renegade"
+   ],
+   "range": 2,
+   "unlock": false
+  },
+  "Jhin": {
+   "traits": [
+    "Classical",
+    "Encore"
+   ],
+   "range": 5,
+   "unlock": false
+  },
+  "Jinx": {
+   "traits": [
+    "Ionic Spark",
+    "Hitmaker"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Kayle": {
+   "traits": [
+    "Pentakill",
+    "Swiftstriker"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Leona": {
+   "traits": [
+    "K/DA",
+    "Bodyguard",
+    "Manager"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Locke": {
+   "traits": [
+    "Rock",
+    "Swiftstriker"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Mel": {
+   "traits": [
+    "R&B",
+    "Arcanist"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Shyvana": {
+   "traits": [
+    "Ionic Spark",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Thresh": {
+   "traits": [
+    "Classical",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Vayne": {
+   "traits": [
+    "Rock",
+    "Trickshot"
+   ],
+   "range": 5,
+   "unlock": true
+  },
+  "Wukong": {
+   "traits": [
+    "Gu Feng"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Xayah": {
+   "traits": [
+    "Gu Feng",
+    "Hitmaker"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Yasuo": {
+   "traits": [
+    "True Damage",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Yone": {
+   "traits": [
+    "Heartsteel",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Yorick": {
+   "traits": [
+    "Pentakill",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Yuumi": {
+   "traits": [
+    "Illbeats",
+    "Encore"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Zac": {
+   "traits": [
+    "Beach Pop",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "DA_Akali_TrueDamage19": {
+   "traits": [
+    "Freestyle",
+    "True Damage"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "DA_AkaliKDA19": {
+   "traits": [
+    "K/DA"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Aphelios": {
+   "traits": [
+    "Heartsteel"
+   ],
+   "range": 5,
+   "unlock": true
+  },
+  "Dr. Mundo": {
+   "traits": [
+    "Record Mogul",
+    "Manager"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Gwen": {
+   "traits": [
+    "Ionic Spark",
+    "Melodic Heart"
+   ],
+   "range": 2,
+   "unlock": true
+  },
+  "Janna": {
+   "traits": [
+    "Gu Feng",
+    "Windblessed",
+    "Prodigy"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Lee Sin": {
+   "traits": [
+    "Gu Feng"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Miss Fortune": {
+   "traits": [
+    "8-Bit",
+    "Hitmaker"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Mordekaiser": {
+   "traits": [
+    "Pentakill"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Nidalee": {
+   "traits": [
+    "Mariachi",
+    "Choreographer"
+   ],
+   "range": 6,
+   "unlock": false
+  },
+  "Nunu & Willump": {
+   "traits": [
+    "Disco",
+    "Frontman"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Pyke": {
+   "traits": [
+    "Rock",
+    "Renegade"
+   ],
+   "range": 1,
+   "unlock": true
+  },
+  "Rell": {
+   "traits": [
+    "R&B",
+    "Beat Master"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Taliyah": {
+   "traits": [
+    "Beach Pop",
+    "Encore"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Teemo": {
+   "traits": [
+    "Hyperpop",
+    "Hype Man"
+   ],
+   "range": 4,
+   "unlock": true
+  },
+  "Twisted Fate": {
+   "traits": [
+    "Tango",
+    "Trickshot"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Vi": {
+   "traits": [
+    "EDM",
+    "Juggernaut"
+   ],
+   "range": 1,
+   "unlock": false
+  },
+  "Vladimir": {
+   "traits": [
+    "Classical",
+    "Arcanist"
+   ],
+   "range": 2,
+   "unlock": true
+  },
+  "Zeri": {
+   "traits": [
+    "Goth",
+    "Swiftstriker"
+   ],
+   "range": 4,
+   "unlock": false
+  },
+  "Baron Nashor": {
+   "traits": [
+    "One Monster Band"
+   ],
+   "range": 2,
+   "unlock": true,
+   "cost": 7
+  },
+  "Rakan": {
+   "traits": [
+    "Boy Band",
+    "Choreographer"
+   ],
+   "range": 2,
+   "unlock": true,
+   "cost": 7
+  },
+  "Smeech": {
+   "traits": [
+    "Jazz",
+    "Slayer"
+   ],
+   "range": 1,
+   "unlock": true,
+   "cost": 7
+  },
+  "Sona": {
+   "traits": [
+    "Producer",
+    "Collab"
+   ],
+   "range": 10,
+   "unlock": true,
+   "cost": 7
+  }
+ },
+ "traits": {
+  "8-Bit": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Arcanist": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Team gains Ability Power, Arcanists gain more."
+  },
+  "Beach Pop": {
+   "levels": [
+    3,
+    5,
+    7
+   ],
+   "text": "Empowered allies regenerate Health; instruments grant Attack Speed and Mana."
+  },
+  "Beat Master": {
+   "levels": [
+    1
+   ],
+   "text": "Rell mounts at 50% Health."
+  },
+  "Bodyguard": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Team gains Armor and Magic Resist while a Bodyguard lives, Bodyguards gain more."
+  },
+  "Boy Band": {
+   "levels": [
+    1
+   ],
+   "text": "Rakan is joined by clones."
+  },
+  "Choreographer": {
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": "Allies in the front two rows gain a Shield, the others gain Damage Amp. Choreographers count double."
+  },
+  "Classical": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Damage Amp and Captivated enemies."
+  },
+  "Collab": {
+   "levels": [
+    3,
+    5
+   ],
+   "text": "Attack Damage and Ability Power after several damage events."
+  },
+  "Composer": {
+   "levels": [
+    1
+   ],
+   "text": "Ability Power for each Mystical Instrument."
+  },
+  "Country": {
+   "levels": [
+    1
+   ],
+   "text": "Strongest Alistar with enough bonus Health gains Durability."
+  },
+  "Disco": {
+   "levels": [
+    1
+   ],
+   "text": "The team heals every second."
+  },
+  "EDM": {
+   "levels": [
+    2
+   ],
+   "text": "EDM abilities are enhanced."
+  },
+  "Emo": {
+   "levels": [
+    1
+   ],
+   "text": "Amumu gains Armor and Magic Resist with no adjacent allies at combat start."
+  },
+  "Encore": {
+   "levels": [
+    2,
+    4
+   ],
+   "text": "Abilities fire an extra projectile at reduced effectiveness."
+  },
+  "Freestyle": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Frontman": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Team gains Health, Frontmen gain more, and more again after their first cast."
+  },
+  "Goth": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Gu Feng": {
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "text": "Attack Damage, Ability Power and resists per level; at 4 a choice of Scrolls."
+  },
+  "Heartsteel": {
+   "levels": [
+    1,
+    3,
+    5,
+    7
+   ],
+   "text": "Every member adds its own bonus."
+  },
+  "Hitmaker": {
+   "levels": [
+    2,
+    4
+   ],
+   "text": "Attack Damage, and more for the Big Shots."
+  },
+  "Hype Man": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Hyperpop": {
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": "Health and Attack Speed."
+  },
+  "Illbeats": {
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "text": "The team gains a share of the mix."
+  },
+  "Indie": {
+   "levels": [
+    1
+   ],
+   "text": "Seraphine grants a champion after combat."
+  },
+  "Ionic Spark": {
+   "levels": [
+    3,
+    5,
+    7,
+    10
+   ],
+   "text": "Health and gifts during combat."
+  },
+  "Jazz": {
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "text": "Health and Damage Amp for each active non-unique trait."
+  },
+  "Juggernaut": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Durability that grows with missing Health."
+  },
+  "K/DA": {
+   "levels": [
+    3,
+    5,
+    7,
+    10,
+    13,
+    15,
+    21
+   ],
+   "text": "Several bonuses that add up with each step."
+  },
+  "Manager": {
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "text": "The ally in the spotlight hex gains bonuses."
+  },
+  "Mariachi": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Melodic Heart": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "One Monster Band": {
+   "levels": [
+    1
+   ],
+   "text": "Baron Nashor takes two team slots."
+  },
+  "Pentakill": {
+   "levels": [
+    3,
+    5,
+    7
+   ],
+   "text": "Attack Damage and Ability Power; enemies on low Health are executed."
+  },
+  "Producer": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Prodigy": {
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": "Team Mana regeneration."
+  },
+  "R&B": {
+   "levels": [
+    1,
+    2
+   ],
+   "text": ""
+  },
+  "Record Mogul": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Renegade": {
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": "Precision, Critical Strike Chance and Critical Strike Damage."
+  },
+  "Rock": {
+   "levels": [
+    3,
+    4,
+    5,
+    7
+   ],
+   "text": "Summons the Infernal Idol."
+  },
+  "Slayer": {
+   "levels": [
+    2,
+    4,
+    6
+   ],
+   "text": "Attack Speed and Omnivamp that grow with missing Health."
+  },
+  "Swiftstriker": {
+   "levels": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "text": "Team Attack Speed, Swiftstrikers gain it in stacks."
+  },
+  "Synthwave": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Tango": {
+   "levels": [
+    1
+   ],
+   "text": ""
+  },
+  "Trickshot": {
+   "levels": [
+    2,
+    3,
+    4
+   ],
+   "text": "Attacks and abilities ricochet."
+  },
+  "True Damage": {
+   "levels": [
+    3,
+    5
+   ],
+   "text": "Bonuses for winning or losing streaks."
+  },
+  "Windblessed": {
+   "levels": [
+    1
+   ],
+   "text": "Janna opens combat with a tornado."
+  }
+ },
+ "items": {
+  "Nashor's Tooth": {
+   "AS": 15
+  },
+  "Adaptive Helm": {
+   "FrontlineResists": 35
+  },
+  "Dragon's Claw": {
+   "PercentMaxHP": 0.09
+  },
+  "Steadfast Heart": {
+   "Health": 300
+  }
+ },
+ "itemText": {
+  "Nashor's Tooth": "Attacks grant 2 bonus Mana, increased to 4 if they critically strike.",
+  "Adaptive Helm": "Gain an additional 15% Mana from all sources. Tanks and Fighters: gain 35 Armor and Magic Resistance. Other Roles: gain 10% Attack Damage and Ability Power.",
+  "Dragon's Claw": "Gain 9% max health. Every 2 seconds, heal 2.5% max Health.",
+  "Steadfast Heart": "Gain 5% Durability. While above 50% Health, instead gain 15% Durability."
+ }
+}
