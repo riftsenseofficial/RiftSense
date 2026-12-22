@@ -241,6 +241,8 @@ for (const [id, check] of Object.entries(RUNE_CASES)) test(`rune ${P.runes[id].n
 const only = (champion: string, slot: 'Q' | 'W' | 'E' | 'R' | null, rank = 1, level = 18, o: Partial<Loadout> = {}) => lo(champion, level, { ranks: { Q: 0, W: 0, E: 0, R: 0, ...(slot ? { [slot]: rank } : {}) }, ...o });
 const LONG = 3142; // +55 bonus AD and 18 lethality: 100 armor becomes 82
 const PEN = 100 / 182;
+const ROD = 1058; // +65 AP and nothing else
+const AP = 65;
 const CHAMPION_CASES: Record<string, () => void> = {
   'Nocturne P': () => {
     const ad = 62 + 17 * 3;
@@ -312,6 +314,127 @@ const CHAMPION_CASES: Record<string, () => void> = {
   },
   'Warwick E': () => { const hit = (e: number) => amounts(run(only('Warwick', 'E', e), { enemy: lo('Garen', 18), enemyFights: true, seconds: 1.5 }), 'attack', 'B')[0]; const none = amounts(run(only('Warwick', null), { enemy: lo('Garen', 18), enemyFights: true, seconds: 1.5 }), 'attack', 'B')[0]; near(hit(5), none * 0.45); },
   'Warwick R': () => { const r = run(only('Warwick', 'R', 3, 18, { items: [LONG] }), { seconds: 1.7 }); near(amounts(r, 'Infinite Duress').reduce((a, b) => a + b, 0), (525 + 1.67 * 55) / 2); near(hits(r, 'Eternal Hunger').length, 3, 'on-hit three times'); near(r.log.find((l) => l.kind === 'control')!.amount, 1.5); },
+  // Attack damage at level 18: Jax 140.25, Diana 108, Viego 125, Jarvan IV 115, Trundle 144.5, Xin Zhao 114, Vi 127.3.
+  'Jax P': () => {
+    const c = P.champions.Jax; const own = 0.034 * 17; const t = hits(run(only('Jax', null)), 'attack').map((l) => l.t);
+    near(t[1], 1 / (c.as + c.asRatio * own) + c.windup! / (c.as + c.asRatio * (own + 0.125)), 'one stack in the second attack: 12.5% at level 18', 0.001);
+    near(t[12] - t[11], 1 / (c.as + c.asRatio * (own + 1)), 'eight stacks: 100%', 0.001);
+  },
+  'Jax Q': () => near(amounts(run(only('Jax', 'Q', 5, 18, { items: [LONG] })), 'Leap Strike')[0], (225 + 55) * PEN),
+  'Jax W': () => {
+    const r = run(only('Jax', 'W', 5, 18, { items: [ROD] })); const w = hits(r, 'Empower'); const a = hits(r, 'attack');
+    near(w[0].amount, (190 + 0.6 * AP) / 2); near(w[0].t, a[1].t, 'second attack');
+    near(a[1].t - a[0].t, P.champions.Jax.windup! / (0.638 * (1 + 0.034 * 17 + 0.125)), 'the attack timer starts again', 0.001);
+    const both = run(lo('Jax', 18, { ranks: { Q: 4, W: 5, E: 0, R: 0 } }), { seconds: 60 }); assert.ok(hits(both, 'Leap Strike').some((l) => hits(both, 'Empower').some((x) => x.t === l.t)), 'Leap Strike uses it as well');
+  },
+  'Jax E': () => {
+    const r = run(only('Jax', 'E', 5)); near(amounts(r, 'Counter Strike')[0], (160 + 0.04 * 10000) / 2, 'nothing dodged'); near(hits(r, 'Counter Strike')[0].t, 2); near(r.log.find((l) => l.kind === 'control')!.amount, 1);
+    const v = run(only('Jax', 'E', 5), { enemy: lo('Garen', 18), target: {}, enemyFights: true, seconds: 4 });
+    assert.equal(hits(v, 'attack', 'B').filter((l) => l.t <= 2).length, 0);
+    const g = P.champions.Garen; const period = 1 / (g.as + (g.asRatio * g.asG * 17) / 100); const n = Math.floor((2 - period * g.windup!) / period) + 1;
+    near(amounts(v, 'Counter Strike')[0], (160 + 0.04 * v.B.hpMax) * (1 + 0.2 * n) * mitigation(atLevel(g.mr, g.mrG, 18)), `${n} dodged`);
+  },
+  'Jax R': () => {
+    const r = run(only('Jax', 'R', 3, 18, { items: [ROD] }), { seconds: 7 });
+    near(amounts(r, 'Grandmaster-at-Arms (slam)')[0], (250 + AP) / 2); near(amounts(r, 'Grandmaster-at-Arms')[0], (185 + 0.6 * AP) / 2);
+    near(hits(r, 'Grandmaster-at-Arms')[0].t, hits(r, 'attack')[1].t, 'every second attack');
+    const p = run(only('Jax', 'R', 3), { useUltimate: false }); near(hits(p, 'Grandmaster-at-Arms')[0].t, hits(p, 'attack')[2].t, 'without the active: every third'); assert.equal(hits(p, 'Grandmaster-at-Arms (slam)').length, 0);
+    // 36 + 17 x 4.2 = 107.4 armor, +75 + 0.4 x 55 while it lasts.
+    const taken = (o: O) => amounts(run(only('Jax', 'R', 3, 18, { items: [LONG] }), { enemy: lo('Garen', 18), enemyFights: true, seconds: 3, ...o }), 'attack', 'B')[1];
+    near(taken({}), 145.5 * mitigation(107.4 + 97)); near(taken({ useUltimate: false }), 145.5 * mitigation(107.4));
+  },
+  'Diana P': () => {
+    const r = run(only('Diana', null, 1, 18, { items: [ROD] })); const a = hits(r, 'attack');
+    near(amounts(r, 'Moonsilver Blade')[0], (220 + 0.5 * AP) / 2); near(hits(r, 'Moonsilver Blade')[0].t, a[2].t, 'third attack');
+    near(a[1].t - a[0].t, 1 / (0.625 + 0.694 * (0.34 + 0.35)), '35%', 0.001);
+    const q = hits(run(only('Diana', 'Q', 5)), 'attack'); near(q[1].t - q[0].t, 1 / (0.625 + 0.694 * (0.34 + 1.05)), 'three times after an ability', 0.001);
+  },
+  'Diana Q': () => near(amounts(run(only('Diana', 'Q', 5, 18, { items: [ROD] })), 'Crescent Strike')[0], (210 + 0.7 * AP) / 2),
+  'Diana W': () => { const r = run(only('Diana', 'W', 5, 18, { items: [ROD] })); near(amounts(r, 'Pale Cascade', 'A', 'ability')[0], (68 + 0.18 * AP) / 2); assert.equal(hits(r, 'Pale Cascade', 'A', 'ability').filter((l) => l.t === 0).length, 3); const s = amounts(r, 'Pale Cascade', 'A', 'shield'); near(s[0], 105 + 0.3 * AP); near(s[1], 105 + 0.3 * AP); },
+  'Diana E': () => {
+    const r = run(only('Diana', 'E', 5, 18, { items: [ROD] })); near(amounts(r, 'Lunar Rush')[0], (130 + 0.6 * AP) / 2); assert.equal(hits(r, 'Lunar Rush').length, 1);
+    const both = run(lo('Diana', 18, { ranks: { Q: 5, W: 0, E: 5, R: 0 } })); assert.equal(hits(both, 'Lunar Rush').length, hits(both, 'Crescent Strike').length, 'Moonlight gives it back every time');
+  },
+  'Diana R': () => { const r = run(only('Diana', 'R', 3, 18, { items: [ROD] })); near(amounts(r, 'Moonfall')[0], (400 + 0.6 * AP) / 2); near(hits(r, 'Moonfall')[0].t, 1.25); },
+  'Viego Q': () => {
+    const r = run(only('Viego', 'Q', 5)); const as = 0.658 * (1 + 0.0275 * 17);
+    const thrust = hits(r, 'Blade of the Ruined King (thrust)')[0]; near(thrust.amount, (85 + 0.7 * 125) / 2); near(thrust.t, (1.4 * 0.1645) / as, '1.4 wind-ups', 0.001);
+    const a = hits(r, 'attack')[0]; const hp = 10000 - thrust.amount;
+    const own = r.log.filter((l) => l.t === a.t && l.type);
+    assert.deepEqual(own.map((l) => l.label.replace('Blade of the Ruined King ', '')), ['attack', '(passive)', '(second strike)', '(passive)']);
+    near(own[1].amount, (0.06 * hp) / 2, '6% of current health'); near(own[2].amount, (0.2 * 125) / 2); near(own[3].amount, (0.06 * (hp - own[0].amount - own[1].amount - own[2].amount)) / 2, 'second strike applies on-hit effects');
+    const crit = run(only('Viego', 'Q', 5, 18, { items: [3031] }), {}, { crit: 'max' });
+    near(amounts(crit, 'Blade of the Ruined King (thrust)')[0], ((85 + 0.7 * 200) * (1 + 0.25 * 0.6 * 1.3)) / 2, 'grows with critical chance');
+    near(amounts(crit, 'Blade of the Ruined King (second strike)')[0], (0.2 * 200 * 2.3) / 2);
+    const h = 10000 - amounts(crit, 'Blade of the Ruined King (thrust)')[0]; near(amounts(crit, 'Blade of the Ruined King (passive)')[0], (0.06 * h * (1 + 0.7 * 1.3)) / 2, 'critical strike');
+    const hurt = run(only('Viego', 'Q', 5), { enemy: lo('Garen', 18), enemyFights: true, seconds: 6 }); near(amounts(hurt, 'Blade of the Ruined King', 'A', 'heal').at(-1)!, 12.5 * 1.5, 'heals 150%');
+  },
+  'Viego W': () => { const r = run(only('Viego', 'W', 5, 18, { items: [ROD] })); near(amounts(r, 'Spectral Maw')[0], (300 + AP) / 2); near(hits(r, 'Spectral Maw')[0].t, 0.3); near(r.log.find((l) => l.kind === 'control')!.amount, 0.25); },
+  'Viego E': () => { const t = hits(run(only('Viego', 'E', 5)), 'attack').map((l) => l.t); near(t[1] - t[0], 1 / (0.658 * (1 + 0.0275 * 17 + 0.5)), '+50%', 0.001); },
+  'Viego R': () => {
+    const r = run(only('Viego', 'R', 3, 18, { items: [LONG] }), { target: { ...T, hp: 3000 }, seconds: 30 }); const i = r.log.findIndex((l) => l.label === 'Heartbreaker');
+    const missing = r.log.slice(0, i).filter((l) => l.side === 'A' && l.type).reduce((s, l) => s + l.amount, 0) - r.log.slice(0, i).filter((l) => l.side === 'B' && l.kind === 'heal').reduce((s, l) => s + l.amount, 0); assert.ok(missing > 1500);
+    near(r.log[i].amount, Math.min(3000 - missing, (1.2 * 180 + (0.2 + 0.0005 * 55) * missing) * PEN));
+  },
+  'JarvanIV P': () => {
+    const r = run(only('JarvanIV', null), { seconds: 5 }); const p = hits(r, 'Martial Cadence');
+    near(p[0].amount, (0.08 * 10000) / 2, '8% of the health before the attack'); near(p[0].t, hits(r, 'attack')[0].t); assert.ok(p[1].t - p[0].t >= 3 && p[1].t - p[0].t < 4.1, '3 s at level 16');
+    near(amounts(run(only('JarvanIV', null), { target: { ...T, hp: 200 } }), 'Martial Cadence')[0], 20 / 2, 'at least 20');
+  },
+  'JarvanIV Q': () => {
+    const r = run(only('JarvanIV', 'Q', 5, 18, { items: [LONG] })); near(amounts(r, 'Dragon Strike')[0], (250 + 1.45 * 55) * PEN); near(hits(r, 'Dragon Strike')[0].t, 0.4);
+    // 26% less armor: 100 x 0.74, then 18 lethality.
+    near(amounts(r, 'attack')[0], 170 * mitigation(100 * 0.74 - 18), 'armor reduced'); near(hits(r, 'attack').filter((l) => l.t > 3.4 && l.t < 6)[0].amount, 170 * PEN, 'back after 3 s');
+    const eq = run(lo('JarvanIV', 18, { ranks: { Q: 5, W: 0, E: 5, R: 0 } })); near(eq.log.find((l) => l.kind === 'control')!.amount, 0.75, 'with the standard');
+  },
+  'JarvanIV W': () => { const r = run(only('JarvanIV', 'W', 5, 18, { items: [LONG] }), { enemyFights: true }); near(amounts(r, 'Golden Aegis')[0], 140 + 0.7 * 55 + 0.013 * (640 + 17 * 104)); },
+  'JarvanIV E': () => {
+    const r = run(only('JarvanIV', 'E', 5, 18, { items: [ROD] }), { seconds: 9.9 }); near(amounts(r, 'Demacian Standard')[0], (240 + 0.8 * AP) / 2);
+    const t = hits(r, 'attack').map((l) => l.t); near(t[1] - t[0], 1 / (0.658 * (1 + 0.025 * 17 + 0.6)), '30% + 30%', 0.001); near(t.at(-1)! - t.at(-2)!, 1 / (0.658 * (1 + 0.025 * 17 + 0.3)), 'after 8 s only the passive', 0.001);
+  },
+  'JarvanIV R': () => near(amounts(run(only('JarvanIV', 'R', 3, 18, { items: [LONG] })), 'Cataclysm')[0], (450 + 1.8 * 55) * PEN),
+  'Trundle Q': () => {
+    const r = run(only('Trundle', 'Q', 5)); const a = hits(r, 'attack'); near(a[0].amount, 144.5 / 2); near(a[1].amount, (90 + 1.55 * 144.5) / 2);
+    near(hits(r, 'attack').find((l) => l.t > a[1].t)!.amount, (144.5 + 40) / 2, '+40 AD afterwards');
+    const v = run(only('Trundle', 'Q', 5), { enemy: lo('Garen', 18), enemyFights: true, seconds: 4 }); const b = hits(v, 'attack', 'B'); const q = hits(v, 'attack')[1].t;
+    near(b.find((l) => l.t > q)!.amount, (145.5 - 20) * mitigation(37 + 17 * 4.5), 'the enemy loses 20 AD');
+  },
+  'Trundle W': () => {
+    const t = hits(run(only('Trundle', 'W', 5)), 'attack').map((l) => l.t); near(t[1] - t[0], 1 / (0.67 * (1 + 0.029 * 17 + 1.1)), '+110%', 0.001);
+    const heal = (w: number) => amounts(run(lo('Trundle', 18, { ranks: { Q: 0, W: w, E: 0, R: 3 } }), { enemy: lo('Caitlyn', 18, { items: [3031, 6673] }), target: { ...T, hp: 1000 }, enemyFights: true, crowdControl: false }), 'Subjugate', 'A', 'heal').at(-1)!;
+    near(heal(5), 1.25 * heal(0), 'healing +25%', 0.1);
+  },
+  'Trundle R': () => {
+    const r = run(only('Trundle', 'R', 3)); const d = hits(r, 'Subjugate').filter((l) => l.type); const total = 0.3 * 10000;
+    // Magic resist is taken after each part: 100, then 80, 75, 70, 65.
+    [[0.5, 100], [0.125, 80], [0.125, 75], [0.125, 70], [0.125, 65]].forEach(([part, mr], i) => near(d[i].amount, total * part * mitigation(mr), `part ${i}`)); assert.equal(d.length, 5);
+    near(d[1].t - d[0].t, 1); const late = hits(r, 'attack').filter((l) => l.t > 4.3 && l.t < 8.2)[0]; near(late.amount, 144.5 * mitigation(60), '40% of the armor'); near(hits(r, 'attack').at(-1)!.amount, 144.5 / 2, 'back after 8 s');
+    const v = run(only('Trundle', 'R', 3), { enemy: lo('Garen', 18), enemyFights: true, crowdControl: false, seconds: 8 }); near(hits(v, 'attack', 'B').filter((l) => l.t > 4.3)[0].amount, 145.5 * mitigation(37 + 17 * 4.5 + 40), 'Trundle has the 40 armor');
+  },
+  'XinZhao P': () => {
+    const r = run(only('XinZhao', null), { enemy: lo('Garen', 18), enemyFights: true }); near(amounts(r, 'Determination', 'A', 'onhit')[0], (0.6 * 114) / 2, '60% at level 16'); near(hits(r, 'Determination')[0].t, hits(r, 'attack')[2].t, 'third attack');
+    near(amounts(r, 'Determination', 'A', 'heal')[0], 0.05 * (620 + 17 * 106));
+  },
+  'XinZhao Q': () => {
+    const r = run(only('XinZhao', 'Q', 5, 18, { items: [LONG] })); const q = hits(r, 'Three Talon Strike'); near(q[0].amount, (75 + 0.45 * 55) * PEN);
+    assert.deepEqual(q.slice(0, 3).map((l) => l.t), hits(r, 'attack').slice(1, 4).map((l) => l.t)); const up = r.log.find((l) => l.kind === 'control')!; near(up.t, q[2].t); near(up.amount, 0.75);
+  },
+  'XinZhao W': () => { const r = run(only('XinZhao', 'W', 5, 18, { items: [LONG] })); const w = hits(r, 'Wind Becomes Lightning'); near(w[0].amount, (70 + 0.3 * 169) * PEN); near(w[1].amount, (190 + 0.9 * 169) * PEN); near(w[0].t, 0.6); near(amounts(run(only('XinZhao', 'W', 5, 18, { items: [3031] })), 'Wind Becomes Lightning')[1], ((190 + 0.9 * 189) * (1 + 0.25 * 0.333)) / 2, 'grows with critical chance'); },
+  'XinZhao E': () => { const r = run(only('XinZhao', 'E', 5, 18, { items: [ROD] })); near(amounts(r, 'Audacious Charge')[0], (150 + 1.2 * AP) / 2); const t = hits(r, 'attack').map((l) => l.t); near(t[1] - t[0], 1 / (0.645 * (1 + 0.035 * 17 + 0.7 + 0.001 * AP)), '', 0.001); },
+  'XinZhao R': () => { const r = run(only('XinZhao', 'R', 3, 18, { items: [LONG] })); near(amounts(r, 'Crescent Guard')[0], (275 + 55 + 0.15 * 10000) * PEN); near(hits(r, 'Crescent Guard')[0].t, 0.325); },
+  'Vi P': () => { const r = run(lo('Vi', 18, { ranks: { Q: 5, W: 0, E: 5, R: 0 } }), { seconds: 14 }); const s = hits(r, 'Blast Shield', 'A', 'shield'); near(s[0].amount, 0.1 * (655 + 17 * 105)); near(s[0].t, 1.25); assert.ok(s[1].t - s[0].t >= 12 - 1e-9 || s.length === 1, '12 s cooldown'); },
+  'Vi Q': () => { const r = run(only('Vi', 'Q', 5, 18, { items: [LONG] })); near(amounts(r, 'Vault Breaker')[0], 2.5 * (120 + 0.6 * 55) * PEN); near(hits(r, 'Vault Breaker')[0].t, 1.25); near(r.log.find((l) => l.kind === 'control')!.amount, 0.75); },
+  'Vi W': () => {
+    const r = run(only('Vi', 'W', 5, 18, { items: [LONG] })); const a = hits(r, 'attack'); const w = hits(r, 'Denting Blows');
+    near(w[0].amount, (0.08 + 0.00035 * 55) * 10000 * PEN); near(w[0].t, a[2].t, 'third hit'); near(a[2].amount, 182.3 * PEN); near(a[3].amount, 182.3 * mitigation(80 - 18), '20% less armor');
+    near(a[4].t - a[3].t, 1 / (0.644 * (1 + 0.02 * 17 + 0.5)), '+50% attack speed', 0.001);
+  },
+  'Vi E': () => {
+    const r = run(only('Vi', 'E', 5), { seconds: 5 }); const a = amounts(r, 'attack'); near(a[0], 127.3 / 2); near(a[1], (110 + 1.1 * 127.3) / 2); assert.equal(a.filter((x) => x > 100).length, 2, 'two charges');
+    near(amounts(run(only('Vi', 'E', 5, 18, { items: [3031] }), {}, { crit: 'max' }), 'attack')[1], (110 + 1.1 * 202.3 * 2.3) / 2, 'only the AD part can crit');
+    assert.equal(amounts(run(only('Vi', 'E', 5), { seconds: 11 }), 'attack').filter((x) => x > 100).length, 3, 'a charge comes back after 8 s');
+  },
+  'Vi R': () => { const r = run(only('Vi', 'R', 3, 18, { items: [LONG] })); near(amounts(r, 'Cease and Desist')[0], (350 + 0.9 * 55) * PEN); near(r.log.find((l) => l.kind === 'control')!.amount, 1.3); },
 };
 for (const [name, check] of Object.entries(CHAMPION_CASES)) test(`champion ${name}`, check);
 
@@ -326,7 +449,7 @@ test('every simulated mechanic has a reference calculation', () => {
 
 // ------------------------------------------------------------------ whole fights
 test('totals agree with the log and with the health that is gone', () => {
-  for (const [a, b] of [['Nocturne', 'Volibear'], ['Kayn', 'Warwick'], ['MasterYi', 'Naafiri']] as const) {
+  for (const [a, b] of [['Nocturne', 'Volibear'], ['Kayn', 'Warwick'], ['MasterYi', 'Naafiri'], ['Jax', 'Diana'], ['Viego', 'JarvanIV'], ['Trundle', 'XinZhao'], ['Vi', 'Jax']] as const) {
     const full = { ranks: { Q: 5, W: 5, E: 5, R: 3 } };
     const r = fight(P, scene(lo(a, 18, { ...full, items: [3153, 3078, 6333] }), { enemy: lo(b, 18, { ...full, items: [3053, 3072] }), target: {}, enemyFights: true, seconds: 30 }), { log: true });
     for (const side of ['A', 'B'] as const) {

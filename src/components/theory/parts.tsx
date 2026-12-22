@@ -68,7 +68,12 @@ function Picker({ label, rows, onPick, groups, children, triggerClass }: { label
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useDismiss(open, () => setOpen(false));
-  const found = useMemo(() => { const k = q.trim().toLowerCase(); return rows.filter((r) => r.name.toLowerCase().includes(k)); }, [rows, q]);
+  // Same order as on screen, names that start with the text first: Enter picks the first one ("vi" is Vi, not Anivia).
+  const found = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const late = (r: PickRow) => (r.name.toLowerCase().startsWith(k) ? 0 : 1);
+    return rows.filter((r) => r.name.toLowerCase().includes(k)).sort((a, b) => a.group - b.group || late(a) - late(b));
+  }, [rows, q]);
   const [right, setRight] = useState(false);
   const toggle = () => { const x = ref.current?.getBoundingClientRect().left ?? 0; setRight(x + 336 > window.innerWidth); setOpen(!open); };
   const pick = (id: string) => { onPick(id); setOpen(false); setQ(''); };

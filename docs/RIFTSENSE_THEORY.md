@@ -32,10 +32,23 @@ The patch data and the engine load only when the tab is opened.
 
 Numbers and formulas come from the game's own files, unpacked per patch by CommunityDragon. Data Dragon gives the shop,
 names and maps. Nothing is typed by hand. Where the two disagree the game file is used and the difference is stored under
-`conflicts` in the patch file (16.24: Nocturne R and Volibear Q cooldowns, attack damage per level).
+`conflicts` in the patch file (16.24: Nocturne R and Volibear Q cooldowns, Jax Q and Xin Zhao W and E mana costs, attack
+damage per level).
 
-Some timings are not in the files. Two come from the League wiki: Master Yi Q hits every 0.231 s, and Warwick Q lands
-after 0.264 s. A few champions, Volibear among them, have no attack wind-up in the files: 30% of the attack period is used.
+Some timings and rules are not in the files and come from the League wiki:
+
+| Champion | From the wiki |
+| --- | --- |
+| Master Yi, Warwick | Q hits every 0.231 s; Q lands after 0.264 s |
+| Jax | Empower waits 10 s for the next attack |
+| Diana | W has no cast time (the files say 0.25 s) |
+| Viego | Q takes 1.4 attack wind-ups, R 0.5 s |
+| Jarvan IV | Q takes 0.4 s |
+| Trundle | R heals for the damage before magic resist |
+| Xin Zhao | 5 s for each of the three empowered attacks |
+| Vi | R does not give the Blast Shield |
+
+A few champions, Volibear among them, have no attack wind-up in the files: 30% of the attack period is used.
 The Build Lab lists all of these as assumptions.
 
 ## When a new patch comes out
@@ -91,7 +104,8 @@ and can be changed in the Build Lab.
 
 ## Limits
 
-- Six champions have abilities: Nocturne, Volibear, Kayn, Master Yi, Naafiri and Warwick. All others only attack.
+- Thirteen champions have abilities: Nocturne, Volibear, Kayn, Master Yi, Naafiri, Warwick, Jax, Diana, Viego, Jarvan IV,
+  Trundle, Xin Zhao and Vi. All others only attack.
 - One against one, both in range. No movement, positions, minions, summoner spells or allies.
 - Abilities are used as soon as they are ready, in a fixed order per champion. A good player can do better.
 - Critical strikes are independent. The game evens out streaks, which this does not copy.

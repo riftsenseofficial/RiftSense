@@ -12,8 +12,8 @@ Written by `node scripts/theory/coverage-doc.mjs` from the code and the data of 
 
 | Patch | Champion parts | Items | Runes |
 | --- | --- | --- | --- |
-| 16.24 | 10 verified, 18 assumption, 2 not simulated | 48 verified, 21 assumption, 45 not simulated | 50 verified, 8 assumption, 11 not simulated |
-| 16.23 | 10 verified, 18 assumption, 2 not simulated | 48 verified, 21 assumption, 45 not simulated | 50 verified, 8 assumption, 11 not simulated |
+| 16.24 | 13 verified, 47 assumption, 5 not simulated | 48 verified, 21 assumption, 45 not simulated | 50 verified, 8 assumption, 11 not simulated |
+| 16.23 | 13 verified, 47 assumption, 5 not simulated | 48 verified, 21 assumption, 45 not simulated | 50 verified, 8 assumption, 11 not simulated |
 
 ## Champions
 
@@ -77,9 +77,79 @@ Written by `node scripts/theory/coverage-doc.mjs` from the code and the data of 
 | E: Primal Howl | Assumption | Used only when the enemy fights back, for its whole duration. |
 | R: Infinite Duress | Assumption | Always hits; the flight time is not counted. Three strikes with on-hit effects over 1.5 seconds. |
 
-### Next
+### Jax
 
-Jax, Diana, Viego, Jarvan IV, Trundle, Xin Zhao, Vi. Until then these and all other champions fight with basic attacks, items and runes only.
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Relentless Assault | Assumption | An attack counts for the ones after it. |
+| Q: Leap Strike | Assumption | Lands at once; the time of the leap is not counted. |
+| W: Empower | Assumption | Used between two attacks, and waits up to 10 seconds for the next attack or Leap Strike (the time is from the wiki, not the game files). |
+| E: Counter Strike | Assumption | Held for its whole duration. A dodged attack does nothing at all. The lower damage from area abilities is not counted. |
+| R: Grandmaster-at-Arms | Assumption | One champion is hit. Only basic attacks count towards the bonus strike. |
+
+### Diana
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Moonsilver Blade | Verified |  |
+| Q: Crescent Strike | Assumption | Always hits; the travel time is not counted. |
+| W: Pale Cascade | Assumption | All three orbs hit at once. No cast time, as the wiki says; the game files list 0.25 seconds. |
+| E: Lunar Rush | Assumption | Used only on a target with Moonlight, unless Crescent Strike is not learned. The dash and the 0.25 seconds in the game files are not counted. |
+| R: Moonfall | Assumption | One champion is hit. The short pull does not stop the enemy. |
+
+### Viego
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Sovereign's Domination | Not simulated | Possession starts after a kill, so it does not matter in a fight against one enemy. |
+| Q: Blade of the Ruined King | Assumption | The cast takes 1.4 times the wind-up of an attack (from the wiki, not the game files). The second strike counts as on-hit damage. |
+| W: Spectral Maw | Assumption | Released at once, with the shortest stun. |
+| E: Harrowed Path | Assumption | Viego stays in the Mist for its whole duration. |
+| R: Heartbreaker | Assumption | Used when the enemy is below half health. The 0.5 seconds of the cast are from the wiki, not the game files. |
+
+### Jarvan IV
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Martial Cadence | Verified |  |
+| Q: Dragon Strike | Assumption | While the standard stands, every Dragon Strike pulls Jarvan to it and knocks the enemy up. The 0.4 seconds of the cast are from the wiki, not the game files. |
+| W: Golden Aegis | Assumption | Used only when the enemy fights back; one champion is hit. The text does not say how long the shield lasts; the 4 seconds are the unnamed value next to it in the game files. |
+| E: Demacian Standard | Assumption | Lands at once and Jarvan stays near the standard. |
+| R: Cataclysm | Assumption | Lands after 0.25 seconds. |
+
+### Trundle
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: King's Tribute | Not simulated | Heals when an enemy dies nearby, so it does not matter in a fight against one enemy. |
+| Q: Chomp | Assumption | Used between two attacks. The bonus part does not critically strike. |
+| W: Frozen Domain | Assumption | Trundle stays in the area for its whole duration. |
+| E: Pillar of Ice | Not simulated | Deals no damage; the slow and the short knock back are not simulated. |
+| R: Subjugate | Assumption | Heals for the damage before magic resist (from the wiki; the game text does not say it). What he steals is worked out when it is cast. |
+
+### Xin Zhao
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Determination | Verified | Both strikes of Wind Becomes Lightning count. |
+| Q: Three Talon Strike | Assumption | Used between two attacks. The bonus damage does not critically strike. The 5 seconds to use it are from the wiki, not the game files. |
+| W: Wind Becomes Lightning | Assumption | Slash and thrust both land at the end of the cast, which attack speed does not shorten. |
+| E: Audacious Charge | Assumption | The charge takes no time. The data also holds a bonus from attack speed that no text explains; it is not applied. |
+| R: Crescent Guard | Assumption | Opens the fight. Protection from distant enemies is not simulated. |
+
+### Vi
+
+| Name | State | What is assumed or missing |
+| --- | --- | --- |
+| Passive: Blast Shield | Assumption | Vault Breaker and Relentless Force give the shield. Cease and Desist does not, as the wiki says. |
+| Q: Vault Breaker | Assumption | Always charged for the full 1.25 seconds; the dash takes no time. |
+| W: Denting Blows | Assumption | Attacks and Vault Breaker count. The armor is reduced after the bonus damage. |
+| E: Relentless Force | Assumption | Used between two attacks. Only the attack damage part critically strikes. Haste shortens the time to get a charge back. |
+| R: Cease and Desist | Assumption | Lands after the cast; the dash is not counted. |
+
+### All other champions
+
+They fight with basic attacks, items and runes only, and the Build Lab says so.
 
 ### Attack wind-up
 

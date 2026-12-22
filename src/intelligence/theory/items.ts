@@ -90,9 +90,9 @@ export const ITEMS: Record<string, EffectDef> = {
       last = h.sim.t;
       n = Math.min(h.v('MaxStacks'), (h.sim.t > until ? 0 : n) + 1);
       until = h.sim.t + h.v('DebuffDuration');
-      h.foe.armorCut = n * h.v('ShredPerStack');
+      h.foe.cut('Black Cleaver', n * h.v('ShredPerStack'));
       const mark = until;
-      h.sim.at(until + 1e-6, () => { if (until === mark) { n = 0; h.foe.armorCut = 0; } });
+      h.sim.at(until + 1e-6, () => { if (until === mark) { n = 0; h.foe.cut('Black Cleaver', 0); } });
     };
     return {
       // An ability already benefits from the stack it adds; a basic attack does not.

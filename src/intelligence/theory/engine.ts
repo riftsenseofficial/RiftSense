@@ -23,7 +23,9 @@ export interface Live {
   lethality: number; armorPen: number[]; magicPen: number[]; magicPenFlat: number;
   baseArmor: number; bonusArmor: number; baseMr: number; bonusMr: number; baseHp: number; bonusHp: number;
   haste: number; basicHaste: number; ultHaste: number;
-  lifesteal: number; omnivamp: number; healAmp: number; tenacity: number; ms: number;
+  lifesteal: number; omnivamp: number; healAmp: number;
+  /** Increases healing but not shields. */
+  healOnlyAmp: number; tenacity: number; ms: number;
 }
 export interface Hit {
   src: Actor; dst: Actor; type: DamageType; amount: number; label: string; kind: HitKind; cast: number;
@@ -45,12 +47,16 @@ export interface Swing {
   viaAbility: boolean;
   /** Extra damage that cannot critically strike but is part of the attack. */
   flat: number;
+  /** Ability that empowers this attack. */
+  by?: Slot;
 }
 export interface Ability {
   key: string; slot: Slot | null; castTime: number; cooldown: number; cost: number;
   /** Aimed at the enemy: needs a target and can be stopped by a spell shield. */
   hostile: boolean;
   when?: () => boolean;
+  /** Ability haste does not shorten the cooldown. */
+  fixedCooldown?: boolean;
   /** At the start of the cast. */
   begin?: () => void;
   run: (blocked: boolean) => void;
@@ -74,6 +80,8 @@ export interface Effect {
   defer?(h: Hit, amount: number): number;
   /** Before health is lost (Lifeline shields). */
   beforeLoss?(h: Hit, amount: number): void;
+  /** True: this attack of the enemy misses. */
+  dodge?(): boolean;
   onSwing?(s: Swing): void;
   onSwungAt?(s: Swing): void;
   /** After an attack of the enemy landed. */
@@ -128,12 +136,21 @@ export class Actor {
   ready: Record<string, number> = {};
   busyUntil = 0; ccUntil = 0; nextAttack = 0; untargetableUntil = 0; spellShieldUntil = -1;
   dashedAt = -1e9; impairedUntil = -1; woundedUntil = -1; reaverUntil = -1;
+  /** Times that two abilities of one kit share. */
+  readonly memo: Record<string, number> = {};
   /** Naafiri: her pack is larger until this time. */
   packUntil = -1; packExtra = 0;
   /** Maximum health when it was last worked out (safe to read while stats are being built). */
   maxHpNow = 1;
-  /** Armor taken away by Black Cleaver on this champion (0-1). */
-  armorCut = 0;
+  /** Percent reductions of armor and magic resist by source; different sources multiply. */
+  armorCut = 0; mrCut = 0;
+  private readonly cuts: Record<string, [armor: number, mr: number]> = {};
+  cut(key: string, armor: number, mr = 0) {
+    this.cuts[key] = [armor, mr];
+    const all = Object.values(this.cuts);
+    this.armorCut = stackPercent(all.map((c) => c[0]));
+    this.mrCut = stackPercent(all.map((c) => c[1]));
+  }
   token = 0;
   readonly out: SideResult;
   readonly windup: number;
@@ -230,7 +247,7 @@ export class Actor {
   heal(amount: number, label: string, fromLifesteal = false) {
     if (!this.alive || amount <= 0) return;
     const l = this.live();
-    let v = amount * (1 + l.healAmp);
+    let v = amount * (1 + l.healAmp + l.healOnlyAmp);
     if (this.woundedUntil > this.sim.t) v *= 1 - this.sim.wound;
     const max = this.maxHp(l);
     const got = Math.min(v, Math.max(0, max - this.hp));
@@ -283,7 +300,7 @@ export function fixedStats(patch: PatchData, lo: Loadout): Live {
     baseAd: atLevel(c.ad, c.adG, n), bonusAd: 0, ap: 0, bonusAs: (c.asG / 100) * growth(n), asSlow: 0, asCap: AS_CAP,
     critChance: 0, critDamage: c.crit || 2, lethality: 0, armorPen: [], magicPen: [], magicPenFlat: 0,
     baseArmor: atLevel(c.armor, c.armorG, n), bonusArmor: 0, baseMr: atLevel(c.mr, c.mrG, n), bonusMr: 0, baseHp: atLevel(c.hp, c.hpG, n), bonusHp: 0,
-    haste: 0, basicHaste: 0, ultHaste: 0, lifesteal: 0, omnivamp: 0, healAmp: 0, tenacity: 0, ms: c.ms,
+    haste: 0, basicHaste: 0, ultHaste: 0, lifesteal: 0, omnivamp: 0, healAmp: 0, healOnlyAmp: 0, tenacity: 0, ms: c.ms,
   };
   const tenacity: number[] = [];
   for (const id of lo.items) {
@@ -432,7 +449,7 @@ export class Sim {
   private cast(a: Actor, ab: Ability) {
     const l = a.live();
     const haste = l.haste + (ab.slot === 'R' ? l.ultHaste : ab.slot ? l.basicHaste : 0);
-    a.ready[ab.key] = this.t + (ab.slot ? withHaste(ab.cooldown, haste) : ab.cooldown);
+    a.ready[ab.key] = this.t + (ab.slot && !ab.fixedCooldown ? withHaste(ab.cooldown, haste) : ab.cooldown);
     a.mp -= ab.cost;
     a.busyUntil = this.t + ab.castTime;
     ab.begin?.();
@@ -466,6 +483,7 @@ export class Sim {
   /** One basic attack that connects. `share` below 1: a partial extra strike (Master Yi). */
   attack(a: Actor, d: Actor, share = 1, label = 'attack') {
     if (!d.alive || !a.alive) return;
+    for (const e of d.effects) if (e.dodge?.()) return;
     const l = a.live();
     const s: Swing = { src: a, dst: d, normal: share, crit: share * l.critDamage, chance: l.critChance, hpBefore: d.hp, cast: this.newCast(), viaAbility: false, flat: 0 };
     for (const e of a.effects) e.onSwing?.(s);
@@ -479,9 +497,9 @@ export class Sim {
     for (const e of d.effects) e.onStruck?.(s);
   }
   /** On-hit effects carried by an ability, at a share of their damage. */
-  onHits(a: Actor, d: Actor, cast: number, share: number, alsoOnAttack: boolean) {
+  onHits(a: Actor, d: Actor, cast: number, share: number, alsoOnAttack: boolean, crit = 0) {
     if (!d.alive) return;
-    const s: Swing = { src: a, dst: d, normal: 1, crit: 1, chance: 0, hpBefore: d.hp, cast, viaAbility: true, flat: 0 };
+    const s: Swing = { src: a, dst: d, normal: 1, crit: 1, chance: crit, hpBefore: d.hp, cast, viaAbility: true, flat: 0 };
     for (const e of a.effects) e.onHit?.(s, share);
     if (alsoOnAttack) for (const e of a.effects) e.onAttack?.(s);
   }
@@ -501,7 +519,7 @@ export class Sim {
       const d = dst.live();
       const resist = h.type === 'physical'
         ? effectiveResist(d.baseArmor + d.bonusArmor, { percentReduction: dst.armorCut, percentPen: stackPercent(s.armorPen), flatPen: s.lethality })
-        : effectiveResist(d.baseMr + d.bonusMr, { percentPen: stackPercent(s.magicPen), flatPen: s.magicPenFlat });
+        : effectiveResist(d.baseMr + d.bonusMr, { percentReduction: dst.mrCut, percentPen: stackPercent(s.magicPen), flatPen: s.magicPenFlat });
       v *= mitigation(resist);
     }
     for (const e of dst.effects) v *= e.taken?.(h) ?? 1;

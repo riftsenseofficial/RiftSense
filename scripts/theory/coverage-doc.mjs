@@ -6,7 +6,6 @@ import { LATEST_PATCH, PATCHES } from '../../src/intelligence/theory/patches.ts'
 
 const root = new URL('../../', import.meta.url);
 const read = (p) => JSON.parse(fs.readFileSync(new URL(`src/intelligence/theory/patches/${p}.json`, root), 'utf8'));
-const NEXT = ['Jax', 'Diana', 'Viego', 'JarvanIV', 'Trundle', 'XinZhao', 'Vi'];
 const TRUST = { verified: 'Verified', assumed: 'Assumption', unsupported: 'Not simulated' };
 const p = read(LATEST_PATCH);
 const c = coverage(p);
@@ -25,7 +24,7 @@ const out = [
   ...PATCHES.map((n) => { const x = coverage(read(n)).count; const f = (y) => `${y.verified} verified, ${y.assumed} assumption, ${y.unsupported} not simulated`; return row([n, f(x.champions), f(x.items), f(x.runes)]); }), '',
   '## Champions', '',
   ...Object.entries(c.champions).flatMap(([id, list]) => [`### ${p.champions[id].name}`, '', ...table(list.map((m) => ({ ...m, name: part(m.id) }))), '']),
-  '### Next', '', `${NEXT.map((x) => p.champions[x].name).join(', ')}. Until then these and all other champions fight with basic attacks, items and runes only.`, '',
+  '### All other champions', '', 'They fight with basic attacks, items and runes only, and the Build Lab says so.', '',
   '### Attack wind-up', '', `The game files give no wind-up for: ${Object.values(p.champions).filter((x) => x.windup === null).map((x) => x.name).sort().join(', ') || 'none'}. For these 30% of the attack period is used, and the Build Lab lists it as an assumption.`, '',
   '## Items', '', ...table(named(c.items, p.items)), '',
   '## Runes', '', ...table(named(c.runes, p.runes)), '',
