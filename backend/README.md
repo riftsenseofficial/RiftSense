@@ -76,6 +76,15 @@ U `backend/.env` upiši `GEMINI_API_KEY=...` (opciono `GEMINI_MODEL`, podrazumij
 
 Odgovor ima `"source": "gemini"` ili `"rules"`. Bez ključa, kad Gemini kasni, vrati grešku (npr. kvota besplatnog ključa) ili loš JSON, coach radi na pravilima kao ranije. Testovi nikad ne zovu pravi Gemini.
 
+## RiftSense mozak: provjerene činjenice za Coach
+
+`app/services/knowledge.py`. Naši podaci odlučuju **šta** Coach kaže, Gemini samo **kako**.
+
+- **Činjenice** iz Challenger/GM uzorka (`meta_games` / `meta_picks`, puni ih `meta_collector`): win rate šampiona po roli, jak early ili late (WR u partijama do 25 min naspram poslije 32 min), matchup protiv lane protivnika (pick druge ekipe u istoj roli istog meča) i core itemi. Svaki WR je Bayes-povučen (prior 20 partija) i nosi veličinu uzorka; ispod `KNOWLEDGE_MIN_GAMES` (20) nema broja.
+- **Lična memorija (RAG):** brief dodaje do 2 igračeve ranije greške na tom šampionu iz Qdranta.
+- **Provjera brojeva:** `grounded()` odbija Gemini tekst u kome je ijedan broj kojeg nema u ulaznim podacima. Tada ide tekst iz pravila. Važi za brief i za post-game (po grešci).
+- `GET /api/v1/coach/brief?champion=Ahri&role=MIDDLE&opponent=Zed` (svi plaćeni paketi): činjenice + lične greške + kratak sažetak (`source`: gemini | rules). Samo za champ select, loading i poslije meča, ne za obavještenja u igri (Riot pravila).
+
 ## Live Meta: tier lista i savjeti za patch (javno, bez logina)
 
 Kartica "Live Meta & Patch Highlights" na početnom ekranu koristi ove rute:
