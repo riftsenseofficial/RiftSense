@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 import httpx
@@ -130,6 +130,8 @@ class StaticData:
     version: str
     champions_by_key: dict[int, str]  # 103 -> "Ahri" (Data Dragon id == match-v5 championName)
     item_names: dict[int, str]
+    tags: dict[str, list[str]] = field(default_factory=dict)  # "Zed" -> ["Assassin"] (Data Dragon class tags)
+    ranges: dict[str, int] = field(default_factory=dict)  # "Zed" -> 125 (base attack range)
 
     def champion(self, key: int) -> str:
         return self.champions_by_key.get(int(key), str(key))
@@ -141,7 +143,7 @@ class StaticData:
 class DataDragon:
     """Champion/item names from Data Dragon, cached in Redis for 6 hours."""
 
-    KEY = "ddragon:static"
+    KEY = "ddragon:static:v2"
 
     def __init__(self, http: httpx.AsyncClient, redis: Redis, base: str) -> None:
         self.http, self.redis, self.base = http, redis, base.rstrip("/")
@@ -158,10 +160,13 @@ class DataDragon:
                 "version": version,
                 "champions": {c["key"]: c["id"] for c in champs.values()},
                 "items": {k: v["name"] for k, v in items.items()},
+                "tags": {c["id"]: c.get("tags", []) for c in champs.values()},
+                "ranges": {c["id"]: int(c.get("stats", {}).get("attackrange", 0)) for c in champs.values()},
             }
             await self.redis.set(self.KEY, json.dumps(d), ex=6 * 3600)
         return StaticData(
-            d["version"], {int(k): v for k, v in d["champions"].items()}, {int(k): v for k, v in d["items"].items()}
+            d["version"], {int(k): v for k, v in d["champions"].items()}, {int(k): v for k, v in d["items"].items()},
+            d.get("tags", {}), d.get("ranges", {}),
         )
 
     async def _json(self, path: str):

@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import MatchSummary
 from app.riot import StaticData
 from app.schemas import MistakeIn
-from app.services import knowledge, meta
+from app.services import knowledge, lessons, meta
+from app.services.lessons import Lesson
 from app.services.llm import LLM, mistakes_schema, short
 from app.services.memory import PlayerMemory
 
@@ -46,6 +47,7 @@ class Mistake(BaseModel):
     severity: float
     text: str
     times_seconds: list[int] = []
+    lesson: Lesson | None = None  # what to practise so it doesn't happen again
 
 
 class PlayerGame(BaseModel):
@@ -286,6 +288,8 @@ async def analyse(
         mistakes = await llm_mistakes(llm, game, bench, cands, deep, context=[f.text for f in facts.facts])
     source = "gemini" if mistakes else "rules"
     mistakes = mistakes or cands[:3]
+    for m in mistakes:
+        m.lesson = lessons.for_mistake(m.category, game.role)
 
     for m in mistakes:
         pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"riftsense:{user_id}:{game.match_id}:{m.category}"))
