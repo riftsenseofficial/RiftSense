@@ -154,6 +154,7 @@ def parse_match(m: dict, puuid: str) -> dict | None:
         "durationSec": max(duration, 0),
         "queueId": _n(info, "queueId"),
         "gameMode": _s(info, "gameMode"),
+        "gameVersion": _s(info, "gameVersion"),
         "win": bool(me.get("win")),
         "remake": bool(me.get("gameEndedInEarlySurrender")),
         "participantId": my_pid,

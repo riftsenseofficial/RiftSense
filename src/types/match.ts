@@ -45,6 +45,8 @@ export interface MatchSummary {
   durationSec: number;
   queueId: number;
   gameMode: string;
+  /** Full game version ("16.24.735.1"); empty or missing when the source did not send it. */
+  gameVersion?: string;
   win: boolean;
   /** Remake (early surrender): shown in the list, left out of win rates. Missing = not a remake. */
   remake?: boolean;

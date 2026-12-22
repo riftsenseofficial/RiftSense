@@ -1,4 +1,5 @@
 import { useAccountBoot } from './coach/useAccountBoot';
+import { useIntelligenceSync } from './intelligence/app/useIntelligenceSync';
 import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
@@ -77,6 +78,8 @@ export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut 
     nav.navigate('home');
     onSwitchGame(g);
   };
+  // RiftSense Intelligence: own finished matches -> local coaching memory (no UI, never during a game).
+  useIntelligenceSync();
   // v2.5.0: profile saved -> Dashboard, Riot ID from the League client, local match history.
   useAccountBoot(goHome);
   // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.

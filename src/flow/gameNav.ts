@@ -9,7 +9,7 @@ import { openValSection, type ValSection } from '../valorant/state';
  * dashboard ('home').
  */
 
-export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'overlays';
+export type TftTab = 'comps' | 'items' | 'tiers' | 'planner' | 'review' | 'overlays';
 const TFT_TAB_KEY = 'riftsense:tft-tab';
 export const TFT_TAB_EVENT = 'riftsense:tft-tab';
 /** The TFT Hub announces its tab, so the sidebar highlights the right entry. */
@@ -78,6 +78,7 @@ export const GAME_NAV: Record<'lol' | 'valorant' | 'tft', GameNavItem[]> = {
     { id: 'comps', label: 'Comps', Icon: RsIcon.layers, view: 'tft', tftTab: 'comps' },
     { id: 'items', label: 'Item calculator', Icon: RsIcon.calc, view: 'tft', tftTab: 'items' },
     { id: 'tiers', label: 'Tier list', Icon: RsIcon.list, view: 'tft', tftTab: 'tiers' },
+    { id: 'review', label: 'Post-game Coach', Icon: RsIcon.list, view: 'tft', tftTab: 'review' },
     { id: 'planner', label: 'Team planner', Icon: RsIcon.star, view: 'tft', tftTab: 'planner' },
     { id: 'overlays', label: 'In-game overlays', Icon: RsIcon.pkg, view: 'tft', tftTab: 'overlays' },
   ],

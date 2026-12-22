@@ -7,16 +7,30 @@
 //!   preferences       preferred games, primary server, last signed-in user
 //!   overlay_positions saved coordinates of the movable overlay panels
 //!   match_history     finished matches (newest first, capped by the UI)
+//!   intelligence_*    RiftSense Intelligence (src/intelligence): matches, timelines, memory, library
 //!
 //! Every write goes to `<name>.json.tmp` first and is then renamed over the old file, so a crash
 //! or power cut mid-write never leaves a half-written collection. One mutex serialises writes.
 
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
-const COLLECTIONS: &[&str] = &["profiles", "preferences", "overlay_positions", "match_history"];
+const COLLECTIONS: &[&str] = &[
+    "profiles",
+    "preferences",
+    "overlay_positions",
+    "match_history",
+    "intelligence_matches",
+    "intelligence_timelines",
+    "intelligence_memory",
+    "intelligence_library",
+];
 /// A collection bigger than this is refused (the UI keeps them far smaller).
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 
@@ -35,12 +49,22 @@ fn file(app: &AppHandle, collection: &str) -> Result<PathBuf, String> {
     Ok(dir(app)?.join(format!("{collection}.json")))
 }
 
-/// The whole collection, or `null` when it was never written (or the file is unreadable).
+/// The file's JSON, or `null` when it is damaged. A damaged file is copied to `<name>.corrupt.json`
+/// first, because the next write replaces the original.
+fn parse_or_keep(path: &Path, text: &str) -> Result<Value, String> {
+    if let Ok(v) = serde_json::from_str(text) {
+        return Ok(v);
+    }
+    fs::copy(path, path.with_extension("corrupt.json")).map_err(|e| e.to_string())?;
+    Ok(Value::Null)
+}
+
+/// The whole collection, or `null` when it was never written (or the file is damaged).
 #[tauri::command]
 pub fn local_db_read(app: AppHandle, collection: String) -> Result<Value, String> {
     let path = file(&app, &collection)?;
     match fs::read_to_string(&path) {
-        Ok(text) => Ok(serde_json::from_str(&text).unwrap_or(Value::Null)),
+        Ok(text) => parse_or_keep(&path, &text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Value::Null),
         Err(e) => Err(e.to_string()),
     }
@@ -64,4 +88,21 @@ pub fn local_db_write(app: AppHandle, collection: String, value: Value) -> Resul
 #[tauri::command]
 pub fn local_db_path(app: AppHandle) -> Result<String, String> {
     Ok(dir(&app)?.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damaged_collection_is_kept_aside() {
+        let d = std::env::temp_dir().join(format!("riftsense-localdb-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("match_history.json");
+        fs::write(&p, "[1, 2").unwrap();
+        assert_eq!(parse_or_keep(&p, "[1, 2").unwrap(), Value::Null);
+        assert_eq!(fs::read_to_string(d.join("match_history.corrupt.json")).unwrap(), "[1, 2");
+        assert_eq!(parse_or_keep(&p, "[1]").unwrap(), serde_json::json!([1]));
+        fs::remove_dir_all(&d).unwrap();
+    }
 }
