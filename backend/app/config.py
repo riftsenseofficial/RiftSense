@@ -153,6 +153,20 @@ class Settings(BaseSettings):
     gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
     gemini_question_timeout: float = 8.0  # odgovor na pitanje igrača (glas/tekst)
 
+    # Language models (app/services/llm_gateway.py). Providers are asked in this order; one without
+    # its settings is skipped. "openai" is any server with the OpenAI chat-completions format.
+    llm_providers: list[str] = ["gemini", "openai"]
+    openai_api_key: str | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str | None = None  # empty = this provider is off
+    # USD per 1M tokens, {"model": [input, output]}. A model that is not here has no known cost.
+    llm_prices: dict[str, tuple[float, float]] = {}
+    llm_daily_token_limit: int = 0  # all features together, per UTC day; 0 = no limit
+    llm_player_daily_limit: int = 100  # written coach answers per player and day
+    llm_max_input_chars: int = 60_000
+    llm_cache_ttl: int = 6 * 3600
+    personal_coach_timeout: float = 20.0
+
     # Pre-game scouting (all 10 players): ranked games read per player, enemy jungler timelines,
     # parallel Riot requests. A dev key (100 req / 2 min) runs out fast: lower scout_recent_matches.
     scout_recent_matches: int = 10

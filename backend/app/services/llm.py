@@ -16,6 +16,7 @@ import base64
 import json
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
@@ -42,21 +43,56 @@ def clean(value: str | None, limit: int = 40) -> str | None:
     return _CTRL.sub(" ", str(value))[:limit]
 
 
+class ProviderError(Exception):
+    """One failed call. `retry` = the same call may work a moment later."""
+
+    def __init__(self, reason: str, *, retry: bool = False, retry_after: float | None = None) -> None:
+        super().__init__(reason)
+        self.reason, self.retry, self.retry_after = reason, retry, retry_after
+
+
+@dataclass(frozen=True)
+class Completion:
+    """What a provider answered. Token counts are the provider's own; None when it sends none."""
+
+    value: Any
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+
+
+def http_error(name: str, r: httpx.Response) -> ProviderError:
+    after = r.headers.get("retry-after", "")
+    return ProviderError(f"{name}: HTTP {r.status_code}", retry=r.status_code == 429 or r.status_code >= 500,
+                         retry_after=float(after) if after.isdigit() else None)
+
+
 class LLM(Protocol):
     async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
                             audio: tuple[bytes, str] | None = None) -> Any: ...
 
 
 class GeminiClient:
+    name = "gemini"
+
     def __init__(self, http: httpx.AsyncClient, api_key: str, model: str, timeout: float = 8.0) -> None:
         self.http, self.api_key, self.model, self.timeout = http, api_key, model, timeout
 
     async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
                             audio: tuple[bytes, str] | None = None) -> Any:
         """`audio` is (bytes, mime): a short voice clip that Gemini hears together with `data`."""
+        try:
+            done = await self.complete(system=BASE_RULES + "\n\n" + task, data=data, schema=schema, timeout=timeout, audio=audio)
+        except ProviderError as exc:
+            log.warning("%s", exc.reason)
+            return None
+        return done.value
+
+    async def complete(self, *, system: str, data: dict, schema: dict, timeout: float | None = None,
+                       audio: tuple[bytes, str] | None = None, max_tokens: int = 1024) -> Completion:
+        """One call with the caller's own system text. Raises ProviderError."""
         config: dict[str, Any] = {
             "temperature": 0.4,
-            "maxOutputTokens": 1024,
+            "maxOutputTokens": max_tokens,
             "responseMimeType": "application/json",
             "responseSchema": schema,
         }
@@ -67,7 +103,7 @@ class GeminiClient:
         if audio is not None:
             parts.append({"inlineData": {"mimeType": audio[1], "data": base64.b64encode(audio[0]).decode()}})
         body = {
-            "systemInstruction": {"parts": [{"text": BASE_RULES + "\n\n" + task}]},
+            "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": config,
         }
@@ -79,18 +115,18 @@ class GeminiClient:
                 timeout=timeout or self.timeout,
             )
         except httpx.HTTPError as exc:
-            log.warning("gemini: request failed: %s", type(exc).__name__)
-            return None
+            raise ProviderError(f"gemini: request failed: {type(exc).__name__}", retry=True) from None
         if r.status_code != 200:
-            log.warning("gemini: HTTP %s", r.status_code)
-            return None
+            raise http_error("gemini", r)
         try:
-            parts = r.json()["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts)
-            return json.loads(text)
-        except (KeyError, IndexError, TypeError, ValueError):
-            log.warning("gemini: unexpected response shape")
-            return None
+            reply = r.json()
+            text = "".join(p.get("text", "") for p in reply["candidates"][0]["content"]["parts"])
+            value = json.loads(text)
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+            raise ProviderError("gemini: unexpected response shape", retry=True) from None
+        use = reply.get("usageMetadata") or {}
+        out = [use[k] for k in ("candidatesTokenCount", "thoughtsTokenCount") if isinstance(use.get(k), int)]
+        return Completion(value, use.get("promptTokenCount"), sum(out) if out else None)
 
 
 # ---- shared schemas -------------------------------------------------------
