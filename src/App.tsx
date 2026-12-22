@@ -16,7 +16,7 @@ import { useVoiceAlerts } from './overlay/voice';
 import ChampionsPage from './pages/ChampionsPage';
 import HistoryPage from './pages/HistoryPage';
 import GameDashboard from './pages/GameDashboard';
-import type { RiotLink } from './flow/clientFlow';
+import type { RiotLink } from './flow/flowState';
 import { gameOfView } from './flow/gameNav';
 import type { GameId } from './types';
 import { useEffect, useRef } from 'react';

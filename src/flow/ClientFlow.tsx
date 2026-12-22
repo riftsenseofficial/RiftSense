@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import App from '../App';
 import { RsMark } from '../components/brand/RsIcons';
 import type { GameId } from '../types';
-import { setActiveGame, signOutClient, unlinkRiotAccount, useActiveGame, useRiotLink, useSessionState } from './clientFlow';
+import { setActiveGame, signOutClient, unlinkRiotAccount, useActiveGame, useRiotLink, useSessionState } from './flowState';
 import GameSelectScreen from './GameSelectScreen';
 import LoginScreen from './LoginScreen';
 import { shouldForgetSession } from './remember';
