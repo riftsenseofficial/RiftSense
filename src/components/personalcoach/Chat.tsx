@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { openPaywall } from '../../coach/paywall';
 import { INTENTS, PERSONALITIES, PERSONALITY_NAMES, suggested, type Intent, type Message, type Personality } from '../../intelligence/coach';
 import { text, type Text } from '../../intelligence/lol';
+import MicButton from '../../voicecoach/MicButton';
+import { setTalk, useTalk, useVoiceCoach } from '../../voicecoach/store';
 import { cx } from '../../lib/cx';
 import { useText } from '../lolcoach/shared';
 import { button, Field, input, primary, Toggle } from '../theory/parts';
@@ -12,13 +14,17 @@ import type { Section } from './PersonalCoach';
 const LEVEL: Record<'low' | 'medium' | 'high', Text> = { low: text('Few matches: a hint', 'Malo mečeva: samo nagovještaj'), medium: text('Fairly sure', 'Prilično sigurno'), high: text('Many matches: sure', 'Mnogo mečeva: sigurno') };
 const icon = 'flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent';
 
-export default function Chat({ c, lang, onSpot }: Section) {
+export default function Chat({ c, lang, onSpot, go }: Section) {
   const tx = useText(), f = c.facts!, list = c.record.conversations.filter((x) => x.game === c.game && x.playerId === f.playerId);
   const [open, setOpen] = useState<string | null>(list[0]?.id ?? null), [match, setMatch] = useState<string | null>(list[0]?.matchId ?? null), [q, setQ] = useState(''), end = useRef<HTMLDivElement>(null);
   const now = list.find((x) => x.id === open) ?? null, busy = c.asking;
   const matches = useMemo(() => (f.game === 'lol' ? f.all.map((v) => v.matchId) : f.matches.map((m) => m.identity.matchId)).slice(0, 25), [f]);
   const next = useMemo<Intent[]>(() => suggested(c.game, match !== null), [c.game, match]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [now?.messages.length, busy]);
+  // A question by voice goes into the conversation on the screen, and a new one it started is opened here.
+  const talk = useTalk(), consent = useVoiceCoach().consentAt !== null, spokenId = talk?.game === c.game ? talk.conversationId : null;
+  useEffect(() => { if (spokenId) setOpen(spokenId); }, [spokenId]);
+  const byVoice = () => { if (!consent) { go('voice'); return false; } setTalk({ game: c.game, conversationId: now?.id ?? null, matchId: match }); return true; };
   const send = async (question: string, intent?: Intent) => {
     if (busy || !question.trim()) return;
     setQ('');
@@ -78,6 +84,7 @@ export default function Chat({ c, lang, onSpot }: Section) {
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(q); }}>
           <input className={cx(input, 'min-w-0 flex-1')} value={q} maxLength={600} onChange={(e) => setQ(e.target.value)} aria-label={tx(text('Your question', 'Tvoje pitanje'))} placeholder={tx(text('Ask about your matches', 'Pitaj o svojim mečevima'))} />
           <button type="submit" className={primary} disabled={busy || !q.trim()}>{tx(text('Ask', 'Pitaj'))}</button>
+          <MicButton before={byVoice} />
         </form>
       </section>
     </div>

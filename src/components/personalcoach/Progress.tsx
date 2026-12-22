@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { monthlyReview, patterns, playerDna, type DnaRow, type Pattern } from '../../intelligence/coach';
+import { useMemo, useState } from 'react';
+import { patterns, playerDna, review, type DnaRow, type Pattern } from '../../intelligence/coach';
 import { text, type Text } from '../../intelligence/lol';
-import { Empty, Panel, useText } from '../lolcoach/shared';
+import { Chips, Empty, Panel, useText } from '../lolcoach/shared';
 import { cell, Table } from '../tft/lab/ui';
 import { matchName, Source } from './bits';
 import type { Section } from './PersonalCoach';
@@ -13,8 +13,12 @@ const CHANGE: Record<NonNullable<DnaRow['change']>, { t: Text; c: string }> = {
 const TREND = { less: text('Less often lately', 'U posljednje vrijeme rjeđe'), more: text('More often lately', 'U posljednje vrijeme češće'), no_clear_change: text('No clear change lately', 'U posljednje vrijeme bez jasne promjene') };
 const SURE = { insufficient: text('not enough matches', 'nema dovoljno mečeva'), low: text('low confidence', 'niska pouzdanost'), medium: text('medium confidence', 'srednja pouzdanost'), high: text('high confidence', 'visoka pouzdanost') };
 
+let keptDays: 7 | 30 = 30;
+/** Which period the review shows the next time it is opened. */
+export const showDays = (d: 7 | 30): void => { keptDays = d; };
+
 export default function Progress({ c, lang, onSpot, go }: Section) {
-  const tx = useText(), f = c.facts!, dna = useMemo(() => playerDna(f), [f]), list = useMemo(() => patterns(f), [f]), month = useMemo(() => monthlyReview(f), [f]);
+  const tx = useText(), f = c.facts!, dna = useMemo(() => playerDna(f), [f]), list = useMemo(() => patterns(f), [f]), [days, setDays] = useState(keptDays), month = useMemo(() => review(f, days), [f, days]);
   const known = dna.filter((r) => r.status === 'ok'), open = dna.filter((r) => r.status !== 'ok');
   const repeating = list.filter((p) => p.status === 'pattern'), seen = list.filter((p) => p.status === 'seen'), rest = list.filter((p) => p.status === 'not_seen' || p.status === 'not_enough');
   return (
@@ -46,7 +50,8 @@ export default function Progress({ c, lang, onSpot, go }: Section) {
         {open.length > 0 && <ul className="mt-3 flex flex-col gap-1 text-[13px] leading-snug text-ink-muted">{open.map((r) => <li key={r.id}><span className="text-ink-body">{tx(r.label)}:</span> {tx(r.status === 'needs_recording' ? text('match data has no positions. Add a recording in Video review.', 'podaci o meču nemaju pozicije. Dodaj snimak u Pregledu snimka.') : text(`needs ${r.needed} matches with this data, there are ${r.sample}.`, `treba ${r.needed} mečeva sa ovim podatkom, a ima ih ${r.sample}.`))}</li>)}</ul>}
       </Panel>
 
-      <Panel title={text('Last 30 days', 'Posljednjih 30 dana')} note={text(`${month.matches} matches, ${month.before} in the 30 days before. Goals reached: ${month.goals.met} of ${month.goals.closed}. Exercises: ${month.exercises}.`, `Mečeva: ${month.matches}, u 30 dana prije toga ${month.before}. Dostignuti ciljevi: ${month.goals.met} od ${month.goals.closed}. Vježbi: ${month.exercises}.`)}>
+      <Panel title={text(`Last ${days} days`, `Posljednjih ${days} dana`)} note={text(`${month.matches} matches, ${month.before} in the ${days} days before. Goals reached: ${month.goals.met} of ${month.goals.closed}. Exercises: ${month.exercises}.`, `Mečeva: ${month.matches}, u ${days} dana prije toga ${month.before}. Dostignuti ciljevi: ${month.goals.met} od ${month.goals.closed}. Vježbi: ${month.exercises}.`)}>
+        <div className="mb-3"><Chips label={tx(text('Period', 'Period'))} value={days === 7 ? 'week' : 'month'} onPick={(v) => { showDays(v === 'week' ? 7 : 30); setDays(keptDays); }} items={[{ id: 'week', label: tx(text('7 days', '7 dana')) }, { id: 'month', label: tx(text('30 days', '30 dana')) }]} /></div>
         {month.note ? <Empty>{tx(month.note)}</Empty> : (
           <Table label={tx(text('Last 30 days', 'Posljednjih 30 dana'))} head={['', tx(text('Before', 'Ranije')), tx(text('Now', 'Sada')), tx(text('Change', 'Promjena'))]}>
             {month.rows.map((r) => <tr key={r.metric} className="border-t border-line"><td className={`${cell} text-[13.5px] text-ink`}>{tx(r.label)}</td><td className={`${cell} num text-[13.5px] text-ink-muted`}>{r.before}</td><td className={`${cell} num text-[13.5px] text-ink`}>{r.now}</td><td className={`${cell} text-[13px] ${CHANGE[r.direction].c}`}>{tx(CHANGE[r.direction].t)}</td></tr>)}

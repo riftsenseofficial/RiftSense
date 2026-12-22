@@ -27,7 +27,7 @@ services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is st
 | RS Theory | Deterministic fight, item, rune and build simulator per patch ([RIFTSENSE_THEORY.md](RIFTSENSE_THEORY.md)) | Core | works | Build Lab |
 | RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | outline; brief cut off here |
 | RS Coach | Turn conclusions into a few useful recommendations | Memory, Theory, Knowledge | rule texts | built: `src/intelligence/coach` ([AI_COACH.md](AI_COACH.md)) |
-| RS Voice | Say what Coach has written; it decides nothing itself | existing `voice.ts`, `tts` | text on screen | outline |
+| RS Voice | Ask Coach by voice, hear the answer, open pages; it decides nothing itself | Coach, Theory, `edge_voice.py`, `tts.py` | typed questions, text on screen; optional local speech | built: `src/intelligence/voice` ([RIFTSENSE_VOICE.md](RIFTSENSE_VOICE.md)); not checked with real providers |
 | RS Replay | Moments of a finished match, from timeline and later Vision | Data | works from timelines | built: `coach/drills.ts` |
 | RS Academy | Exercises and goals (`TrainingObjective`) | Memory, Theory | works | built: `coach/training.ts` |
 | RS Evaluation | Measure whether results are right before users see them | Core | works | partly: [COACHING_EVALUATION.md](COACHING_EVALUATION.md) |
@@ -41,7 +41,7 @@ Dependencies go one way: Core, then Data, then Memory, then the rest. Core knows
 | Data | `lcu/history.rs`, `riot.rs`, `player_profile.py`, `tftReview.ts` |
 | Knowledge | `ddragon.ts`, `backend/app/services/meta*.py`, lesson packages in open PR #41 |
 | Coach, Theory | `src/engine/coach/*`, `postMatchEngine.ts`, `backend/app/services/postgame.py` |
-| Voice | `src/overlay/voice.ts`, `backend/app/services/tts.py`, `edge_voice.py` |
+| Voice | `src/overlay/voice.ts` (in-game alerts), `backend/app/services/tts.py`, `edge_voice.py` |
 | Brain | `backend/app/services/llm.py` |
 
 ## What is built

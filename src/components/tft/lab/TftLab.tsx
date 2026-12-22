@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useLcu } from '../../../context/LcuContext';
 import { COMBAT_SET, CURRENT_SET, SETS, text } from '../../../intelligence/tft';
+import { useDeepView } from '../../../state/deepView';
 import { Chips, Empty, Panel, useText } from '../../lolcoach/shared';
 import { input } from '../../theory/parts';
 import { useLab } from './ui';
@@ -30,6 +31,7 @@ function Open() {
   const tx = useText();
   const [st, setSt] = useState(kept);
   const go = (p: Partial<typeof kept>) => setSt((o) => (kept = { ...o, ...p }));
+  useDeepView('tftLab', (v) => go({ view: v.view }));
   const { lab, failed } = useLab(st.set);
   return (
     <div data-no-i18n className="flex flex-col gap-4">

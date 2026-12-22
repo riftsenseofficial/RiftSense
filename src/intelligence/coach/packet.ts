@@ -36,7 +36,7 @@ export function scrub(s: string, max: number): string {
 export function packet(question: string, r: Reply, f: Facts, lang: 'en' | 'sr', conversation: Conversation | null): Packet {
   const t = (x: Text) => scrub(x[lang], PACKET_LIMITS.fact);
   return {
-    question: scrub(question, PACKET_LIMITS.question), lang, personality: f.record.settings.personality, game: f.game, role: f.game === 'lol' ? f.role : null, topic: r.intent,
+    question: scrub(question, PACKET_LIMITS.question), lang, personality: f.record.settings.personality, game: f.game, role: f.game === 'lol' ? f.role : null, topic: r.topic ?? r.intent,
     facts: r.facts.slice(0, PACKET_LIMITS.facts).map((x) => ({ id: x.id, text: t(x.text) })), draft: r.lines.map(t),
     turns: (conversation?.messages ?? []).slice(-PACKET_LIMITS.turns).map((m) => ({ by: m.by, text: scrub(m.text || m.lines.map((l) => l[lang]).join(' '), PACKET_LIMITS.turn) })).filter((x) => x.text),
   };

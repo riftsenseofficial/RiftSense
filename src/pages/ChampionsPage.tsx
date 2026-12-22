@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useDeepView } from '../state/deepView';
 import { BarChart3 } from 'lucide-react';
 import ChampionsTab from '../components/champions/ChampionsTab';
 import TierListTab from '../components/champions/TierListTab';
@@ -20,6 +21,7 @@ export default function ChampionsPage() {
     setTabState(t);
     saveTab(KEY, t);
   };
+  useDeepView('champions', (v) => setTab(v.tab));
   // Header search: a champion or item opens the Champions tab (ChampionsTab shows the pick).
   const search = useSearchNav();
   useEffect(() => {

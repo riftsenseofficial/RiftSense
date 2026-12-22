@@ -257,6 +257,12 @@ pub fn spawn_toggle_click_through(app: &AppHandle) {
     });
 }
 
+impl OverlayState {
+    pub fn has_hotkey(&self, id: u32) -> bool {
+        self.module_hotkeys.lock().is_ok_and(|m| m.contains_key(&id))
+    }
+}
+
 /// A per-module hotkey was pressed: the main window owns the settings and flips the switch.
 /// Returns true when `shortcut` is one of ours.
 pub fn handle_module_hotkey(app: &AppHandle, shortcut: &Shortcut) -> bool {

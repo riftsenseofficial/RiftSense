@@ -44,7 +44,7 @@ export default function ProfileTab() {
   // "Match Insight" / toast asked for a specific game (or the latest one).
   useEffect(() => {
     if (focus.token === 0) return;
-    setTab('overview');
+    setTab(focus.tab);
     setFilterId('all');
     setGameId(focus.gameId ?? history.matches[0]?.gameId ?? null);
     setTpId(null);

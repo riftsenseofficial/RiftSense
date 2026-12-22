@@ -154,19 +154,20 @@ export function progressOf(o: Objective, f: Facts): Progress {
 export interface ReviewRow { metric: string; label: Text; now: string; before: string; direction: 'better' | 'worse' | 'no_clear_change'; confidence: AnalysisConfidence }
 export interface MonthlyReview { matches: number; before: number; rows: ReviewRow[]; goals: { met: number; closed: number }; exercises: number; note: Text | null }
 const REVIEW = { lol: ['deaths_per_10', 'deaths_before_objectives', 'cs_per_min', 'jungle_cs_per_min', 'gold_diff_15', 'objective_participation', 'teamfight_survival', 'vision_per_min'], tft: ['tft_placement', 'tft_top4', 'tft_gold_left', 'tft_loose_components', 'tft_health_stage4'] };
-/** The last 30 days against the 30 days before them. */
-export function monthlyReview(f: Facts): MonthlyReview {
+/** The last `days` days against the same number of days before them. */
+export function review(f: Facts, days: number): MonthlyReview {
   const inside = (at: number | null, from: number, to: number) => at !== null && at > f.now - from * DAY && at <= f.now - to * DAY, role = f.game === 'lol' ? f.role : null;
   const ms = f.game === 'lol' ? f.values : f.matches, n = (a: number, b: number) => ms.filter((m) => inside(m.playedAt, a, b)).length;
   const rows = REVIEW[f.game].flatMap((id): ReviewRow[] => {
-    const m = measureOf(id)!, p = own(f, { metric: id, role, championId: null }), a = p.filter((x) => inside(x.playedAt, 60, 30)).map((x) => x.value), b = p.filter((x) => inside(x.playedAt, 30, 0)).map((x) => x.value);
+    const m = measureOf(id)!, p = own(f, { metric: id, role, championId: null }), a = p.filter((x) => inside(x.playedAt, 2 * days, days)).map((x) => x.value), b = p.filter((x) => inside(x.playedAt, days, 0)).map((x) => x.value);
     if (a.length < 5 || b.length < 5) return [];
     const d = compareMeans(a, b);
     return [{ metric: id, label: m.label, now: m.format(mean(b)), before: m.format(mean(a)), direction: !d.clear ? 'no_clear_change' : d.diff > 0 === (m.better === 'higher') ? 'better' : 'worse', confidence: confidenceFor(Math.min(a.length, b.length)) }];
   });
-  const closed = f.record.objectives.filter((o) => o.playerId === f.playerId && o.closedAt !== null && inside(o.closedAt, 30, 0));
+  const closed = f.record.objectives.filter((o) => o.playerId === f.playerId && o.closedAt !== null && inside(o.closedAt, days, 0));
   return {
-    matches: n(30, 0), before: n(60, 30), rows, goals: { met: closed.filter((o) => o.status === 'achieved').length, closed: closed.length }, exercises: f.record.drills.filter((d) => d.playerId === f.playerId && inside(d.at, 30, 0)).length,
-    note: rows.length ? null : text('A comparison needs at least 5 matches in the last 30 days and 5 in the 30 days before.', 'Za poređenje treba najmanje 5 mečeva u posljednjih 30 dana i 5 u 30 dana prije toga.'),
+    matches: n(days, 0), before: n(2 * days, days), rows, goals: { met: closed.filter((o) => o.status === 'achieved').length, closed: closed.length }, exercises: f.record.drills.filter((d) => d.playerId === f.playerId && inside(d.at, days, 0)).length,
+    note: rows.length ? null : text(`A comparison needs at least 5 matches in the last ${days} days and 5 in the ${days} days before.`, `Za poređenje treba najmanje 5 mečeva u posljednjih ${days} dana i 5 u ${days} dana prije toga.`),
   };
 }
+export const monthlyReview = (f: Facts): MonthlyReview => review(f, 30);
