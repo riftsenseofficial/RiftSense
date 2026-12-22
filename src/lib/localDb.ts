@@ -10,7 +10,16 @@ import { isTauri } from './tauri';
  * `riftsense:localdb:<name>`. Every call is fail-safe: an error never breaks the UI.
  */
 
-export type Collection = 'profiles' | 'preferences' | 'overlay_positions' | 'match_history';
+export type Collection =
+  | 'profiles'
+  | 'preferences'
+  | 'overlay_positions'
+  | 'match_history'
+  // RiftSense Intelligence: written only through src/intelligence/app/storage.ts, which reports errors.
+  | 'intelligence_matches'
+  | 'intelligence_timelines'
+  | 'intelligence_memory'
+  | 'intelligence_library';
 
 const lsKey = (c: Collection) => `riftsense:localdb:${c}`;
 const cache = new Map<Collection, unknown>();

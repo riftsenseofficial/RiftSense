@@ -72,6 +72,8 @@ pub struct MatchSummary {
     pub duration_sec: u32,
     pub queue_id: i32,
     pub game_mode: String,
+    /// "16.24.735.1" (empty when unknown): the patch the game was played on.
+    pub game_version: String,
     pub win: bool,
     /// Remake (early surrender before ~3:30): not a real win or loss, left out of win rates.
     pub remake: bool,
@@ -325,6 +327,7 @@ pub fn parse_game(game: &Value, my_puuid: &str, my_name: &str) -> Option<MatchSu
         duration_sec: i(game, "gameDuration") as u32,
         queue_id: i(game, "queueId") as i32,
         game_mode: s(game, "gameMode"),
+        game_version: s(game, "gameVersion"),
         win: b(&stats, "win"),
         remake: b(&stats, "gameEndedInEarlySurrender"),
         participant_id: my_pid,

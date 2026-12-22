@@ -309,6 +309,7 @@ fn parse_match(m: &Value, puuid: &str) -> Option<PlayerMatch> {
         duration_sec: duration.max(0) as u32,
         queue_id: n(info, "queueId") as i32,
         game_mode: s(info, "gameMode"),
+        game_version: s(info, "gameVersion"),
         win: me.get("win").and_then(Value::as_bool).unwrap_or(false),
         remake: me.get("gameEndedInEarlySurrender").and_then(Value::as_bool).unwrap_or(false),
         participant_id: my_pid as i32,
