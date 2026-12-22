@@ -109,10 +109,11 @@ async def test_checkout_creates_paddle_transaction(client, app, http_routes):
         app.state.settings.paddle_api_key = None
 
 
-async def test_checkout_requires_login_and_registration(client):
+async def test_checkout_requires_login_but_not_a_riot_id(client):
     assert (await client.post("/api/v1/billing/checkout", json={"tier": "basic"})).status_code == 401
+    # No account row yet: it is made on the spot; here Paddle isn't configured, so 503 (not 403).
     r = await client.post("/api/v1/billing/checkout", json={"tier": "basic"}, headers=auth(uuid.uuid4()))
-    assert r.status_code == 403
+    assert r.status_code == 503 and r.json()["detail"] == "paddle_not_configured"
 
 
 async def test_cors_for_desktop_app_on_paywall_reply(client):

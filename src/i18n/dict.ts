@@ -363,6 +363,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Your match review is ready.', 'Analiza meča je spremna.'],
   ['Live Draft is following your lobby.', 'Live Draft prati tvoj lobi.'],
   ['A hotkey is not working', 'Jedna prečica ne radi'],
+  ['Open', 'Otvori'],
   ['Another app already uses it. Pick a different one in Overlay & Voice.', 'Već je koristi druga aplikacija. Izaberi drugu u Overlay i Glas.'],
   ['Favourite champions', 'Omiljeni šampioni'],
   ['Best champions this patch', 'Najbolji šampioni ovog patcha'],
@@ -882,6 +883,11 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Recommended Picks', 'Preporučeni pickovi'],
   ['Picks that answer both teams’ real picks and bans so far. Click one to preview it and open its full build.', 'Pickovi koji odgovaraju na prave pickove i banove oba tima. Klikni na jedan da ga pogledaš i otvoriš cijeli build.'],
   ['No recommendations for this role yet.', 'Još nema preporuka za ovu ulogu.'],
+  // v2.11.0 champion pool
+  ['Connect the League client: picks come only from champions you play.', 'Poveži League klijent: predlozi su samo od šampiona koje igraš.'],
+  ['Reading your match history…', 'Čitam tvoju istoriju mečeva…'],
+  ['None of your champions has enough recent games with a good win rate yet.', 'Nijedan tvoj šampion još nema dovoljno skorašnjih partija sa dobrim win rate-om.'],
+  ['Your champions for this role are already picked or banned.', 'Tvoji šampioni za ovu ulogu su već izabrani ili banovani.'],
   ['Best', 'Najbolji'],
   ['% Fit', '% uklapanje'],
   ['% WR', '% WR'],
@@ -1099,6 +1105,15 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Baron in 0:45', 'Baron za 0:45'],
   ['Ward the pit now and group mid: their jungler is bot side.', 'Wardaj pit sada i grupišite se na midu: njihov jungler je na bot strani.'],
   ['Back now', 'Vrati se sada'],
+  // v2.10.0 (Riot policy): facts instead of orders
+  ['Gold for your next item', 'Gold za sljedeći item'],
+  ['You have a Control Ward.', 'Imaš Control Ward.'],
+  ['No Control Ward yet, you have the 75g.', 'Nemaš Control Ward, imaš 75g za njega.'],
+  ['No Control Ward, trinket on cooldown.', 'Nemaš Control Ward, trinket je na cooldownu.'],
+  ['No Control Ward, trinket ready.', 'Nemaš Control Ward, trinket je spreman.'],
+  ['2 enemies dead for 25 seconds.', '2 protivnika mrtva još 25 sekundi.'],
+  ['1,300 gold', '1.300 golda'],
+  ['Enough for Lost Chapter.', 'Dovoljno za Lost Chapter.'],
   ['Dragon', 'Zmaj'],
   ['Elder Dragon', 'Elder Zmaj'],
 
@@ -1491,6 +1506,7 @@ export const SR_SOURCE: [sr: string, en: string][] = [
   ['Plaćanje još nije podešeno na serveru.', 'Payments are not set up on the server yet.'],
   ['Paddle trenutno ne odgovara, pokušaj ponovo.', 'Paddle is not responding right now, try again.'],
   ['Nema veze sa Paddle-om, provjeri internet i pokušaj ponovo.', 'No connection to Paddle, check your internet and try again.'],
+  ['Već imaš aktivan ovaj ili viši paket, pa nema nove naplate. Ako uplata nije prošla, ažuriraj karticu preko linka iz Paddle e-maila.', 'You already have this package or a higher one, so nothing new is charged. If a payment failed, update your card from the link in the Paddle e-mail.'],
   ['Paddle nije vratio link za plaćanje. U Paddle-u postavi Default payment link.', "Paddle didn't return a payment link. Set a Default payment link in Paddle."],
   ['Prijava je istekla. Prijavi se ponovo.', 'Your sign-in expired. Sign in again.'],
   ['Nešto nije u redu, pokušaj ponovo.', 'Something went wrong, try again.'],
@@ -1649,6 +1665,8 @@ export const SR_SOURCE: [sr: string, en: string][] = [
   ['Protivnik u liniji', 'Lane opponent'],
   ['Postavi vision oko pita i grupiši se sa timom 20 s ranije.', 'Ward the pit and group with your team 20 s early.'],
   ['Vrati se u bazu', 'Back to base'],
+  ['Tajmer je iz same igre.', 'The timer comes from the game itself.'],
+  ['Najviše golda u protivničkom timu.', 'Most gold on the enemy team.'],
   ['Control Wardovi', 'Control Wards'],
   ['Broj u inventaru protivnika (postavljeni wardovi se ne vide).', 'Count in the enemy inventory (placed wards are not visible).'],
   ['Matchup · protivnici', 'Matchup · enemies'],
@@ -1665,6 +1683,10 @@ export const SR_SOURCE: [sr: string, en: string][] = [
  * (a number, a champion, an item...) and is put back as-is in the Serbian side ($1, $2...).
  */
 export const PATTERNS: [en: string, sr: string][] = [
+  // v2.11.0 champion pool
+  ['None of your champions in this role has {}+ games and a {}%+ win rate in the last {} days.', 'Nijedan tvoj šampion za ovu ulogu nema $1+ partija i $2%+ win rate u zadnjih $3 dana.'],
+  ['{}% WR · {} games', '$1% WR · $2 partija'],
+  ['Pick {} — your {}% win rate over {} games ({}); {}.', 'Izaberi $1: tvoj win rate $2% u $3 partija ($4); $5.'],
   // v3.0 client design
   ['Choose {}', 'Izaberi $1'],
   ['{}, coming soon', '$1, uskoro'],

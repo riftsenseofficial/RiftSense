@@ -91,6 +91,11 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
                     <span className="pill ml-auto gap-1 border border-line bg-obsidian-raised text-ink-body">{cat.icon} {cat.label}</span>
                   </div>
                   <p className="text-[13.5px] leading-snug text-ink">{m.text}</p>
+                  {m.lesson && (
+                    <p className="text-[13px] leading-snug text-ink-muted">
+                      <span className="font-semibold text-ink-body">{m.lesson.title}:</span> {m.lesson.text}
+                    </p>
+                  )}
                   {m.times_seconds.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {m.times_seconds.slice(0, 6).map((t) => (

@@ -17,6 +17,8 @@ import { useBan } from '../../hooks/useBan';
 import { usePick } from '../../hooks/usePick';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useAdaptiveBuild, useDraftAnalysis } from '../../hooks/useDraftAnalysis';
+import { usePlayerPool } from '../../hooks/usePlayerPool';
+import { eligibleFor } from '../../engine/championPool';
 import { useLcuImport } from '../../hooks/useLcuImport';
 import { useLiveDraftPrefs } from '../../hooks/useLiveDraftPrefs';
 import { useLiveGame } from '../../hooks/useLiveGame';
@@ -28,6 +30,7 @@ import { popularSpells, vsEnemySpells, type SpellMode } from '../../engine/spell
 import { useBuildStats } from '../../services/metaApi';
 import { pageReason } from '../../engine/runeReasons';
 import { cx } from '../../lib/cx';
+import { briefWhyLines, useCoachBrief } from '../../coach/useCoachBrief';
 
 const SPELL_MODE_KEY = 'riftsense:spell-mode';
 const CUSTOM_SPELLS_KEY = 'riftsense:custom-spells';
@@ -117,7 +120,19 @@ export default function LiveDraft() {
   const role: Role = isRole(lane) ? lane : roleFallback;
   const roleLocked = live && isRole(lane);
 
-  const analysis = useDraftAnalysis(session, role);
+  // v2.11.0: pick suggestions only from champions you play and win with (your own history).
+  const playerPool = usePlayerPool();
+  const poolForRole = useMemo(() => (playerPool.pool ? eligibleFor(playerPool.pool, role) : null), [playerPool.pool, role]);
+  const analysis = useDraftAnalysis(session, role, poolForRole);
+  const s0 = playerPool.pool?.settings;
+  const picksEmpty =
+    playerPool.status === 'offline'
+      ? 'Connect the League client: picks come only from champions you play.'
+      : playerPool.status === 'loading'
+        ? 'Reading your match history…'
+        : poolForRole && poolForRole.length === 0
+          ? `None of your champions in this role has ${s0?.minGames ?? 5}+ games and a ${s0?.minWr ?? 48}%+ win rate in the last ${s0?.days ?? 90} days.`
+          : 'Your champions for this role are already picked or banned.';
   const recs = analysis?.recommendations ?? [];
   const selected = recs.find((r) => r.championId === pickedId) ?? recs[0] ?? null;
   const lockedId = me?.locked ? me.championId : 0;
@@ -148,6 +163,9 @@ export default function LiveDraft() {
   const adaptive = useAdaptiveBuild(previewId || null, analysisForBuild, shardSlots);
   // Real high-elo spells / runes / items for this champion + role (null without the backend).
   const stats = useBuildStats(previewId || null, role);
+  // Coach brief (paid plans): matchup facts from our Challenger/GM sample + the lane lesson for this opponent.
+  const coachBrief = useCoachBrief(previewId ? dd.champion(previewId)?.id : null, role, analysisForBuild?.matchup.laneOpponent?.slug ?? null);
+  const coachWhy = useMemo(() => briefWhyLines(coachBrief), [coachBrief]);
   const presets = useMemo(
     () => (previewId && dd.ready ? makePresets(previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild) : []),
     [previewId, role, adaptive, dd, shardSlots, stats, analysisForBuild],
@@ -371,6 +389,7 @@ export default function LiveDraft() {
           role={role}
           analysis={analysis}
           recommendations={recs}
+          picksEmpty={picksEmpty}
           balance={balance}
           selectedId={selected?.championId ?? null}
           lockedId={lockedId}
@@ -407,6 +426,7 @@ export default function LiveDraft() {
           busy={busy}
           canImport={canImport}
           last={last}
+          coachWhy={coachWhy}
           pageReason={analysisForBuild ? pageReason(analysisForBuild.matchup.enemy, analysisForBuild.matchup.laneOpponent?.name, activePreset?.id === 'adaptive' ? adaptive?.note : null) : null}
         />
       ) : (

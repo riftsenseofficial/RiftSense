@@ -15,7 +15,7 @@ from app.main import create_app
 
 TEST_DB = os.getenv("TEST_DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/riftsense_test")
 SECRET = "test-secret-at-least-32-bytes-long-xx"
-ADMIN = "test-admin-key"
+ADMIN = "test-admin-key-at-least-24-chars"
 PADDLE_SECRET = "pdl_ntfset_test_secret"
 PRICES = {"pri_basic": "basic", "pri_standard": "standard", "pri_premium": "premium"}
 
@@ -29,6 +29,7 @@ def settings() -> Settings:
         supabase_url=None,  # tests set a project explicitly where they need one
         admin_api_key=ADMIN,
         meta_min_games=1,
+        match_ingest_per_hour=10_000,  # tests seed many games from one account
         postgame_min_games=3,
         memory_collection="player_memory_test",
         riot_api_key="RGAPI-test",
@@ -76,7 +77,7 @@ async def app(settings, http_client):
     )
     async with application.router.lifespan_context(application):
         async with application.state.engine.begin() as conn:
-            await conn.execute(text("TRUNCATE match_summaries, users, meta_picks, meta_games, val_picks, val_games RESTART IDENTITY CASCADE"))
+            await conn.execute(text("TRUNCATE match_summaries, users, meta_picks, meta_games, division_picks, val_picks, val_games RESTART IDENTITY CASCADE"))
         yield application
 
 

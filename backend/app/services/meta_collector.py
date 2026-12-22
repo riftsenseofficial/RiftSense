@@ -6,6 +6,11 @@ for their recent games of every configured mode (ranked solo, ARAM, ARAM Mayhem,
 Arena) and stores every game it has not seen yet: the patch, the queue, the bans and every
 pick (champion, role, win, spells, runes, final items). Nothing about the players is stored.
 
+Division sample (Coach "compare me with my division"): every cycle also takes a few players of
+the next Iron ... Diamond / Master division and stores their ranked solo games in division_picks
+(per-player K/D/A, CS, vision, gold; no names). Apex ranked games already fetched are added there
+too as tier APEX. Same pacer, so the request rate stays the same; a cycle just takes longer.
+
 All requests go through one pacer (one request every `meta_request_interval` seconds),
 and a 429 pauses the collector for twice the Retry-After, so the shared development key
 keeps enough room for the paid features.
@@ -25,7 +30,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.config import Settings
-from app.models import MetaGame, MetaPick
+from app.models import DivisionPick, MetaGame, MetaPick
 from app.riot import DataDragon, RiotClient, RiotError, RiotNotConfigured, RiotNotFound, RiotRateLimited
 
 log = logging.getLogger(__name__)
@@ -127,6 +132,42 @@ def parse_match(match: dict, platform: str, champion_ids: dict[int, str],
     return game, picks
 
 
+def division_rows(match: dict, platform: str, tier: str) -> list[dict]:
+    """Match-V5 payload -> division_picks rows (ranked solo with 10 assigned roles only)."""
+    info = match.get("info") or {}
+    match_id = (match.get("metadata") or {}).get("matchId")
+    patch = patch_of(info.get("gameVersion", ""))
+    duration = int(info.get("gameDuration") or 0)
+    parts = info.get("participants") or []
+    if (not match_id or not patch or duration < MIN_DURATION or int(info.get("queueId") or 0) != 420
+            or len(parts) != 10 or any(p.get("gameEndedInEarlySurrender") for p in parts)
+            or any((p.get("teamPosition") or "") not in ROLES for p in parts)):
+        return []
+    end_ms = info.get("gameEndTimestamp") or (info.get("gameStartTimestamp") or 0) + duration * 1000
+    played = datetime.fromtimestamp(end_ms / 1000, UTC)
+    return [{
+        "match_id": match_id, "slot": i, "platform": platform, "tier": tier, "patch": patch, "queue_id": 420,
+        "role": p["teamPosition"], "champion": str(p.get("championName") or p.get("championId")),
+        "win": bool(p.get("win")), "duration_seconds": duration,
+        "kills": int(p.get("kills") or 0), "deaths": int(p.get("deaths") or 0), "assists": int(p.get("assists") or 0),
+        "cs": int(p.get("totalMinionsKilled") or 0) + int(p.get("neutralMinionsKilled") or 0),
+        "vision_score": int(p.get("visionScore") or 0), "gold_earned": int(p.get("goldEarned") or 0),
+        "played_at": played,
+    } for i, p in enumerate(parts)]
+
+
+def division_buckets(tiers: list[str]) -> list[tuple[str, str]]:
+    """(tier, division) pairs the division sampler walks through; Master has no divisions."""
+    out = []
+    for t in tiers:
+        t = t.upper()
+        if t == "MASTER":
+            out.append((t, "I"))
+        elif t in ("IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"):
+            out += [(t, d) for d in ("I", "II", "III", "IV")]
+    return out
+
+
 class Pacer:
     """At most one request every `interval` seconds, plus pauses after a 429."""
 
@@ -186,6 +227,70 @@ class MetaCollector:
         start = int(await self.redis.incrby(f"meta:cursor:{platform}", n)) - n
         return [ladder[(start + i) % len(ladder)] for i in range(n)]
 
+    async def _division_players(self, platform: str) -> list[tuple[str, str]]:
+        """A few (puuid, tier) of the next division bucket. One League-V4 page per bucket, cached 6 h."""
+        buckets = division_buckets(self.s.meta_division_tiers)
+        n = self.s.meta_division_players_per_cycle
+        if not buckets or n <= 0:
+            return []
+        step = int(await self.redis.incr(f"meta:divcursor:{platform}")) - 1
+        tier, division = buckets[step % len(buckets)]
+        key = f"meta:division:{platform}:{tier}:{division}"
+        cached = await self.redis.get(key)
+        if cached:
+            puuids = json.loads(cached)
+        else:
+            try:
+                if tier == "MASTER":
+                    entries = (await self._call(self.riot.apex_league, platform, "master")).get("entries") or []
+                else:
+                    entries = await self._call(self.riot.division_entries, platform, tier, division)
+            except RiotNotFound:
+                entries = []
+            puuids = [e["puuid"] for e in entries or [] if e.get("puuid")]
+            await self.redis.set(key, json.dumps(puuids), ex=6 * 3600)
+        if not puuids:
+            return []
+        # The same bucket comes back after a full round: start further down its page each time.
+        rnd = step // len(buckets)
+        start = (rnd * n) % len(puuids)
+        return [(puuids[(start + i) % len(puuids)], tier) for i in range(min(n, len(puuids)))]
+
+    async def _division_known(self, ids: list[str]) -> set[str]:
+        if not ids:
+            return set()
+        async with self.sessionmaker() as session:
+            rows = await session.scalars(select(DivisionPick.match_id).where(DivisionPick.match_id.in_(ids)).distinct())
+            return set(rows)
+
+    async def _store_division(self, rows: list[dict]) -> bool:
+        if not rows:
+            return False
+        async with self.sessionmaker() as session:
+            res = await session.execute(insert(DivisionPick).values(rows).on_conflict_do_nothing())
+            await session.commit()
+        return bool(res.rowcount)
+
+    async def _sample_divisions(self, platform: str, since: int) -> int:
+        new = 0
+        for puuid, tier in await self._division_players(platform):
+            try:
+                ids = await self._call(self.riot.queue_match_ids, platform, puuid, queue=420,
+                                       count=self.s.meta_division_matches_per_player, start_time=since)
+            except RiotNotFound:
+                continue
+            known = await self._division_known(ids)
+            for match_id in ids:
+                if match_id in known:
+                    continue
+                try:
+                    match = await self._call(self.riot.match, platform, match_id)
+                except RiotNotFound:
+                    continue
+                if await self._store_division(division_rows(match, platform, tier)):
+                    new += 1
+        return new
+
     async def _known(self, ids: list[str]) -> set[str]:
         if not ids:
             return set()
@@ -209,6 +314,7 @@ class MetaCollector:
         cutoff = datetime.now(UTC) - timedelta(days=self.s.meta_retention_days)
         async with self.sessionmaker() as session:
             await session.execute(delete(MetaGame).where(MetaGame.played_at < cutoff))
+            await session.execute(delete(DivisionPick).where(DivisionPick.played_at < cutoff))
             await session.commit()
 
     async def run_cycle(self) -> int:
@@ -240,6 +346,9 @@ class MetaCollector:
                     parsed = parse_match(match, platform, champion_ids, self.s.meta_modes)
                     if parsed and await self._store(*parsed):
                         new += 1
+                    # Apex ranked games also feed the division sample (tier APEX), no extra request.
+                    await self._store_division(division_rows(match, platform, "APEX"))
+            new += await self._sample_divisions(platform, since)
         self.stored += new
         await self.redis.set(STATUS_KEY, json.dumps({
             "last_cycle_at": datetime.now(UTC).isoformat(), "last_cycle_new": new, "stored_since_start": self.stored,

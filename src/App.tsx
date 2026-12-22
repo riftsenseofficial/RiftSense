@@ -7,7 +7,7 @@ import Sidebar from './components/shell/Sidebar';
 import SquadRail from './components/shell/SquadRail';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { useNavigation } from './hooks/useNavigation';
-import { useNotificationFeed } from './hooks/useNotificationFeed';
+import { useNotificationFeed, useNotificationPopups } from './hooks/useNotificationFeed';
 import { useOverlayHotkeySync } from './overlay/hotkeys';
 import { useAutoBorderless } from './overlay/windowMode';
 import { useFullscreenWarning } from './overlay/fullscreenWarning';
@@ -82,11 +82,14 @@ export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut 
   useIntelligenceSync();
   // v2.5.0: profile saved -> Dashboard, Riot ID from the League client, local match history.
   useAccountBoot(goHome);
-  // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
+  // The client follows the match in order: champion select -> Live Draft, loading screen -> Live Game
+  // (all 10 players) + the in-game overlay, game over -> overlay hides, match review card.
   useLoadingScreenAutoOpen(() => nav.navigate('live'));
 
   // v2.6.0: the bell in the header (updates, match reviews, champion select, broken hotkeys).
   useNotificationFeed(nav.navigate);
+  // ... and each new bell entry pops up as a short card (it used to only raise the counter).
+  useNotificationPopups();
 
   // Title bar search: hand the pick to the page that shows it, then switch to that page.
   const onSelect = (s: SearchSelection) => {

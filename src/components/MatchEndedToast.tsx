@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { useMatchEnded } from '../hooks/useMatchHistory';
 import { openMatchInsight } from '../state/profileFocus';
@@ -6,6 +7,15 @@ import { requestCoachInsight } from '../state/coachInsight';
 /** "Game finished" notification fed by the Rust `lcu:match-ended` event. Mount once in App. */
 export default function MatchEndedToast({ onOpen }: { onOpen: () => void }) {
   const { ended, dismiss } = useMatchEnded();
+  // Same corner as the toast stack: lift the toasts above this card while it is shown, so the two never overlap.
+  useEffect(() => {
+    if (!ended) return;
+    const root = document.documentElement.style;
+    root.setProperty('--toast-lift', '84px');
+    return () => {
+      root.removeProperty('--toast-lift');
+    };
+  }, [ended]);
   if (!ended) return null;
   const result = ended.win === null ? 'Game finished' : ended.win ? 'Victory' : 'Defeat';
 

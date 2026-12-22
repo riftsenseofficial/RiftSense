@@ -43,7 +43,8 @@ class User(Base):
     __tablename__ = "users"
 
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    riot_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # "GameName#TAG"
+    # "GameName#TAG". NULL until the player links a Riot ID (rows are made on the first valid login).
+    riot_id: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     subscription_tier: Mapped[SubscriptionTier] = mapped_column(
         Enum(SubscriptionTier, name="subscription_tier", values_callable=lambda e: [m.value for m in e]),
         default=SubscriptionTier.free,
@@ -99,6 +100,36 @@ class MatchSummary(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class CoachProgress(Base):
+    """LoL Coach v1 progress of one player on one skill (lesson) and one criterion.
+
+    Kept apart from the shared lessons (app/data/lol_coach_v1). `source` keeps quiz answers apart from
+    real games: quiz | self_report (what the player says) | review (checked on a replay / post-game).
+    Successes and opportunities are summed only for the same skill, criterion and source;
+    0 opportunities = "bez prilike", rate unknown, not a failure.
+    """
+
+    __tablename__ = "coach_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "skill", "criterion", "source", name="uq_coach_progress"),
+        CheckConstraint("successes >= 0 AND opportunities >= 0 AND successes <= opportunities",
+                        name="ck_coach_progress_counts"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True
+    )
+    skill: Mapped[str] = mapped_column(String(16))  # lesson id, e.g. "LAN-08"
+    criterion: Mapped[str] = mapped_column(String(16))  # "mjera" (the lesson's measure) | "quiz"
+    source: Mapped[str] = mapped_column(String(12))
+    successes: Mapped[int] = mapped_column(Integer, default=0)
+    opportunities: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
 class MetaGame(Base):
     """One high-elo ranked game sampled from the Riot API for the public tier list (not tied to a user)."""
 
@@ -135,6 +166,41 @@ class MetaPick(Base):
     primary_style: Mapped[int] = mapped_column(Integer, default=0)
     sub_style: Mapped[int] = mapped_column(Integer, default=0)
     items: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=list)
+
+
+class DivisionPick(Base):
+    """One player of a ranked solo game sampled per division (Iron ... Diamond, Master, Apex), for
+    "compare me with my division". Separate from meta_games/meta_picks on purpose: those stay a
+    pure Challenger/GM sample, so no tier list or brief changes because of these rows.
+
+    `tier` is the tier of the ladder player the game was sampled from. Matchmaking puts players
+    of similar rank together, so it stands for the whole game (an approximation, said in the API).
+    Only per-player numbers that are already public in Match-V5 are kept, no names or ids.
+    """
+
+    __tablename__ = "division_picks"
+    __table_args__ = (
+        Index("ix_division_picks_tier_role", "tier", "role", "champion"),
+        Index("ix_division_picks_played", "played_at"),
+    )
+
+    match_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    slot: Mapped[int] = mapped_column(Integer, primary_key=True)  # participant 0-9
+    platform: Mapped[str] = mapped_column(String(8))
+    tier: Mapped[str] = mapped_column(String(12))  # IRON ... DIAMOND | MASTER | APEX (Grandmaster + Challenger)
+    patch: Mapped[str] = mapped_column(String(16))
+    queue_id: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(16))
+    champion: Mapped[str] = mapped_column(String(32))
+    win: Mapped[bool] = mapped_column(Boolean)
+    duration_seconds: Mapped[int] = mapped_column(Integer)
+    kills: Mapped[int] = mapped_column(Integer)
+    deaths: Mapped[int] = mapped_column(Integer)
+    assists: Mapped[int] = mapped_column(Integer)
+    cs: Mapped[int] = mapped_column(Integer)
+    vision_score: Mapped[int] = mapped_column(Integer)
+    gold_earned: Mapped[int] = mapped_column(Integer)
+    played_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ValGame(Base):

@@ -26,8 +26,10 @@ class Settings(BaseSettings):
     qdrant_url: str | None = "http://localhost:6333"
     qdrant_api_key: str | None = None
 
-    # Supabase access tokens (HS256, signed with the project's JWT secret).
-    jwt_secret: str = "change-me"
+    # Legacy Supabase access tokens (HS256, signed with the project's JWT secret). Optional: the
+    # RiftSense project signs with ES256 (JWKS below). Empty = HS256 tokens are refused; a
+    # placeholder or a short value stops the server at startup (see check_secrets).
+    jwt_secret: str | None = None
     jwt_algorithm: str = "HS256"
     jwt_audience: str | None = "authenticated"
     # New Supabase projects (JWT signing keys): tokens are verified with the project's JWKS.
@@ -39,7 +41,8 @@ class Settings(BaseSettings):
     # Allowed clock difference between Supabase and this server when checking exp / iat.
     jwt_leeway_seconds: int = 30
 
-    admin_api_key: str = "change-me-admin"
+    # Required: the server refuses to start without a real value (see check_secrets).
+    admin_api_key: str | None = None
     riot_api_key: str | None = None  # server-side only, never shipped in the client
     # v2.8.0 VALORANT production API key (server-side only). Without it /api/v1/valorant serves preview data.
     valorant_api_key: str | None = None
@@ -66,6 +69,15 @@ class Settings(BaseSettings):
 
     subscription_cache_ttl: int = 60
 
+    # Proxies in front of the app that append to X-Forwarded-For (Render: 1). Per-IP rate limits
+    # use the entry that many places from the right; 0 = ignore the header (direct exposure).
+    trusted_proxy_hops: int = 1
+    # Header with the real client address when the host's edge sets it. Empty = CF-Connecting-IP on
+    # Render, X-Forwarded-For elsewhere (app/net.py).
+    client_ip_header: str | None = None
+    # POST /api/v1/matches: games one account may send per hour.
+    match_ingest_per_hour: int = 30
+
     # VIP / Tester flags (table public.user_flags, set by the site admin) unlock every Premium
     # feature. Read server-side with the Supabase service role key (secret, never in the client).
     # Without the key the flags are simply not checked.
@@ -85,6 +97,12 @@ class Settings(BaseSettings):
 
     meta_cache_ttl: int = 300
     meta_min_games: int = 20
+    # Coach brief / knowledge facts: a champion, matchup or game-length bucket needs this many
+    # sampled Challenger/GM games before the Coach states a number about it.
+    knowledge_min_games: int = 20
+    # LoL Coach v1 knowledge base (questions, drills, progress: /api/v1/coach/ask|knowledge|drills|training).
+    # LOL_COACH_KB_ENABLED=false switches all of it off (routes answer 404); nothing else depends on it.
+    lol_coach_kb_enabled: bool = True
 
     memory_collection: str = "player_memory"
     embedding_dim: int = 256
@@ -174,6 +192,13 @@ class Settings(BaseSettings):
         "arena": [1700],
         "arena_3v3": [],
     }
+    # Division sample (Coach "compare me with my division"): every cycle also takes a few players of
+    # one division of every tier below (League-V4 entries, one page cached 6 h, a cursor walks through
+    # tiers and divisions) and stores their ranked solo games in division_picks. Same pacer as the
+    # apex sample: the request rate does not change, cycles only get longer. 0 players = off.
+    meta_division_tiers: list[str] = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"]
+    meta_division_players_per_cycle: int = 2
+    meta_division_matches_per_player: int = 5
     # Fewer games per player for the side modes (apex players mostly play ranked).
     meta_side_matches_per_player: int = 4
     # A champion needs this many games of a mode for its tier there (side modes have smaller samples).
@@ -183,6 +208,52 @@ class Settings(BaseSettings):
     # Short AI tips for patch changes (Gemini, cached per change); hard daily cap on Gemini calls.
     meta_tip_cache_days: int = 14
     meta_tip_daily_limit: int = 400
+
+
+PLACEHOLDER_SECRETS = {"change-me", "change-me-admin", "changeme", "secret", "admin", "test", "password"}
+MIN_JWT_SECRET_LEN = 32
+MIN_ADMIN_KEY_LEN = 24
+
+
+class InsecureConfig(RuntimeError):
+    """Raised at startup when a secret is missing or is a known placeholder."""
+
+
+def hs256_secret(settings: Settings) -> str | None:
+    """JWT_SECRET when it is usable for HS256, else None (HS256 tokens are then refused)."""
+    v = (settings.jwt_secret or "").strip()
+    if not v or v.lower() in PLACEHOLDER_SECRETS or len(v) < MIN_JWT_SECRET_LEN:
+        return None
+    return v
+
+
+def admin_key(settings: Settings) -> str | None:
+    v = (settings.admin_api_key or "").strip()
+    if not v or v.lower() in PLACEHOLDER_SECRETS or len(v) < MIN_ADMIN_KEY_LEN:
+        return None
+    return v
+
+
+def check_secrets(settings: Settings) -> None:
+    """Stops the server at startup with a clear message instead of running with guessable secrets.
+
+    ADMIN_API_KEY is required. JWT_SECRET may be left empty (the project's ES256 tokens are checked
+    with the Supabase JWKS), but when it is set it must be the real Supabase JWT secret: a
+    placeholder such as "change-me" would let anyone forge a login token.
+    """
+    problems = []
+    if admin_key(settings) is None:
+        problems.append(
+            f"ADMIN_API_KEY is missing, a placeholder or shorter than {MIN_ADMIN_KEY_LEN} characters "
+            "(generate one, e.g. `python -c \"import secrets; print(secrets.token_urlsafe(32))\"`)"
+        )
+    if (settings.jwt_secret or "").strip() and hs256_secret(settings) is None:
+        problems.append(
+            f"JWT_SECRET is a placeholder or shorter than {MIN_JWT_SECRET_LEN} characters: set the Supabase "
+            "JWT secret (Project Settings -> API -> JWT secret) or leave JWT_SECRET empty"
+        )
+    if problems:
+        raise InsecureConfig("RiftSense API refuses to start: " + "; ".join(problems))
 
 
 @lru_cache

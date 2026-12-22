@@ -33,6 +33,8 @@ interface Props {
   banBusy: number | null;
   /** False in a live draft when it isn't your ban turn (buttons wait instead of erroring). */
   canBan: boolean;
+  /** v2.11.0: why there are no pick suggestions (picks come only from your own champion pool). */
+  picksEmpty?: string;
 }
 
 function TierShield({ tier }: { tier: TierId }) {
@@ -202,7 +204,7 @@ export default function SuggestionsView(p: Props) {
           </div>
           <p className="mb-4 text-[14px] text-ink-muted">Picks that answer both teams’ real picks and bans so far. Click one to pick it in the League client and open its full build and runes.</p>
           {p.recommendations.length === 0 ? (
-            <p className={cx('rounded-xl p-4 text-sm text-ink-muted', DT.card, DT.border)}>No recommendations for this role yet.</p>
+            <p className={cx('rounded-xl p-4 text-sm text-ink-muted', DT.card, DT.border)}>{p.picksEmpty ?? 'No recommendations for this role yet.'}</p>
           ) : (
             <ul className="grid grid-cols-3 gap-4">
               {p.recommendations.map((r, i) => {
@@ -228,7 +230,7 @@ export default function SuggestionsView(p: Props) {
                             <span className="truncate font-display text-[17px] font-bold">{r.name}</span>
                             {i === 0 && <span className="rounded-full bg-[#7B5CFA] px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#04130D]">Best</span>}
                           </span>
-                          <span className="num mt-0.5 flex gap-3 text-[13px] font-semibold"><span className="text-[#34D399]">{r.fitScore}% Fit</span>{realWr(r.championId) !== null && <span className="text-ink-muted">{realWr(r.championId)!.toFixed(1)}% WR</span>}</span>
+                          <span className="num mt-0.5 flex gap-3 text-[13px] font-semibold"><span className="text-[#34D399]">{r.fitScore}% Fit</span>{r.personal ? <span className="text-ink-muted">{r.personal.wr.toFixed(0)}% WR · {r.personal.games} games</span> : realWr(r.championId) !== null && <span className="text-ink-muted">{realWr(r.championId)!.toFixed(1)}% WR</span>}</span>
                         </span>
                       </span>
                       <span className="text-[13.5px] leading-snug text-ink-body">{r.explanation}</span>

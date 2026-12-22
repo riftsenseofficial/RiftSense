@@ -48,7 +48,11 @@ async def live_coach(ws: WebSocket) -> None:
     await ws.accept()
     try:
         while True:
-            msg = await ws.receive_json()
+            try:
+                msg = await ws.receive_json()
+            except (ValueError, KeyError):  # not JSON, or a binary frame: keep the session alive
+                await ws.send_json({"type": "error", "detail": "invalid_json"})
+                continue
             if isinstance(msg, dict) and msg.get("type") == "question":
                 await ws.send_json(await _question(session, msg))
                 continue

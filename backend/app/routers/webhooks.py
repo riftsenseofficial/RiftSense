@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from redis.asyncio import Redis
@@ -6,7 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cache import invalidate_subscription
 from app.deps import db_session, redis_client
-from app.services.billing import apply_event, verify_signature
+from app.services.billing import ProfileSyncError, apply_event, sync_profile_package, verify_signature
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["billing"])
 
@@ -30,12 +33,24 @@ async def paddle(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_json") from None
 
     result = await apply_event(session, payload, settings)
+    synced = None
     if result.user_id is not None and result.status == "updated":
         await invalidate_subscription(result.user_id, redis)
-    # Always 200 for a verified event, so Paddle doesn't retry events we chose to ignore.
+        # The app reads the package from Supabase `profiles`: mirror what the server decided there.
+        try:
+            await sync_profile_package(request.app.state.http, settings, result.user_id, result.tier, result.expires_at)
+            synced = True
+        except ProfileSyncError as exc:
+            synced = False
+            log.error("paddle: package of %s saved in Postgres but NOT in Supabase profiles (%s)", result.user_id, exc)
+            if str(exc) != "supabase_not_configured":
+                # 503 = Paddle retries the event later; applying it again is safe (same result).
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "profile_sync_failed") from None
+    # Otherwise 200 for a verified event, so Paddle doesn't retry events we chose to ignore.
     return {
         "status": result.status,
         "reason": result.reason,
         "tier": result.tier.value if result.tier else None,
         "expires_at": result.expires_at.isoformat() if result.expires_at else None,
+        "profile_synced": synced,
     }

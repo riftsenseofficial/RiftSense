@@ -58,7 +58,7 @@ async def test_low_hp_is_critical_with_voice_for_premium():
     assert kinds(out) == ["low_hp"]
     voice = [o for o in out if o["type"] == "voice"]
     assert len(voice) == 1 and voice[0]["audio_b64"] and voice[0]["mime"] == "audio/mpeg"
-    assert tts.calls == ["Povuci se odmah, ne ulazi u borbu."]
+    assert tts.calls == ["Imaš 10% HP-a."]
 
 
 @pytest.mark.parametrize("tier", [SubscriptionTier.basic, SubscriptionTier.standard])
@@ -176,7 +176,8 @@ def _close_code(tc, url, **kw):
 def test_ws_rejects_without_token_and_free_users(ws_app):
     assert _close_code(ws_app, "/api/v1/coach/live") == 4401
     assert _close_code(ws_app, "/api/v1/coach/live?token=garbage") == 4401
-    assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(uuid.uuid4())}") == 4403
+    # A valid token without an account row gets a free row: closed as "no package", not 4403.
+    assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(uuid.uuid4())}") == 4402
     free = _user(ws_app, "free")
     assert _close_code(ws_app, f"/api/v1/coach/live?token={make_token(free)}") == 4402
 
@@ -206,3 +207,13 @@ def test_ws_premium_gets_voice_and_validates(ws_app):
         assert voice["kind"] == "low_hp"
         ws.send_json({"type": "snapshot", "data": {"game_time": -5}})
         assert ws.receive_json()["detail"] == "invalid_snapshot"
+
+
+def test_ws_survives_bad_frames(ws_app):
+    uid = _user(ws_app, "standard")
+    with ws_app.websocket_connect("/api/v1/coach/live", headers=auth(uid)) as ws:
+        for send_bad in (lambda: ws.send_text("{not json"), lambda: ws.send_bytes(b"\x00\x01")):
+            send_bad()
+            assert ws.receive_json() == {"type": "error", "detail": "invalid_json"}
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["detail"] == "expected_snapshot"

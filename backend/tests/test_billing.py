@@ -119,7 +119,8 @@ async def test_past_due_gets_grace_period(client):
     r = await send(client, event(uid, status="past_due", period_ends_in=-1))
     assert r.json()["tier"] == "standard"
     exp = datetime.fromisoformat((await me(client, uid))["subscription_expires_at"])
-    assert exp > datetime.now(UTC) + timedelta(days=2)
+    # 3 days from the renewal that failed (a day ago), not from every retry
+    assert timedelta(days=1, hours=23) < exp - datetime.now(UTC) < timedelta(days=2)
 
 
 async def test_later_events_found_by_subscription_id(client):
@@ -144,7 +145,7 @@ async def test_out_of_order_event_ignored(client):
     now = datetime.now(UTC)
     await send(client, event(uid, price="pri_premium", updated=now))
     r = await send(client, event(uid, status="canceled", updated=now - timedelta(minutes=5)))
-    assert r.json() == {"status": "ignored", "reason": "stale_event", "tier": None, "expires_at": None}
+    assert r.json() == {"status": "ignored", "reason": "stale_event", "tier": None, "expires_at": None, "profile_synced": None}
     assert (await me(client, uid))["subscription_tier"] == "premium"
 
 

@@ -27,7 +27,8 @@ async def resolve_platform(request: Request, session: AsyncSession, user_id: uui
 async def ensure_puuid(session: AsyncSession, riot: RiotClient, user_id: uuid.UUID, platform: str) -> str:
     """PUUIDs are global across Riot servers, so one lookup is enough."""
     user = await session.get(User, user_id)
-    if user is None:
+    if user is None or not user.riot_id and not user.riot_puuid:
+        # No Riot ID linked yet (the app asks the player to link one on this detail).
         raise HTTPException(status.HTTP_403_FORBIDDEN, "user_not_registered")
     if user.riot_puuid:
         return user.riot_puuid

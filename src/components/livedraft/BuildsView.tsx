@@ -72,6 +72,8 @@ interface Props {
   last: ImportOutcome | null;
   /** One-line "why this page" vs the enemy team (burst / poke / tanks...), shown above the rune reasons. */
   pageReason?: { en: string; sr: string } | null;
+  /** Coach brief lines (matchup facts + lane lesson) added to "Why this build"; empty without a paid plan. */
+  coachWhy?: { en: string; sr: string }[];
 }
 
 /** One labelled row of the build: label on the left, icons on the right. */
@@ -275,9 +277,9 @@ export default function BuildsView(props: Props) {
               </Row>
             </div>
 
-            {build.why?.length ? (
+            {build.why?.length || props.coachWhy?.length ? (
               <div className="rounded-xl bg-[#111318]/75 p-3">
-                <BuildWhy build={build} />
+                <BuildWhy build={build} extra={props.coachWhy} />
               </div>
             ) : null}
 

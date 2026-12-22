@@ -61,6 +61,8 @@ export function toSnapshot(g: LiveGame) {
   const hp = a.maxHealth && a.maxHealth > 0 ? Math.min(1, Math.max(0, (a.currentHealth ?? a.maxHealth) / a.maxHealth)) : 1;
   return {
     game_time: Math.max(0, g.gameTime),
+    game_mode: g.gameMode || undefined,
+    map_id: g.mapNumber || undefined,
     champion: a.championName,
     level: a.level || 1,
     current_gold: a.currentGold,

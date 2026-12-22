@@ -97,16 +97,22 @@ class PlayerMemory:
         )
         return MistakeOut(id=point_id, created_at=created_at, **mistake.model_dump())
 
-    async def search(self, query: str, *, limit: int = 5, champion: str | None = None) -> list[MistakeOut]:
+    async def search(self, query: str, *, limit: int = 5, champion: str | None = None,
+                     mode: str | None = None) -> list[MistakeOut]:
+        """Nearest past mistakes. With `mode`, only mistakes from games of that mode (mistakes saved
+        before modes were recorded count as Summoner's Rift): an ARAM reminder about dragons is noise."""
         extra = [models.FieldCondition(key="champion", match=models.MatchValue(value=champion))] if champion else []
         res = await self._store.client.query_points(
             self._store.collection,
             query=self._store.embedder.embed(query),
             query_filter=self._scope(*extra),
-            limit=limit,
+            limit=limit * 4 if mode else limit,
             with_payload=True,
         )
-        return [_to_out(p.id, p.payload, p.score) for p in res.points]
+        out = [_to_out(p.id, p.payload, p.score) for p in res.points]
+        if mode:
+            out = [m for m in out if (m.mode or "summoners_rift") == mode][:limit]
+        return out
 
     async def recent(self, *, limit: int = 20) -> list[MistakeOut]:
         points, _ = await self._store.client.scroll(
@@ -147,7 +153,8 @@ class NullPlayerMemory:
     async def add_mistake(self, mistake: MistakeIn, *, point_id: str | None = None) -> MistakeOut:
         return MistakeOut(id=point_id or str(uuid.uuid4()), created_at=datetime.now(UTC), **mistake.model_dump())
 
-    async def search(self, query: str, *, limit: int = 5, champion: str | None = None) -> list[MistakeOut]:
+    async def search(self, query: str, *, limit: int = 5, champion: str | None = None,
+                     mode: str | None = None) -> list[MistakeOut]:
         return []
 
     async def recent(self, *, limit: int = 20) -> list[MistakeOut]:

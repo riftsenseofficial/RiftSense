@@ -24,7 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.models import PAID_TIERS, SubscriptionTier, User
+from app.models import PAID_TIERS, TIER_RANK, SubscriptionTier, User
+from app.subscription import is_subscription_active
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +81,10 @@ def tier_for_items(items: list[dict], price_tiers: dict[str, SubscriptionTier]) 
     return max(tiers, key=order.index) if tiers else None
 
 
-def resolve_access(sub: dict, tier: SubscriptionTier, settings: Settings, now: datetime):
+def resolve_access(sub: dict, tier: SubscriptionTier, settings: Settings, now: datetime,
+                   paid_until: datetime | None = None):
+    """(tier, expiry) for a subscription event, None for a status we don't handle.
+    `paid_until`: the expiry already stored for this same subscription."""
     status = sub.get("status")
     if status in NO_ACCESS_STATUSES:
         return SubscriptionTier.free, None
@@ -89,8 +93,16 @@ def resolve_access(sub: dict, tier: SubscriptionTier, settings: Settings, now: d
     period = sub.get("current_billing_period") or {}
     exp = _dt(period.get("ends_at")) or _dt(sub.get("next_billed_at"))
     if status == "past_due":
-        # Paddle retries the payment for a while; keep access for a short grace period.
-        exp = max(exp or now, now) + timedelta(days=settings.past_due_grace_days)
+        # Paddle retries the payment for a while; keep access for a short grace period, counted from
+        # the renewal that failed. The billing period may already be the new, unpaid one, so its end
+        # must not be used (that gave a whole unpaid month). Time already paid for is never cut.
+        start, end = _dt(period.get("starts_at")), _dt(period.get("ends_at"))
+        failed_at = end if end and end <= now else start or now
+        exp = failed_at + timedelta(days=settings.past_due_grace_days)
+        if paid_until and paid_until > exp:
+            exp = paid_until
+        # The tier stays (with a past expiry = no access) because the subscription still exists.
+        return tier, exp
     if exp is None or exp <= now:
         return SubscriptionTier.free, None
     return tier, exp
@@ -122,16 +134,25 @@ async def apply_event(session: AsyncSession, payload: dict, settings: Settings) 
         # An old subscription ending must not cancel the one the user has now.
         return BillingResult("ignored", "other_subscription", user.user_id)
 
+    tier = tier_for_items(sub.get("items") or [], settings.paddle_price_tiers)
+    same_sub = user.paddle_subscription_id == sub_id
+    if (user.paddle_subscription_id and not same_sub and tier is not None
+            and TIER_RANK[tier] < TIER_RANK[user.subscription_tier]
+            and is_subscription_active(user.subscription_tier, user.subscription_expires_at)):
+        # The old, cheaper subscription renewing must not downgrade the package bought after it.
+        log.warning("paddle: user %s has a second subscription %s", user.user_id, sub_id)
+        return BillingResult("ignored", "other_subscription", user.user_id)
+
     event_time = _dt(sub.get("updated_at")) or _dt(payload.get("occurred_at")) or datetime.now(UTC)
     if user.billing_updated_at and event_time < user.billing_updated_at:
         return BillingResult("ignored", "stale_event", user.user_id)
 
-    tier = tier_for_items(sub.get("items") or [], settings.paddle_price_tiers)
     if tier is None and sub.get("status") not in NO_ACCESS_STATUSES:
         log.error("paddle: no item of subscription %s is mapped to a tier", sub_id)
         return BillingResult("ignored", "unknown_price", user.user_id)
 
-    access = resolve_access(sub, tier or SubscriptionTier.free, settings, datetime.now(UTC))
+    access = resolve_access(sub, tier or SubscriptionTier.free, settings, datetime.now(UTC),
+                            user.subscription_expires_at if same_sub else None)
     if access is None:
         return BillingResult("ignored", f"unhandled_status:{sub.get('status')}", user.user_id)
     new_tier, expires = access
@@ -143,6 +164,52 @@ async def apply_event(session: AsyncSession, payload: dict, settings: Settings) 
     user.billing_updated_at = event_time
     await session.commit()
     return BillingResult("updated", None, user.user_id, new_tier, expires)
+
+
+# ---- Supabase profiles mirror ------------------------------------------------
+
+class ProfileSyncError(Exception):
+    pass
+
+
+def supabase_sync_configured(settings: Settings) -> bool:
+    return bool(settings.supabase_url and settings.supabase_service_role_key)
+
+
+async def sync_profile_package(
+    http: httpx.AsyncClient, settings: Settings, user_id: uuid.UUID,
+    tier: SubscriptionTier, expires_at: datetime | None,
+) -> None:
+    """Writes the package the server decided into Supabase `public.profiles`, which the desktop app
+    reads after login. Without this the app showed Free to a player who had paid (billing
+    split-brain: the webhook wrote only Postgres).
+
+    Upsert on `id` with the service role key (only the service role may change these columns,
+    see supabase/migrations/20261128_profiles.sql); only the two package columns are touched.
+    Raises ProfileSyncError on any failure so the caller can let Paddle retry.
+    """
+    if not supabase_sync_configured(settings):
+        raise ProfileSyncError("supabase_not_configured")
+    key = settings.supabase_service_role_key
+    try:
+        r = await http.post(
+            f"{settings.supabase_url.rstrip('/')}/rest/v1/profiles",
+            params={"on_conflict": "id"},
+            headers={
+                "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates,return=minimal",
+            },
+            json={
+                "id": str(user_id),
+                "subscription_tier": SubscriptionTier(tier).value,
+                "subscription_expires_at": expires_at.isoformat() if expires_at else None,
+            },
+            timeout=settings.user_flags_timeout,
+        )
+    except httpx.HTTPError as exc:
+        raise ProfileSyncError(f"supabase_unreachable:{type(exc).__name__}") from exc
+    if r.status_code not in (200, 201, 204):
+        raise ProfileSyncError(f"supabase_http_{r.status_code}")
 
 
 # ---- checkout ---------------------------------------------------------------

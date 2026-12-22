@@ -6,10 +6,12 @@ active paid package (basic / standard / premium, not expired). Anything
 else is rejected before it reaches a route:
 
   401 missing_token / invalid_token
-  403 user_not_registered
   402 subscription_required  (free tier, or paid tier that has expired)
 
-WebSockets under the same prefix are closed before accept with 4401/4403/4402.
+WebSockets under the same prefix are closed before accept with 4401/4402.
+
+A valid token without a `users` row gets a free row on the spot (app/accounts.py), so VIP, Tester
+and FOUNDER players are never stopped with 403 before their flags are checked.
 
 Users with a VIP or Tester flag (Supabase `user_flags`, see app/user_flags.py) pass as Premium,
 and so does a FOUNDER 100 player during the free month (founder_claims.pro_until, app/founder.py).
@@ -21,8 +23,9 @@ extend a subscription past subscription_expires_at.
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.accounts import ensure_user_row
 from app.auth import AuthError, bearer_token, decode_user_id
-from app.cache import get_subscription
+from app.cache import SubscriptionStatus, get_subscription
 from app.founder import has_founder_pro
 from app.models import SubscriptionTier
 from app.subscription import is_subscription_active
@@ -59,7 +62,8 @@ class PaywallMiddleware:
 
         status = await get_subscription(user_id, state.redis, state.sessionmaker, settings.subscription_cache_ttl)
         if status is None:
-            return await _reject(scope, receive, send, 403, {"detail": "user_not_registered"})
+            await ensure_user_row(state.sessionmaker, user_id, settings.riot_platform)
+            status = SubscriptionStatus(SubscriptionTier.free, None)
 
         tier = status.tier
         active = is_subscription_active(status.tier, status.expires_at)
