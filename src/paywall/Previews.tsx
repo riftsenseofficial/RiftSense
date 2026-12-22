@@ -10,7 +10,7 @@ export function SoonBadge({ className, size = 'sm' }: { className?: string; size
     <span
       className={cx(
         'inline-flex shrink-0 items-center rounded-full border border-status-warning/45 bg-status-warning/10 font-bold uppercase tracking-wide text-status-warning-text',
-        size === 'md' ? 'px-2 py-0.5 text-[10.5px]' : 'px-1.5 py-px text-[9.5px]',
+        size === 'md' ? 'px-2 py-0.5 text-[12px]' : 'px-1.5 py-px text-[9.5px]',
         className,
       )}
     >
@@ -34,11 +34,11 @@ export function LiveCardMini({ text = 'Zmaj za 45 s, protivnički jungler je mrt
     <div className={cx('glass-hud flex items-start gap-2 rounded-lg border-status-warning/60', compact ? 'px-2.5 py-1.5' : 'px-3 py-2')}>
       <Sparkles size={compact ? 13 : 15} className="mt-0.5 shrink-0 text-brand-accent" />
       <div className="min-w-0">
-        <p className={cx('flex items-center gap-1.5 font-bold text-ink', compact ? 'text-[11px]' : 'text-[12px]')}>
+        <p className={cx('flex items-center gap-1.5 font-bold text-ink', compact ? 'text-[12px]' : 'text-[13px]')}>
           RiftSense Coach <span className="pw-live-dot h-1.5 w-1.5 rounded-full bg-status-danger" />
           <span className="font-semibold text-status-danger-text">LIVE</span>
         </p>
-        <p className={cx('pw-typing text-ink-muted', compact ? 'text-[10.5px]' : 'text-[11.5px]')}>{text}</p>
+        <p className={cx('pw-typing text-ink-muted', compact ? 'text-[12px]' : 'text-[12.5px]')}>{text}</p>
       </div>
     </div>
   );
@@ -53,13 +53,13 @@ const ENEMIES = [
 export function ScoutingMini({ rows = 2, narrow }: { rows?: number; narrow?: boolean }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wide text-brand-soft"><Eye size={11} /> Scouting protivnika</p>
+      <p className="flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide text-brand-soft"><Eye size={11} /> Scouting protivnika</p>
       {ENEMIES.slice(0, rows).map((e) => (
         <div key={e.c} className="flex items-center gap-1.5 rounded-md bg-obsidian-raised px-2 py-1">
           <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-status-danger/25 text-[9px] font-bold text-status-danger-text">{e.c[0]}</span>
-          <span className="whitespace-nowrap text-[11px] font-semibold text-ink">{e.c}</span>
-          <span className="text-[10px] text-ink-muted">{e.role}</span>
-          {!narrow && <span className="ml-auto whitespace-nowrap text-[10px] text-ink-body">{e.rank}</span>}
+          <span className="whitespace-nowrap text-[12px] font-semibold text-ink">{e.c}</span>
+          <span className="text-[11px] text-ink-muted">{e.role}</span>
+          {!narrow && <span className="ml-auto whitespace-nowrap text-[11px] text-ink-body">{e.rank}</span>}
           <span className={cx('whitespace-nowrap rounded px-1.5 text-[9.5px] font-semibold', e.tone, narrow && 'ml-auto')}>{e.note}</span>
         </div>
       ))}
@@ -81,7 +81,7 @@ export function WaveformMini({ tall }: { tall?: boolean }) {
           <span key={i} style={{ height: `${h * 100}%`, '--pw-bar-delay': `${i * 70}ms` } as CSSProperties} />
         ))}
       </div>
-      <span className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-obsidian-raised px-2 py-0.5 text-[10.5px] font-semibold text-ink-body">
+      <span className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-obsidian-raised px-2 py-0.5 text-[12px] font-semibold text-ink-body">
         <Mic size={11} className="text-brand-accent" /> Alt+V
         {!VOICE_TWO_WAY_READY && <SoonBadge className="ml-0.5" />}
       </span>
@@ -107,8 +107,8 @@ export function TimelineMini() {
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <span className="num rounded-md border border-brand-accent/40 bg-brand-primary/15 px-1.5 py-px text-[10.5px] font-bold text-brand-soft">CS @ 10:00 · 62</span>
-        <span className="num rounded-md border border-status-danger/40 bg-status-danger/10 px-1.5 py-px text-[10.5px] font-bold text-status-danger-text">Smrt 45 s prije Barona</span>
+        <span className="num rounded-md border border-brand-accent/40 bg-brand-primary/15 px-1.5 py-px text-[12px] font-bold text-brand-soft">CS @ 10:00 · 62</span>
+        <span className="num rounded-md border border-status-danger/40 bg-status-danger/10 px-1.5 py-px text-[12px] font-bold text-status-danger-text">Smrt 45 s prije Barona</span>
       </div>
     </div>
   );
@@ -125,8 +125,8 @@ export function MistakesMini({ rows = 3 }: { rows?: number }) {
     <div className="flex flex-col gap-1.5">
       {list.slice(0, rows).map((r) => (
         <div key={r.n} className="flex items-center gap-1.5 rounded-md bg-obsidian-raised px-2 py-1">
-          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-[10px] font-bold text-obsidian">{r.n}</span>
-          <span className="min-w-0 flex-1 truncate text-[11px] text-ink-body">{r.t}</span>
+          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-white">{r.n}</span>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-ink-body">{r.t}</span>
           <span className="rounded bg-obsidian-slate px-1.5 text-[9.5px] font-semibold text-ink-muted">{r.c}</span>
         </div>
       ))}
@@ -139,7 +139,7 @@ export function MemoryMini() {
   return (
     <div className="flex items-center gap-2 rounded-md border border-brand-accent/30 bg-brand-primary/10 px-2 py-1.5">
       <Brain size={14} className="shrink-0 text-brand-accent" />
-      <p className="text-[11px] text-ink-body">Ponavljaš: <b className="text-ink">smrt prije objektiva</b> u 3 od zadnjih 5 mečeva.</p>
+      <p className="text-[12px] text-ink-body">Ponavljaš: <b className="text-ink">smrt prije objektiva</b> u 3 od zadnjih 5 mečeva.</p>
     </div>
   );
 }
@@ -154,7 +154,7 @@ export function TimersMini() {
   return (
     <div className="flex gap-1.5">
       {t.map((x) => (
-        <span key={x.k} className={cx('glass-hud flex items-center gap-1 rounded-md px-2 py-1 text-[11px]', x.hot && 'border-status-warning/70')}>
+        <span key={x.k} className={cx('glass-hud flex items-center gap-1 rounded-md px-2 py-1 text-[12px]', x.hot && 'border-status-warning/70')}>
           <Timer size={11} className={x.hot ? 'text-status-warning-text' : 'text-brand-accent'} />
           <span className="text-ink-muted">{x.k}</span>
           <span className="num font-bold text-ink">{x.v}</span>
@@ -206,7 +206,7 @@ export function FeatureShowcase() {
         <div key={it.title} className={cx('flex flex-col gap-2.5 rounded-2xl border bg-obsidian-card p-4', it.premium ? 'border-brand-accent/40' : 'border-line')}>
           <div className="flex items-center gap-2">
             <p className="text-[15px] font-bold text-ink">{it.title}</p>
-            <span className={cx('ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-bold', it.premium ? 'bg-brand-accent/15 text-brand-accent' : 'bg-obsidian-raised text-ink-muted')}>{it.tier}</span>
+            <span className={cx('ml-auto rounded-full px-2 py-0.5 text-[12px] font-bold', it.premium ? 'bg-brand-accent/15 text-brand-accent' : 'bg-obsidian-raised text-ink-muted')}>{it.tier}</span>
           </div>
           <Frame className="min-h-[104px]">{it.node}</Frame>
           <p className="text-[13px] leading-snug text-ink-muted">{it.sub}</p>

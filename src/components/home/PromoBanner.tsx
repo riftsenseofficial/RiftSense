@@ -115,7 +115,7 @@ export default function PromoBanner() {
       {ad.image ? (
         <img src={ad.image} alt="" draggable={false} className="h-14 w-24 shrink-0 rounded-lg object-cover" />
       ) : (
-        <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', ad.kind === 'discord' ? 'bg-[#5865F2] text-white' : ad.kind === 'founder' ? 'bg-gold text-obsidian' : 'bg-brand-primary text-obsidian')}>
+        <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl', ad.kind === 'discord' ? 'bg-[#5865F2] text-white' : ad.kind === 'founder' ? 'bg-gold text-obsidian' : 'bg-brand-primary text-white')}>
           {ad.kind === 'discord' ? <DiscordIcon size={24} /> : <Icon size={22} />}
         </span>
       )}
@@ -124,16 +124,16 @@ export default function PromoBanner() {
           <span className="truncate text-[14px] font-bold text-ink" data-no-i18n={own ? undefined : true}>
             {ad.title}
           </span>
-          <span className="shrink-0 rounded-full border border-line px-2 py-px text-[10px] font-semibold text-ink-muted">{own ? 'RiftSense' : 'Sponsored'}</span>
+          <span className="shrink-0 rounded-full border border-line px-2 py-px text-[11px] font-semibold text-ink-muted">{own ? 'RiftSense' : 'Sponsored'}</span>
         </p>
-        <p className="truncate text-[12px] text-ink-muted" data-no-i18n={own ? undefined : true}>
+        <p className="truncate text-[13px] text-ink-muted" data-no-i18n={own ? undefined : true}>
           {ad.sponsor ? `${ad.sponsor} · ${ad.text}` : ad.text}
         </p>
       </div>
-      <button type="button" onClick={act} className="shrink-0 rounded-xl border border-brand-primary/50 px-4 py-2 text-[12.5px] font-bold text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
+      <button type="button" onClick={act} className="shrink-0 rounded-xl border border-brand-primary/50 px-4 py-2 text-[13.5px] font-bold text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
         <span data-no-i18n={own ? undefined : true}>{ad.cta}</span>
       </button>
-      <button type="button" onClick={() => void openPaywall('settings')} className="absolute bottom-2 right-5 text-[11px] text-ink-muted underline-offset-2 hover:text-ink hover:underline">
+      <button type="button" onClick={() => void openPaywall('settings')} className="absolute bottom-2 right-5 text-[12px] text-ink-muted underline-offset-2 hover:text-ink hover:underline">
         No ads in any paid plan — Upgrade your account
       </button>
       {list.length > 1 && (

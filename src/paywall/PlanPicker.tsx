@@ -50,7 +50,7 @@ function FeatureList({ copy }: { copy: PlanCopy }) {
                   <span
                     key={it.text}
                     className={cx(
-                      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px]',
+                      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[13px]',
                       it.soon ? 'border-line bg-obsidian/60 text-ink-muted' : 'border-brand-accent/30 bg-brand-primary/10 text-ink-body',
                     )}
                   >
@@ -94,12 +94,12 @@ export default function PlanPicker({ plans, active, busy, onBuy }: Props) {
               style={{ '--pw-delay': `${80 + i * 90}ms` } as CSSProperties}
             >
               {copy.ribbon && (
-                <span className="pw-ribbon absolute -top-3 right-5 flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-wide text-obsidian">
+                <span className="pw-ribbon absolute -top-3 right-5 flex items-center gap-1 rounded-full px-3 py-1 text-[12.5px] font-extrabold uppercase tracking-wide text-obsidian">
                   <Crown size={12} /> {copy.ribbon}
                 </span>
               )}
               {copy.badge && (
-                <span className="absolute -top-3 right-5 flex items-center gap-1 rounded-full border border-brand-accent/50 bg-obsidian-card px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-wide text-brand-soft">
+                <span className="absolute -top-3 right-5 flex items-center gap-1 rounded-full border border-brand-accent/50 bg-obsidian-card px-3 py-1 text-[12.5px] font-extrabold uppercase tracking-wide text-brand-soft">
                   <Flame size={12} className="text-status-warning-text" /> {copy.badge}
                 </span>
               )}
@@ -108,7 +108,7 @@ export default function PlanPicker({ plans, active, busy, onBuy }: Props) {
                 <div className="flex items-center gap-2">
                   {premium && <Sparkles size={18} className="text-brand-accent" />}
                   <h3 className="font-display text-[24px] font-extrabold tracking-tight text-ink">{copy.name}</h3>
-                  {current && <span className="ml-auto rounded-full border border-status-success/50 bg-status-success/10 px-2.5 py-0.5 text-[11.5px] font-bold text-status-success-text">Aktivan</span>}
+                  {current && <span className="ml-auto rounded-full border border-status-success/50 bg-status-success/10 px-2.5 py-0.5 text-[12.5px] font-bold text-status-success-text">Aktivan</span>}
                 </div>
                 <p className={cx('mt-0.5 text-[14px] font-semibold', premium ? 'text-brand-accent' : 'text-brand-soft')}>{copy.tagline}</p>
                 <p className="mt-1 text-[13px] leading-snug text-ink-muted">{copy.audience}</p>
@@ -174,7 +174,7 @@ function CompareTable() {
             {PLAN_ORDER.map((t) => (
               <th key={t} className={cx('w-[150px] px-4 py-3 text-center font-display text-[16px] font-extrabold', t === 'premium' ? 'text-brand-accent' : 'text-ink')}>
                 {PLAN_COPY[t].name}
-                <span className="block text-[11.5px] font-semibold text-ink-muted">{PLAN_COPY[t].tagline}</span>
+                <span className="block text-[12.5px] font-semibold text-ink-muted">{PLAN_COPY[t].tagline}</span>
               </th>
             ))}
           </tr>
@@ -183,7 +183,7 @@ function CompareTable() {
           {COMPARE_SECTIONS.map((s) => (
             <Fragment key={s.title}>
               <tr className="border-t border-line bg-obsidian-raised">
-                <td colSpan={4} className="px-4 py-2 text-[12px] font-extrabold uppercase tracking-[0.08em] text-brand-soft">{s.title}</td>
+                <td colSpan={4} className="px-4 py-2 text-[13px] font-extrabold uppercase tracking-[0.08em] text-brand-soft">{s.title}</td>
               </tr>
               {s.rows.map((r) => (
                 <tr key={r.label} className={cx('border-t border-line', r.highlight ? 'bg-brand-accent/10' : 'bg-obsidian-card')}>
@@ -192,7 +192,7 @@ function CompareTable() {
                       {r.label}
                       {r.soon && <SoonBadge />}
                     </p>
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{r.hint}</p>
+                    <p className="mt-0.5 text-[13.5px] leading-snug text-ink-muted">{r.hint}</p>
                   </td>
                   {PLAN_ORDER.map((t) => (
                     <td key={t} className="px-4 py-2.5 text-center">

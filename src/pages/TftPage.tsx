@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { PageBanner } from '../components/brand/SceneArt';
 import { ChevronLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import ComponentBar from '../components/tft/ComponentBar';
@@ -17,6 +18,7 @@ import { patchTft, setOverlayMode, useTftState } from '../overlay/tftState';
 import { useOverlayInfo } from '../overlay/useOverlayFeed';
 import { consumeSearchNav, useSearchNav } from '../state/searchNav';
 import OverlaysTab from './OverlaysTab';
+import { TFT_TAB_CHANGED_EVENT, TFT_TAB_EVENT, type TftTab } from '../flow/gameNav';
 
 type Tab = 'comps' | 'items' | 'tiers' | 'planner' | 'overlays';
 const TABS: { id: Tab; label: string }[] = [
@@ -51,7 +53,17 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
     } catch {
       /* ignore */
     }
+    window.dispatchEvent(new Event(TFT_TAB_CHANGED_EVENT));
   }, [tab]);
+  // v3.0 sidebar: the TFT entries of the left menu switch the tab of an open TFT Hub.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent<TftTab>).detail;
+      if (TABS.some((x) => x.id === t)) setTab(t);
+    };
+    window.addEventListener(TFT_TAB_EVENT, on);
+    return () => window.removeEventListener(TFT_TAB_EVENT, on);
+  }, []);
   const [rank, setRank] = useState('All ranks');
   const [playstyle, setPlaystyle] = useState('All playstyles');
   // Title bar search: jump to a comp (or the first comp using a unit), the Item Calculator or the Tier List.
@@ -108,26 +120,31 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="h-full overflow-y-auto bg-hub-glow px-8 pb-6 pt-5">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5">
+        <PageBanner
+          game="tft"
+          icon={<img src="/games/icons/tft.png" alt="" draggable={false} className="h-9 w-9 object-contain" />}
+          title={<span data-no-i18n>Teamfight Tactics</span>}
+          subtitle="Comps with the most top 4 placements, with positioning and items, plus the item calculator."
+          aside={
+          <span className={cx('pill flex items-center gap-1.5 border', ready ? 'border-status-success/40 bg-obsidian text-status-success-text' : 'border-line bg-obsidian-card text-ink-muted')}>
+            <span className={cx('h-1.5 w-1.5 rounded-full', ready ? 'bg-status-success' : 'bg-ink-muted')} />
+            Auto-Overlay: {ready ? 'Ready' : 'Off'}
+          </span>
+          }
+        />
         <div className="flex items-center gap-3">
           <button type="button" aria-label="Back to hub" onClick={onBack}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent">
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent">
             <ChevronLeft size={18} />
           </button>
-          <h1 className="font-display text-xl font-bold">Teamfight Tactics</h1>
-
           <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={cx('rounded-md px-3 py-1 text-[12px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}>
+                className={cx('rounded-md px-3 py-1 text-[13px] font-semibold transition', tab === t.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}>
                 {t.label}
               </button>
             ))}
           </div>
-
-          <span className={cx('pill ml-auto flex items-center gap-1.5 border', ready ? 'border-status-success/40 bg-status-success/10 text-status-success-text' : 'border-line bg-obsidian-card text-ink-muted')}>
-            <span className={cx('h-1.5 w-1.5 rounded-full', ready ? 'bg-status-success' : 'bg-ink-muted')} />
-            Auto-Overlay: {ready ? 'Ready' : 'Off'}
-          </span>
         </div>
 
         {tab === 'comps' && (
@@ -149,7 +166,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
                 ))}
                 {visible.length === 0 && <p className="rounded-xl border border-line bg-obsidian-card p-5 text-sm text-ink-muted">No comps match this playstyle.</p>}
                 {META_INFO.isSample && (
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-[12px] text-ink-muted">
                     Sample dataset ({META_INFO.set}): comps, stats and lobby info are placeholders, not live patch data. Swap in your own feed in <code>src/data/tftComps.ts</code>.
                   </p>
                 )}

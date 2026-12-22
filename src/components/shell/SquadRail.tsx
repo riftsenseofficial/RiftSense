@@ -82,7 +82,7 @@ export default function SquadRail({ onNavigate }: { onNavigate: (v: View) => voi
                 <Avatar member={m} />
                 <RailTip side="left">
                   {m.name || m.champion ? <span data-no-i18n>{m.name ?? m.champion}</span> : <span>Teammate</span>}
-                  <span className="flex gap-1.5 text-[11px] font-medium text-ink-muted">
+                  <span className="flex gap-1.5 text-[12px] font-medium text-ink-muted">
                     {m.name && m.champion && <span data-no-i18n>{m.champion}</span>}
                     <span>{m.note}</span>
                   </span>

@@ -35,7 +35,7 @@ function savedView(): ViewMode {
 
 function Th({ label, k, sort, onSort, className }: { label: string; k: SortKey; sort: SortKey; onSort: (k: SortKey) => void; className?: string }) {
   return (
-    <button type="button" onClick={() => onSort(k)} className={cx('text-right text-[11px] font-semibold uppercase tracking-wide transition hover:text-ink', sort === k ? 'text-brand-soft' : 'text-ink-muted', className)}>
+    <button type="button" onClick={() => onSort(k)} className={cx('text-right text-[12px] font-semibold uppercase tracking-wide transition hover:text-ink', sort === k ? 'text-brand-soft' : 'text-ink-muted', className)}>
       {label}
       {sort === k ? ' ↓' : ''}
     </button>
@@ -148,7 +148,7 @@ export default function TierListTab() {
             aria-pressed={mode === m.id}
             onClick={() => setMode(m.id)}
             className={cx(
-              'rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
+              'rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
               mode === m.id ? 'border-brand-accent bg-brand-primary/25 text-ink' : 'border-line bg-obsidian-bar text-ink-muted hover:text-ink',
             )}
           >
@@ -167,7 +167,7 @@ export default function TierListTab() {
             placeholder="Search champion"
             aria-label="Search champion"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-muted"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />
         </label>
         <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Layout">
@@ -184,7 +184,7 @@ export default function TierListTab() {
               aria-label={label}
               title={label}
               onClick={() => setView(id)}
-              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink')}
+              className={cx('flex h-7 w-8 items-center justify-center rounded-md transition', view === id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink')}
             >
               <Icon size={14} />
             </button>
@@ -192,7 +192,7 @@ export default function TierListTab() {
         </div>
         <div className="flex items-center gap-1.5">
           {tierCounts.map(([t, n]) => (
-            <span key={t} className="flex items-center gap-1 text-[11px] text-ink-muted">
+            <span key={t} className="flex items-center gap-1 text-[12px] text-ink-muted">
               <TierPill tier={t} /> {n}
             </span>
           ))}
@@ -237,7 +237,7 @@ export default function TierListTab() {
               <section key={t} className="flex overflow-hidden rounded-xl border border-line bg-obsidian-card" aria-label={`Tier ${t}`}>
                 <div className={cx('flex w-[76px] shrink-0 flex-col items-center justify-center gap-1 border-r bg-gradient-to-b', TIER_BAND[t])}>
                   <span className="font-display text-[30px] font-extrabold leading-none">{t}</span>
-                  <span className="num text-[11px] opacity-80">{list.length}</span>
+                  <span className="num text-[12px] opacity-80">{list.length}</span>
                 </div>
                 <ul className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-1 p-2">
                   {list.map((r) => {
@@ -254,13 +254,13 @@ export default function TierListTab() {
                           <span className="relative shrink-0">
                             <DdIcon src={c.iconUrl} alt={c.name} size={44} />
                             {ranked && r.role !== 'ALL' && role === null && (
-                              <span className="absolute -bottom-1 -right-1 rounded bg-obsidian px-1 text-[9px] font-bold text-ink-muted ring-1 ring-line">{ROLE_UI[r.role]}</span>
+                              <span className="absolute -bottom-1 -right-1 rounded bg-obsidian px-1 text-[10.5px] font-bold text-ink-muted ring-1 ring-line">{ROLE_UI[r.role]}</span>
                             )}
                           </span>
                           <span className="min-w-0 leading-tight">
-                            <span className="block truncate text-[13px] font-semibold text-ink">{c.name}</span>
-                            <span className={cx('num block text-[12px] font-semibold', r.winRate >= 51 ? 'text-status-success-text' : r.winRate < 49 ? 'text-status-danger-text' : 'text-ink-body')}>{r.winRate.toFixed(1)}%</span>
-                            <span className="num block text-[10.5px] text-ink-muted">
+                            <span className="block truncate text-[14px] font-semibold text-ink">{c.name}</span>
+                            <span className={cx('num block text-[13px] font-semibold', r.winRate >= 51 ? 'text-status-success-text' : r.winRate < 49 ? 'text-status-danger-text' : 'text-ink-body')}>{r.winRate.toFixed(1)}%</span>
+                            <span className="num block text-[12px] text-ink-muted">
                               P {r.pickRate.toFixed(1)}% · B {r.banRate.toFixed(1)}%
                             </span>
                           </span>
@@ -276,7 +276,7 @@ export default function TierListTab() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-obsidian-card">
-          <div className={cx('grid items-center gap-3 border-b border-line px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted', cols)}>
+          <div className={cx('grid items-center gap-3 border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-ink-muted', cols)}>
             <span>#</span>
             <span>Champion</span>
             <button type="button" onClick={() => setSort('tier')} className={cx('text-left transition hover:text-ink', sort === 'tier' && 'text-brand-soft')}>Tier</button>
@@ -301,19 +301,19 @@ export default function TierListTab() {
                     onClick={() => setOpen({ slug: r.slug, role: openRole })}
                     className={cx('grid w-full items-center gap-3 border-b border-line/50 px-4 py-2 text-left transition hover:bg-brand-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent', cols)}
                   >
-                    <span className="num text-[12px] text-ink-muted">{i + 1}</span>
+                    <span className="num text-[13px] text-ink-muted">{i + 1}</span>
                     <span className="flex min-w-0 items-center gap-3">
                       <DdIcon src={c.iconUrl} alt={c.name} size={38} />
-                      <span className="truncate text-[13.5px] font-semibold">{c.name}</span>
+                      <span className="truncate text-[14px] font-semibold">{c.name}</span>
                     </span>
                     <TierPill tier={r.tier} />
-                    {ranked && <span className="text-[12px] text-ink-body">{r.role === 'ALL' ? '' : ROLE_UI[r.role]}</span>}
-                    <span className={cx('num text-right text-[13px] font-semibold', r.winRate >= 51 ? 'text-status-success-text' : r.winRate < 49 ? 'text-status-danger-text' : 'text-ink')}>{r.winRate.toFixed(1)}%</span>
-                    <span className="num text-right text-[13px] text-ink-body">{r.pickRate.toFixed(1)}%</span>
-                    <span className="num text-right text-[13px] text-ink-body">{r.banRate.toFixed(1)}%</span>
-                    <span className="num text-right text-[12px] text-ink-muted">{r.games.toLocaleString('en-US')}</span>
+                    {ranked && <span className="text-[13px] text-ink-body">{r.role === 'ALL' ? '' : ROLE_UI[r.role]}</span>}
+                    <span className={cx('num text-right text-[14px] font-semibold', r.winRate >= 51 ? 'text-status-success-text' : r.winRate < 49 ? 'text-status-danger-text' : 'text-ink')}>{r.winRate.toFixed(1)}%</span>
+                    <span className="num text-right text-[14px] text-ink-body">{r.pickRate.toFixed(1)}%</span>
+                    <span className="num text-right text-[14px] text-ink-body">{r.banRate.toFixed(1)}%</span>
+                    <span className="num text-right text-[13px] text-ink-muted">{r.games.toLocaleString('en-US')}</span>
                     <span className="flex gap-1.5" aria-label="Champions that counter this one">
-                      {counters.length === 0 ? <span className="text-[11px] text-ink-muted">-</span> : counters.map((x) => <DdIcon key={x.id} src={x.iconUrl} alt={`Counter: ${x.name}`} size={26} />)}
+                      {counters.length === 0 ? <span className="text-[12px] text-ink-muted">-</span> : counters.map((x) => <DdIcon key={x.id} src={x.iconUrl} alt={`Counter: ${x.name}`} size={26} />)}
                     </span>
                   </button>
                 </li>
@@ -323,7 +323,7 @@ export default function TierListTab() {
           {rows.length === 0 && <p className="p-6 text-sm text-ink-muted">No champions for this filter yet.</p>}
         </div>
       )}
-      <p className="text-[11px] text-ink-muted">
+      <p className="text-[12px] text-ink-muted">
         {data?.source?.startsWith('OP.GG')
           ? 'Tiers follow the source’s own ranking of real games this patch (win rate, pick rate and ban rate): S+ is its top tier (in Ranked and ARAM the 3 best champions of tier 1), then S, A, B, C, D. Counter icons are the champions this one loses to most in that role.'
           : 'Tiers rank champions by the lower bound of their real win rate (so a few lucky games don’t top the list): S+ top 5 %, S 15 %, A 35 %, B 60 %, C 85 %, D the rest. Counter icons come from hand-curated matchups.'}

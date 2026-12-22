@@ -63,7 +63,7 @@ export function HotkeyButton({ value, onChange }: { value: string; onChange: (ac
       onClick={() => setRecording((r) => !r)}
       title="Click, then press a key combination (with Alt, Ctrl or Shift). Backspace removes it, Esc cancels."
       className={cx(
-        'h-8 min-w-[120px] rounded-md border px-2.5 text-[12px] font-semibold transition',
+        'h-8 min-w-[120px] rounded-md border px-2.5 text-[13px] font-semibold transition',
         recording ? 'animate-pulse border-brand-accent bg-brand-primary/20 text-ink' : 'border-line bg-obsidian text-ink-body hover:text-ink',
       )}
     >
@@ -95,7 +95,7 @@ export default function OverlayModuleRow({ module: m, icon, enabled, anchor, opa
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="text-[14px] font-bold leading-tight text-ink">{m.title}</h3>
-          <p className="mt-1 text-[12px] leading-snug text-ink-muted">{m.blurb}</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-muted">{m.blurb}</p>
         </div>
         <button
           type="button"
@@ -104,21 +104,21 @@ export default function OverlayModuleRow({ module: m, icon, enabled, anchor, opa
           aria-label={`${m.title}: ${enabled ? 'On' : 'Off'}`}
           onClick={toggle}
           className={cx(
-            'shrink-0 rounded-lg px-3.5 py-1.5 text-[12px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
-            enabled ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted',
+            'shrink-0 rounded-lg px-3.5 py-1.5 text-[13px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
+            enabled ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted',
           )}
         >
           {enabled ? 'ON' : 'OFF'}
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted">
         {!hidePosition && <label className="flex items-center justify-between gap-2">
           Position
           <select
             value={anchor}
             onChange={(e) => overlayActions.setAnchor(m.id, e.target.value as Anchor)}
-            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[12px] text-ink"
+            className="h-8 rounded-md border border-line bg-obsidian px-2 text-[13px] text-ink"
           >
             {ANCHORS.map((a) => (
               <option key={a.id} value={a.id}>{a.label}</option>
@@ -145,7 +145,7 @@ export default function OverlayModuleRow({ module: m, icon, enabled, anchor, opa
           <span className="flex items-center gap-1.5"><Keyboard size={13} /> On / off hotkey</span>
           <HotkeyButton value={hotkey} onChange={setHotkey} />
         </div>
-        {hotkeyError && <p className="col-span-2 text-[11px] text-status-danger-text">{hotkeyError}</p>}
+        {hotkeyError && <p className="col-span-2 text-[12px] text-status-danger-text">{hotkeyError}</p>}
       </div>
 
       {children}
@@ -154,8 +154,8 @@ export default function OverlayModuleRow({ module: m, icon, enabled, anchor, opa
         type="button"
         onClick={onTest}
         className={cx(
-          'flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold transition',
-          testing ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-obsidian hover:brightness-110',
+          'flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition',
+          testing ? 'border border-brand-accent bg-brand-primary/20 text-ink' : 'bg-brand-primary text-white hover:brightness-110',
         )}
       >
         {testing ? <><Square size={13} /> Stop test</> : <><MonitorPlay size={14} /> Test live on screen</>}

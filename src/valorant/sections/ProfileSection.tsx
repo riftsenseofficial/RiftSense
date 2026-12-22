@@ -51,7 +51,7 @@ function HitFigure({ head, body, legs }: { head: number; body: number; legs: num
         <path d="M10 30 2 70h7l7-30zM50 30l8 40h-7l-7-30z" fill="#2DD4BF" opacity={op(body) * 0.8} />
         <path d="M12 79h16l-2 48h-11zM32 79h16l-3 48H34z" fill="#94A3B8" opacity={op(legs)} />
       </svg>
-      <ul className="flex flex-1 flex-col gap-3 text-[12.5px]">
+      <ul className="flex flex-1 flex-col gap-3 text-[13.5px]">
         {[
           { label: 'Head', v: head, tone: 'primary' as const },
           { label: 'Body', v: body, tone: 'muted' as const },
@@ -88,39 +88,39 @@ function MatchRow({ m }: { m: MatchSummary }) {
       <span className={cx('absolute inset-y-0 left-0 w-1', m.draw ? 'bg-ink-muted' : m.won ? 'bg-brand-primary' : 'bg-status-danger-text')} />
       <AgentAvatar id={m.agentId} size={40} />
       <div className="w-[120px] min-w-0">
-        <p className="truncate text-[13px] font-semibold text-ink" data-no-i18n>{agent?.name}</p>
-        <p className="text-[11px] text-ink-muted">{QUEUES.find((q) => q.id === m.mode)?.label}</p>
+        <p className="truncate text-[14px] font-semibold text-ink" data-no-i18n>{agent?.name}</p>
+        <p className="text-[12px] text-ink-muted">{QUEUES.find((q) => q.id === m.mode)?.label}</p>
       </div>
       <div className="flex w-[130px] items-center gap-2">
         <MapThumb id={m.mapId} size={24} />
-        <span className="text-[12px] text-ink-body" data-no-i18n>{MAP_BY_ID[m.mapId]?.name}</span>
+        <span className="text-[13px] text-ink-body" data-no-i18n>{MAP_BY_ID[m.mapId]?.name}</span>
       </div>
       <div className="w-[90px]">
-        <p className={cx('text-[12.5px] font-bold', m.draw ? 'text-ink-muted' : m.won ? 'text-brand-primary-hover' : 'text-status-danger-text')}>{result}</p>
-        {m.mode !== 'deathmatch' && <p className="text-[11px] text-ink-muted" data-no-i18n>{m.roundsWon} : {m.roundsLost}</p>}
+        <p className={cx('text-[13.5px] font-bold', m.draw ? 'text-ink-muted' : m.won ? 'text-brand-primary-hover' : 'text-status-danger-text')}>{result}</p>
+        {m.mode !== 'deathmatch' && <p className="text-[12px] text-ink-muted" data-no-i18n>{m.roundsWon} : {m.roundsLost}</p>}
       </div>
       <div className="w-[90px]">
-        <p className="text-[13px] font-bold text-ink" data-no-i18n>{m.kills} / {m.deaths} / {m.assists}</p>
-        <p className="text-[11px] text-ink-muted" data-no-i18n>{(m.kills / Math.max(1, m.deaths)).toFixed(2)} KD</p>
+        <p className="text-[14px] font-bold text-ink" data-no-i18n>{m.kills} / {m.deaths} / {m.assists}</p>
+        <p className="text-[12px] text-ink-muted" data-no-i18n>{(m.kills / Math.max(1, m.deaths)).toFixed(2)} KD</p>
       </div>
       <div className="hidden w-[70px] min-[1100px]:block">
-        <p className="text-[13px] font-bold text-ink" data-no-i18n>{m.acs}</p>
-        <p className="text-[11px] text-ink-muted">ACS</p>
+        <p className="text-[14px] font-bold text-ink" data-no-i18n>{m.acs}</p>
+        <p className="text-[12px] text-ink-muted">ACS</p>
       </div>
       <div className="hidden w-[70px] min-[1100px]:block">
-        <p className="text-[13px] font-bold text-ink" data-no-i18n>{pct(m.headshot)}</p>
-        <p className="text-[11px] text-ink-muted">HS</p>
+        <p className="text-[14px] font-bold text-ink" data-no-i18n>{pct(m.headshot)}</p>
+        <p className="text-[12px] text-ink-muted">HS</p>
       </div>
       <div className="ml-auto text-right">
         {m.rrDelta != null ? (
-          <p className={cx('whitespace-nowrap text-[13px] font-extrabold', m.rrDelta >= 0 ? 'text-brand-primary-hover' : 'text-status-danger-text')} data-no-i18n>
+          <p className={cx('whitespace-nowrap text-[14px] font-extrabold', m.rrDelta >= 0 ? 'text-brand-primary-hover' : 'text-status-danger-text')} data-no-i18n>
             {m.rrDelta >= 0 ? '+' : ''}
             {m.rrDelta} RR
           </p>
         ) : (
-          <p className="text-[12px] text-ink-muted" data-no-i18n>#{m.placement}</p>
+          <p className="text-[13px] text-ink-muted" data-no-i18n>#{m.placement}</p>
         )}
-        <p className="text-[11px] text-ink-muted" data-no-i18n>
+        <p className="text-[12px] text-ink-muted" data-no-i18n>
           {new Date(m.playedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
@@ -134,7 +134,7 @@ function MatchesByDay({ matches }: { matches: MatchSummary[] }) {
     for (const m of matches) map.set(dayKey(m.playedAt), [...(map.get(dayKey(m.playedAt)) ?? []), m]);
     return [...map.entries()];
   }, [matches]);
-  if (!matches.length) return <p className="py-10 text-center text-[13px] text-ink-muted">No matches in this mode.</p>;
+  if (!matches.length) return <p className="py-10 text-center text-[14px] text-ink-muted">No matches in this mode.</p>;
   return (
     <div className="flex flex-col gap-5">
       {days.map(([key, list]) => {
@@ -144,7 +144,7 @@ function MatchesByDay({ matches }: { matches: MatchSummary[] }) {
         const kd = list.reduce((s, m) => s + m.kills, 0) / Math.max(1, list.reduce((s, m) => s + m.deaths, 0));
         return (
           <section key={key}>
-            <header className="mb-2 flex flex-wrap items-center gap-3 px-1 text-[12px]">
+            <header className="mb-2 flex flex-wrap items-center gap-3 px-1 text-[13px]">
               <span className="font-display text-[14px] font-bold text-ink">{dayLabel(key)}</span>
               <span className="text-ink-muted" data-no-i18n>
                 {w}W · {l}L
@@ -191,16 +191,16 @@ function Overview({ p, onAll }: { p: PlayerProfile; onAll: () => void }) {
             <div>
               <RankBadge tier={p.rank.tier} division={p.rank.division} size="lg" />
               <p className="mt-1.5 font-display text-[24px] font-extrabold text-ink" data-no-i18n>
-                {p.rank.rr} <span className="text-[13px] font-semibold text-ink-muted">RR</span>
+                {p.rank.rr} <span className="text-[14px] font-semibold text-ink-muted">RR</span>
               </p>
             </div>
           </div>
           {p.rank.tier !== 'Radiant' && <div className="mt-3"><Meter value={p.rank.rr} /></div>}
           <div className="mt-4">
             <Sparkline values={p.rrHistory} />
-            <p className="mt-1 text-[11px] text-ink-muted">Last {p.rrHistory.length} competitive matches</p>
+            <p className="mt-1 text-[12px] text-ink-muted">Last {p.rrHistory.length} competitive matches</p>
           </div>
-          <p className="mt-3 flex items-center gap-2 text-[12px] text-ink-muted">
+          <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-muted">
             Peak <RankBadge tier={p.peak.tier} division={p.peak.division} /> <span data-no-i18n>{p.peak.act}</span>
           </p>
         </Panel>
@@ -208,7 +208,7 @@ function Overview({ p, onAll }: { p: PlayerProfile; onAll: () => void }) {
           <HitFigure {...p.hitDistribution} />
         </Panel>
         <Panel title="Highlights">
-          <ul className="flex flex-col gap-3 text-[12.5px]">
+          <ul className="flex flex-col gap-3 text-[13.5px]">
             {[
               { Icon: Flame, label: 'First bloods', v: o.firstBloods },
               { Icon: Target, label: 'Clutches won', v: o.clutches },
@@ -232,10 +232,10 @@ function Overview({ p, onAll }: { p: PlayerProfile; onAll: () => void }) {
                 <li key={a.agentId} className="flex items-center gap-3">
                   <AgentAvatar id={a.agentId} size={34} />
                   <span className="flex-1">
-                    <span className="block text-[12.5px] font-semibold text-ink" data-no-i18n>{AGENT_BY_ID[a.agentId].name}</span>
-                    <span className="block text-[11px] text-ink-muted" data-no-i18n>{a.matches} matches · {a.kd.toFixed(2)} KD</span>
+                    <span className="block text-[13.5px] font-semibold text-ink" data-no-i18n>{AGENT_BY_ID[a.agentId].name}</span>
+                    <span className="block text-[12px] text-ink-muted" data-no-i18n>{a.matches} matches · {a.kd.toFixed(2)} KD</span>
                   </span>
-                  <span className={cx('text-[12.5px] font-bold', winTone(a.winRate))} data-no-i18n>{pct(a.winRate)}</span>
+                  <span className={cx('text-[13.5px] font-bold', winTone(a.winRate))} data-no-i18n>{pct(a.winRate)}</span>
                 </li>
               ))}
             </ul>
@@ -245,15 +245,15 @@ function Overview({ p, onAll }: { p: PlayerProfile; onAll: () => void }) {
               {p.maps.slice(0, 4).map((m) => (
                 <li key={m.mapId} className="flex items-center gap-3">
                   <MapThumb id={m.mapId} size={28} />
-                  <span className="flex-1 text-[12.5px] font-semibold text-ink" data-no-i18n>{MAP_BY_ID[m.mapId].name}</span>
-                  <span className="text-[11px] text-ink-muted" data-no-i18n>{m.wins}W {m.losses}L</span>
-                  <span className={cx('w-14 text-right text-[12.5px] font-bold', winTone(m.winRate))} data-no-i18n>{pct(m.winRate)}</span>
+                  <span className="flex-1 text-[13.5px] font-semibold text-ink" data-no-i18n>{MAP_BY_ID[m.mapId].name}</span>
+                  <span className="text-[12px] text-ink-muted" data-no-i18n>{m.wins}W {m.losses}L</span>
+                  <span className={cx('w-14 text-right text-[13.5px] font-bold', winTone(m.winRate))} data-no-i18n>{pct(m.winRate)}</span>
                 </li>
               ))}
             </ul>
           </Panel>
         </div>
-        <Panel title="Recent matches" aside={<button type="button" onClick={onAll} className="text-[12px] font-semibold text-brand-primary hover:text-brand-primary-hover">All matches</button>}>
+        <Panel title="Recent matches" aside={<button type="button" onClick={onAll} className="text-[13px] font-semibold text-brand-primary hover:text-brand-primary-hover">All matches</button>}>
           <MatchesByDay matches={recent} />
         </Panel>
       </div>
@@ -336,7 +336,7 @@ export default function ProfileSection() {
               {p.gameName}
               <span className="text-ink-muted">#{p.tagLine}</span>
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
               <RankBadge tier={p.rank.tier} division={p.rank.division} />
               <span className="font-bold text-ink" data-no-i18n>{p.rank.rr} RR</span>
               <span data-no-i18n>· Level {p.level}</span>
@@ -352,11 +352,11 @@ export default function ProfileSection() {
                 onChange={(e) => setLookup(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && submit()}
                 placeholder="Look up Name#TAG"
-                className="w-44 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-muted"
+                className="w-44 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
               />
             </label>
             {nav.riotId && (
-              <button type="button" onClick={() => setValNav({ riotId: null })} className="h-10 rounded-xl border border-line px-3 text-[12px] font-semibold text-ink-muted hover:text-ink">
+              <button type="button" onClick={() => setValNav({ riotId: null })} className="h-10 rounded-xl border border-line px-3 text-[13px] font-semibold text-ink-muted hover:text-ink">
                 My profile
               </button>
             )}
@@ -370,7 +370,7 @@ export default function ProfileSection() {
               role="tab"
               aria-selected={sub === s.id}
               onClick={() => setSub(s.id)}
-              className={cx('relative -mb-px border-b-2 pb-2.5 text-[13px] font-semibold transition', sub === s.id ? 'border-brand-primary text-ink' : 'border-transparent text-ink-muted hover:text-ink')}
+              className={cx('relative -mb-px border-b-2 pb-2.5 text-[14px] font-semibold transition', sub === s.id ? 'border-brand-primary text-ink' : 'border-transparent text-ink-muted hover:text-ink')}
             >
               {s.label}
             </button>

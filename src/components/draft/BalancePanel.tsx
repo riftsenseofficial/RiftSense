@@ -11,7 +11,7 @@ function Pill({ label, score, picked }: { label: string; score: TraitScore; pick
   return (
     <span
       className={cx(
-        'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12px] font-semibold',
+        'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[13px] font-semibold',
         picked ? RATING_STYLE[score.rating] : 'border-line bg-obsidian-raised text-ink-muted',
       )}
     >
@@ -28,7 +28,7 @@ export default function BalancePanel({ balance }: { balance: TeamBalance }) {
 
   return (
     <section aria-label="Team balance" className="rounded-xl border border-line bg-obsidian-card p-4">
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Team damage & role balance</h2>
+      <h2 className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Team damage & role balance</h2>
 
       <div
         role="img"
@@ -43,7 +43,7 @@ export default function BalancePanel({ balance }: { balance: TeamBalance }) {
           </>
         )}
       </div>
-      <div className="num mt-2 flex justify-between text-[12px] font-semibold">
+      <div className="num mt-2 flex justify-between text-[13px] font-semibold">
         <span className="text-status-warning-text">{empty ? '—' : `${ad}%`} AD</span>
         <span className="text-brand-soft">{empty ? '—' : `${ap}%`} AP</span>
         <span className="text-slate-200">{empty ? '—' : `${tr}%`} True</span>

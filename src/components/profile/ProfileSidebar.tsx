@@ -32,32 +32,32 @@ export default function ProfileSidebar({ summoner, rank, stats, demo }: Props) {
         <DdIcon src={icon} alt="Profile icon" size={84} rounded="full" className="border-2 border-brand-active shadow-glow-accent" />
         <div>
           <h2 className="font-display text-[17px] font-bold text-ink">{who ? who.gameName : 'Summoner'}{who?.tagLine && <span className="font-normal text-ink-muted">#{who.tagLine}</span>}</h2>
-          <p className="num text-[12px] text-ink-muted">{who ? `Level ${who.summonerLevel}` : 'Not connected'}</p>
+          <p className="num text-[13px] text-ink-muted">{who ? `Level ${who.summonerLevel}` : 'Not connected'}</p>
         </div>
         <span className="pill border border-brand-accent/40 bg-brand-primary/20 text-brand-soft" title="Ranked Solo/Duo">
           {formatRank(r)}
         </span>
         <WinRing wins={wins} losses={losses} />
-        <p className="text-[11px] text-ink-muted">{r && r.wins + r.losses > 0 ? 'Ranked Solo/Duo record' : 'Recent games record'}</p>
+        <p className="text-[12px] text-ink-muted">{r && r.wins + r.losses > 0 ? 'Ranked Solo/Duo record' : 'Recent games record'}</p>
       </div>
 
       <div className="panel px-4 py-4">
-        <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">Top champions · last {stats.games}</h3>
+        <h3 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Top champions · last {stats.games}</h3>
         <ul className="flex flex-col gap-2.5">
           {stats.top.map((c) => (
             <li key={c.championId} className="row-surface flex items-center gap-3 px-3 py-2">
               <DdIcon src={dd.champion(c.championId)?.iconUrl} alt={dd.championName(c.championId)} size={38} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-ink">{dd.championName(c.championId)}</p>
-                <p className="num text-[11px] text-ink-muted">{c.kda} KDA · {c.csPerMin} CS/m</p>
+                <p className="truncate text-[14px] font-semibold text-ink">{dd.championName(c.championId)}</p>
+                <p className="num text-[12px] text-ink-muted">{c.kda} KDA · {c.csPerMin} CS/m</p>
               </div>
               <div className="text-right">
-                <p className="num text-[13px] font-bold text-ink">{c.winRate}%</p>
-                <p className="num text-[10px] text-ink-muted">{c.games} {c.games === 1 ? 'game' : 'games'}</p>
+                <p className="num text-[14px] font-bold text-ink">{c.winRate}%</p>
+                <p className="num text-[11px] text-ink-muted">{c.games} {c.games === 1 ? 'game' : 'games'}</p>
               </div>
             </li>
           ))}
-          {stats.top.length === 0 && <li className="text-[12px] text-ink-muted">No games yet.</li>}
+          {stats.top.length === 0 && <li className="text-[13px] text-ink-muted">No games yet.</li>}
         </ul>
       </div>
     </aside>

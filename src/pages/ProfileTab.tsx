@@ -56,9 +56,9 @@ export default function ProfileTab() {
 
       <div className="flex min-w-0 flex-col gap-4">
         {history.offline && (
-          <p className="panel px-4 py-3 text-[12px] text-ink-muted">The League client is not connected. Start League and your games of this season appear here.</p>
+          <p className="panel px-4 py-3 text-[13px] text-ink-muted">The League client is not connected. Start League and your games of this season appear here.</p>
         )}
-        {history.error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{history.error}</p>}
+        {history.error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[13px] text-status-danger-text">{history.error}</p>}
 
         {!history.offline && (
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Game mode">
@@ -74,7 +74,7 @@ export default function ProfileTab() {
                   setTpId(null);
                 }}
                 className={cx(
-                  'rounded-full border px-3 py-1 text-[11.5px] font-semibold transition',
+                  'rounded-full border px-3 py-1 text-[12.5px] font-semibold transition',
                   filter.id === f.id ? 'border-brand-accent bg-brand-primary/25 text-ink' : 'border-line bg-obsidian-raised text-ink-muted hover:text-ink',
                 )}
               >
@@ -94,7 +94,7 @@ export default function ProfileTab() {
           <>
             <MatchList matches={shown} selectedId={entry?.gameId ?? null} onSelect={(id) => { setGameId(id); setTpId(null); }} />
             {match && <MatchBanner match={match} analysis={analysis} />}
-            {loading && <p className="text-[12px] text-ink-muted">Loading timeline…</p>}
+            {loading && <p className="text-[13px] text-ink-muted">Loading timeline…</p>}
             {analysis && (
               <>
                 <TurningPointCards points={analysis.turningPoints} selectedId={selectedTp} onSelect={setTpId} estimated={analysis.source === 'estimate'} />
@@ -110,7 +110,7 @@ export default function ProfileTab() {
             type="button"
             disabled={history.loading}
             onClick={() => void history.loadMore()}
-            className="panel w-full py-2.5 text-[12.5px] font-semibold text-ink-body transition hover:text-ink disabled:opacity-60"
+            className="panel w-full py-2.5 text-[13.5px] font-semibold text-ink-body transition hover:text-ink disabled:opacity-60"
           >
             {history.loading ? 'Loading matches…' : 'Load more matches'}
           </button>
@@ -132,7 +132,7 @@ function Roster({ match }: { match: MatchSummary }) {
     <section className="panel grid grid-cols-2 gap-4 px-4 py-4" aria-label="Players">
       {teams.map((t) => (
         <div key={t.id}>
-          <p className={cx('mb-2 font-display text-[13px] font-bold', t.win ? 'text-status-success-text' : 'text-status-danger-text')}>
+          <p className={cx('mb-2 font-display text-[14px] font-bold', t.win ? 'text-status-success-text' : 'text-status-danger-text')}>
             {t.win ? 'Victory' : 'Defeat'} <span className="font-normal text-ink-muted">· {t.id === 100 ? 'Blue side' : 'Red side'}</span>
           </p>
           <ul className="flex flex-col gap-1.5">
@@ -147,17 +147,17 @@ function Roster({ match }: { match: MatchSummary }) {
                       type="button"
                       onClick={() => open(r)}
                       title={`Open the profile and Match Insight of ${label}`}
-                      className="min-w-0 flex-1 truncate text-left text-[12.5px] font-semibold text-ink hover:text-brand-accent"
+                      className="min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold text-ink hover:text-brand-accent"
                     >
                       {label}
                     </button>
                   ) : (
-                    <span className={cx('min-w-0 flex-1 truncate text-[12.5px] font-semibold', r.isMe ? 'text-brand-soft' : 'text-ink')}>{label}</span>
+                    <span className={cx('min-w-0 flex-1 truncate text-[13.5px] font-semibold', r.isMe ? 'text-brand-soft' : 'text-ink')}>{label}</span>
                   )}
-                  <span className="num text-[12px] text-ink-body">
+                  <span className="num text-[13px] text-ink-body">
                     {r.kills}/<span className="text-status-danger-text">{r.deaths}</span>/{r.assists}
                   </span>
-                  <span className="num w-14 text-right text-[11px] text-ink-muted">{(r.damage / 1000).toFixed(1)}k</span>
+                  <span className="num w-14 text-right text-[12px] text-ink-muted">{(r.damage / 1000).toFixed(1)}k</span>
                 </li>
               );
             })}

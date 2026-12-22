@@ -23,13 +23,13 @@ export default function ComponentBar({ selected, onChange, rank, onRank, playsty
     const i = selected.lastIndexOf(id);
     if (i >= 0) onChange(selected.filter((_, j) => j !== i));
   };
-  const sel = 'h-8 rounded-md border border-line bg-obsidian px-2 text-[12px] text-ink';
+  const sel = 'h-8 rounded-md border border-line bg-obsidian px-2 text-[13px] text-ink';
 
   return (
     <div className="rounded-xl border border-line bg-obsidian-card p-4">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="font-display text-[15px] font-bold">What can I build?</h2>
-        <span className="text-[12px] text-ink-muted">Click your item components. Comps are ranked by BiS items you can craft.</span>
+        <span className="text-[13px] text-ink-muted">Click your item components. Comps are ranked by BiS items you can craft.</span>
         <div className="ml-auto flex items-center gap-2">
           <select aria-label="Rank" className={sel} value={rank} onChange={(e) => onRank(e.target.value)} title="Sample data is not split by rank yet">
             {RANKS.map((r) => <option key={r}>{r}</option>)}
@@ -38,7 +38,7 @@ export default function ComponentBar({ selected, onChange, rank, onRank, playsty
             {['All playstyles', ...playstyles].map((p) => <option key={p}>{p}</option>)}
           </select>
           {selected.length > 0 && (
-            <button type="button" onClick={() => onChange([])} className="text-[12px] font-semibold text-ink-muted hover:text-ink">Clear</button>
+            <button type="button" onClick={() => onChange([])} className="text-[13px] font-semibold text-ink-muted hover:text-ink">Clear</button>
           )}
         </div>
       </div>
@@ -58,11 +58,11 @@ export default function ComponentBar({ selected, onChange, rank, onRank, playsty
                 )}
               >
                 <ComponentChip id={c.id} size={34} />
-                <span className="text-[10px] leading-none text-ink-muted">{c.stat}</span>
+                <span className="text-[11px] leading-none text-ink-muted">{c.stat}</span>
               </button>
               {n > 0 && (
                 <>
-                  <span className="num absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1 text-[10px] font-bold text-obsidian">{n}</span>
+                  <span className="num absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1 text-[11px] font-bold text-white">{n}</span>
                   <button type="button" aria-label={`Remove one ${c.name}`} onClick={() => remove(c.id)} className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-obsidian-slate text-ink-muted hover:text-ink">
                     <Minus size={10} />
                   </button>

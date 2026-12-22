@@ -45,9 +45,9 @@ const ICONS: Record<ModuleId, ReactNode> = {
 /** ARAM Health Relic timers (Riot retimes them now and then). */
 function RelicSettings() {
   const r = useOverlaySettings().relics;
-  const num = 'h-8 w-20 rounded-md border border-line bg-obsidian px-2 text-right text-[12px] text-ink';
+  const num = 'h-8 w-20 rounded-md border border-line bg-obsidian px-2 text-right text-[13px] text-ink';
   return (
-    <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+    <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted">
       <label className="flex items-center justify-between gap-2">
         First spawn (s)
         <input type="number" min={0} max={900} value={r.first} onChange={(e) => overlayActions.setRelics({ first: Number(e.target.value) })} className={num} />
@@ -64,12 +64,12 @@ function RelicSettings() {
 function DynamicBuildSettings({ error }: { error?: string }) {
   const s = useOverlaySettings();
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+    <div className="flex flex-col gap-2 rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted">
       <div className="flex items-center justify-between gap-2" title="In game: shows the Live Dynamic Build panel (press again to hide it).">
         <span>Open / close in game</span>
         <HotkeyButton value={s.actionHotkeys['build:toggle'] ?? ''} onChange={(a) => overlayActions.setActionHotkey('build:toggle', a)} />
       </div>
-      {error && <p className="text-[11px] text-status-danger-text">{error}</p>}
+      {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
       <label className="flex items-center justify-between gap-2">
         <span>Update the RiftSense item set in the client</span>
         <button
@@ -77,12 +77,12 @@ function DynamicBuildSettings({ error }: { error?: string }) {
           role="switch"
           aria-checked={s.autoItemSet}
           onClick={() => overlayActions.setAutoItemSet(!s.autoItemSet)}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', s.autoItemSet ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[12px] font-bold transition', s.autoItemSet ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
         >
           {s.autoItemSet ? 'ON' : 'OFF'}
         </button>
       </label>
-      <p className="text-[11px] leading-snug">
+      <p className="text-[12px] leading-snug">
         Only your own runes are read: the game does not share the enemies’ runes. The item set is written to the League client; the in-game shop
         may only pick up the new version after the game reloads it (reconnect or next game).
       </p>
@@ -94,12 +94,12 @@ function DynamicBuildSettings({ error }: { error?: string }) {
 function ScoutingPeekSettings({ error }: { error?: string }) {
   const s = useOverlaySettings();
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted">
       <div className="flex items-center justify-between gap-2" title="In game: shows Pre-Game Scouting for 10 s (press again to hide it).">
         <span>Quick look in game</span>
         <HotkeyButton value={s.actionHotkeys['scouting:peek'] ?? ''} onChange={(a) => overlayActions.setActionHotkey('scouting:peek', a)} />
       </div>
-      {error && <p className="text-[11px] text-status-danger-text">{error}</p>}
+      {error && <p className="text-[12px] text-status-danger-text">{error}</p>}
     </div>
   );
 }
@@ -135,7 +135,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
   return (
     <div
       className={cx(
-        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-obsidian-card px-4 py-3 text-[12px]',
+        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-obsidian-card px-4 py-3 text-[13px]',
         fullscreen ? 'border-status-danger/60' : 'border-line',
       )}
     >
@@ -171,7 +171,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
             await fix();
             setBusy(false);
           }}
-          className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110 disabled:opacity-60"
+          className="rounded-lg bg-brand-primary px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
         >
           {busy ? 'Switching…' : 'Switch to Borderless automatically'}
         </button>
@@ -183,7 +183,7 @@ function WindowModePanel({ game }: { game: GameKind }) {
           role="switch"
           aria-checked={settings.autoBorderless}
           onClick={() => overlayActions.setAutoBorderless(!settings.autoBorderless)}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', settings.autoBorderless ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[12px] font-bold transition', settings.autoBorderless ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
         >
           {settings.autoBorderless ? 'ON' : 'OFF'}
         </button>
@@ -257,8 +257,8 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               type="button"
               onClick={() => overlayActions.applyPreset(p.id)}
               className={cx(
-                'rounded-md px-3 py-1.5 text-[12px] font-semibold transition',
-                settings.preset === p.id ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
+                'rounded-md px-3 py-1.5 text-[13px] font-semibold transition',
+                settings.preset === p.id ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
               )}
             >
               {p.label}
@@ -273,7 +273,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
               type="button"
               onClick={testPack}
               title="Svih 8 komponenti In-Game Overlay paketa sa primjerom podataka. Prevuci panele: pozicije se čuvaju za pravu igru."
-              className="flex items-center gap-1.5 rounded-lg border border-brand-active/60 bg-obsidian-card px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-brand-active hover:bg-brand-primary/10"
+              className="flex items-center gap-1.5 rounded-lg border border-brand-active/60 bg-obsidian-card px-4 py-2 text-[14px] font-semibold text-ink transition hover:border-brand-active hover:bg-brand-primary/10"
             >
               <MousePointerClick size={14} /> {packTesting ? 'Završi test' : 'Testiraj overlay'}
             </button>
@@ -281,7 +281,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
           <button
             type="button"
             onClick={togglePreview}
-            className="flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-[13px] font-semibold text-obsidian transition hover:brightness-110"
+            className="flex items-center gap-1.5 rounded-lg bg-brand-primary px-4 py-2 text-[14px] font-semibold text-white transition hover:brightness-110"
           >
             <Play size={14} /> {fullPreview ? 'Stop Preview' : game === 'tft' ? 'Preview TFT Overlay HUD' : 'Preview Overlay HUD'}
           </button>
@@ -293,11 +293,11 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
       {/* v2.2.0: Voice Alerts (local Windows voice) */}
       {game === 'lol' && <VoiceSettings />}
 
-      {error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[12px] text-status-danger-text">{error}</p>}
+      {error && <p className="rounded-lg border border-status-danger/40 bg-obsidian-card px-3 py-2 text-[13px] text-status-danger-text">{error}</p>}
 
       {/* Main modules: switch, live test, position, opacity, hotkey */}
       {primary.length > 0 && (
-        <p className="-mb-2 text-[12px] text-ink-muted">
+        <p className="-mb-2 text-[13px] text-ink-muted">
           Every module reads the same one-per-second game sample: switching more of them on costs no extra FPS.
         </p>
       )}
@@ -330,7 +330,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
 
       {/* Other modules */}
       {primary.length > 0 && others.length > 0 && (
-        <h2 className="-mb-1 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">More modules</h2>
+        <h2 className="-mb-1 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">More modules</h2>
       )}
       <div className="grid grid-cols-2 gap-4 min-[1150px]:grid-cols-3">
         {others.map((m) => (
@@ -339,7 +339,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
       </div>
 
       {/* Window controls */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[12px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-obsidian-card px-4 py-3 text-[13px] text-ink-muted">
         <label className="flex items-center gap-2">
           HUD opacity
           <input
@@ -381,7 +381,7 @@ export default function OverlaysTab({ game = 'lol' }: { game?: GameKind }) {
         </span>
       </div>
 
-      <p className="text-[11px] text-ink-muted">
+      <p className="text-[12px] text-ink-muted">
         Overlays are click-through and never take focus: your clicks go straight to the game. League must run in Borderless or Windowed mode for the
         overlay to draw on top of it. Modules marked Soon are not built yet and are not counted as active.
       </p>

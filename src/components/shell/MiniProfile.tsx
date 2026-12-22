@@ -65,10 +65,10 @@ export default function MiniProfile() {
       )}
       <RailTip side="right">
         <span data-no-i18n={connected ? true : undefined}>{connected ? summoner.gameName : 'RiftSense account'}</span>
-        {connected && <span className="num text-[11px] font-medium text-ink-muted">{formatRank(solo)}</span>}
-        <span className={cx('pill mt-1 h-5 w-fit border px-2 text-[10.5px]', badge.cls)}>{badge.label}</span>
+        {connected && <span className="num text-[12px] font-medium text-ink-muted">{formatRank(solo)}</span>}
+        <span className={cx('pill mt-1 h-5 w-fit border px-2 text-[12px]', badge.cls)}>{badge.label}</span>
         {account.status === 'ready' && account.founder && (
-          <span data-no-i18n className="pill mt-1 h-5 w-fit border border-gold/60 bg-gold/15 px-2 text-[10.5px] text-gold-text">FOUNDER #{account.founder}</span>
+          <span data-no-i18n className="pill mt-1 h-5 w-fit border border-gold/60 bg-gold/15 px-2 text-[12px] text-gold-text">FOUNDER #{account.founder}</span>
         )}
       </RailTip>
     </button>

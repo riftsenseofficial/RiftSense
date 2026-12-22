@@ -15,7 +15,11 @@ import { useHudAutoScale } from './overlay/hudConfig';
 import { useVoiceAlerts } from './overlay/voice';
 import ChampionsPage from './pages/ChampionsPage';
 import HistoryPage from './pages/HistoryPage';
-import Home from './pages/Home';
+import GameDashboard from './pages/GameDashboard';
+import type { RiotLink } from './flow/clientFlow';
+import { gameOfView } from './flow/gameNav';
+import type { GameId } from './types';
+import { useEffect, useRef } from 'react';
 import LivePage from './pages/LivePage';
 import OverlayVoicePage from './pages/OverlayVoicePage';
 import PlayerPage from './pages/PlayerPage';
@@ -27,7 +31,17 @@ import ValorantPage from './pages/ValorantPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
 import UpdateBanner from './updater/UpdateBanner';
 
-export default function App() {
+interface AppProps {
+  /** Game chosen in the client flow (src/flow/ClientFlow.tsx). */
+  game: GameId;
+  /** Riot account linked to that game. */
+  link: RiotLink;
+  onSwitchGame: (game: GameId) => void;
+  onChangeRiot: () => void;
+  onSignOut: () => void;
+}
+
+export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut }: AppProps) {
   const nav = useNavigation('home');
   // Per-module overlay hotkeys (Alt+Shift+1..4 by default) work in game, even when this tab is closed.
   useOverlayHotkeySync();
@@ -42,6 +56,27 @@ export default function App() {
   // v2.2.0 Voice Alerts: Dragon / Baron in 30 s and urgent item changes, spoken by the local Windows voice.
   useVoiceAlerts();
   const goHome = () => nav.navigate('home');
+  // v3.0: a page of another game (search result, loading screen, notification) switches the game too.
+  const pageGame = gameOfView(nav.view);
+  const firstPage = useRef(true);
+  useEffect(() => {
+    const first = firstPage.current;
+    firstPage.current = false;
+    if (!pageGame || pageGame === game) return;
+    // A page remembered from another game on start: open this game's dashboard instead.
+    if (first) nav.navigate('home');
+    else onSwitchGame(pageGame);
+  }, [pageGame]); // eslint-disable-line react-hooks/exhaustive-deps
+  const switchGame = (g: GameId) => {
+    try {
+      sessionStorage.setItem('riftsense:view', 'home');
+      localStorage.setItem('riftsense:view', 'home');
+    } catch {
+      /* ignore */
+    }
+    nav.navigate('home');
+    onSwitchGame(g);
+  };
   // v2.5.0: profile saved -> Dashboard, Riot ID from the League client, local match history.
   useAccountBoot(goHome);
   // Champion select over, loading screen starts: open Live Game (all 10 players) + the overlay.
@@ -63,8 +98,8 @@ export default function App() {
 
   return (
     <div className="flex h-full bg-obsidian">
-      {/* v2.6.1: Home is the Game Hub, with its own tabs and edge bar. */}
-      {nav.view !== 'home' && <Sidebar view={nav.view} onNavigate={nav.navigate} />}
+      {/* v3.0: one sidebar for every page, with the game switcher and the entries of the chosen game. */}
+      <Sidebar view={nav.view} game={game} onNavigate={nav.navigate} onSwitchGame={switchGame} onSignOut={onSignOut} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TitleBar
           view={nav.view}
@@ -80,7 +115,7 @@ export default function App() {
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
             <PageErrorBoundary resetKey={nav.view} onHome={goHome}>
-              {nav.view === 'home' && <Home onNavigate={nav.navigate} />}
+              {nav.view === 'home' && <GameDashboard game={game} link={link} onNavigate={nav.navigate} onChangeRiot={onChangeRiot} />}
               {(nav.view === 'live' || nav.view === 'lol') && <LivePage onNavigate={nav.navigate} />}
               {nav.view === 'champions' && <ChampionsPage />}
               {nav.view === 'history' && <HistoryPage />}
@@ -91,7 +126,7 @@ export default function App() {
               {nav.view === 'player' && <PlayerPage onBack={nav.canBack ? nav.back : goHome} />}
             </PageErrorBoundary>
           </main>
-          {nav.view !== 'home' && <SquadRail onNavigate={nav.navigate} />}
+          {nav.view !== 'home' && game === 'lol' && <SquadRail onNavigate={nav.navigate} />}
         </div>
       </div>
       <MatchEndedToast onOpen={() => nav.navigate('history')} />

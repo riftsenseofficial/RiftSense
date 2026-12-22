@@ -8,9 +8,9 @@ import type { MatchSummary } from '../../types/match';
 
 const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
   <div className="min-w-[84px]">
-    <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
+    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
     <p className="num font-display text-[20px] font-bold leading-tight text-ink">{value}</p>
-    {sub && <p className="num text-[11px] text-ink-muted">{sub}</p>}
+    {sub && <p className="num text-[12px] text-ink-muted">{sub}</p>}
   </div>
 );
 
@@ -26,10 +26,10 @@ export default function MatchBanner({ match: m, analysis }: { match: MatchSummar
       <DdIcon src={dd.champion(m.championId)?.iconUrl} alt={dd.championName(m.championId)} size={56} />
       <div className="min-w-[150px]">
         <p className={cx('font-display text-[22px] font-extrabold leading-none', m.win ? 'text-status-success-text' : 'text-status-danger-text')}>{m.win ? 'VICTORY' : 'DEFEAT'}</p>
-        <p className="mt-1 text-[12px] text-ink-muted">
+        <p className="mt-1 text-[13px] text-ink-muted">
           {queueName(m)}{LANE_LABEL[m.lane] ? ` • ${LANE_LABEL[m.lane]}` : ''} • {duration(m.durationSec)} • {ago(m.createdAt)}
         </p>
-        <p className="text-[12px] text-ink-body">{dd.championName(m.championId)}</p>
+        <p className="text-[13px] text-ink-body">{dd.championName(m.championId)}</p>
       </div>
 
       <div className="flex flex-1 flex-wrap items-center gap-6">
@@ -45,9 +45,9 @@ export default function MatchBanner({ match: m, analysis }: { match: MatchSummar
         >
           <Sparkles size={18} className="text-brand-accent" />
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-brand-soft">RiftSense Score</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-soft">RiftSense Score</p>
             <p className="num font-display text-[22px] font-extrabold leading-none text-brand-accent">
-              {analysis.score}<span className="ml-1.5 text-[13px] font-bold text-ink">({analysis.badge})</span>
+              {analysis.score}<span className="ml-1.5 text-[14px] font-bold text-ink">({analysis.badge})</span>
             </p>
           </div>
         </div>

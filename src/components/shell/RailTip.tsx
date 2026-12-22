@@ -7,7 +7,7 @@ export default function RailTip({ side, children }: { side: 'left' | 'right'; ch
     <span
       aria-hidden
       className={cx(
-        'pointer-events-none absolute top-1/2 z-50 flex -translate-y-1/2 flex-col whitespace-nowrap rounded-lg border border-line-strong bg-obsidian-raised px-3 py-1.5 text-left text-[12px] font-semibold text-ink opacity-0 shadow-card-hover transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100',
+        'pointer-events-none absolute top-1/2 z-50 flex -translate-y-1/2 flex-col whitespace-nowrap rounded-lg border border-line-strong bg-obsidian-raised px-3 py-1.5 text-left text-[13px] font-semibold text-ink opacity-0 shadow-card-hover transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100',
         side === 'right' ? 'left-[calc(100%+14px)]' : 'right-[calc(100%+14px)]',
       )}
     >

@@ -12,10 +12,10 @@ export default function BuildWhy({ build, className }: { build: Build; className
   if (!why.length) return null;
   return (
     <div className={cx('flex flex-col gap-1.5', className)} aria-label="Why this build">
-      <p className="text-[12px] font-semibold text-ink-body">Why this build</p>
+      <p className="text-[13px] font-semibold text-ink-body">Why this build</p>
       <ul className="flex flex-col gap-1.5">
         {why.map((w, i) => (
-          <li key={i} className="rounded-lg bg-[#181B22] px-2.5 py-2 text-[11.5px] leading-snug text-ink-body" data-no-i18n>
+          <li key={i} className="rounded-lg bg-[#181B22] px-2.5 py-2 text-[12.5px] leading-snug text-ink-body" data-no-i18n>
             {lang === 'sr' ? w.sr : w.en}
           </li>
         ))}

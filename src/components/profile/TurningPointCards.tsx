@@ -40,17 +40,17 @@ export default function TurningPointCards({ points, selectedId, onSelect, estima
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-obsidian">{i + 1}</span>
-                <span className="num text-[12px] font-semibold text-ink-body">{p.approx ? '≈' : ''}{p.clock}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[12px] font-bold text-white">{i + 1}</span>
+                <span className="num text-[13px] font-semibold text-ink-body">{p.approx ? '≈' : ''}{p.clock}</span>
                 <span className="pill ml-auto gap-1 border border-line bg-obsidian-raised text-ink-body">{ICON[p.category]} {p.category}</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className={cx('num font-display text-[22px] font-extrabold', good ? 'text-status-success-text' : 'text-status-danger-text')}>
                   {good ? '+' : '−'}{Math.abs(p.delta)}%
                 </span>
-                <span className="text-[12.5px] font-semibold text-ink">{p.title}</span>
+                <span className="text-[13.5px] font-semibold text-ink">{p.title}</span>
               </div>
-              <p className="text-[12px] leading-snug text-ink-muted">{p.takeaway}</p>
+              <p className="text-[13px] leading-snug text-ink-muted">{p.takeaway}</p>
             </button>
           );
         })}

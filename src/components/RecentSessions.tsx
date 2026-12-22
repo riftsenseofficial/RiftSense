@@ -24,7 +24,7 @@ export default function RecentSessions({ sessions, onInsight }: RecentSessionsPr
       </div>
       <ul className="flex flex-col gap-2.5">
         {sessions.length === 0 && (
-          <li className="row-surface flex h-[58px] items-center px-3 text-[12.5px] text-ink-muted">No recent games yet. Start League of Legends and your games appear here.</li>
+          <li className="row-surface flex h-[58px] items-center px-3 text-[13.5px] text-ink-muted">No recent games yet. Start League of Legends and your games appear here.</li>
         )}
         {sessions.map((s) => {
           const win = s.result === 'win';
@@ -36,7 +36,7 @@ export default function RecentSessions({ sessions, onInsight }: RecentSessionsPr
               <span aria-hidden className={cx('h-[34px] w-1 rounded-sm', win ? 'bg-status-success-text' : 'bg-status-danger-text')} />
               <DdIcon src={portrait} alt={who} size={38} className={cx('ring-2', win ? 'ring-status-success/60' : 'ring-status-danger/60')} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-[13.5px] font-semibold">{s.title}</span>
+                <span className="truncate text-[14px] font-semibold">{s.title}</span>
                 <span className="text-xs text-ink-muted">{s.subtitle}</span>
               </span>
               <span className="flex w-[84px] flex-col gap-0.5">

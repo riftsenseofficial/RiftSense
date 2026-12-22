@@ -34,7 +34,7 @@ const crestUrl = (tier: string | null) =>
 
 type RoleFit = 'main' | 'off' | 'autofill';
 const ROLE_FIT: Record<RoleFit, { label: string; cls: string }> = {
-  main: { label: 'MAIN ROLE', cls: 'border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]' },
+  main: { label: 'MAIN ROLE', cls: 'border-[#7B5CFA]/50 bg-[#7B5CFA]/15 text-[#34D399]' },
   off: { label: 'OFF ROLE', cls: 'border-[#EAB308]/50 bg-[#EAB308]/15 text-[#FDE047]' },
   autofill: { label: 'AUTOFILL', cls: 'border-[#F97316]/50 bg-[#F97316]/15 text-[#FDBA74]' },
 };
@@ -98,7 +98,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
       className={cx(
         'relative flex min-w-0 flex-col items-center gap-1 overflow-hidden rounded-xl px-2 pb-2 pt-2 text-center',
         DT.card,
-        p.is_me ? 'border-2 border-[#10B981] shadow-[0_0_14px_rgba(16,185,129,0.25)]' : 'border border-[#2A2F3D]',
+        p.is_me ? 'border-2 border-[#7B5CFA] shadow-[0_0_14px_rgba(123,92,250,0.25)]' : 'border border-[#2A2F3D]',
       )}
     >
       {art && <img src={art} alt="" aria-hidden draggable={false} loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top opacity-[0.32]" onError={(e) => (e.currentTarget.style.display = 'none')} />}
@@ -110,7 +110,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
           {notes.map(({ line }, i) => {
             const Icon = ADVICE_ICON[line.kind] ?? Sparkles;
             return (
-              <span key={`n-${i}`} title={`${ADVICE_LABEL[line.kind] ?? line.kind} · ${line.title}\n${line.text}`} className="flex h-5 w-5 cursor-help items-center justify-center rounded-md bg-[#10B981]/15 text-[#34D399] ring-1 ring-[#10B981]/40">
+              <span key={`n-${i}`} title={`${ADVICE_LABEL[line.kind] ?? line.kind} · ${line.title}\n${line.text}`} className="flex h-5 w-5 cursor-help items-center justify-center rounded-md bg-[#7B5CFA]/15 text-[#34D399] ring-1 ring-[#7B5CFA]/40">
                 <Icon size={11} strokeWidth={2.4} />
               </span>
             );
@@ -133,11 +133,11 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
       <div className="relative z-[1] flex w-full min-w-0 flex-col items-center gap-1">
         {/* Rank */}
         <img src={crestUrl(p.tier)} alt="" aria-hidden width={26} height={26} draggable={false} loading="lazy" className="h-[26px] w-[26px] object-contain" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
-        <p className="w-full truncate text-[11.5px] font-semibold leading-tight text-ink">
+        <p className="w-full truncate text-[12.5px] font-semibold leading-tight text-ink">
           {tier}
           {p.lp != null && p.tier && <span className="num font-medium text-ink-muted"> · {p.lp} LP</span>}
         </p>
-        <p className="num text-[10.5px] leading-tight text-ink-muted" title={hasRecord ? `Winrate ${pct(p.winrate)}` : undefined}>
+        <p className="num text-[12px] leading-tight text-ink-muted" title={hasRecord ? `Winrate ${pct(p.winrate)}` : undefined}>
           {hasRecord ? (
             <>
               <span className="text-status-success-text">{p.wins}W</span> - <span className="text-status-danger-text">{p.losses}L</span>
@@ -148,9 +148,9 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
         </p>
 
         {/* Champion */}
-        <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={44} rounded="full" className={cx('mt-0.5', p.is_me && 'ring-2 ring-[#10B981]')} />
+        <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={44} rounded="full" className={cx('mt-0.5', p.is_me && 'ring-2 ring-[#7B5CFA]')} />
         <p
-          className="w-full truncate text-[12.5px] font-bold leading-tight text-ink"
+          className="w-full truncate text-[13.5px] font-bold leading-tight text-ink"
           title={p.riot_id ?? name}
           {...(player
             ? {
@@ -164,14 +164,14 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
         >
           {name}
         </p>
-        <p className="w-full truncate text-[10.5px] leading-tight text-ink-muted">{champ?.name ?? p.champion ?? 'Bira šampiona…'}</p>
+        <p className="w-full truncate text-[12px] leading-tight text-ink-muted">{champ?.name ?? p.champion ?? 'Bira šampiona…'}</p>
 
         {/* Role */}
         <div className="flex max-w-full items-center gap-1">
-          {p.position && <span className="text-[10px] font-semibold uppercase text-ink-muted">{POS_LABEL[p.position as Position]}</span>}
+          {p.position && <span className="text-[11px] font-semibold uppercase text-ink-muted">{POS_LABEL[p.position as Position]}</span>}
           {fit && (
             <span
-              className={cx('truncate rounded-full border px-1.5 py-px text-[9px] font-bold tracking-wide', ROLE_FIT[fit].cls)}
+              className={cx('truncate rounded-full border px-1.5 py-px text-[10.5px] font-bold tracking-wide', ROLE_FIT[fit].cls)}
               title={p.main_role ? `Main role: ${POS_LABEL[p.main_role]}${p.role_share != null ? ` (${Math.round(p.role_share * 100)}% of games)` : ''}` : undefined}
             >
               {ROLE_FIT[fit].label}
@@ -180,7 +180,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
         </div>
 
         {/* Champion stats */}
-        <div className="num flex w-full flex-wrap items-center justify-center gap-x-1.5 text-[10.5px] leading-tight" title="Mastery · winrate · KDA · games on this champion in recent ranked">
+        <div className="num flex w-full flex-wrap items-center justify-center gap-x-1.5 text-[12px] leading-tight" title="Mastery · winrate · KDA · games on this champion in recent ranked">
           {p.mastery_level != null && <span className="rounded bg-[#20242E] px-1 font-semibold text-[#C4B5FD]">M{p.mastery_level}</span>}
           {p.champion_games > 0 ? (
             <>
@@ -191,7 +191,7 @@ function PlayerCard({ p, enemy, index, notes }: { p: PlayerScout; enemy: boolean
             p.champion && <span className="text-ink-muted">{p.recent_games ? 'Prva partija' : '–'}</span>
           )}
         </div>
-        {p.champion_games > 0 && <p className="num text-[10px] leading-tight text-ink-muted">{p.champion_games} games</p>}
+        {p.champion_games > 0 && <p className="num text-[11px] leading-tight text-ink-muted">{p.champion_games} games</p>}
 
         {/* Damage split of the champion */}
         <DamageBar split={dmg ?? [0, 0, 0]} className="mt-1 w-full" />
@@ -255,7 +255,7 @@ export default function ScoutingPanel({ fallback }: { fallback?: { ally: SeatFal
         p ? (
           <PlayerCard key={`${p.riot_id ?? p.champion_id ?? 'x'}-${i}`} p={p} enemy={isEnemy} index={i} notes={notes.get(p) ?? []} />
         ) : (
-          <div key={`empty-${i}`} className={cx('flex min-h-[120px] items-center justify-center rounded-xl text-[11px] text-ink-muted', DT.card, 'border border-dashed border-[#2A2F3D]')}>
+          <div key={`empty-${i}`} className={cx('flex min-h-[120px] items-center justify-center rounded-xl text-[12px] text-ink-muted', DT.card, 'border border-dashed border-[#2A2F3D]')}>
             {isEnemy ? `Enemy ${i + 1}` : `Ally ${i + 1}`}
           </div>
         ),
@@ -265,26 +265,26 @@ export default function ScoutingPanel({ fallback }: { fallback?: { ally: SeatFal
 
   return (
     <section className="flex flex-col gap-1.5" aria-label="Pre-Game Scouting">
-      <div className="flex min-h-[20px] flex-wrap items-center gap-2 text-[11.5px]">
-        <span className="font-display text-[13px] font-semibold text-[#10B981]">Pre-Game Scouting</span>
+      <div className="flex min-h-[20px] flex-wrap items-center gap-2 text-[12.5px]">
+        <span className="font-display text-[14px] font-semibold text-[#7B5CFA]">Pre-Game Scouting</span>
         {statusText && <span className="text-ink-muted">{statusText}</span>}
         {busy && <Loader2 size={12} className="animate-spin text-ink-muted" />}
         {(s.status === 'locked' || s.status === 'signed-out') && (
           <span className="ml-auto flex items-center gap-2 text-ink-muted">
             <Lock size={12} />
             {s.status === 'signed-out' ? 'Prijavi se na RiftSense Coach da vidiš statistike svih 10 igrača.' : 'Scouting svih 10 igrača je dio Standard paketa.'}
-            <button type="button" onClick={() => void openPaywall('scouting')} className="rounded-md bg-[#10B981] px-2 py-0.5 text-[11px] font-bold text-[#04130D] transition hover:brightness-110">
+            <button type="button" onClick={() => void openPaywall('scouting')} className="rounded-md bg-[#7B5CFA] px-2 py-0.5 text-[12px] font-bold text-[#04130D] transition hover:brightness-110">
               {s.status === 'signed-out' ? 'Prijava' : 'Otključaj'}
             </button>
           </span>
         )}
       </div>
-      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#10B981]">Tvoj tim</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-[#7B5CFA]">Tvoj tim</p>
       {row(ally, false)}
-      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-status-danger-text">Protivnici</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-status-danger-text">Protivnici</p>
       {row(enemy, true)}
       {s.status === 'error' && !r && (
-        <p className="flex items-center gap-1.5 text-[11px] text-ink-muted"><AlertTriangle size={12} /> Statistike igrača stižu čim ih League klijent da.</p>
+        <p className="flex items-center gap-1.5 text-[12px] text-ink-muted"><AlertTriangle size={12} /> Statistike igrača stižu čim ih League klijent da.</p>
       )}
     </section>
   );

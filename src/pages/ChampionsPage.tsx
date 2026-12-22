@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BarChart3 } from 'lucide-react';
 import ChampionsTab from '../components/champions/ChampionsTab';
 import TierListTab from '../components/champions/TierListTab';
+import { splashUrl } from '../components/brand/SceneArt';
 import PageShell, { saveTab, savedTab } from '../components/shell/PageShell';
 import { useSearchNav } from '../state/searchNav';
 
@@ -24,6 +25,7 @@ export default function ChampionsPage() {
 
   return (
     <PageShell
+      art={{ game: 'lol', src: splashUrl('Ahri') }}
       Icon={BarChart3}
       title="Tier List & Champions"
       subtitle="Best champions this patch by role. Open one for runes, item build and counters."

@@ -30,7 +30,7 @@ export default function GamePlaceholder({ title, icon: Icon, note, onBack }: Gam
       </nav>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
         <h1 className="font-display text-xl font-semibold">{title}</h1>
-        <p className="max-w-sm text-[13px] text-ink-muted">{note}</p>
+        <p className="max-w-sm text-[14px] text-ink-muted">{note}</p>
       </div>
     </div>
   );

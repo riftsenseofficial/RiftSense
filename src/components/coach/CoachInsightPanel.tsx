@@ -55,7 +55,7 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
       {entry.status === 'locked' && (
         <div className="panel flex items-center gap-3 px-4 py-3.5">
           <Lock size={15} className="text-brand-accent" />
-          <p className="flex-1 text-[12.5px] text-ink-body">Top 3 greške iz ove partije i savjet Coach-a za sljedeću.</p>
+          <p className="flex-1 text-[13.5px] text-ink-body">Top 3 greške iz ove partije i savjet Coach-a za sljedeću.</p>
           <button
             type="button"
             onClick={() => void openPaywall('insight')}
@@ -68,18 +68,18 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
       )}
 
       {(entry.status === 'loading' || entry.status === 'idle') && (
-        <p className="panel flex items-center gap-2 px-4 py-3.5 text-[12px] text-ink-muted">
+        <p className="panel flex items-center gap-2 px-4 py-3.5 text-[13px] text-ink-muted">
           <Loader2 size={14} className="animate-spin" /> RiftSense Coach analizira partiju…
         </p>
       )}
 
       {entry.status === 'error' && (
-        <p className="panel px-4 py-3.5 text-[12px] text-ink-muted">{ERROR[entry.error ?? ''] ?? 'RiftSense Coach trenutno ne može da analizira ovu partiju.'}</p>
+        <p className="panel px-4 py-3.5 text-[13px] text-ink-muted">{ERROR[entry.error ?? ''] ?? 'RiftSense Coach trenutno ne može da analizira ovu partiju.'}</p>
       )}
 
       {report && (
         report.mistakes.length === 0 ? (
-          <p className="panel px-4 py-3.5 text-[12px] text-ink-body">Nema većih grešaka u ovoj partiji. Odlično odigrano.</p>
+          <p className="panel px-4 py-3.5 text-[13px] text-ink-body">Nema većih grešaka u ovoj partiji. Odlično odigrano.</p>
         ) : (
           <div className="grid grid-cols-3 gap-3">
             {report.mistakes.slice(0, 3).map((m, i) => {
@@ -87,10 +87,10 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
               return (
                 <div key={`${m.category}-${i}`} className="panel flex flex-col gap-2 px-4 py-3.5 text-left">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-obsidian">{i + 1}</span>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-primary text-[12px] font-bold text-white">{i + 1}</span>
                     <span className="pill ml-auto gap-1 border border-line bg-obsidian-raised text-ink-body">{cat.icon} {cat.label}</span>
                   </div>
-                  <p className="text-[12.5px] leading-snug text-ink">{m.text}</p>
+                  <p className="text-[13.5px] leading-snug text-ink">{m.text}</p>
                   {m.times_seconds.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {m.times_seconds.slice(0, 6).map((t) => (

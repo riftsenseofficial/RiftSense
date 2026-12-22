@@ -54,7 +54,7 @@ export default function HexBoard({ units, owned, size = 34 }: Props) {
           })}
         </div>
       ))}
-      <div className="mt-1.5 flex justify-between text-[9px] uppercase tracking-wide text-ink-muted"><span>Front</span><span>Back</span></div>
+      <div className="mt-1.5 flex justify-between text-[10.5px] uppercase tracking-wide text-ink-muted"><span>Front</span><span>Back</span></div>
     </div>
   );
 }

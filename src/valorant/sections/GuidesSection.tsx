@@ -28,7 +28,7 @@ function TacticalGrid({ l }: { l: Lineup }) {
       <path d={`M${sx} ${sy} Q${mx} ${my} ${tx} ${ty}`} fill="none" stroke="#D4AF37" strokeWidth="0.9" strokeDasharray="2.2 1.6" vectorEffect="non-scaling-stroke" />
       <circle cx={tx} cy={ty} r="4.5" fill="rgba(212,175,55,0.22)" stroke="#D4AF37" strokeWidth="0.6" />
       <circle cx={tx} cy={ty} r="1.4" fill="#E8CC6A" />
-      <circle cx={sx} cy={sy} r="3.2" fill="#10B981" stroke="#0B0F19" strokeWidth="0.8" />
+      <circle cx={sx} cy={sy} r="3.2" fill="#7B5CFA" stroke="#0E0D19" strokeWidth="0.8" />
     </svg>
   );
 }
@@ -42,13 +42,13 @@ function LineupCard({ l, onOpen }: { l: Lineup; onOpen: () => void }) {
         <span className="absolute inset-0 bg-gradient-to-t from-obsidian-card via-obsidian/50 to-obsidian/30" />
         <TacticalGrid l={l} />
         <span className="absolute left-3 top-3 flex gap-1.5">
-          <span className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold', l.side === 'attack' ? 'bg-status-danger/20 text-status-danger-text' : 'bg-brand-accent/15 text-brand-soft')}>
+          <span className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-bold', l.side === 'attack' ? 'bg-status-danger/20 text-status-danger-text' : 'bg-brand-accent/15 text-brand-soft')}>
             {l.side === 'attack' ? <Swords size={11} /> : <Shield size={11} />}
             {l.side === 'attack' ? 'Attack' : 'Defense'}
           </span>
-          <span className="rounded-full bg-obsidian/80 px-2 py-0.5 text-[10.5px] font-bold text-ink-body">{l.kind}</span>
+          <span className="rounded-full bg-obsidian/80 px-2 py-0.5 text-[12px] font-bold text-ink-body">{l.kind}</span>
         </span>
-        <span className="absolute right-3 top-3 rounded-full bg-obsidian/80 px-2 py-0.5 text-[10.5px] font-bold text-ink" data-no-i18n>
+        <span className="absolute right-3 top-3 rounded-full bg-obsidian/80 px-2 py-0.5 text-[12px] font-bold text-ink" data-no-i18n>
           {MAP_BY_ID[l.mapId].name} · {l.site}
         </span>
       </span>
@@ -57,13 +57,13 @@ function LineupCard({ l, onOpen }: { l: Lineup; onOpen: () => void }) {
           <AgentAvatar id={l.agentId} size={34} />
           <span className="min-w-0 flex-1">
             <span className="block font-display text-[14px] font-bold leading-snug text-ink">{l.title}</span>
-            <span className="block text-[11px] text-ink-muted" data-no-i18n>
+            <span className="block text-[12px] text-ink-muted" data-no-i18n>
               {agent.name} · {agent.abilities.find((a) => a.slot === l.slot)?.name}
             </span>
           </span>
           <AbilityIcon agentId={l.agentId} slot={l.slot} size={30} />
         </span>
-        <span className="mt-auto flex items-center gap-2 text-[11px] text-ink-body">
+        <span className="mt-auto flex items-center gap-2 text-[12px] text-ink-body">
           <MapPin size={12} className="shrink-0 text-brand-primary" />
           <span className="truncate">{l.from}</span>
           <Crosshair size={12} className="ml-1 shrink-0 text-brand-gold" />
@@ -85,7 +85,7 @@ function LineupDetail({ l, onClose }: { l: Lineup; onClose: () => void }) {
           <MapArt id={l.mapId} className="absolute inset-0 h-full w-full opacity-60" />
           <span className="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-obsidian/40 to-transparent" />
           <TacticalGrid l={l} />
-          <div className="absolute inset-x-4 bottom-4 flex flex-wrap gap-2 text-[11px]">
+          <div className="absolute inset-x-4 bottom-4 flex flex-wrap gap-2 text-[12px]">
             <span className="flex items-center gap-1.5 rounded-full bg-obsidian/85 px-2.5 py-1 text-ink-body">
               <span className="h-2 w-2 rounded-full bg-brand-primary" /> Stand: {l.from}
             </span>
@@ -99,7 +99,7 @@ function LineupDetail({ l, onClose }: { l: Lineup; onClose: () => void }) {
             <AgentAvatar id={l.agentId} size={44} ring />
             <div className="min-w-0 flex-1">
               <p className="font-display text-[18px] font-bold leading-snug text-ink">{l.title}</p>
-              <p className="text-[12px] text-ink-muted" data-no-i18n>
+              <p className="text-[13px] text-ink-muted" data-no-i18n>
                 {agent.name} · {MAP_BY_ID[l.mapId].name} {l.site} · {l.side === 'attack' ? 'Attack' : 'Defense'}
               </p>
             </div>
@@ -110,20 +110,20 @@ function LineupDetail({ l, onClose }: { l: Lineup; onClose: () => void }) {
           <div className="flex items-center gap-3 rounded-xl border border-line bg-obsidian-raised/60 p-3">
             <AbilityIcon agentId={l.agentId} slot={l.slot} size={40} />
             <div>
-              <p className="text-[13px] font-semibold text-ink" data-no-i18n>{ability.name}</p>
-              <p className="text-[11.5px] text-ink-muted">{ability.summary}</p>
+              <p className="text-[14px] font-semibold text-ink" data-no-i18n>{ability.name}</p>
+              <p className="text-[12.5px] text-ink-muted">{ability.summary}</p>
             </div>
           </div>
           <ol className="flex flex-col gap-2.5">
             {l.steps.map((s, i) => (
-              <li key={s} className="flex gap-3 text-[12.5px] leading-relaxed text-ink-body">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-[11px] font-bold text-brand-primary">{i + 1}</span>
+              <li key={s} className="flex gap-3 text-[13.5px] leading-relaxed text-ink-body">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-primary/15 text-[12px] font-bold text-brand-primary">{i + 1}</span>
                 {s}
               </li>
             ))}
           </ol>
           <div className="mt-auto flex items-center gap-3 border-t border-line pt-4">
-            <span className="flex items-center gap-1 text-[11px] text-ink-muted">
+            <span className="flex items-center gap-1 text-[12px] text-ink-muted">
               Difficulty
               {[1, 2, 3].map((i) => (
                 <span key={i} className={cx('h-1.5 w-3.5 rounded-full', i <= l.difficulty ? 'bg-brand-primary' : 'bg-white/10')} />
@@ -134,7 +134,7 @@ function LineupDetail({ l, onClose }: { l: Lineup; onClose: () => void }) {
               disabled={!overlay?.openLineup}
               onClick={() => void overlay?.openLineup?.(l)}
               title={overlay ? 'Show this lineup in game' : 'The Lineup Overlay arrives in the next update'}
-              className="ml-auto flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-[12px] font-extrabold text-obsidian transition enabled:hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:bg-obsidian-slate disabled:text-ink-muted"
+              className="ml-auto flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-[13px] font-extrabold text-white transition enabled:hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:bg-obsidian-slate disabled:text-ink-muted"
             >
               <Layers size={14} /> {overlay ? 'Show in game' : 'In-game overlay: soon'}
             </button>
@@ -157,11 +157,11 @@ export default function GuidesSection() {
       <Panel>
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="w-14 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Map</span>
+            <span className="w-14 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Map</span>
             <Segmented value={nav.guideMap} onChange={(v) => setValNav({ guideMap: v })} options={[{ id: 'all', label: 'All maps' }, ...GUIDE_MAPS.map((m) => ({ id: m, label: MAP_BY_ID[m].name }))]} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="w-14 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Side</span>
+            <span className="w-14 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Side</span>
             <Segmented<Side | 'all'>
               value={nav.guideSide}
               onChange={(v) => setValNav({ guideSide: v })}
@@ -173,12 +173,12 @@ export default function GuidesSection() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="w-14 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Agent</span>
+            <span className="w-14 text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Agent</span>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setValNav({ guideAgent: 'all' })}
-                className={cx('h-10 rounded-xl border px-3 text-[12px] font-semibold transition', nav.guideAgent === 'all' ? 'border-brand-primary bg-brand-primary/15 text-ink' : 'border-line text-ink-muted hover:text-ink')}
+                className={cx('h-10 rounded-xl border px-3 text-[13px] font-semibold transition', nav.guideAgent === 'all' ? 'border-brand-primary bg-brand-primary/15 text-ink' : 'border-line text-ink-muted hover:text-ink')}
               >
                 All
               </button>
@@ -201,11 +201,11 @@ export default function GuidesSection() {
       </Panel>
 
       <div className="flex items-center justify-between">
-        <p className="text-[12.5px] text-ink-muted" data-no-i18n>
+        <p className="text-[13.5px] text-ink-muted" data-no-i18n>
           {list.length} / {LINEUPS.length}
         </p>
         {overlayExt.length === 0 && (
-          <span className="flex items-center gap-1.5 rounded-full border border-brand-gold/40 bg-brand-gold/10 px-3 py-1 text-[11px] font-semibold text-brand-gold-text">
+          <span className="flex items-center gap-1.5 rounded-full border border-brand-gold/40 bg-brand-gold/10 px-3 py-1 text-[12px] font-semibold text-brand-gold-text">
             <Layers size={12} /> Lineup Overlay in game: next update
           </span>
         )}
@@ -218,7 +218,7 @@ export default function GuidesSection() {
 
       {list.length === 0 ? (
         <Panel>
-          <p className="py-8 text-center text-[13px] text-ink-muted">No lineups for this combination yet. Try another agent or side.</p>
+          <p className="py-8 text-center text-[14px] text-ink-muted">No lineups for this combination yet. Try another agent or side.</p>
         </Panel>
       ) : (
         <div className="grid gap-4 min-[900px]:grid-cols-2 min-[1300px]:grid-cols-3">

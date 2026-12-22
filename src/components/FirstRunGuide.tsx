@@ -34,13 +34,13 @@ interface Step {
   body: ReactNode;
 }
 
-const BTN = 'flex h-9 items-center gap-2 rounded-lg px-4 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent';
+const BTN = 'flex h-9 items-center gap-2 rounded-lg px-4 text-[14px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent';
 
 function ClientState() {
   const { status } = useLcu();
   const on = status === 'connected';
   return (
-    <p className={cx('flex items-center gap-2 rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[12px]', on ? 'text-status-success-text' : 'text-ink-muted')}>
+    <p className={cx('flex items-center gap-2 rounded-lg border border-line bg-obsidian-raised px-3 py-2.5 text-[13px]', on ? 'text-status-success-text' : 'text-ink-muted')}>
       {on ? <CheckCircle2 size={14} /> : <span className="h-2 w-2 rounded-full bg-ink-muted" />}
       {on ? 'League client connected.' : 'Waiting for the League client…'}
     </p>
@@ -73,7 +73,7 @@ const STEPS: Step[] = [
     title: 'Use Borderless window mode',
     body: (
       <>
-        <p className="flex items-start gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-3 py-2.5 text-[12px] text-status-warning-text">
+        <p className="flex items-start gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-3 py-2.5 text-[13px] text-status-warning-text">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           In exclusive Fullscreen, Windows hides every overlay.
         </p>
@@ -103,7 +103,7 @@ export default function FirstRunGuide() {
       title={
         <div className="flex items-center gap-3">
           <h2 id="first-run-title" className="font-display text-lg font-semibold">Welcome to RiftSense</h2>
-          <span className="num text-[12px] text-ink-muted">{i + 1} / {STEPS.length}</span>
+          <span className="num text-[13px] text-ink-muted">{i + 1} / {STEPS.length}</span>
         </div>
       }
     >
@@ -117,7 +117,7 @@ export default function FirstRunGuide() {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-brand-soft">{step.icon}</span>
           <h3 className="text-[15px] font-semibold">{step.title}</h3>
         </div>
-        <div className="flex flex-col gap-3 text-[13px] leading-relaxed text-ink-body">{step.body}</div>
+        <div className="flex flex-col gap-3 text-[14px] leading-relaxed text-ink-body">{step.body}</div>
         <div className="flex items-center gap-2 pt-1">
           <button type="button" onClick={close} className={cx(BTN, 'px-2 text-ink-muted hover:text-ink')}>
             Skip
@@ -131,7 +131,7 @@ export default function FirstRunGuide() {
             <button
               type="button"
               onClick={() => (last ? close() : setI(i + 1))}
-              className={cx(BTN, 'bg-brand-primary text-obsidian hover:brightness-110')}
+              className={cx(BTN, 'bg-brand-primary text-white hover:brightness-110')}
             >
               {last ? 'Get started' : 'Next'}
             </button>
