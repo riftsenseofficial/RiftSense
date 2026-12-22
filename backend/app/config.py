@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     # Proxies in front of the app that append to X-Forwarded-For (Render: 1). Per-IP rate limits
     # use the entry that many places from the right; 0 = ignore the header (direct exposure).
     trusted_proxy_hops: int = 1
+    # Header with the real client address when the host's edge sets it. Empty = CF-Connecting-IP on
+    # Render, X-Forwarded-For elsewhere (app/net.py).
+    client_ip_header: str | None = None
     # POST /api/v1/matches: games one account may send per hour.
     match_ingest_per_hour: int = 30
 

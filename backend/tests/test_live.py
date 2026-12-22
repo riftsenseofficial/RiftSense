@@ -207,3 +207,13 @@ def test_ws_premium_gets_voice_and_validates(ws_app):
         assert voice["kind"] == "low_hp"
         ws.send_json({"type": "snapshot", "data": {"game_time": -5}})
         assert ws.receive_json()["detail"] == "invalid_snapshot"
+
+
+def test_ws_survives_bad_frames(ws_app):
+    uid = _user(ws_app, "standard")
+    with ws_app.websocket_connect("/api/v1/coach/live", headers=auth(uid)) as ws:
+        for send_bad in (lambda: ws.send_text("{not json"), lambda: ws.send_bytes(b"\x00\x01")):
+            send_bad()
+            assert ws.receive_json() == {"type": "error", "detail": "invalid_json"}
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["detail"] == "expected_snapshot"

@@ -1,5 +1,6 @@
 """AI Coach routes. Everything here sits behind PaywallMiddleware (/api/v1/coach)."""
 
+import contextlib
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -7,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,11 +66,15 @@ async def _played(session: AsyncSession, user_id: uuid.UUID, gm: game_modes.Mode
 
 
 async def _cached(redis: Redis, key: str, ttl: int, build):
-    hit = await redis.get(key)
+    try:
+        hit = await redis.get(key)
+    except RedisError:  # no cache: compute the answer
+        hit = None
     if hit is not None:
         return json.loads(hit)
     value = await build()
-    await redis.set(key, json.dumps(value), ex=ttl)
+    with contextlib.suppress(RedisError):
+        await redis.set(key, json.dumps(value), ex=ttl)
     return value
 
 

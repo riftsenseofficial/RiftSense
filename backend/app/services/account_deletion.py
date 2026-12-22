@@ -24,8 +24,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.models import User
-from app.subscription import is_subscription_active
+from app.models import SubscriptionTier, User
 
 log = logging.getLogger("riftsense.account_deletion")
 
@@ -71,9 +70,8 @@ async def delete_account(
 ) -> DeletionReport:
     rep = DeletionReport()
     user = await session.get(User, user_id)
-    if user is not None and user.paddle_subscription_id and is_subscription_active(
-        user.subscription_tier, user.subscription_expires_at
-    ):
+    if user is not None and user.paddle_subscription_id and user.subscription_tier != SubscriptionTier.free:
+        # Also while a failed payment is being retried (expired access): Paddle may still charge it.
         raise ActiveSubscription()
 
     try:

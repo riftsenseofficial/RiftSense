@@ -1360,6 +1360,7 @@ export const SR_SOURCE: [sr: string, en: string][] = [
   ['Plaćanje još nije podešeno na serveru.', 'Payments are not set up on the server yet.'],
   ['Paddle trenutno ne odgovara, pokušaj ponovo.', 'Paddle is not responding right now, try again.'],
   ['Nema veze sa Paddle-om, provjeri internet i pokušaj ponovo.', 'No connection to Paddle, check your internet and try again.'],
+  ['Već imaš aktivan ovaj ili viši paket, pa nema nove naplate. Ako uplata nije prošla, ažuriraj karticu preko linka iz Paddle e-maila.', 'You already have this package or a higher one, so nothing new is charged. If a payment failed, update your card from the link in the Paddle e-mail.'],
   ['Paddle nije vratio link za plaćanje. U Paddle-u postavi Default payment link.', "Paddle didn't return a payment link. Set a Default payment link in Paddle."],
   ['Prijava je istekla. Prijavi se ponovo.', 'Your sign-in expired. Sign in again.'],
   ['Nešto nije u redu, pokušaj ponovo.', 'Something went wrong, try again.'],

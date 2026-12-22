@@ -4,10 +4,12 @@ Render (and most hosts) put one proxy in front of the app, which APPENDS the add
 X-Forwarded-For. Everything to the left of that entry was written by the client and can be anything,
 so the leftmost value (what uvicorn's --proxy-headers --forwarded-allow-ips=* also uses) is
 spoofable: a new fake value per request would skip every per-IP limit. The address is taken
-TRUSTED_PROXY_HOPS entries from the right instead (1 = the entry added by the host's proxy).
+TRUSTED_PROXY_HOPS entries from the right instead (1 = the entry added by the host's proxy),
+unless the host has a header for it (see _ip_header: Render).
 """
 
 import logging
+import os
 import re
 
 from fastapi import Request
@@ -15,7 +17,24 @@ from fastapi import Request
 TOKEN_IN_URL = re.compile(r"((?:access_)?token=)[^&\s\"']+", re.IGNORECASE)
 
 
+def _ip_header(settings) -> str | None:
+    """Header that holds the real client address, set by the host's edge and not by the client.
+
+    Render traffic passes Cloudflare and then Render's own proxy, so the rightmost X-Forwarded-For
+    entry is a Cloudflare address shared by many players: one per-IP limit would then block all of
+    them together. Cloudflare always overwrites CF-Connecting-IP. Elsewhere a client could send that
+    header itself, so it is used only on Render (RENDER is set by the host) or when CLIENT_IP_HEADER
+    names it."""
+    name = getattr(settings, "client_ip_header", None)
+    if name:
+        return name
+    return "cf-connecting-ip" if os.getenv("RENDER") else None
+
+
 def client_ip(request: Request) -> str:
+    header = _ip_header(request.app.state.settings)
+    if header and (value := request.headers.get(header, "").strip()):
+        return value
     hops = max(int(getattr(request.app.state.settings, "trusted_proxy_hops", 1)), 0)
     fwd = request.headers.get("x-forwarded-for")
     if fwd and hops:

@@ -39,6 +39,7 @@ function message(e: unknown): string {
     case 'backend_unreachable': return 'RiftSense Coach server trenutno nije dostupan. Pokušaj ponovo za par minuta.';
     case 'riot_id_taken': return 'Ovaj Riot ID je već povezan sa drugim RiftSense nalogom.';
     case 'paddle_not_configured': return 'Plaćanje još nije podešeno na serveru.';
+    case 'already_subscribed': return 'Već imaš aktivan ovaj ili viši paket, pa nema nove naplate. Ako uplata nije prošla, ažuriraj karticu preko linka iz Paddle e-maila.';
     case 'paddle_error': return 'Paddle trenutno ne odgovara, pokušaj ponovo.';
     case 'paddle_unreachable': return 'Nema veze sa Paddle-om, provjeri internet i pokušaj ponovo.';
     case 'paddle_no_checkout_url': return 'Paddle nije vratio link za plaćanje. U Paddle-u postavi Default payment link.';
