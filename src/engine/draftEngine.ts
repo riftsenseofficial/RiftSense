@@ -1,4 +1,5 @@
 import { PROFILES, deriveProfile } from './profiles';
+import { poolReason, type PoolEntry } from './championPool';
 import type {
   BanSuggestion,
   DraftAnalysis,
@@ -239,7 +240,38 @@ function scoreCandidate(slug: string, name: string, p: TacticalProfile, c: Ctx) 
   return { fit, explanation };
 }
 
-function recommend(c: Ctx, excluded: Set<number>): Recommendation[] {
+/** Fit points per percentage point of your own (Bayes) win rate above 50 %. */
+const POOL_WR_WEIGHT = 2;
+
+/**
+ * v2.11.0: with `pool` (your eligible champions for this role, from your own games) only those can
+ * be suggested, ranked by draft fit plus your own win rate on them. `null` = your history is not
+ * known (no client / still loading): no pick suggestions at all, never meta picks you don't play.
+ * `undefined` keeps the old meta behaviour (tests and tools only).
+ */
+function recommend(c: Ctx, excluded: Set<number>, pool?: PoolEntry[] | null): Recommendation[] {
+  if (pool === null) return [];
+  if (pool) {
+    const out: Recommendation[] = [];
+    for (const e of pool) {
+      const champ = c.dd.champion(e.championId);
+      const p = champ ? PROFILES[champ.id] ?? deriveProfile(champ.tags, champ.id) : undefined;
+      if (!champ || !p || excluded.has(champ.key)) continue;
+      const { fit, explanation } = scoreCandidate(champ.id, champ.name, p, c);
+      const personalFit = Math.round(clamp(fit + (e.shrunkWr - 50) * POOL_WR_WEIGHT, 30, 99));
+      const why = explanation.replace(/^Pick (.+?) — /, '').replace(/\.$/, '');
+      out.push({
+        championId: champ.key,
+        slug: champ.id,
+        name: champ.name,
+        fitScore: personalFit,
+        estimatedWinrate: e.shrunkWr,
+        explanation: `Pick ${champ.name} — ${poolReason(e)}; ${why}.`,
+        personal: { games: e.games, wins: e.wins, wr: e.wr, shrunkWr: e.shrunkWr },
+      });
+    }
+    return out.sort((a, b) => b.fitScore - a.fitScore || a.name.localeCompare(b.name)).slice(0, 3);
+  }
   const out: Recommendation[] = [];
   for (const champ of c.dd.allChampions()) {
     const p = PROFILES[champ.id];
@@ -296,7 +328,7 @@ function suggestBans(
  * The user's own slot is deliberately left OUT of the "what does the team need" maths, so the
  * recommendations don't shift while they hover different champions.
  */
-export function analyzeDraft(session: DraftSession, dd: DraftDD, userRole: Role): DraftAnalysis {
+export function analyzeDraft(session: DraftSession, dd: DraftDD, userRole: Role, pool?: PoolEntry[] | null): DraftAnalysis {
   const me = session.myTeam.find((p) => p.isLocal);
   const allyIds = session.myTeam.filter((p) => !p.isLocal).map(shownId).filter((id) => id > 0);
   const enemyRaw = session.theirTeam
@@ -332,7 +364,7 @@ export function analyzeDraft(session: DraftSession, dd: DraftDD, userRole: Role)
   ]);
   const myShown = me ? shownId(me) : 0;
   // The user's own hover stays recommendable, but it can't be a ban target.
-  const recommendations = recommend(ctx, excluded);
+  const recommendations = recommend(ctx, excluded, pool);
   if (myShown) excluded.add(myShown);
 
   const myChamp = myShown ? dd.champion(myShown) : undefined;

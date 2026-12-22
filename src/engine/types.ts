@@ -73,6 +73,8 @@ export interface Recommendation {
   estimatedWinrate: number;
   /** One tactical sentence. */
   explanation: string;
+  /** v2.11.0: your own record on this champion in this role (pick suggestions from your pool). */
+  personal?: { games: number; wins: number; wr: number; shrunkWr: number };
 }
 
 export interface BanSuggestion {
