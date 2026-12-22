@@ -2,11 +2,12 @@
 //   node scripts/tft/build-set.mjs full 17 16.24     units with stats, abilities, traits, items (CommunityDragon)
 //   node scripts/tft/build-set.mjs names 19 16.24.1  names and costs only (Data Dragon), for a set whose
 //                                                    stats are not published yet; items come from the full set
+//   node scripts/tft/build-set.mjs icons 17 16.10.1  portrait file names of an older set (Data Dragon)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const [mode, setArg, patch] = process.argv.slice(2);
 const N = Number(setArg);
-if (!['full', 'names'].includes(mode) || !N || !patch) throw new Error('usage: build-set.mjs full|names <set> <patch>');
+if (!['full', 'names', 'icons'].includes(mode) || !N || !patch) throw new Error('usage: build-set.mjs full|names|icons <set> <patch>');
 const dir = new URL('../../src/intelligence/tft/data/', import.meta.url);
 mkdirSync(dir, { recursive: true });
 const get = async (url) => {
@@ -104,9 +105,16 @@ async function names() {
       return { id, name: c.name, cost: e?.cost ?? c.tier, range: e?.range ?? null, role: null, traits: (e?.traits ?? []).map((t) => idOfTrait(t) ?? fail(`${c.name}: unknown trait ${t}`)),  unlock: e?.unlock ?? null, stats: null, ability: null };
     }),
     traits: traitRows.map((t) => ({ ...t, levels: (extra.traits[t.name]?.levels ?? []).map((min) => ({ min, vars: {} })), text: extra.traits[t.name]?.text ?? '' })),
-    items: rows.map((r) => ({ id: r.id, name: r.name, kind: kindOf(r), recipe: r.from?.recipe?.every((c) => newId.has(c)) ? r.from.recipe.map((c) => newId.get(c)) : null, unique: r.from?.unique ?? false, traits: / Emblem$/.test(r.name) ? [idOfTrait(r.name.slice(0, -7)) ?? fail(`${r.name}: unknown trait`)] : [], vars: { ...(r.from?.vars ?? {}), ...(extra.items[r.name] ?? {}) }, text: r.from && !extra.items[r.name] ? r.from.text : extra.itemText?.[r.name] ?? '', carried: !!r.from })),
+    items: rows.map((r) => ({ id: r.id, name: r.name, kind: kindOf(r), recipe: r.from?.recipe?.every((c) => newId.has(c)) ? r.from.recipe.map((c) => newId.get(c)) : null, unique: r.from?.unique ?? false, traits: / Emblem$/.test(r.name) ? [idOfTrait(r.name.slice(0, -7)) ?? fail(`${r.name}: unknown trait`)] : [], vars: { ...(r.from?.vars ?? {}), ...(extra.items[r.name] ?? {}) }, text: r.from && !extra.items[r.name] ? r.from.text : extra.itemText?.[r.name] ?? '', carried: !!r.from, ...(r.from ? { base: r.from.id } : {}) })),
     roleItems: Object.fromEntries(Object.entries(old.roleItems).map(([k, l]) => [k, l.map((x) => newId.get(x)).filter(Boolean)])),
   });
 }
 function fail(m) { throw new Error(m); }
-await (mode === 'full' ? full() : names());
+async function icons() {
+  const file = new URL(`set${N}.json`, dir), d = JSON.parse(readFileSync(file, 'utf8'));
+  const c = Object.values((await get(`https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/tft-champion.json`)).data);
+  const image = (u) => c.find((x) => x.id.startsWith(`TFT${N}_`) && x.id.toLowerCase() === u.id.toLowerCase())?.image.full;
+  write({ ...d, icons: { version: patch, units: Object.fromEntries(d.units.filter(image).map((u) => [u.id, image(u)])) } });
+  console.log('no icon:', d.units.filter((u) => !image(u)).map((u) => u.name).join(', ') || 'none');
+}
+await { full, names, icons }[mode]();

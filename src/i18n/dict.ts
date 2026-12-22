@@ -99,6 +99,8 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Player profile', 'Profil igrača'],
   ['Comps', 'Kompozicije'],
   ['Item calculator', 'Kalkulator itema'],
+  ['Training lab', 'Trening laboratorija'],
+  ['Training Lab', 'Trening laboratorija'],
   ['Team planner', 'Planer tima'],
   ['In-game overlays', 'Overlay-i u igri'],
   ['In-game overlay', 'Overlay u igri'],

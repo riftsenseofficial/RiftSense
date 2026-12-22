@@ -32,15 +32,16 @@ export type ItemStats = Partial<Record<StatKey, number>>;
 const AMP = '{1543aa48}', DURABILITY = '{cd951938}';
 const HP_PCT: Record<string, string> = { TFT_Item_WarmogsArmor: 'BonusPercentHP', TFT_Item_RedBuff: 'BonusPercentHP', TFT_Item_BrambleVest: 'PercentMaxHP', TFT_Item_DragonsClaw: 'PercentMaxHP' };
 
+export const keyOf = (i: ItemData): string => i.base ?? i.id;
 /** Always-on stats. AD, attack speed, health %, omnivamp, amp and durability are fractions (0.15 = 15%). */
 export function itemStats(i: ItemData): ItemStats {
   const v = i.vars, out: ItemStats = {};
   const put = (k: StatKey, x: number | undefined) => { if (x) out[k] = (out[k] ?? 0) + x; };
   put('ad', v.AD); put('ap', v.AP); put('as', v.AS === undefined ? undefined : v.AS / 100); put('armor', v.Armor); put('mr', v.MagicResist);
   put('hp', v.Health); put('crit', v.CritChance === undefined ? undefined : v.CritChance / 100); put('omnivamp', v.StatOmnivamp);
-  put('manaRegen', v.ManaRegen); put('startMana', v.CombatStartMana); put('hpPct', HP_PCT[i.id] ? v[HP_PCT[i.id]!] : undefined);
+  put('manaRegen', v.ManaRegen); put('startMana', v.CombatStartMana); put('hpPct', HP_PCT[keyOf(i)] ? v[HP_PCT[keyOf(i)]!] : undefined);
   // Red Buff has two numbers for its amp; the plainly named one is used.
-  put('amp', i.id === 'TFT_Item_RapidFireCannon' ? v.BonusDamage : v[AMP]); put('durability', v[DURABILITY]); put('manaGain', v.ManaPercIncrease);
+  put('amp', keyOf(i) === 'TFT_Item_RapidFireCannon' ? v.BonusDamage : v[AMP]); put('durability', v[DURABILITY]); put('manaGain', v.ManaPercIncrease);
   return out;
 }
 export const STAT_NAMES: Record<StatKey, { name: Text; pct: boolean }> = {
@@ -99,7 +100,7 @@ export const EFFECTS: Record<string, Effect> = {
   TFT_Item_ThiefsGloves: e('unsupported', [], text('Each round', 'Svake runde'), text('It equips two random items, so there is nothing fixed to calculate.', 'Daje dva nasumična itema, pa nema šta stalno da se računa.')),
 };
 export const effectOf = (i: ItemData): Effect | null =>
-  i.kind === 'component' ? e('verified', [], always) : i.kind === 'emblem' ? e('verified', [], always, text('It only adds the trait.', 'Samo dodaje trait.')) : (EFFECTS[i.id] ?? null);
+  i.kind === 'component' ? e('verified', [], always) : i.kind === 'emblem' ? e('verified', [], always, text('It only adds the trait.', 'Samo dodaje trait.')) : (EFFECTS[keyOf(i)] ?? null);
 
 // ------------------------------------------------------------------ rules
 
@@ -110,7 +111,7 @@ export function loadoutProblems(set: TftSet, u: UnitData, items: string[], max =
   if (items.length > max) out.push({ item: items[max]!, reason: text(`A champion holds ${max} items.`, `Šampion nosi ${max} itema.`) });
   list.forEach(({ id, d }, n) => {
     if (!d) return out.push({ item: id, reason: text('This item is not in the set.', 'Ovaj item nije u setu.') });
-    if (d.id === 'TFT_Item_ThiefsGloves' && items.length > 1) out.push({ item: id, reason: text("Thief's Gloves takes all three slots.", "Thief's Gloves zauzima sva tri mjesta.") });
+    if (keyOf(d) === 'TFT_Item_ThiefsGloves' && items.length > 1) out.push({ item: id, reason: text("Thief's Gloves takes all three slots.", "Thief's Gloves zauzima sva tri mjesta.") });
     if (d.unique && items.indexOf(id) !== n) out.push({ item: id, reason: text('A champion can hold only one of it.', 'Šampion može nositi samo jedan takav.') });
     if (d.kind === 'emblem' && d.traits.some((t) => u.traits.includes(t))) out.push({ item: id, reason: text('The champion already has this trait.', 'Šampion već ima taj trait.') });
     return undefined;

@@ -83,3 +83,9 @@ test('shop: expected rerolls match a long simulation', () => {
   const s = simulateShop(R, { level: 8, targets: [{ name: 'a', cost: 4, owned: 0, taken: 0, want: 3 }], takenSameCost: {}, extraUnits: {}, budget: 400, freeShop: false, seed: 11, runs: 10000 });
   assert.ok(Math.abs(s.rerolls.mean - e.rerolls) < 0.6, `${s.rerolls.mean} vs ${e.rerolls}`);
 });
+test('plans: rolling waits for the level of the plan', () => {
+  const p = project(R, STRATEGIES.fast8, { start: { round: '2-1', gold: 10, level: 3, xp: 2 }, until: '5-7', results: ['loss', 'win'], unitGold: 3 });
+  assert.ok(p.reached[8]);
+  for (const r of p.rows) assert.ok(r.rerolls === 0 || r.level >= 8, r.round);
+  assert.ok(p.rerolls > 0);
+});

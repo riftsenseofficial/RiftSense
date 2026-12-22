@@ -4,7 +4,7 @@ import test from 'node:test';
 import { compareBoards, copyOf, emptyBoard, hexDistance, mirror, move, neighbors, place, unitAt, fieldHex, Board } from '../../src/intelligence/tft/board.ts';
 import { fight, simulateFights } from '../../src/intelligence/tft/combat.ts';
 import { coverageOf, TRAITS, UNITS } from '../../src/intelligence/tft/coverage.ts';
-import { alternatives, EFFECTS, itemFit, loadoutProblems, sheet } from '../../src/intelligence/tft/items.ts';
+import { alternatives, effectOf, EFFECTS, itemFit, itemStats, loadoutProblems, sheet } from '../../src/intelligence/tft/items.ts';
 import { rulesOf } from '../../src/intelligence/tft/rules.ts';
 import { activeTraits, TftSet } from '../../src/intelligence/tft/sets.ts';
 
@@ -68,7 +68,8 @@ test('items: fit and alternatives come from the role list and the ability', () =
 });
 
 test('coverage: every completed item is listed, every listed unit and trait exists', () => {
-  for (const i of S.data.items.filter((x) => x.kind === 'completed')) assert.ok(EFFECTS[i.id], i.name);
+  for (const set of [S, S19]) for (const i of set.data.items.filter((x) => x.kind === 'completed')) assert.ok(effectOf(i), `${set.set} ${i.name}`);
+  assert.deepEqual(itemStats(S19.data.items.find((i) => i.name === "Warmog's Armor")!), itemStats(S.item(I('WarmogsArmor'))!));
   for (const id of Object.keys(UNITS)) assert.ok(S.unit(id)?.stats, id);
   for (const id of Object.keys(TRAITS)) assert.ok(S.trait(id), id);
 });

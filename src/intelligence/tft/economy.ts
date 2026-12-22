@@ -75,7 +75,7 @@ export interface Strategy {
  */
 export const STRATEGIES: Record<StrategyKind, Strategy> = {
   standard: { kind: 'standard', floor: 0, levels: [{ level: 4, at: '2-1' }, { level: 5, at: '2-5' }, { level: 6, at: '3-2' }, { level: 7, at: '4-1' }, { level: 8, at: '4-5' }], rolls: [{ from: '4-5', to: null, keep: 10 }] },
-  fast8: { kind: 'fast8', floor: 0, levels: [{ level: 4, at: '2-1' }, { level: 5, at: '2-5' }, { level: 6, at: '3-2' }, { level: 7, at: '3-5' }, { level: 8, at: '4-2' }], rolls: [{ from: '4-2', to: null, keep: 0 }] },
+  fast8: { kind: 'fast8', floor: 20, levels: [{ level: 4, at: '2-1' }, { level: 5, at: '2-5' }, { level: 6, at: '3-2' }, { level: 7, at: '3-5' }, { level: 8, at: '4-2' }], rolls: [{ from: '4-2', to: null, keep: 0 }] },
   fast9: { kind: 'fast9', floor: 10, levels: [{ level: 4, at: '2-1' }, { level: 6, at: '3-2' }, { level: 7, at: '3-5' }, { level: 8, at: '4-2' }, { level: 9, at: '5-1' }], rolls: [{ from: '5-1', to: null, keep: 0 }] },
   slow_roll: { kind: 'slow_roll', floor: 50, levels: [{ level: 4, at: '2-1' }, { level: 5, at: '2-5' }, { level: 6, at: '3-2' }], rolls: [{ from: '3-2', to: null, keep: 50 }] },
   reroll: { kind: 'reroll', floor: 0, levels: [{ level: 4, at: '2-1' }, { level: 5, at: '2-5' }], rolls: [{ from: '3-1', to: '3-1', keep: 10 }, { from: '3-2', to: null, keep: 50 }] },
@@ -90,10 +90,14 @@ export interface ProjectionInput {
   results: ('win' | 'loss')[];
   /** Gold spent on units each round, on average. */
   unitGold: number;
+  /** Enemy units left after a lost round, for the health line. */
+  enemyLeft?: number;
 }
 export interface ProjectionRow {
   round: string; startGold: number; xpGold: number; rollGold: number; unitGold: number; endGold: number;
   level: number; xp: number; xpToNext: number | null; income: Income; rerolls: number;
+  /** Health after the round under the assumed results. */
+  health: number;
 }
 export interface Projection { rows: ProjectionRow[]; rerolls: number; interest: number; missedInterest: number; spent: number; reached: Record<number, string> }
 
@@ -105,7 +109,7 @@ export function project(rules: SetRules, s: Strategy, i: ProjectionInput): Proje
   let r = parseRound(i.start.round);
   const end = parseRound(i.until);
   if (!r || !end || compareRounds(r, end) > 0) throw new Error('the rounds of the plan are not valid');
-  let gold = i.start.gold, state: LevelState = { level: i.start.level, xp: i.start.xp }, streak = 0;
+  let gold = i.start.gold, state: LevelState = { level: i.start.level, xp: i.start.xp }, streak = 0, health = rules.playerHealth;
   const rows: ProjectionRow[] = [], reached: Record<number, string> = {};
   const levels = s.levels.map((l) => ({ level: l.level, at: parseRound(l.at)! }));
   for (let n = 0; compareRounds(r, end) <= 0; n++) {
@@ -121,14 +125,17 @@ export function project(rules: SetRules, s: Strategy, i: ProjectionInput): Proje
       gold -= c.gold; xpGold += c.gold; state = c.left;
     }
     const roll = s.rolls.find((x) => compareRounds(parseRound(x.from)!, r!) <= 0 && (x.to === null || compareRounds(parseRound(x.to)!, r!) >= 0));
-    const rerolls = roll ? Math.max(0, Math.floor((gold - roll.keep) / rules.rerollCost)) : 0;
+    // A plan that rolls at a level saves until it has that level.
+    const behind = roll !== undefined && levels.some((l) => l.level > state.level && compareRounds(l.at, parseRound(roll.from)!) <= 0);
+    const rerolls = roll && !behind ? Math.max(0, Math.floor((gold - roll.keep) / rules.rerollCost)) : 0;
     const rollGold = rerolls * rules.rerollCost;
     gold -= rollGold;
     if (!reached[state.level]) reached[state.level] = roundKey(r);
     const won = (i.results[Math.min(n, i.results.length - 1)] ?? 'loss') === 'win';
     streak = won ? Math.max(1, streak + 1) : Math.min(-1, streak - 1);
+    if (!won) health = Math.max(0, health - (lossDamage(rules, r.stage, i.enemyLeft ?? 3) ?? 0));
     const inc = income(rules, gold, streak, won);
-    rows.push({ round: roundKey(r), startGold, xpGold, rollGold, unitGold, endGold: gold, level: state.level, xp: state.xp, xpToNext: state.level < rules.maxLevel ? rules.xpToNext.value[state.level]! : null, income: inc, rerolls });
+    rows.push({ round: roundKey(r), startGold, xpGold, rollGold, unitGold, endGold: gold, level: state.level, xp: state.xp, xpToNext: state.level < rules.maxLevel ? rules.xpToNext.value[state.level]! : null, income: inc, rerolls, health });
     gold += inc.total;
     state = addXp(rules, state, rules.passiveXp);
     r = nextRound(rules, r);

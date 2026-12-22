@@ -20,12 +20,16 @@ export interface ItemData {
   id: string; name: string; kind: ItemKind; recipe: string[] | null; unique: boolean; traits: string[]; vars: Record<string, number>; text: string;
   /** Numbers carried over from the last set whose files are public, plus published changes. */
   carried?: boolean;
+  /** Id of the same item in the full set: effects are described once, under that id. */
+  base?: string;
 }
 export interface SetData {
   set: number; name: string; patch: string; detail: 'full' | 'names'; source: string;
   units: UnitData[]; traits: TraitData[]; items: ItemData[];
   /** Riot's own item list for each unit role. */
   roleItems: Record<string, string[]>;
+  /** Portrait files of a set that is no longer in the newest Data Dragon. */
+  icons?: { version: string; units: Record<string, string> };
 }
 
 // ------------------------------------------------------------------ rules of a set (rules.ts)

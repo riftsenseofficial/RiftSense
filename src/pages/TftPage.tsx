@@ -1,4 +1,6 @@
 import PostGameCoach from '../components/tft/PostGameCoach';
+import TftHistory from '../components/tft/lab/History';
+import TftLab from '../components/tft/lab/TftLab';
 import { invoke } from '@tauri-apps/api/core';
 import { PageBanner } from '../components/brand/SceneArt';
 import { ChevronLeft } from 'lucide-react';
@@ -28,6 +30,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },
   { id: 'review', label: 'Post-game Coach' },
+  { id: 'lab', label: 'Training Lab' },
   { id: 'overlays', label: 'In-Game Overlays' },
 ];
 const PLAYSTYLES = [...new Set(COMPS.map((c) => c.playstyle))];
@@ -149,7 +152,8 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {tab === 'review' && <PostGameCoach />}
+        {tab === 'review' && <div className="flex flex-col gap-8"><TftHistory /><PostGameCoach /></div>}
+        {tab === 'lab' && <TftLab />}
         {tab === 'comps' && (
           <>
             <ComponentBar
