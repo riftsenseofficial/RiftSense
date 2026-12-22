@@ -176,7 +176,7 @@ export function usePopups({ game, analysis, build, dd, enabled }: Ctx): Popup[] 
         const objectiveSoon = (analysis?.objectives ?? []).some((o) => o.secondsUntil !== null && o.secondsUntil > 0 && o.secondsUntil <= 45 && o.phase !== 'taken');
         const spike = next.step === 'core1' || next.step === 'core2' || next.step === 'situational';
         if (ready && spike && t > 180 && !objectiveSoon) {
-          once({ key: `recall:${next.itemId}`, kind: 'recall', module: 'shop-overlay', title: 'Good time to recall', detail: `${Math.floor(gold)}g: ${next.name} is ready`, itemId: next.itemId }, MS.recall);
+          once({ key: `recall:${next.itemId}`, kind: 'recall', module: 'shop-overlay', title: 'Gold for your next item', detail: `${Math.floor(gold)}g: ${next.name} is ready`, itemId: next.itemId }, MS.recall);
           shown.current.add(`shop:${next.itemId}`);
         } else if (ready || next.step === 'starter') {
           once({ key: `shop:${next.itemId}`, kind: 'shop', module: 'shop-overlay', title: `${STEP_LABEL[next.step]}: ${next.name}`, detail: next.step === 'starter' ? 'Buy before leaving the fountain' : `You have the gold (${next.cost}g)`, itemId: next.itemId }, MS.shop);
@@ -203,7 +203,7 @@ export function previewPopups(module: ModuleId, game: LiveGame, analysis: LiveAn
     const out: Popup[] = [];
     if (build) out.push({ key: 'runes', kind: 'runes', module, until, ms, title: 'Your runes' });
     if (next) out.push({ key: 'shop', kind: 'shop', module, until, ms, title: `${STEP_LABEL[next.step]}: ${next.name}`, detail: `You have the gold (${next.cost}g)`, itemId: next.itemId });
-    if (next) out.push({ key: 'recall', kind: 'recall', module, until, ms, title: 'Good time to recall', detail: `${Math.floor(game.active?.currentGold ?? 0)}g: ${next.name} is ready`, itemId: next.itemId });
+    if (next) out.push({ key: 'recall', kind: 'recall', module, until, ms, title: 'Gold for your next item', detail: `${Math.floor(game.active?.currentGold ?? 0)}g: ${next.name} is ready`, itemId: next.itemId });
     return out;
   }
   if (module === 'trinket-alert') return [{ key: 'trinket', kind: 'trinket', module, until, ms, title: 'Level 9: swap your trinket', detail: `Stealth Ward → ${dd.item(3363)?.name ?? 'Farsight Alteration'} on your next recall`, itemId: 3363 }];

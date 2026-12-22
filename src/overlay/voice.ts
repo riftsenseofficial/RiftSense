@@ -3,7 +3,7 @@ import { dynamicBuild, gamePlanFor, macroSnapshotOf, planSourceFor, type Dynamic
 import { calcPhrase, inFight, skillCallDue, talkAllowed } from '../engine/coach/talk';
 export { calcPhrase, inFight, skillCallDue, talkAllowed, TALK_GAP_S } from '../engine/coach/talk';
 import { planPhrase } from '../engine/coach/gamePlan';
-import { macroCall, newMacroState, type MacroState } from '../engine/coach/macro';
+import { goldLine, macroCall, macroLines, newMacroState, type MacroState } from '../engine/coach/macro';
 import { invoke } from '@tauri-apps/api/core';
 import { COACH_API_URL, apiFetch } from '../coach/config';
 import { skillPlan } from '../engine/championGuide';
@@ -39,7 +39,11 @@ import { DEFAULT_MAX, adviseSkills, type MaxRanks, type Ranks, type SkillKey } f
  *  - item calls say the number behind them ("Malphite ima oko 210 oklopa: 31% više štete");
  *  - skill points only when really forgotten (R 10 s, others 30 s) and never while you are losing HP;
  *  - map calls only with HP to act on them.
- * Never enemy summoner spell / ultimate cooldowns, never anything that plays the game for you.
+ * v2.10.0 (Riot policy, phase 0): map lines are facts only ("2 protivnika mrtva još 25 sekundi.
+ * Baron je gore."), never orders like "take Baron" / "push your lane" / "go back"; the split-push
+ * call is removed. Riot forbids notifications that dictate an action from the game state.
+ * Never enemy summoner spell / ultimate cooldowns, never enemy power spikes, never anything that
+ * plays the game for you.
  */
 
 export type VoiceLang = 'en' | 'sr';
@@ -164,6 +168,37 @@ class TtsError extends Error {
 const TTS_RATE = 5;
 /** An in-game alert must not wait long; the request keeps running and its MP3 is kept for next time. */
 const ALERT_WAIT_MS = 12_000;
+/**
+ * v2.10.0 (no delay): how late a line may still be spoken, counted from the moment it was decided
+ * (queue + server). A fact said 10 s late is wrong ("2 enemies dead" when they are back), so a
+ * line that is not ready in time is dropped, not played late. Lines that are known ahead (objective
+ * timers, skill keys, map facts, the next item) are fetched before they are needed and play at once.
+ */
+export const LIVE_MAX_DELAY_MS = 3_000;
+const ITEM_MAX_DELAY_MS = 5_000;
+const PLAN_MAX_DELAY_MS = 15_000;
+/** Lines without digits are the same every game: kept on disk (Cache Storage) between app starts. */
+const DISK_CACHE = 'riftsense-voice-v1';
+const diskKey = (key: string) => `https://voice.riftsense.local/${encodeURIComponent(key)}`;
+const persistable = (text: string) => !/\d/.test(text);
+
+async function diskGet(key: string): Promise<Blob | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const r = await (await caches.open(DISK_CACHE)).match(diskKey(key));
+    return r ? await r.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
+function diskPut(key: string, blob: Blob): void {
+  if (typeof caches === 'undefined') return;
+  void caches
+    .open(DISK_CACHE)
+    .then((c) => c.put(diskKey(key), new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })))
+    .catch(() => undefined);
+}
 /** Test Voice waits for the full Rust timeout (25 s) plus the trip back. */
 const TEST_WAIT_MS = 28_000;
 const AUDIO_CACHE_MAX = 60;
@@ -228,7 +263,14 @@ async function fetchSpeech(text: string, lang: VoiceLang, waitMs: number): Promi
   }
   let p = inflight.get(key);
   if (!p) {
-    p = requestAudio(text, lang)
+    const keep = persistable(text);
+    p = (keep ? diskGet(key) : Promise.resolve(null))
+      .then(async (stored) => {
+        if (stored) return stored;
+        const blob = await requestAudio(text, lang);
+        if (keep) diskPut(key, blob);
+        return blob;
+      })
       .then((blob) => {
         const url = URL.createObjectURL(blob);
         remember(key, url);
@@ -282,16 +324,23 @@ let chain: Promise<void> = Promise.resolve();
  * deliver in time the line is skipped (no robotic Windows voice) and the reason is shown in the
  * Voice settings. Returns false only when audio can't play in this window at all.
  */
-export function speak(text: string, s: VoiceSettings = current): boolean {
+export function speak(text: string, s: VoiceSettings = current, maxDelayMs = LIVE_MAX_DELAY_MS): boolean {
   if (!text || typeof Audio === 'undefined') return false;
+  const decidedAt = Date.now();
+  // Starts the download now, not when the line before it has finished playing.
+  fetchSpeech(text, s.lang, ALERT_WAIT_MS).catch(() => undefined);
   chain = chain
     .then(async () => {
+      // v2.10.0: too late to be true any more (queue or slow server): drop it, never play it late.
+      const left = Math.min(ALERT_WAIT_MS, maxDelayMs - (Date.now() - decidedAt));
+      if (left <= 100) return;
       try {
-        const url = await fetchSpeech(text, s.lang, ALERT_WAIT_MS);
+        const url = await fetchSpeech(text, s.lang, left);
         if (!(await playAudio(url, s.volume))) throw new TtsError('play');
         setStatus({ state: 'ok', lang: s.lang });
       } catch (e) {
-        setStatus({ state: 'error', message: voiceErrorMessage(codeOf(e)) });
+        // A line dropped for being late is not a voice error (its audio is still cached for next time).
+        if (codeOf(e) !== 'timeout' || maxDelayMs >= ALERT_WAIT_MS) setStatus({ state: 'error', message: voiceErrorMessage(codeOf(e)) });
       }
     })
     .catch(() => undefined);
@@ -504,6 +553,13 @@ export function useVoiceAlerts(): void {
   );
   const abilities = useChampionAbilities(champ?.id);
   const prefetched = useRef<string>('');
+  /** v2.10.0: dynamic lines (next item, plan, gold) already fetched ahead in this game. */
+  const ahead = useRef<Set<string>>(new Set());
+  const fetchAhead = (line: string | null | undefined, lang: VoiceLang) => {
+    if (!line || ahead.current.has(line)) return;
+    ahead.current.add(line);
+    prefetchSpeech([line], lang);
+  };
 
   // A game is running: fetch the usual lines now, so the first call is instant (and a sleeping
   // server wakes up long before Dragon spawns).
@@ -515,6 +571,8 @@ export function useVoiceAlerts(): void {
     const lines = [
       ...(s.objectives ? SPOKEN_OBJECTIVES.map((k) => objectivePhrase(s.lang, k)) : []),
       ...(s.skills ? (['Q', 'W', 'E', 'R'] as SkillKey[]).map((k) => skillPhrase(s.lang, k)) : []),
+      // v2.10.0: every map fact is known ahead, so it plays the second it becomes true.
+      ...(s.objectives ? macroLines(s.lang) : []),
     ];
     prefetchSpeech(lines, s.lang);
   }, [inGame, s.enabled, s.lang, s.objectives, s.skills]);
@@ -524,6 +582,7 @@ export function useVoiceAlerts(): void {
     // A new game (clock went back): forget what was said.
     if (game.gameTime + 5 < lastTime.current) {
       said.current.clear();
+      ahead.current.clear();
       items.current = newItemCallState();
       macro.current = newMacroState();
       skillPending.current = { level: 0, since: 0 };
@@ -544,10 +603,10 @@ export function useVoiceAlerts(): void {
     }
     const fighting = inFight(hpSamples.current, game.active?.maxHealth, game.gameTime);
     /** Every line except objective timers goes through the talk budget. */
-    const say = (line: string): boolean => {
+    const say = (line: string, maxDelayMs = LIVE_MAX_DELAY_MS): boolean => {
       if (!talkAllowed(lastTalk.current, game.gameTime)) return false;
       lastTalk.current = game.gameTime;
-      speak(line, s);
+      speak(line, s, maxDelayMs);
       return true;
     };
 
@@ -590,17 +649,22 @@ export function useVoiceAlerts(): void {
     if (dd.ready && game.active) {
       const top = dynamicBuild(game, dd, build)?.picks[0];
       // v2.9.0: the plan decided before the match, said once when the match has started.
-      if (s.items && !said.current.has('plan') && game.gameTime >= PLAN_CALL_AT_S && game.gameTime < PLAN_CALL_AT_S + 60) {
+      if (s.items && !said.current.has('plan') && game.gameTime < PLAN_CALL_AT_S + 60) {
         const plan = gamePlanFor(game, dd, build);
         const line = plan ? planPhrase(plan, { item: (id) => { const it = dd.item(id); return it ? { id, name: it.name, gold: it.gold, from: it.from, tags: it.tags } : undefined; }, idByName: () => null }, s.lang) : null;
+        // v2.10.0: before 0:20 only fetch its voice, so it plays on time.
+        if (game.gameTime < PLAN_CALL_AT_S) fetchAhead(line, s.lang);
         // The meta build may still be loading: try again on the next sample inside the minute.
-        if (line && say(line)) said.current.add('plan');
+        else if (line && say(line, PLAN_MAX_DELAY_MS)) said.current.add('plan');
       }
       // The talk budget is checked first, so a pick is not marked "said" when it was not spoken.
       if (!talkAllowed(lastTalk.current, game.gameTime)) return;
+      // v2.10.0: an item call waits ITEM_STABLE_S for a stable pick: fetch its voice during that wait.
+      if (s.items && isCounterPick(top)) fetchAhead(itemPhrase(s.lang, top), s.lang);
+      if (s.objectives && top) fetchAhead(goldLine(s.lang, top.name), s.lang);
       const due = s.items ? itemCallDue(items.current, top, game.gameTime, game.active.currentGold) : null;
-      if (due) say(itemPhrase(s.lang, due));
-      // v2.9.0: map calls (numbers / regroup / split push / back), each with its own cooldown.
+      if (due) say(itemPhrase(s.lang, due), ITEM_MAX_DELAY_MS);
+      // v2.10.0: map facts (numbers / teammates down / your HP + gold), never orders, each with its own cooldown.
       else if (s.objectives && !fighting) {
         const snap = macroSnapshotOf(game, top);
         const call = snap ? macroCall(macro.current, snap) : null;

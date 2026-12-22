@@ -86,7 +86,10 @@ const TONE_DOT = { blue: 'bg-[#2563EB]', emerald: 'bg-[#10B981]', gold: 'bg-[#F5
 
 const OBJ_SR: Record<Objective['kind'], string> = { Dragon: 'Zmaj', 'Elder Dragon': 'Elder zmaj', Baron: 'Baron', Herald: 'Herald', Voidgrubs: 'Voidgrubs' };
 
-/** In-game tactical calls from the Live Client sample (rules, no server) + Coach cards from the server. */
+/**
+ * In-game tactical lines from the Live Client sample (rules, no server) + Coach cards from the server.
+ * v2.10.0 (Riot policy): facts only (timers, your gold, item picks), never an order from the game state.
+ */
 function tacticalCalls(analysis: LiveAnalysis | null, coach: CoachCard[]): Call[] {
   const calls: Call[] = [];
   for (const c of coach.slice(0, 1)) {
@@ -94,19 +97,19 @@ function tacticalCalls(analysis: LiveAnalysis | null, coach: CoachCard[]): Call[
   }
   const obj = analysis?.objectives.find((o) => (o.phase === 'prespawn' || o.phase === 'countdown') && o.secondsUntil !== null && o.secondsUntil <= 60);
   if (obj && obj.secondsUntil !== null) {
-    calls.push({ tone: 'gold', title: `${OBJ_SR[obj.kind]} za ${clock(obj.secondsUntil)}`, text: 'Postavi vision oko pita i grupiši se sa timom 20 s ranije.' });
+    calls.push({ tone: 'gold', title: `${OBJ_SR[obj.kind]} za ${clock(obj.secondsUntil)}`, text: 'Tajmer je iz same igre.' });
   }
   const spike = analysis?.goldSpike;
-  if (spike?.ready && spike.target) calls.push({ tone: 'emerald', title: 'Vrati se u bazu', text: `Imaš ${spike.gold} zlata: ${spike.target.name} je spreman.` });
+  if (spike?.ready && spike.target) calls.push({ tone: 'emerald', title: `${spike.gold} zlata`, text: `Dovoljno za ${spike.target.name}.` });
   const buy = analysis?.advice[0];
   if (buy && calls.length < 3) calls.push({ tone: 'blue', title: `Kupi ${buy.name}`, text: buy.reason });
   return calls.slice(0, 3);
 }
 
 const SAMPLE_CALLS: Call[] = [
-  { tone: 'gold', title: 'Zmaj za 0:45', text: 'Postavi vision oko pita i grupiši se sa timom 20 s ranije.' },
-  { tone: 'emerald', title: 'Vrati se u bazu', text: 'Imaš 1.300 zlata: Lost Chapter je spreman.' },
-  { tone: 'red', title: 'Zed ima 6 killova', text: 'Igraj iza wave-a dok nemaš Zhonya.' },
+  { tone: 'gold', title: 'Zmaj za 0:45', text: 'Tajmer je iz same igre.' },
+  { tone: 'emerald', title: '1300 zlata', text: 'Dovoljno za Lost Chapter.' },
+  { tone: 'red', title: 'Zed 6/1/2', text: 'Najviše golda u protivničkom timu.' },
 ];
 
 function DraftRow({ p, label, dd }: { p: PlayerScout; label: string; dd: DDragon }) {
