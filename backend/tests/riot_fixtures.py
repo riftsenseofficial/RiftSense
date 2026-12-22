@@ -4,13 +4,18 @@ DD = "ddragon.leagueoflegends.com"
 VERSION = "16.23.1"
 CHAMPS = {"Ahri": "103", "Zed": "238", "Yasuo": "157", "Lux": "99", "Jinx": "222", "LeeSin": "64",
           "Garen": "86", "Thresh": "412", "Darius": "122", "Ezreal": "81"}
+TAGS = {"Ahri": (["Mage", "Assassin"], 550), "Zed": (["Assassin"], 125), "Yasuo": (["Fighter", "Assassin"], 175),
+        "Lux": (["Mage", "Support"], 550), "Jinx": (["Marksman"], 525), "LeeSin": (["Fighter", "Assassin"], 125),
+        "Garen": (["Fighter", "Tank"], 175), "Thresh": (["Support", "Tank"], 450), "Darius": (["Fighter", "Tank"], 175),
+        "Ezreal": (["Marksman", "Mage"], 550)}
 
 
 def ddragon_routes() -> dict:
     return {
         f"{DD}/api/versions.json": (200, [VERSION, "16.22.1"]),
         f"{DD}/cdn/{VERSION}/data/en_US/champion.json": (
-            200, {"data": {n: {"id": n, "key": k, "name": n} for n, k in CHAMPS.items()}}),
+            200, {"data": {n: {"id": n, "key": k, "name": n, "tags": TAGS[n][0], "stats": {"attackrange": TAGS[n][1]}}
+                       for n, k in CHAMPS.items()}}),
         f"{DD}/cdn/{VERSION}/data/en_US/item.json": (
             200, {"data": {"3157": {"name": "Zhonya's Hourglass"}, "3020": {"name": "Sorcerer's Shoes"},
                            "3089": {"name": "Rabadon's Deathcap"}, "6655": {"name": "Luden's Companion"}}}),
