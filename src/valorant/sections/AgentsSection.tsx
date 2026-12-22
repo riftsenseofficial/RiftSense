@@ -47,7 +47,7 @@ function AgentCard({ agent }: { agent: ValAgent }) {
         <span className="mt-2 block font-display text-[20px] font-extrabold text-ink" data-no-i18n>
           {agent.name}
         </span>
-        <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-body">{agent.tagline}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-body">{agent.tagline}</span>
       </span>
     </button>
   );
@@ -59,12 +59,12 @@ function MapFitRow({ agentId, mapId }: { agentId: string; mapId: string }) {
   return (
     <li className="flex items-center gap-3">
       <MapThumb id={mapId} size={26} />
-      <span className="w-16 text-[12.5px] font-semibold text-ink" data-no-i18n>{MAP_BY_ID[mapId].name}</span>
+      <span className="w-16 text-[13.5px] font-semibold text-ink" data-no-i18n>{MAP_BY_ID[mapId].name}</span>
       <span className="flex-1">
         <Meter value={row.winRate - 44} max={12} tone={row.winRate >= 51 ? 'primary' : row.winRate <= 49 ? 'danger' : 'muted'} />
       </span>
-      <span className={cx('w-14 text-right text-[12px] font-bold', winTone(row.winRate))} data-no-i18n>{pct(row.winRate)}</span>
-      <span className="w-14 text-right text-[11px] text-ink-muted" data-no-i18n>{pct(row.pickRate)}</span>
+      <span className={cx('w-14 text-right text-[13px] font-bold', winTone(row.winRate))} data-no-i18n>{pct(row.winRate)}</span>
+      <span className="w-14 text-right text-[12px] text-ink-muted" data-no-i18n>{pct(row.pickRate)}</span>
     </li>
   );
 }
@@ -81,25 +81,25 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
   const order = ['Q', 'E', 'C', 'X'] as const;
   return (
     <div className="flex flex-col gap-5">
-      <button type="button" onClick={() => setValNav({ agentId: null })} className="flex items-center gap-2 self-start text-[12.5px] font-semibold text-ink-muted hover:text-ink">
+      <button type="button" onClick={() => setValNav({ agentId: null })} className="flex items-center gap-2 self-start text-[13.5px] font-semibold text-ink-muted hover:text-ink">
         <ArrowLeft size={15} /> All agents
       </button>
       <section className="relative isolate grid overflow-hidden rounded-[22px] border border-line bg-obsidian-card min-[1150px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `radial-gradient(circle at 80% 30%, ${agent.hue}40, transparent 60%), radial-gradient(circle at 10% 90%, rgba(16,185,129,0.15), transparent 50%)` }} />
+        <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `radial-gradient(circle at 80% 30%, ${agent.hue}40, transparent 60%), radial-gradient(circle at 10% 90%, rgba(123,92,250,0.15), transparent 50%)` }} />
         <div className="flex flex-col justify-center gap-3 p-8">
           <div className="flex flex-wrap items-center gap-2">
             <RoleBadge role={agent.role} />
             {stat && <TierBadge tier={stat.tier} />}
-            <span className="text-[11.5px] text-ink-muted" data-no-i18n>{agent.origin}</span>
+            <span className="text-[12.5px] text-ink-muted" data-no-i18n>{agent.origin}</span>
           </div>
           <h1 className="font-display text-[52px] font-extrabold uppercase leading-none tracking-tight text-ink" data-no-i18n>
             {agent.name}
           </h1>
           <p className="max-w-[460px] text-[14px] leading-relaxed text-ink-body">{agent.description}</p>
-          <div className="flex items-center gap-3 text-[12px] text-ink-muted">
+          <div className="flex items-center gap-3 text-[13px] text-ink-muted">
             Difficulty <Difficulty level={agent.difficulty} />
           </div>
-          <p className="text-[12px] text-ink-muted">{ROLE_SUMMARY[agent.role]}</p>
+          <p className="text-[13px] text-ink-muted">{ROLE_SUMMARY[agent.role]}</p>
         </div>
         <div className="relative h-[340px] min-[1150px]:h-auto min-[1150px]:min-h-[360px]">
           {art?.background && <img src={art.background} alt="" aria-hidden className="absolute inset-0 m-auto h-full w-auto opacity-20" />}
@@ -124,11 +124,11 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-[14px] font-bold text-ink" data-no-i18n>{ab.name}</span>
-                      <span className={cx('text-[10.5px] font-bold', slot === 'X' ? 'text-brand-gold-text' : 'text-ink-muted')} data-no-i18n>
+                      <span className={cx('text-[12px] font-bold', slot === 'X' ? 'text-brand-gold-text' : 'text-ink-muted')} data-no-i18n>
                         {slot === 'X' ? `${ab.ultPoints} pts` : ab.cost ? `${ab.cost} ¤` : 'Signature'}
                       </span>
                     </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-ink-body">{ab.summary}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-body">{ab.summary}</p>
                   </div>
                 </li>
               );
@@ -146,7 +146,7 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
               <StatTile label="HS %" value={pct(stat.headshot)} />
             </div>
           )}
-          <p className="mb-2 mt-5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+          <p className="mb-2 mt-5 flex items-center justify-between text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
             <span>Best maps</span>
             <span className="flex gap-6 normal-case tracking-normal">
               <span>Win %</span>
@@ -165,14 +165,14 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
         title={`${agent.name} lineups & setups`}
         aside={
           lineups.length > 0 && (
-            <button type="button" onClick={() => openValSection('guides', { guideAgent: agent.id, guideMap: 'all', guideSide: 'all' })} className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-primary hover:text-brand-primary-hover">
+            <button type="button" onClick={() => openValSection('guides', { guideAgent: agent.id, guideMap: 'all', guideSide: 'all' })} className="flex items-center gap-1.5 text-[13px] font-semibold text-brand-primary hover:text-brand-primary-hover">
               <BookOpen size={13} /> Open in Guides
             </button>
           )
         }
       >
         {lineups.length === 0 ? (
-          <p className="text-[12.5px] text-ink-muted">No lineups for this agent yet; positions for every agent are coming with the Lineup Overlay.</p>
+          <p className="text-[13.5px] text-ink-muted">No lineups for this agent yet; positions for every agent are coming with the Lineup Overlay.</p>
         ) : (
           <ul className="grid gap-2.5 min-[900px]:grid-cols-2 min-[1300px]:grid-cols-3">
             {lineups.map((l) => (
@@ -180,8 +180,8 @@ function AgentDetail({ agent }: { agent: ValAgent }) {
                 <button type="button" onClick={() => openValSection('guides', { guideAgent: agent.id, guideMap: l.mapId, guideSide: 'all' })} className="flex w-full items-center gap-3 rounded-xl border border-line bg-obsidian-raised/60 p-3 text-left transition hover:border-brand-primary/50">
                   <MapThumb id={l.mapId} size={30} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-semibold text-ink">{l.title}</span>
-                    <span className="block text-[11px] text-ink-muted" data-no-i18n>
+                    <span className="block truncate text-[13.5px] font-semibold text-ink">{l.title}</span>
+                    <span className="block text-[12px] text-ink-muted" data-no-i18n>
                       {MAP_BY_ID[l.mapId].name} · {l.site} · {l.side === 'attack' ? 'Attack' : 'Defense'}
                     </span>
                   </span>
@@ -214,16 +214,16 @@ export default function AgentsSection() {
         <Segmented value={role} onChange={setRole} options={[{ id: 'all', label: `All agents (${AGENTS.length})` }, ...ROLES.map((r) => ({ id: r, label: r }))]} />
         <label className="ml-auto flex h-10 items-center gap-2 rounded-xl border border-line bg-obsidian-bar px-3 focus-within:border-brand-primary">
           <Search size={14} className="text-ink-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an agent" className="w-44 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an agent" className="w-44 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted" />
         </label>
       </div>
-      {role !== 'all' && <p className="-mt-2 text-[12.5px] text-ink-muted">{ROLE_SUMMARY[role]}</p>}
+      {role !== 'all' && <p className="-mt-2 text-[13.5px] text-ink-muted">{ROLE_SUMMARY[role]}</p>}
       <div className="grid grid-cols-2 gap-4 min-[1000px]:grid-cols-3 min-[1300px]:grid-cols-4">
         {list.map((a) => (
           <AgentCard key={a.id} agent={a} />
         ))}
       </div>
-      {list.length === 0 && <p className="py-10 text-center text-[13px] text-ink-muted">No agent with that name.</p>}
+      {list.length === 0 && <p className="py-10 text-center text-[14px] text-ink-muted">No agent with that name.</p>}
     </div>
   );
 }

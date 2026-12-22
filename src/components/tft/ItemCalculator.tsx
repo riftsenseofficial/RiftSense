@@ -45,19 +45,19 @@ export default function ItemCalculator() {
           {result ? (
             <>
               <div className="flex items-center gap-2"><ItemChip id={result.id} /><p className="text-[15px] font-bold text-ink">{result.name}</p></div>
-              <p className="mt-2 text-[12px] text-ink-muted">
+              <p className="mt-2 text-[13px] text-ink-muted">
                 {wantedBy.length ? `Best-in-slot in: ${wantedBy.map((c) => c.name).join(', ')}` : 'Not a BiS item in any tracked comp.'}
               </p>
             </>
           ) : (
-            <p className="text-[12px] text-ink-muted">Pick two components.</p>
+            <p className="text-[13px] text-ink-muted">Pick two components.</p>
           )}
         </div>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-line bg-obsidian-card p-4">
         <h2 className="mb-3 font-display text-[15px] font-bold">Recipe matrix</h2>
-        <table className="w-full border-separate border-spacing-1 text-[10px]">
+        <table className="w-full border-separate border-spacing-1 text-[11px]">
           <thead>
             <tr><th />{COMPONENTS.map((c) => <th key={c.id}><ComponentChip id={c.id} size={20} /></th>)}</tr>
           </thead>

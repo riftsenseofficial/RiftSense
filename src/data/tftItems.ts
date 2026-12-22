@@ -13,7 +13,7 @@ export const COMPONENTS: { id: Component; name: string; short: string; stat: str
   { id: 'ROD', name: 'Needlessly Large Rod', short: 'NR', stat: 'Ability Power', color: '#C084FC' },
   { id: 'TEAR', name: 'Tear of the Goddess', short: 'TG', stat: 'Mana', color: '#38BDF8' },
   { id: 'BELT', name: "Giant's Belt", short: 'GB', stat: 'Health', color: '#EF4444' },
-  { id: 'GLOVES', name: 'Sparring Gloves', short: 'SG', stat: 'Crit / Dodge', color: '#10B981' },
+  { id: 'GLOVES', name: 'Sparring Gloves', short: 'SG', stat: 'Crit / Dodge', color: '#7B5CFA' },
 ];
 
 export interface TftItem {

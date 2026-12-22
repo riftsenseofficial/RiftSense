@@ -51,7 +51,7 @@ export default function PatchHighlights({ changes, onViewAll }: PatchHighlightsP
         <button
           type="button"
           onClick={viewAll}
-          className="text-[12.5px] font-semibold text-brand-accent transition-colors hover:text-sky-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+          className="text-[13.5px] font-semibold text-brand-accent transition-colors hover:text-sky-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
         >
           View All
         </button>
@@ -71,7 +71,7 @@ export default function PatchHighlights({ changes, onViewAll }: PatchHighlightsP
                     <FramedIcon src={iconOf(r.game, r.entry)} tag={r.entry.tag} game={r.game} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-center gap-2">
-                        <span className="truncate text-[13px] font-semibold">{r.entry.name}</span>
+                        <span className="truncate text-[14px] font-semibold">{r.entry.name}</span>
                         <span className={`text-micro font-bold tracking-[0.05em] ${tag.text}`}>{tag.label}</span>
                       </span>
                       <span className="truncate text-xs text-ink-muted">{shortDescription(r.entry)}</span>
@@ -82,7 +82,7 @@ export default function PatchHighlights({ changes, onViewAll }: PatchHighlightsP
             })
           : changes.length === 0
             ? [
-                <li key="empty" className="row-surface flex h-[58px] items-center px-3 text-[12.5px] text-ink-muted">
+                <li key="empty" className="row-surface flex h-[58px] items-center px-3 text-[13.5px] text-ink-muted">
                   {lol.status === 'error' && tft.status === 'error' ? "Patch notes couldn't be loaded right now." : 'Loading the latest patch notes…'}
                 </li>,
               ]
@@ -96,7 +96,7 @@ export default function PatchHighlights({ changes, onViewAll }: PatchHighlightsP
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-center gap-2">
-                      <span className="text-[13px] font-semibold">{c.title}</span>
+                      <span className="text-[14px] font-semibold">{c.title}</span>
                       <span className={`text-micro font-bold tracking-[0.05em] ${tag.text}`}>{tag.label}</span>
                     </span>
                     <span className="truncate text-xs text-ink-muted">{c.description}</span>

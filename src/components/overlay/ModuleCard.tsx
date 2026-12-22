@@ -37,7 +37,7 @@ export default function ModuleCard({ module: m, enabled, anchor, icon }: Props) 
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="text-[14px] font-bold leading-tight text-ink">{m.title}</h3>
-          <p className="mt-1 text-[12px] leading-snug text-ink-muted">{m.blurb}</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-muted">{m.blurb}</p>
         </div>
         {!m.available && <span className="pill border border-line bg-obsidian-raised text-ink-muted">Soon</span>}
       </div>
@@ -47,7 +47,7 @@ export default function ModuleCard({ module: m, enabled, anchor, icon }: Props) 
           type="button"
           disabled={!m.available}
           onClick={() => (m.id === 'ai-coach' ? void requireCoachAccess(() => setOpen((o) => !o), 'overlay', 'standard') : setOpen((o) => !o))}
-          className="flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-muted transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           <SlidersHorizontal size={13} /> Customize
         </button>
@@ -60,8 +60,8 @@ export default function ModuleCard({ module: m, enabled, anchor, icon }: Props) 
           disabled={!m.available}
           onClick={() => overlayActions.setEnabled(m.id, !enabled)}
           className={cx(
-            'rounded-lg px-3.5 py-1.5 text-[12px] font-bold text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed',
-            on ? 'bg-[#10B981]' : 'bg-[#1E293B] text-ink-muted',
+            'rounded-lg px-3.5 py-1.5 text-[13px] font-bold text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed',
+            on ? 'bg-[#7B5CFA]' : 'bg-[#1E293B] text-ink-muted',
           )}
         >
           {on ? 'Enabled' : 'Disabled'}
@@ -70,12 +70,12 @@ export default function ModuleCard({ module: m, enabled, anchor, icon }: Props) 
 
       {open && m.available && (
         <div className="rounded-lg border border-line bg-obsidian-raised p-3">
-          <label className="flex items-center justify-between gap-3 text-[12px] text-ink-muted">
+          <label className="flex items-center justify-between gap-3 text-[13px] text-ink-muted">
             Position on screen
             <select
               value={anchor}
               onChange={(e) => overlayActions.setAnchor(m.id, e.target.value as Anchor)}
-              className="h-8 rounded-md border border-line bg-obsidian px-2 text-[12px] text-ink"
+              className="h-8 rounded-md border border-line bg-obsidian px-2 text-[13px] text-ink"
             >
               {ANCHORS.map((a) => (
                 <option key={a.id} value={a.id}>{a.label}</option>

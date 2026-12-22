@@ -175,7 +175,7 @@ export default function OverlayHud() {
     const opacity = settings.moduleOpacity[id] ?? 1;
     const wrapped = testDef ? (
       <div className="relative mt-8 rounded-2xl outline-dashed outline-2 outline-offset-4 outline-brand-accent">
-        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-brand-primary px-2.5 py-0.5 text-[11px] font-bold text-obsidian">
+        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-brand-primary px-2.5 py-0.5 text-[11px] font-bold text-white">
           TEST · {testDef.title}
         </span>
         {node}

@@ -38,7 +38,7 @@ export default function SearchResults({ id, rows, active, hint, loading, query, 
       className="absolute left-0 top-[calc(100%+6px)] z-50 max-h-[min(70vh,560px)] w-full min-w-[420px] overflow-y-auto rounded-xl border border-line-strong bg-obsidian-card p-1.5 shadow-card-hover"
     >
       {rows.length === 0 && (
-        <p className="px-3 py-3 text-[12px] text-ink-muted">
+        <p className="px-3 py-3 text-[13px] text-ink-muted">
           {loading ? 'Loading game data…' : <>No champions, items or comps match “{query}”.</>}
         </p>
       )}
@@ -74,7 +74,7 @@ export default function SearchResults({ id, rows, active, hint, loading, query, 
                 <DdIcon src={r.hit.iconUrl} alt={r.hit.title} size={28} rounded={r.hit.group === 'rune' ? 'full' : 'md'} />
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-semibold text-ink">
+                <span className="block truncate text-[13.5px] font-semibold text-ink">
                   {r.type === 'player' ? (
                     <>
                       {r.player.gameName}
@@ -86,7 +86,7 @@ export default function SearchResults({ id, rows, active, hint, loading, query, 
                 </span>
                 <span
                   data-i18n={r.type !== 'player' && ['item', 'rune', 'spell'].includes(r.hit.group) ? 'desc' : undefined}
-                  className="block truncate text-[11px] text-ink-muted"
+                  className="block truncate text-[12px] text-ink-muted"
                 >
                   {r.type === 'player' ? (r.recent ? 'Player' : 'Look up Riot ID: rank and recent matches') : r.recent ? `${GROUP_LABEL[r.hit.group].replace(/s$/, '')} · ${r.hit.subtitle}` : r.hit.subtitle}
                 </span>
@@ -101,14 +101,14 @@ export default function SearchResults({ id, rows, active, hint, loading, query, 
         <button
           type="button"
           onClick={onClearHistory}
-          className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-line-subtle px-2.5 py-2 text-left text-[11.5px] font-semibold text-ink-muted transition-colors hover:bg-brand-primary/10 hover:text-ink"
+          className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-line-subtle px-2.5 py-2 text-left text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-brand-primary/10 hover:text-ink"
         >
           <History size={13} />
           Clear search history
         </button>
       )}
 
-      {hint && <p className="border-t border-line-subtle px-2.5 pb-1 pt-2 mt-1 text-[11px] text-ink-muted">{hint}</p>}
+      {hint && <p className="border-t border-line-subtle px-2.5 pb-1 pt-2 mt-1 text-[12px] text-ink-muted">{hint}</p>}
     </div>
   );
 }

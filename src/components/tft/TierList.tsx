@@ -20,10 +20,10 @@ export default function TierList() {
                   <div key={c.id} className="flex items-center gap-3 rounded-lg bg-obsidian-raised px-3 py-2">
                     <UnitTile name={carry.name} cost={carry.cost} starLevel={carry.stars} size={38} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-bold text-ink">{c.name}</p>
-                      <p className="text-[11px] text-ink-muted">{c.playstyle}</p>
+                      <p className="truncate text-[14px] font-bold text-ink">{c.name}</p>
+                      <p className="text-[12px] text-ink-muted">{c.playstyle}</p>
                     </div>
-                    <p className="num text-right text-[11px] text-ink-body">{c.avgPlace.toFixed(2)} avg<br />{c.top4Rate.toFixed(1)}% top 4</p>
+                    <p className="num text-right text-[12px] text-ink-body">{c.avgPlace.toFixed(2)} avg<br />{c.top4Rate.toFixed(1)}% top 4</p>
                   </div>
                 );
               })}

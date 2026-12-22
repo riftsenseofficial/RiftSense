@@ -13,11 +13,11 @@ interface Game {
 }
 
 const GAMES: Game[] = [
-  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#10B981', view: 'home' },
+  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#7B5CFA', view: 'home' },
   // The TFT tools of v2.5.0 stay reachable while full TFT support is on its way.
   { id: 'tft', name: 'Teamfight Tactics', short: 'TFT', color: '#94A3B8', view: 'tft', note: 'Comps and items already work' },
   // v2.8.0: the VALORANT module (statistics, agents, lineups, player profiles).
-  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#10B981', view: 'valorant', note: 'Stats, agents, lineups and profiles' },
+  { id: 'valorant', name: 'VALORANT', short: 'VAL', color: '#7B5CFA', view: 'valorant', note: 'Stats, agents, lineups and profiles' },
   { id: 'cs2', name: 'CS2', short: 'CS2', color: '#94A3B8' },
 ];
 
@@ -39,7 +39,7 @@ function Mark({ game }: { game: Game }) {
       style={{ borderColor: `${game.color}80` }}
     >
       {broken ? (
-        <span className="text-[9px] font-extrabold" style={{ color: game.color }}>
+        <span className="text-[10.5px] font-extrabold" style={{ color: game.color }}>
           {game.short}
         </span>
       ) : (
@@ -78,7 +78,7 @@ export default function GameSelector({ view, onNavigate }: { view: View; onNavig
         aria-expanded={open}
         aria-label="Choose a game"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-2 pr-2.5 text-[12.5px] font-semibold text-ink transition hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
+        className="flex h-10 items-center gap-2 rounded-xl border border-line bg-obsidian-card pl-2 pr-2.5 text-[13.5px] font-semibold text-ink transition hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
       >
         <Mark game={current} />
         <span className="hidden min-[1340px]:inline" data-no-i18n>
@@ -101,15 +101,15 @@ export default function GameSelector({ view, onNavigate }: { view: View; onNavig
             >
               <Mark game={g} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12.5px] font-semibold text-ink" data-no-i18n>
+                <span className="block text-[13.5px] font-semibold text-ink" data-no-i18n>
                   {g.name}
                 </span>
-                {g.note && <span className="block text-[11px] text-ink-muted">{g.note}</span>}
+                {g.note && <span className="block text-[12px] text-ink-muted">{g.note}</span>}
               </span>
               {g.id === 'lol' || g.id === 'valorant' ? (
                 current.id === g.id && <Check size={15} className="text-brand-primary" />
               ) : (
-                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">Soon</span>
+                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[12px] font-semibold text-ink-muted">Soon</span>
               )}
             </button>
           ))}

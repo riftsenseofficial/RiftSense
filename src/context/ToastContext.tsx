@@ -82,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   dismiss(t.id);
                   action.onClick();
                 }}
-                className="self-start rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110"
+                className="self-start rounded-lg bg-brand-primary px-3.5 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110"
               >
                 {action.label}
               </button>

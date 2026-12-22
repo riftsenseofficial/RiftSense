@@ -32,15 +32,15 @@ function ItemRow({ label, ids }: { label: string; ids: number[] | undefined }) {
   if (!ids || ids.length === 0) return null;
   return (
     <div className="flex items-start gap-3">
-      <span className="w-[88px] shrink-0 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
+      <span className="w-[88px] shrink-0 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink-muted">{label}</span>
       <ul className="flex flex-wrap gap-2">
         {ids.map((id, i) => {
           const it = dd.item(id);
           return (
             <li key={`${id}-${i}`} className="flex w-[64px] flex-col items-center gap-1">
               <DdIcon src={it?.iconUrl} alt={it?.name ?? `Item ${id}`} size={40} />
-              <span className="line-clamp-2 text-center text-[10px] leading-tight text-ink-muted">{it?.name ?? `Item ${id}`}</span>
-              {it && it.gold > 0 && <span className="num text-[10px] font-semibold text-[#FBBF24]">{it.gold}g</span>}
+              <span className="line-clamp-2 text-center text-[11px] leading-tight text-ink-muted">{it?.name ?? `Item ${id}`}</span>
+              {it && it.gold > 0 && <span className="num text-[11px] font-semibold text-[#FBBF24]">{it.gold}g</span>}
             </li>
           );
         })}
@@ -52,7 +52,7 @@ function ItemRow({ label, ids }: { label: string; ids: number[] | undefined }) {
 function ChampStrip({ slugs, onOpen }: { slugs: string[]; onOpen?: (slug: string) => void }) {
   const dd = useDDragon();
   const shown = slugs.map((s) => dd.championBySlug(s)).filter((c): c is NonNullable<typeof c> => Boolean(c)).slice(0, 6);
-  if (!shown.length) return <p className="text-[12px] text-ink-muted">No curated entries yet.</p>;
+  if (!shown.length) return <p className="text-[13px] text-ink-muted">No curated entries yet.</p>;
   return (
     <ul className="flex flex-wrap gap-2">
       {shown.map((c) => (
@@ -64,7 +64,7 @@ function ChampStrip({ slugs, onOpen }: { slugs: string[]; onOpen?: (slug: string
             className="flex flex-col items-center gap-1 rounded-lg p-1 transition hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
           >
             <DdIcon src={c.iconUrl} alt={c.name} size={40} />
-            <span className="max-w-[56px] truncate text-[10px] text-ink-muted">{c.name}</span>
+            <span className="max-w-[56px] truncate text-[11px] text-ink-muted">{c.name}</span>
           </button>
         </li>
       ))}
@@ -116,7 +116,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
   if (!champ) {
     return (
       <div className="rounded-xl border border-line bg-obsidian-card p-6 text-sm text-ink-muted">
-        <button type="button" onClick={onBack} className="mb-3 flex items-center gap-1 text-[13px] font-semibold text-brand-soft">
+        <button type="button" onClick={onBack} className="mb-3 flex items-center gap-1 text-[14px] font-semibold text-brand-soft">
           <ChevronLeft size={16} /> Back
         </button>
         Champion data isn't loaded yet.
@@ -150,7 +150,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
         <DdIcon src={champ.iconUrl} alt={champ.name} size={64} className="ring-2 ring-brand-active shadow-glow-accent" />
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold">{champ.name}</h2>
-          <p className="text-[12.5px] capitalize text-ink-muted">
+          <p className="text-[13.5px] capitalize text-ink-muted">
             {champ.title} · {champ.tags.join(' / ')}
           </p>
         </div>
@@ -158,7 +158,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
         {stat && (
           <div className="flex items-center gap-4">
             <TierPill tier={stat.tier} size="lg" />
-            <div className="text-[12px]">
+            <div className="text-[13px]">
               <p className="num font-semibold">{stat.winRate.toFixed(1)}% <span className="font-normal text-ink-muted">win</span></p>
               <p className="num text-ink-muted">{stat.pickRate.toFixed(1)}% pick · {stat.banRate.toFixed(1)}% ban</p>
             </div>
@@ -171,12 +171,12 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
             disabled={!build || !canImport || busy}
             title={canImport ? `Import runes + item set for ${champ.name} ${ROLE_UI[role]}` : 'Start the League client first'}
             onClick={() => build && void importBuild(build)}
-            className="flex h-10 items-center gap-2 rounded-lg bg-brand-primary px-5 text-[13px] font-semibold text-obsidian transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+            className="flex h-10 items-center gap-2 rounded-lg bg-brand-primary px-5 text-[14px] font-semibold text-white transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
             Import Build to Client
           </button>
-          {last && <p className={cx('text-[11.5px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
+          {last && <p className={cx('text-[12.5px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
         </div>
       </div>
 
@@ -188,10 +188,10 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
           <div className="flex flex-col gap-5">
             <section className="rounded-xl border border-line bg-obsidian-card p-4" aria-label="Recommended runes">
               <SectionTitle hint={real ? 'most played in real games' : 'archetype template'}>Recommended runes</SectionTitle>
-              {real?.build.note && <p className="-mt-1 mb-3 text-[11.5px] text-ink-muted">{real.build.note}</p>}
+              {real?.build.note && <p className="-mt-1 mb-3 text-[12.5px] text-ink-muted">{real.build.note}</p>}
               <div className="flex gap-6">
                 <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-2 text-[12px] font-semibold">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold">
                     <DdIcon src={primary?.iconUrl} alt={primary?.name ?? 'Primary tree'} size={24} rounded="full" />
                     {primary?.name}
                   </div>
@@ -203,7 +203,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                   </div>
                 </div>
                 <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-2 text-[12px] font-semibold">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold">
                     <DdIcon src={secondary?.iconUrl} alt={secondary?.name ?? 'Secondary tree'} size={24} rounded="full" />
                     {secondary?.name}
                   </div>
@@ -219,7 +219,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                   </div>
                 </div>
               </div>
-              <p className="mt-3 text-[11.5px] text-ink-muted">
+              <p className="mt-3 text-[12.5px] text-ink-muted">
                 {perks.slice(0, 6).map((id) => dd.perkName(id)).join(' · ')}
               </p>
               <RuneReasons build={build} stats={stats} className="mt-4 border-t border-line pt-3" />
@@ -231,11 +231,11 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                 {build.spells.map((id) => (
                   <div key={id} className="flex items-center gap-2.5">
                     <DdIcon src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={40} />
-                    <span className="text-[12.5px] font-semibold">{dd.spell(id)?.name}</span>
+                    <span className="text-[13.5px] font-semibold">{dd.spell(id)?.name}</span>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-ink-muted">Spells are applied by the import during champion select only.</p>
+              <p className="mt-2 text-[12px] text-ink-muted">Spells are applied by the import during champion select only.</p>
             </section>
 
             {plan && (
@@ -251,17 +251,17 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                       </span>
                     </span>
                   ))}
-                  <span className="ml-2 text-[12px] font-normal text-ink-muted">R whenever available</span>
+                  <span className="ml-2 text-[13px] font-normal text-ink-muted">R whenever available</span>
                 </div>
                 <div className="flex flex-wrap gap-1" aria-label="Level-by-level order">
                   {plan.levels.map((s, i) => (
                     <span key={i} className="flex w-[26px] flex-col items-center gap-0.5" title={`Level ${i + 1}: ${s}`}>
-                      <span className={cx('flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-extrabold text-white', SKILL_COLOR[s])}>{s}</span>
-                      <span className="num text-[9px] text-ink-muted">{i + 1}</span>
+                      <span className={cx('flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-extrabold text-white', SKILL_COLOR[s])}>{s}</span>
+                      <span className="num text-[10.5px] text-ink-muted">{i + 1}</span>
                     </span>
                   ))}
                 </div>
-                <p className="mt-2 text-[11px] text-ink-muted">
+                <p className="mt-2 text-[12px] text-ink-muted">
                   {realPlan && op?.skills
                     ? `Most played order: ${Math.round(op.skills.pickRate * 100)}% of games, ${(op.skills.winRate * 100).toFixed(1)}% WR (${op.source}).`
                     : 'Level-by-level order is generated from the max priority (R at 6 / 11 / 16). It is community-standard guidance, not computed from match data.'}
@@ -289,7 +289,7 @@ export default function ChampionDetail({ slug, role: initialRole, meta, metaLabe
                 <SectionTitle>Weak against</SectionTitle>
                 <ChampStrip slugs={weakReal.length ? weakReal.map((m) => dd.champion(m.championKey)?.id ?? '') : weakAgainst(slug)} onOpen={(s) => onOpenChampion?.(s)} />
               </div>
-              <p className="col-span-2 text-[11px] text-ink-muted">
+              <p className="col-span-2 text-[12px] text-ink-muted">
                 {strongReal.length || weakReal.length ? `Real lane matchups of this role (${op?.source ?? ''}): highest and lowest win rate with enough games.` : 'Counter lists are hand-curated matchups, not statistics.'}
               </p>
             </section>

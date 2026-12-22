@@ -38,8 +38,8 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
   const perks = build.runes.selectedPerkIds;
   const primary = dd.style(build.runes.primaryStyleId);
   const secondary = dd.style(build.runes.subStyleId);
-  const pColor = TREE_COLOR[build.runes.primaryStyleId] ?? '#10B981';
-  const sColor = TREE_COLOR[build.runes.subStyleId] ?? '#10B981';
+  const pColor = TREE_COLOR[build.runes.primaryStyleId] ?? '#7B5CFA';
+  const sColor = TREE_COLOR[build.runes.subStyleId] ?? '#7B5CFA';
   const picked = new Set(perks.slice(0, 6));
   const shards = shardSlots && shardSlots.length >= 3 ? shardSlots : DEFAULT_SHARD_SLOTS;
 
@@ -47,7 +47,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
     <div className="grid grid-cols-2 gap-4 overflow-hidden px-1">
       {/* Primary */}
       <div className="flex min-w-0 flex-col items-center gap-3">
-        <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: pColor }}>
+        <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: pColor }}>
           {primary && <img src={primary.iconUrl} alt="" width={18} height={18} />}
           {primary?.name ?? 'Primary'}
         </div>
@@ -67,7 +67,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
 
       {/* Secondary + shards */}
       <div className="flex min-w-0 flex-col items-center gap-3">
-        <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: sColor }}>
+        <div className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: sColor }}>
           {secondary && <img src={secondary.iconUrl} alt="" width={18} height={18} />}
           {secondary?.name ?? 'Secondary'}
         </div>
@@ -83,7 +83,7 @@ export default function RuneTree({ build, shardSlots }: { build: Build; shardSlo
         <div className="mt-2 grid grid-cols-3 justify-items-center gap-x-3 gap-y-2" aria-label="Stat shards">
           {shards.slice(0, 3).flatMap((row, ri) =>
             row.slice(0, 3).map((id, ci) => (
-              <Dot key={`${ri}-${ci}-${id}`} name={dd.perkName(id)} size={24} on={perks[6 + ri] === id} color="#10B981">
+              <Dot key={`${ri}-${ci}-${id}`} name={dd.perkName(id)} size={24} on={perks[6 + ri] === id} color="#7B5CFA">
                 <ShardIcon id={id} size={18} title={dd.perkName(id)} />
               </Dot>
             )),

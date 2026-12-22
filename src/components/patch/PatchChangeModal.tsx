@@ -24,7 +24,7 @@ export function Line({ line }: { line: StatLine }) {
   return (
     <li className="rounded-lg border border-line-subtle bg-obsidian-raised px-3 py-2.5">
       {hasDiff ? (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px]">
           {line.label && <LineLabel label={line.label} />}
           {line.attr && <span className="font-semibold text-ink">{line.attr}</span>}
           <span className="num text-ink-muted line-through decoration-ink-muted/50">{line.before}</span>
@@ -34,13 +34,13 @@ export function Line({ line }: { line: StatLine }) {
           <span className={cx('num font-semibold', VERDICT_TEXT[line.verdict])}>{line.after}</span>
         </div>
       ) : (
-        <div className="text-[13px] text-ink-body">
+        <div className="text-[14px] text-ink-body">
           {line.label && <LineLabel label={line.label} />}
           {line.text}
         </div>
       )}
       {line.explain && (
-        <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-muted">
+        <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-relaxed text-ink-muted">
           <Info size={12} className="mt-[3px] shrink-0 text-brand-accent/70" />
           <span>{line.explain}</span>
         </p>
@@ -53,13 +53,13 @@ function Group({ group }: { group: DetailGroup }) {
   return (
     <div className="flex flex-col gap-2">
       {group.title && (
-        <h4 className="flex items-center gap-2 text-[13px] font-semibold text-brand-soft">
+        <h4 className="flex items-center gap-2 text-[14px] font-semibold text-brand-soft">
           {group.icon && <img src={group.icon} alt="" width={26} height={26} draggable={false} className="h-[26px] w-[26px] rounded-md border border-line" />}
           {group.title}
         </h4>
       )}
       {group.notes.map((n, i) => (
-        <p key={i} className="text-[12.5px] leading-relaxed text-ink-body">
+        <p key={i} className="text-[13.5px] leading-relaxed text-ink-body">
           {n}
         </p>
       ))}
@@ -97,8 +97,8 @@ function AiTip({ game, patch, entry }: { game: PatchGame; patch: string; entry: 
       </p>
       {tip ? (
         <>
-          <p className="text-[13.5px] font-semibold text-ink">{tip.title}</p>
-          <p className="text-[13px] leading-relaxed text-ink-body">{tip.text}</p>
+          <p className="text-[14px] font-semibold text-ink">{tip.title}</p>
+          <p className="text-[14px] leading-relaxed text-ink-body">{tip.text}</p>
         </>
       ) : (
         <div className="flex flex-col gap-1.5 py-0.5" aria-label="Loading tip">
@@ -130,7 +130,7 @@ function MetaNow({ name }: { name: string }) {
       </p>
       <div className="flex flex-wrap gap-2">
         {rows.map(({ role, e }) => (
-          <span key={role} className="flex items-center gap-2 rounded-lg border border-line bg-obsidian-raised px-2.5 py-1.5 text-[12px]">
+          <span key={role} className="flex items-center gap-2 rounded-lg border border-line bg-obsidian-raised px-2.5 py-1.5 text-[13px]">
             <span className="font-semibold text-ink">{META_ROLE_LABEL[role]}</span>
             <span className="font-display font-bold text-brand-soft">{e.tier}</span>
             <span className="num text-ink-body">{pct(e.win_rate)} WR</span>
@@ -139,7 +139,7 @@ function MetaNow({ name }: { name: string }) {
           </span>
         ))}
       </div>
-      {!tl.data.sample_ok && <p className="text-[11px] text-ink-muted">Small sample so far ({tl.data.games} games): treat these numbers as early.</p>}
+      {!tl.data.sample_ok && <p className="text-[12px] text-ink-muted">Small sample so far ({tl.data.games} games): treat these numbers as early.</p>}
     </div>
   );
 }
@@ -170,9 +170,9 @@ export default function PatchChangeModal({ game, patch, entry, onClose, onViewAl
                 {entry.name}
               </h2>
               <TagPill tag={entry.tag} />
-              <GameBadge game={game} className="px-1 text-[10px] leading-[14px]" />
+              <GameBadge game={game} className="px-1 text-[11px] leading-[14px]" />
             </div>
-            <p className="text-[12px] text-ink-muted">
+            <p className="text-[13px] text-ink-muted">
               Patch {patch} · {TAG_MEANING[entry.tag]}
               {(entry.buffs > 0 || entry.nerfs > 0) && (
                 <>
@@ -193,8 +193,8 @@ export default function PatchChangeModal({ game, patch, entry, onClose, onViewAl
         {(entry.summary || entry.context) && (
           <div className="rounded-lg border-l-2 border-brand-accent/60 bg-brand-primary/10 px-3 py-2.5">
             <p className="mb-1 text-eyebrow font-semibold uppercase text-brand-accent">Why Riot changed it</p>
-            {entry.summary && <p className="text-[13px] font-medium text-ink">{entry.summary}</p>}
-            {entry.context && <p className="text-[13px] leading-relaxed text-ink-body">{entry.context}</p>}
+            {entry.summary && <p className="text-[14px] font-medium text-ink">{entry.summary}</p>}
+            {entry.context && <p className="text-[14px] leading-relaxed text-ink-body">{entry.context}</p>}
           </div>
         )}
 
@@ -208,7 +208,7 @@ export default function PatchChangeModal({ game, patch, entry, onClose, onViewAl
           <button
             type="button"
             onClick={onViewAll}
-            className="flex items-center justify-center gap-1.5 self-start rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-brand-accent transition hover:bg-brand-primary/15"
+            className="flex items-center justify-center gap-1.5 self-start rounded-lg border border-line px-3 py-1.5 text-[13.5px] font-semibold text-brand-accent transition hover:bg-brand-primary/15"
           >
             <ListTree size={14} /> All changes of this patch
           </button>

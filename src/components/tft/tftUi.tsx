@@ -74,7 +74,7 @@ export function UnitTile({ name, cost, starLevel, owned, size = 44, caption }: {
   const tft = useTftDragon();
   return (
     <div className={cx('flex flex-col items-center', owned === false && 'opacity-45')} title={`${name} (${cost}g)`}>
-      <span className="text-[9px] leading-none text-[#FBBF24]">{stars(starLevel)}</span>
+      <span className="text-[10.5px] leading-none text-[#FBBF24]">{stars(starLevel)}</span>
       <TftImg
         src={tft.unitIcon(name)}
         alt={name}
@@ -84,7 +84,7 @@ export function UnitTile({ name, cost, starLevel, owned, size = 44, caption }: {
         rounded="rounded-lg"
         className="mt-0.5 border-2"
       />
-      {caption && <span className="mt-0.5 max-w-[56px] truncate text-[9.5px] text-ink-muted">{name}</span>}
+      {caption && <span className="mt-0.5 max-w-[56px] truncate text-[11px] text-ink-muted">{name}</span>}
     </div>
   );
 }

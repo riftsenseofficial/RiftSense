@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Radio } from 'lucide-react';
 import LiveDraft from '../components/livedraft/LiveDraft';
 import LiveGameTab from '../components/livegame/LiveGameTab';
+import { splashUrl } from '../components/brand/SceneArt';
 import PageShell, { saveTab, savedTab } from '../components/shell/PageShell';
 import { useLcu } from '../context/LcuContext';
 import { useDraftFocus } from '../state/draftFocus';
@@ -43,6 +44,7 @@ export default function LivePage({ onNavigate }: { onNavigate: (v: View) => void
 
   return (
     <PageShell
+      art={{ game: 'lol', src: splashUrl('Yasuo') }}
       Icon={Radio}
       title="Live Game"
       subtitle="Champion select help, then every player of your match and your overlays."

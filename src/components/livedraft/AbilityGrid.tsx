@@ -28,7 +28,7 @@ export default function AbilityGrid({ championId, real }: { championId: number; 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <h3 className="font-display text-[15px] font-semibold">Ability Max Order</h3>
-          <span className="rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#34D399]">
+          <span className="rounded-md bg-[#7B5CFA]/15 px-2 py-0.5 text-[12px] font-semibold text-[#34D399]">
             {realPlan && real ? <span className="num">{`${Math.round(real.pickRate * 100)}% of games · ${(real.winRate * 100).toFixed(1)}% WR`}</span> : plan.curated ? 'Max priority' : 'Typical for archetype'}
           </span>
         </div>
@@ -39,7 +39,7 @@ export default function AbilityGrid({ championId, real }: { championId: number; 
               {i > 0 && <ChevronRight size={14} className="text-ink-muted" />}
               <div className="relative">
                 <DdIcon src={abilities.icon(s)} alt={`${s}: ${abilities.name(s) ?? ''}`} size={30} className="rounded-md" />
-                <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded bg-[#0F1218] text-[9px] font-bold text-ink ring-1 ring-white/15">
+                <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded bg-[#0F1218] text-[10.5px] font-bold text-ink ring-1 ring-white/15">
                   {s}
                 </span>
               </div>
@@ -54,7 +54,7 @@ export default function AbilityGrid({ championId, real }: { championId: number; 
             <tr>
               <th className="w-7" />
               {plan.levels.map((_, i) => (
-                <th key={i} className="num pb-1 text-center text-[11px] font-semibold text-ink-muted">
+                <th key={i} className="num pb-1 text-center text-[12px] font-semibold text-ink-muted">
                   {i + 1}
                 </th>
               ))}
@@ -70,7 +70,7 @@ export default function AbilityGrid({ championId, real }: { championId: number; 
                   <td
                     key={i}
                     className={cx(
-                      'h-6 rounded-[4px] text-center text-[11px] font-bold transition-colors',
+                      'h-6 rounded-[4px] text-center text-[12px] font-bold transition-colors',
                       s === row ? cx('border', CELL[row]) : 'bg-[#181B22]/90'
                     )}
                   >

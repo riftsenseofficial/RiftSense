@@ -16,7 +16,7 @@ export const TierPill = ({ tier, size = 'md' }: { tier: Tier; size?: 'md' | 'lg'
   <span
     className={cx(
       'inline-flex shrink-0 items-center justify-center rounded-lg border font-display font-extrabold',
-      size === 'lg' ? 'h-10 min-w-10 px-2 text-[18px]' : 'h-7 min-w-9 px-1.5 text-[13px]',
+      size === 'lg' ? 'h-10 min-w-10 px-2 text-[18px]' : 'h-7 min-w-9 px-1.5 text-[14px]',
       TIER_STYLE[tier],
     )}
     aria-label={`Tier ${tier}`}
@@ -30,8 +30,8 @@ export function RoleChips({ value, onChange, available }: { value: Role | null; 
   const roles = available ?? ROLE_ORDER;
   const chip = (active: boolean) =>
     cx(
-      'rounded-md px-3 py-1 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
-      active ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
+      'rounded-md px-3 py-1 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent',
+      active ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
     );
   return (
     <div className="flex rounded-lg border border-line bg-obsidian-bar p-0.5" role="group" aria-label="Role filter">
@@ -49,7 +49,7 @@ export function RoleChips({ value, onChange, available }: { value: Role | null; 
 
 export const SectionTitle = ({ children, hint }: { children: string; hint?: string }) => (
   <div className="mb-3 flex items-baseline justify-between gap-3">
-    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{children}</h3>
-    {hint && <span className="text-[11px] text-ink-muted">{hint}</span>}
+    <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">{children}</h3>
+    {hint && <span className="text-[12px] text-ink-muted">{hint}</span>}
   </div>
 );

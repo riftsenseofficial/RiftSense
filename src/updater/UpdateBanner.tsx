@@ -3,7 +3,7 @@ import { Check, Download, Loader2, RefreshCw, X } from 'lucide-react';
 import { checkForUpdates, dismissUpdate, installUpdate, startAutoUpdateChecks, useUpdateState } from './updater';
 
 const PRIMARY =
-  'flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-obsidian transition hover:brightness-110 disabled:opacity-60';
+  'flex items-center justify-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-[12px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60';
 
 /**
  * Small update card in the bottom-left corner (toasts use the bottom-right). Renders nothing until

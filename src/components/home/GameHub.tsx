@@ -43,7 +43,7 @@ const CARDS: CardDef[] = [
   { id: 'cs2', strip: 'COUNTER-STRIKE 2', title: 'Counter-Strike 2', icon: '/games/icons/cs2-mark.png', live: false, art: '/games/cs2-card.jpg', focus: '30% 30%' },
 ];
 
-const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[13px] font-extrabold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
+const PILL = 'flex h-12 items-center gap-2 rounded-full px-7 text-[14px] font-extrabold tracking-wide transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary';
 
 /** Avatar on top of the edge bar: who is signed in, with Account & package and Settings. */
 function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
@@ -66,7 +66,7 @@ function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
     };
   }, [open]);
 
-  const item = 'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[12.5px] font-semibold text-ink transition hover:bg-obsidian-raised';
+  const item = 'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-semibold text-ink transition hover:bg-obsidian-raised';
   return (
     <div ref={box} className="relative">
       <button
@@ -83,11 +83,11 @@ function AvatarMenu({ onNavigate }: { onNavigate: (v: View) => void }) {
       </button>
       {open && (
         <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[220px] rounded-xl border border-line-strong bg-obsidian-card p-1.5 shadow-card-hover">
-          <p className="truncate px-3 pb-1.5 pt-1 text-[12px] text-ink-muted" data-no-i18n={avatar.riotId ? true : undefined}>
+          <p className="truncate px-3 pb-1.5 pt-1 text-[13px] text-ink-muted" data-no-i18n={avatar.riotId ? true : undefined}>
             {avatar.riotId ? avatar.riotId : account.status === 'ready' ? account.badge : 'RiftSense account'}
           </p>
 {account.status === 'ready' && account.founder && (
-            <span data-no-i18n className="mx-3 mb-1.5 inline-flex items-center gap-1 rounded-full border border-gold/60 bg-gold/15 px-2 py-0.5 text-[10.5px] font-extrabold text-gold-text">
+            <span data-no-i18n className="mx-3 mb-1.5 inline-flex items-center gap-1 rounded-full border border-gold/60 bg-gold/15 px-2 py-0.5 text-[12px] font-extrabold text-gold-text">
               <Crown size={11} /> FOUNDER #{account.founder}
             </span>
           )}
@@ -115,15 +115,15 @@ function EdgeBar({ onNavigate }: { onNavigate: (v: View) => void }) {
       <AvatarMenu onNavigate={onNavigate} />
       <div className="flex flex-col items-center gap-5">
         <span role="status" className="flex flex-col items-center gap-3">
-          <span className={cx('h-2.5 w-2.5 rounded-full', on ? 'bg-brand-primary shadow-[0_0_10px_#10B981]' : status === 'searching' ? 'animate-pulse-soft bg-status-warning-text' : 'bg-status-danger-text')} />
-          <span className="text-[10.5px] font-bold tracking-[0.12em] text-ink-body [writing-mode:vertical-rl]">{text}</span>
+          <span className={cx('h-2.5 w-2.5 rounded-full', on ? 'bg-brand-primary shadow-[0_0_10px_#7B5CFA]' : status === 'searching' ? 'animate-pulse-soft bg-status-warning-text' : 'bg-status-danger-text')} />
+          <span className="text-[12px] font-bold tracking-[0.12em] text-ink-body [writing-mode:vertical-rl]">{text}</span>
         </span>
         <span className="h-px w-6 bg-brand-primary/40" />
         <span className="flex flex-col items-center gap-1.5" data-no-i18n title="F9 · Alt+Shift+O">
           {['F9', 'Alt', 'Shift', 'O'].map((k, i) => (
             <span key={k} className="flex flex-col items-center gap-1.5">
               {i === 1 && <span className="h-2" />}
-              <kbd className="min-w-[30px] rounded-md border border-brand-primary/40 bg-black/30 px-1 py-0.5 text-center text-[9.5px] font-bold text-ink">{k}</kbd>
+              <kbd className="min-w-[30px] rounded-md border border-brand-primary/40 bg-black/30 px-1 py-0.5 text-center text-[11px] font-bold text-ink">{k}</kbd>
             </span>
           ))}
         </span>
@@ -168,7 +168,7 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute inset-0 overflow-hidden rounded-b-2xl rounded-t-[32px] border bg-obsidian-card transition duration-300',
-          selected ? 'border-brand-primary shadow-[0_0_0_1px_#10B981,0_18px_50px_rgba(16,185,129,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
+          selected ? 'border-brand-primary shadow-[0_0_0_1px_#7B5CFA,0_18px_50px_rgba(123,92,250,0.28)]' : 'border-white/10 group-hover:border-brand-primary/50',
           'group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-brand-primary',
         )}
       />
@@ -196,9 +196,9 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
       <span
         className={cx(
           'absolute left-3.5 top-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border bg-obsidian/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition duration-300',
-          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(16,185,129,0.6)]',
+          'group-hover:scale-105 group-hover:border-brand-primary/80 group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_22px_rgba(123,92,250,0.6)]',
           card.live ? 'border-brand-primary/60' : 'border-white/25',
-          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(16,185,129,0.5)]',
+          selected && 'border-brand-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_rgba(123,92,250,0.5)]',
         )}
       >
         <img
@@ -210,13 +210,13 @@ function GameCard({ card, selected, onSelect }: { card: CardDef; selected: boole
         <span aria-hidden className="pointer-events-none absolute inset-x-1 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/25 to-transparent" />
       </span>
       <span className="relative px-3.5 pb-4">
-        <span className="block font-display text-[13.5px] font-bold leading-tight text-ink min-[1340px]:text-[15px]" data-no-i18n>
+        <span className="block font-display text-[14px] font-bold leading-tight text-ink min-[1340px]:text-[15px]" data-no-i18n>
           {card.title}
         </span>
         <span
           className={cx(
-            'mt-2 inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-extrabold tracking-[0.06em] min-[1340px]:px-2.5 min-[1340px]:text-[10.5px]',
-            card.live ? 'bg-brand-primary text-obsidian' : 'border border-white/15 bg-obsidian/70 text-ink-muted',
+            'mt-2 inline-flex whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold tracking-[0.06em] min-[1340px]:px-2.5 min-[1340px]:text-[12px]',
+            card.live ? 'bg-brand-primary text-white' : 'border border-white/15 bg-obsidian/70 text-ink-muted',
           )}
         >
           {card.live ? 'ACTIVE • OPEN' : 'SOON'}
@@ -272,7 +272,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
                   onClick={() => onNavigate(t.view)}
                   aria-current={active ? 'page' : undefined}
                   className={cx(
-                    'relative flex items-center gap-1.5 px-2.5 py-2 text-[12.5px] font-bold uppercase tracking-[0.06em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
+                    'relative flex items-center gap-1.5 px-2.5 py-2 text-[13.5px] font-bold uppercase tracking-[0.06em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary',
                     active ? 'text-ink' : 'text-ink-muted hover:text-ink',
                   )}
                 >
@@ -288,11 +288,11 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
         <div className="grid min-h-0 flex-1 gap-6 min-[1340px]:gap-8 [grid-template-columns:minmax(280px,0.7fr)_minmax(0,1.3fr)] min-[1340px]:[grid-template-columns:minmax(300px,0.8fr)_minmax(0,1.2fr)]">
           {/* Left: call to action, bottom aligned like the reference */}
           <div className="flex flex-col justify-end">
-            <p className="text-[12px] font-extrabold tracking-[0.18em] text-brand-primary">RIFTSENSE • TACTICAL ANALYTICS</p>
+            <p className="text-[13px] font-extrabold tracking-[0.18em] text-brand-primary">RIFTSENSE • TACTICAL ANALYTICS</p>
             <h1 className="mt-2 max-w-[440px] font-display text-[46px] font-extrabold leading-[0.95] tracking-[-0.01em] text-ink text-glow min-[1340px]:text-[60px]">ANALYZE &amp; IMPROVE</h1>
             <p className="mt-4 max-w-[380px] text-[14px] leading-relaxed text-ink-body text-glow">Builds, overlay and voice that follow your game, from champion select to the last objective.</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onNavigate('live')} className={cx(PILL, 'bg-brand-primary text-obsidian hover:bg-brand-primary-hover')}>
+              <button type="button" onClick={() => onNavigate('live')} className={cx(PILL, 'bg-brand-primary text-white hover:bg-brand-primary-hover')}>
                 <Radio size={16} className={inGame ? 'animate-pulse-soft' : undefined} />
                 LIVE GAME
               </button>
@@ -302,7 +302,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
               </button>
             </div>
             {sandbox.error && (
-              <p role="alert" className="mt-3 text-[12px] text-status-warning-text">
+              <p role="alert" className="mt-3 text-[13px] text-status-warning-text">
                 {sandbox.error}
               </p>
             )}
@@ -312,11 +312,11 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
           <div className="flex min-w-0 flex-col pt-[6vh]">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[13px] font-extrabold tracking-[0.2em] text-ink-muted">CHOOSE YOUR</p>
+                <p className="text-[14px] font-extrabold tracking-[0.2em] text-ink-muted">CHOOSE YOUR</p>
                 <p className="font-display text-[48px] font-extrabold leading-none text-ink min-[1340px]:text-[58px]">Game</p>
               </div>
               <div className="flex gap-2.5 pb-1">
-                <button type="button" aria-label="Previous game" onClick={() => step(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-obsidian transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+                <button type="button" aria-label="Previous game" onClick={() => step(-1)} className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-white transition hover:bg-brand-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
                   <ChevronLeft size={18} />
                 </button>
                 <button type="button" aria-label="Next game" onClick={() => step(1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-ink transition hover:border-brand-primary hover:text-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
@@ -332,7 +332,7 @@ export default function GameHub({ art, inGame, sandbox, onNavigate }: GameHubPro
                   role="tab"
                   aria-selected={i === game}
                   onClick={() => setGame(i)}
-                  className={cx('relative whitespace-nowrap pb-2.5 text-[11.5px] font-bold tracking-[0.06em] transition', i === game ? 'text-ink' : 'text-ink-muted hover:text-ink')}
+                  className={cx('relative whitespace-nowrap pb-2.5 text-[12.5px] font-bold tracking-[0.06em] transition', i === game ? 'text-ink' : 'text-ink-muted hover:text-ink')}
                 >
                   {g.strip}
                   {i === game && <span className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-brand-primary" />}

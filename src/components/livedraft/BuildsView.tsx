@@ -80,7 +80,7 @@ interface Props {
 function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div className="grid grid-cols-[108px_1fr] items-center gap-3 border-b border-[#2A2F3D]/70 py-2 last:border-b-0">
-      <p className="text-[11.5px] font-semibold leading-tight text-ink-body" title={hint}>{label}</p>
+      <p className="text-[12.5px] font-semibold leading-tight text-ink-body" title={hint}>{label}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
@@ -106,7 +106,7 @@ function PremiumChip({ title }: { title: string }) {
       type="button"
       onClick={() => void openPaywall('premium-builds')}
       title="Premium · unlocks with real players’ builds in a coming update"
-      className="flex items-center gap-1.5 rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#FBBF24] transition hover:bg-[#F59E0B]/15"
+      className="flex items-center gap-1.5 rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-2.5 py-1.5 text-[12.5px] font-semibold text-[#FBBF24] transition hover:bg-[#F59E0B]/15"
     >
       <Lock size={11} /> {title}
     </button>
@@ -159,12 +159,12 @@ export default function BuildsView(props: Props) {
         <div className="flex flex-wrap items-center gap-3">
           <DdIcon src={champ?.iconUrl} alt={champ?.name ?? 'Champion'} size={40} className="rounded-xl" />
           <div className="min-w-0">
-            <h2 className="font-display text-[18px] font-bold leading-tight text-ink">{champ?.name ?? 'Champion'} <span className="text-[13px] font-semibold text-ink-muted">{ROLE_UI[role]}</span></h2>
-            {patch && <p className="num text-[11.5px] font-semibold text-ink-muted">Patch {patch}</p>}
+            <h2 className="font-display text-[18px] font-bold leading-tight text-ink">{champ?.name ?? 'Champion'} <span className="text-[14px] font-semibold text-ink-muted">{ROLE_UI[role]}</span></h2>
+            {patch && <p className="num text-[12.5px] font-semibold text-ink-muted">Patch {patch}</p>}
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {(['runes', 'spells', 'items'] as const).map((part) => (
-              <label key={part} className="flex items-center gap-1.5 text-[11.5px] font-semibold capitalize text-ink-muted" title={`Import ${part} to the client`}>
+              <label key={part} className="flex items-center gap-1.5 text-[12.5px] font-semibold capitalize text-ink-muted" title={`Import ${part} to the client`}>
                 {part === 'runes' ? 'Runes' : part === 'spells' ? 'Spells' : 'Items'}
                 <Toggle on={sync[part]} onChange={(v) => onSync(part, v)} label={`Sync ${part}`} />
               </label>
@@ -174,14 +174,14 @@ export default function BuildsView(props: Props) {
               disabled={!canImport || busy}
               title={canImport ? 'Rune page, summoner spells and item set into the League client' : 'Start the League client first'}
               onClick={onImport}
-              className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#10B981] px-4 text-[13px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="flex h-9 items-center justify-center gap-2 rounded-lg bg-[#7B5CFA] px-4 text-[14px] font-bold text-[#04130D] transition hover:brightness-110 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
               Import to Client
             </button>
           </div>
         </div>
-        {last && <p className={cx('-mt-1 text-right text-[11.5px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
+        {last && <p className={cx('-mt-1 text-right text-[12.5px]', last.ok ? 'text-status-success-text' : 'text-status-danger-text')}>{last.message}</p>}
 
         {/* Variant chips */}
         <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Build variant">
@@ -196,12 +196,12 @@ export default function BuildsView(props: Props) {
                 title={preset.kind === 'real' ? `${preset.subtitle}${preset.games ? ` · ${preset.games.toLocaleString('en-US')} games` : ''}` : (preset.build.note ?? preset.subtitle)}
                 onClick={() => onSelectPreset(preset)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]',
-                  on ? 'border-[#10B981] bg-[#10B981]/15 text-[#34D399]' : 'border-[#2A2F3D] bg-[#20242E]/80 text-ink-muted hover:text-ink',
+                  'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]',
+                  on ? 'border-[#7B5CFA] bg-[#7B5CFA]/15 text-[#34D399]' : 'border-[#2A2F3D] bg-[#20242E]/80 text-ink-muted hover:text-ink',
                 )}
               >
                 {label}
-                {preset.kind === 'real' && preset.winRate !== undefined && <span className="num text-[11px] text-[#34D399]">{preset.winRate.toFixed(1)}%</span>}
+                {preset.kind === 'real' && preset.winRate !== undefined && <span className="num text-[12px] text-[#34D399]">{preset.winRate.toFixed(1)}%</span>}
               </button>
             );
           })}
@@ -209,8 +209,8 @@ export default function BuildsView(props: Props) {
           <PremiumChip title="OTP Builds" />
           <PremiumChip title="Pro Builds" />
         </div>
-        {active && <p className="text-[11.5px] text-ink-muted">{active.kind === 'real' ? active.subtitle : (active.build.note ?? active.subtitle)}</p>}
-        {!presets.some((p) => p.kind === 'real') && <p className="-mt-2 text-[10.5px] text-ink-muted">Highest WR appears once real high-elo games of this champion are available.</p>}
+        {active && <p className="text-[12.5px] text-ink-muted">{active.kind === 'real' ? active.subtitle : (active.build.note ?? active.subtitle)}</p>}
+        {!presets.some((p) => p.kind === 'real') && <p className="-mt-2 text-[12px] text-ink-muted">Highest WR appears once real high-elo games of this champion are available.</p>}
 
         {/* Build rows (left) + runes (right) */}
         <div className="grid grid-cols-1 items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(320px,1fr)]">
@@ -226,9 +226,9 @@ export default function BuildsView(props: Props) {
                       const why = `${SIT_LABEL[b.k]}: ${SIT_WHY[b.k]}${b.vs.length ? ` (vs ${b.vs.join(', ')})` : ''}`;
                       return (
                         <div key={b.k} className="flex flex-wrap items-center gap-1.5">
-                          <span className="w-[74px] shrink-0 cursor-help text-[10.5px] font-semibold text-ink-muted" title={why}>{SIT_LABEL[b.k]}</span>
+                          <span className="w-[74px] shrink-0 cursor-help text-[12px] font-semibold text-ink-muted" title={why}>{SIT_LABEL[b.k]}</span>
                           <Items ids={b.ids} why={why} />
-                          {b.vs.length > 0 && <span className="truncate text-[10.5px] text-ink-muted">vs {b.vs.slice(0, 3).join(', ')}</span>}
+                          {b.vs.length > 0 && <span className="truncate text-[12px] text-ink-muted">vs {b.vs.slice(0, 3).join(', ')}</span>}
                         </div>
                       );
                     })}
@@ -247,14 +247,14 @@ export default function BuildsView(props: Props) {
                       role="radio"
                       aria-checked={props.spellMode === m.id}
                       onClick={() => props.onSpellMode(m.id)}
-                      className={cx('rounded-md px-2 py-1 text-[11px] font-semibold transition', props.spellMode === m.id ? 'bg-[#10B981] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
+                      className={cx('rounded-md px-2 py-1 text-[12px] font-semibold transition', props.spellMode === m.id ? 'bg-[#7B5CFA] text-[#04130D]' : 'text-ink-muted hover:text-ink')}
                     >
                       {m.label}
                     </button>
                   ))}
                 </div>
-                {props.spellChoice.winRate !== undefined && <span className="num text-[11px] font-semibold text-[#34D399]">{props.spellChoice.winRate.toFixed(1)}%</span>}
-                <span className="w-full text-[10.5px] text-ink-muted">{props.spellMode === 'popular' && !props.hasPopular ? 'No high-elo games of this champion sampled yet.' : props.spellChoice.reason}</span>
+                {props.spellChoice.winRate !== undefined && <span className="num text-[12px] font-semibold text-[#34D399]">{props.spellChoice.winRate.toFixed(1)}%</span>}
+                <span className="w-full text-[12px] text-ink-muted">{props.spellMode === 'popular' && !props.hasPopular ? 'No high-elo games of this champion sampled yet.' : props.spellChoice.reason}</span>
                 {props.spellMode === 'custom' && (
                   <div className="flex w-full flex-wrap gap-1" aria-label="Pick two summoner spells">
                     {SR_SPELLS.map((id) => {
@@ -266,7 +266,7 @@ export default function BuildsView(props: Props) {
                           aria-pressed={on}
                           title={dd.spell(id)?.name}
                           onClick={() => pickCustom(id)}
-                          className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#10B981]', on ? 'ring-2 ring-[#10B981]' : 'opacity-60 hover:opacity-100')}
+                          className={cx('rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7B5CFA]', on ? 'ring-2 ring-[#7B5CFA]' : 'opacity-60 hover:opacity-100')}
                         >
                           <DdIcon src={dd.spell(id)?.iconUrl} alt={dd.spell(id)?.name ?? `Spell ${id}`} size={28} className="rounded-lg" />
                         </button>
@@ -289,7 +289,7 @@ export default function BuildsView(props: Props) {
           </div>
 
           <div className="rounded-xl bg-[#111318]/80 p-3" aria-label="Runes">
-            <h3 className="mb-3 font-display text-[15px] font-semibold text-[#10B981]">Runes</h3>
+            <h3 className="mb-3 font-display text-[15px] font-semibold text-[#7B5CFA]">Runes</h3>
             <RuneTree build={build} shardSlots={shardSlots} />
             <RuneReasons build={build} stats={props.stats ?? null} pageReason={props.pageReason ?? null} className="mt-4 border-t border-[#2A2F3D] pt-3" />
           </div>

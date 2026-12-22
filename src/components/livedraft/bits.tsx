@@ -27,7 +27,7 @@ export function DamageBar({ split, compact, className }: { split: [number, numbe
         {total > 0 && segs.map((s) => (s.v > 0 ? <span key={s.key} style={{ width: `${(s.v / total) * 100}%`, background: s.color }} /> : null))}
       </div>
       {!compact && (
-        <div className="num flex gap-2.5 text-[10.5px] font-semibold">
+        <div className="num flex gap-2.5 text-[12px] font-semibold">
           {segs.map((s) => (
             <span key={s.key} className="flex items-center gap-1 text-ink-muted">
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />

@@ -7,7 +7,7 @@ export const DT = {
   card: 'bg-[#181B22]',
   raised: 'bg-[#20242E]',
   border: 'border border-[#2A2F3D]',
-  emerald: '#10B981',
+  emerald: '#7B5CFA',
 } as const;
 
 /** Emerald Live Sync style switch. */
@@ -20,8 +20,8 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       aria-label={label}
       onClick={() => onChange(!on)}
       className={cx(
-        'relative h-[18px] w-8 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10B981]',
-        on ? 'bg-[#10B981]' : 'bg-[#2A2F3D]',
+        'relative h-[18px] w-8 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7B5CFA]',
+        on ? 'bg-[#7B5CFA]' : 'bg-[#2A2F3D]',
       )}
     >
       <span className={cx('absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full bg-white transition-transform', on && 'translate-x-[14px]')} />
@@ -33,7 +33,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 export function SectionHead({ title, toggle, right }: { title: string; toggle?: { on: boolean; onChange: (v: boolean) => void }; right?: ReactNode }) {
   return (
     <div className="flex items-center gap-2.5">
-      <h3 className="font-display text-[15px] font-semibold text-[#10B981]">{title}</h3>
+      <h3 className="font-display text-[15px] font-semibold text-[#7B5CFA]">{title}</h3>
       {toggle && <Toggle on={toggle.on} onChange={toggle.onChange} label={`Sync ${title}`} />}
       {right && <div className="ml-auto">{right}</div>}
     </div>
@@ -41,4 +41,4 @@ export function SectionHead({ title, toggle, right }: { title: string; toggle?: 
 }
 
 export const SELECT_CLS =
-  'h-9 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3 text-[13px] font-semibold text-ink outline-none transition hover:bg-[#20242E] focus-visible:border-[#10B981]';
+  'h-9 rounded-lg border border-[#2A2F3D] bg-[#181B22] px-3 text-[14px] font-semibold text-ink outline-none transition hover:bg-[#20242E] focus-visible:border-[#7B5CFA]';

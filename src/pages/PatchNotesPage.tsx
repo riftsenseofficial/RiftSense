@@ -94,7 +94,7 @@ function Line({ line }: { line: StatLine }) {
   return (
     <li className="rounded-lg border border-line-subtle bg-obsidian-raised px-3 py-2.5">
       {hasDiff ? (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px]">
           {line.label && <LineLabel label={line.label} />}
           {line.attr && <span className="font-semibold text-ink">{line.attr}</span>}
           <span className="text-ink-muted line-through decoration-ink-muted/50">{line.before}</span>
@@ -104,7 +104,7 @@ function Line({ line }: { line: StatLine }) {
           <span className={cx('font-semibold', VERDICT_TEXT[line.verdict])}>{line.after}</span>
         </div>
       ) : (
-        <div className="text-[13px] text-ink-body">
+        <div className="text-[14px] text-ink-body">
           {line.label && <LineLabel label={line.label} />}
           {line.attr ? (
             <>
@@ -117,7 +117,7 @@ function Line({ line }: { line: StatLine }) {
         </div>
       )}
       {line.explain && (
-        <p className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-ink-muted">
+        <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-relaxed text-ink-muted">
           <Info size={12} className="mt-[3px] shrink-0 text-brand-accent/70" />
           <span>{line.explain}</span>
         </p>
@@ -141,13 +141,13 @@ function Group({ group }: { group: DetailGroup }) {
   return (
     <div className="flex flex-col gap-2">
       {group.title && (
-        <h4 className="flex items-center gap-2 text-[13px] font-semibold text-brand-soft">
+        <h4 className="flex items-center gap-2 text-[14px] font-semibold text-brand-soft">
           {group.icon && <Img src={group.icon} size={26} className="rounded-md" />}
           {group.title}
         </h4>
       )}
       {group.notes.map((n, i) => (
-        <p key={i} className="text-[12.5px] leading-relaxed text-ink-body">
+        <p key={i} className="text-[13.5px] leading-relaxed text-ink-body">
           {n}
         </p>
       ))}
@@ -168,7 +168,7 @@ function EntryCard({ entry, highlight }: { entry: PatchEntry; highlight: boolean
       id={`patch-${entry.id}`}
       className={cx(
         'panel scroll-mt-4 flex flex-col gap-4 px-5 py-4 transition-shadow duration-700',
-        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(16,185,129,0.6),0_0_24px_rgba(16,185,129,0.25)]',
+        highlight && 'border-brand-active shadow-[0_0_0_1px_rgba(123,92,250,0.6),0_0_24px_rgba(123,92,250,0.25)]',
       )}
     >
       <header className="flex items-center gap-3">
@@ -178,7 +178,7 @@ function EntryCard({ entry, highlight }: { entry: PatchEntry; highlight: boolean
             <h3 className="font-display text-lg font-semibold">{entry.name}</h3>
             <TagPill tag={entry.tag} />
           </div>
-          <p className="text-[12px] text-ink-muted">
+          <p className="text-[13px] text-ink-muted">
             {TAG_MEANING[entry.tag]}
             {(entry.buffs > 0 || entry.nerfs > 0) && (
               <>
@@ -195,8 +195,8 @@ function EntryCard({ entry, highlight }: { entry: PatchEntry; highlight: boolean
       {(entry.summary || entry.context) && (
         <div className="rounded-lg border-l-2 border-brand-accent/60 bg-brand-primary/10 px-3 py-2.5">
           <p className="mb-1 text-eyebrow font-semibold uppercase text-brand-accent">Why Riot changed it</p>
-          {entry.summary && <p className="text-[13px] font-medium text-ink">{entry.summary}</p>}
-          {entry.context && <p className="text-[13px] leading-relaxed text-ink-body">{entry.context}</p>}
+          {entry.summary && <p className="text-[14px] font-medium text-ink">{entry.summary}</p>}
+          {entry.context && <p className="text-[14px] leading-relaxed text-ink-body">{entry.context}</p>}
         </div>
       )}
 
@@ -222,7 +222,7 @@ function RichCard({ id, nodes }: { id: string; nodes: RichNode[] }) {
             );
           case 'quote':
             return (
-              <p key={i} className="rounded-lg border-l-2 border-brand-accent/60 bg-brand-primary/10 px-3 py-2 text-[13px] leading-relaxed text-ink-body">
+              <p key={i} className="rounded-lg border-l-2 border-brand-accent/60 bg-brand-primary/10 px-3 py-2 text-[14px] leading-relaxed text-ink-body">
                 {n.text}
               </p>
             );
@@ -236,12 +236,12 @@ function RichCard({ id, nodes }: { id: string; nodes: RichNode[] }) {
             return (
               <figure key={i} className="flex flex-col gap-1.5">
                 <img src={n.src} alt={n.caption ?? ''} loading="lazy" draggable={false} className="max-h-[320px] w-full rounded-lg border border-line object-cover" />
-                {n.caption && <figcaption className="text-[12px] font-semibold text-ink-muted">{n.caption}</figcaption>}
+                {n.caption && <figcaption className="text-[13px] font-semibold text-ink-muted">{n.caption}</figcaption>}
               </figure>
             );
           default:
             return (
-              <p key={i} className="text-[13px] leading-relaxed text-ink-body">
+              <p key={i} className="text-[14px] leading-relaxed text-ink-body">
                 {n.text}
               </p>
             );
@@ -326,7 +326,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
           </button>
           <h1 className="font-display text-xl font-bold">{notes ? `Patch ${notes.patch} Notes` : 'Patch Notes'}</h1>
           {published && !Number.isNaN(published.getTime()) && (
-            <span className="text-[12px] text-ink-muted">
+            <span className="text-[13px] text-ink-muted">
               {published.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
             </span>
           )}
@@ -335,7 +335,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
               type="button"
               onClick={reload}
               disabled={status === 'loading'}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink disabled:opacity-50"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-muted transition hover:bg-brand-primary/15 hover:text-ink disabled:opacity-50"
             >
               <RefreshCw size={13} className={status === 'loading' ? 'animate-spin' : undefined} />
               Refresh
@@ -344,7 +344,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
               <button
                 type="button"
                 onClick={() => void openExternal(notes.url)}
-                className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12px] font-semibold text-brand-accent transition hover:bg-brand-primary/15"
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-brand-accent transition hover:bg-brand-primary/15"
               >
                 <ExternalLink size={13} />
                 Official notes
@@ -358,19 +358,19 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
             {status === 'error' ? (
               <>
                 <p className="font-display text-base font-semibold">Couldn't load the patch notes</p>
-                <p className="max-w-md text-[13px] text-ink-muted">
+                <p className="max-w-md text-[14px] text-ink-muted">
                   {error?.startsWith('offline')
                     ? 'Patch notes are downloaded by the desktop app. Start RiftSense with "npm run tauri dev" (not the plain browser preview).'
                     : 'Check your internet connection and try again.'}
                 </p>
-                <button type="button" onClick={reload} className="rounded-lg bg-brand-primary px-4 py-1.5 text-[12.5px] font-semibold text-obsidian hover:bg-brand-primary-hover">
+                <button type="button" onClick={reload} className="rounded-lg bg-brand-primary px-4 py-1.5 text-[13.5px] font-semibold text-white hover:bg-brand-primary-hover">
                   Try again
                 </button>
               </>
             ) : (
               <>
                 <RefreshCw size={20} className="animate-spin text-brand-accent" />
-                <p className="text-[13px] text-ink-muted">Loading the latest patch notes…</p>
+                <p className="text-[14px] text-ink-muted">Loading the latest patch notes…</p>
               </>
             )}
           </div>
@@ -389,11 +389,11 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                       className={cx('flex flex-col items-start rounded-lg border px-2.5 py-2 text-left', TAG_UI[t].tint, TAG_UI[t].ring)}
                     >
                       <span className={cx('num text-lg font-bold', TAG_UI[t].text)}>{counts[t]}</span>
-                      <span className="text-[11px] font-semibold text-ink-muted">{t === 'new' ? 'New' : FILTER_LABEL[t]}</span>
+                      <span className="text-[12px] font-semibold text-ink-muted">{t === 'new' ? 'New' : FILTER_LABEL[t]}</span>
                     </button>
                   ))}
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-ink-muted">
+                <p className="text-[12.5px] leading-relaxed text-ink-muted">
                   {counts.champion} champions and {counts.item} items changed. Each line shows the old value, the new value and what it means in practice.
                 </p>
               </div>
@@ -405,10 +405,10 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                     key={s.id}
                     type="button"
                     onClick={() => jump(s.id)}
-                    className="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[12.5px] text-ink-body transition hover:bg-brand-primary/15 hover:text-ink"
+                    className="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-[13.5px] text-ink-body transition hover:bg-brand-primary/15 hover:text-ink"
                   >
                     <span className="truncate">{s.title}</span>
-                    <span className="num text-[11px] text-ink-muted">{s.blocks.length}</span>
+                    <span className="num text-[12px] text-ink-muted">{s.blocks.length}</span>
                   </button>
                 ))}
               </nav>
@@ -423,8 +423,8 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                   )}
                   <div className="flex flex-col gap-2 px-5 py-4">
                     <p className="text-eyebrow font-semibold uppercase text-brand-accent">{notes.title}</p>
-                    {notes.intro && <p className="text-[13px] leading-relaxed text-ink-body">{notes.intro}</p>}
-                    {notes.designers.length > 0 && <p className="text-[11.5px] text-ink-muted">{notes.designers.join(' · ')}</p>}
+                    {notes.intro && <p className="text-[14px] leading-relaxed text-ink-body">{notes.intro}</p>}
+                    {notes.designers.length > 0 && <p className="text-[12.5px] text-ink-muted">{notes.designers.join(' · ')}</p>}
                   </div>
                 </div>
               )}
@@ -439,8 +439,8 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                       aria-pressed={filter === f}
                       onClick={() => setFilter(f)}
                       className={cx(
-                        'rounded-md px-3 py-1 text-[12px] font-semibold transition',
-                        filter === f ? 'bg-brand-primary text-obsidian' : 'text-ink-muted hover:text-ink',
+                        'rounded-md px-3 py-1 text-[13px] font-semibold transition',
+                        filter === f ? 'bg-brand-primary text-white' : 'text-ink-muted hover:text-ink',
                       )}
                     >
                       {FILTER_LABEL[f]}
@@ -453,13 +453,13 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search a champion, item or stat…"
-                    className="w-full bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-muted"
+                    className="w-full bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
                   />
                 </label>
               </div>
 
               {sections.length === 0 && (
-                <div className="panel px-5 py-10 text-center text-[13px] text-ink-muted">No changes match this filter.</div>
+                <div className="panel px-5 py-10 text-center text-[14px] text-ink-muted">No changes match this filter.</div>
               )}
 
               {sections.map(({ s, blocks }) => (
@@ -475,7 +475,7 @@ export default function PatchNotesPage({ onBack }: PatchNotesPageProps) {
                 </section>
               ))}
 
-              <p className="pb-2 text-center text-[11px] text-ink-muted">
+              <p className="pb-2 text-center text-[12px] text-ink-muted">
                 Source: official League of Legends patch notes. Explanations are generated by RiftSense from the listed values.
                 {error && ' (Showing the last downloaded copy: the refresh failed.)'}
               </p>

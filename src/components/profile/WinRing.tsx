@@ -21,7 +21,7 @@ export default function WinRing({ wins, losses, size = 132 }: Props) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="num font-display text-[26px] font-extrabold leading-none text-ink">{Math.round(rate * 100)}%</span>
-        <span className="num mt-1 text-[12px] text-ink-muted">
+        <span className="num mt-1 text-[13px] text-ink-muted">
           <span className="text-status-success-text">{wins}W</span> / <span className="text-status-danger-text">{losses}L</span>
         </span>
       </div>

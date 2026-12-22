@@ -35,7 +35,7 @@ export default function RuneReasons({
     const u = usage.get(key);
     if (!u) return null;
     return (
-      <span className="num shrink-0 text-[10.5px] font-semibold text-[#34D399]">
+      <span className="num shrink-0 text-[12px] font-semibold text-[#34D399]">
         {Math.round(u.share * 100)}%{u.winRate != null ? ` · ${(u.winRate * 100).toFixed(1)}% WR` : ''}
       </span>
     );
@@ -56,24 +56,24 @@ export default function RuneReasons({
 
   return (
     <div className={cx('flex flex-col gap-1.5', className)} aria-label="Why these runes">
-      <p className="text-[12px] font-semibold text-ink-body">Why these runes</p>
-      {pageReason && <p className="text-[11.5px] leading-snug text-ink-body" data-no-i18n>{lang === 'sr' ? pageReason.sr : pageReason.en}</p>}
+      <p className="text-[13px] font-semibold text-ink-body">Why these runes</p>
+      {pageReason && <p className="text-[12.5px] leading-snug text-ink-body" data-no-i18n>{lang === 'sr' ? pageReason.sr : pageReason.en}</p>}
       <ul className="flex flex-col gap-1.5">
         {rows.map((r) => (
           <li key={r.key} className="flex items-start gap-2.5 rounded-lg bg-[#181B22] px-2.5 py-2">
             <DdIcon src={r.icon} alt={r.name} size={26} rounded="full" />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-muted">{r.label}</span>
-                <span className="text-[12.5px] font-bold text-ink" data-no-i18n>{r.name}</span>
+                <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">{r.label}</span>
+                <span className="text-[13.5px] font-bold text-ink" data-no-i18n>{r.name}</span>
                 {stat(r.usageKey)}
               </span>
-              {r.why && <span className="block text-[11.5px] leading-snug text-ink-body" data-no-i18n>{r.why}</span>}
+              {r.why && <span className="block text-[12.5px] leading-snug text-ink-body" data-no-i18n>{r.why}</span>}
             </span>
           </li>
         ))}
       </ul>
-      {usage.size > 0 && <p className="text-[10.5px] text-ink-muted">% = share of this champion’s real games in this role whose rune page has it, and their win rate.</p>}
+      {usage.size > 0 && <p className="text-[12px] text-ink-muted">% = share of this champion’s real games in this role whose rune page has it, and their win rate.</p>}
     </div>
   );
 }

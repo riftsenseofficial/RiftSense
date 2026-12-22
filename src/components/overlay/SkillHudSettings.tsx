@@ -7,7 +7,7 @@ import { DEFAULT_HUD, overlayActions, useOverlaySettings, type HudSettings } fro
 import { skillSlotRects } from '../../overlay/skillHud';
 import { Slider } from './JungleSettings';
 
-const box = 'rounded-lg border border-line bg-obsidian-raised p-3 text-[12px] text-ink-muted';
+const box = 'rounded-lg border border-line bg-obsidian-raised p-3 text-[13px] text-ink-muted';
 
 /** Small live preview of the bottom HUD: where the frames land with the current values. */
 function HudPreview({ hud, w, h }: { hud: HudSettings; w: number; h: number }) {
@@ -25,7 +25,7 @@ function HudPreview({ hud, w, h }: { hud: HudSettings; w: number; h: number }) {
       {rects.map((r) => (
         <div key={r.key}>
           <div
-            className={cx('absolute flex items-center justify-center rounded-[3px] border-2 text-[10px] font-bold', r.key === 'Q' ? 'border-[#F5C451] text-[#F5C451]' : 'border-[#F5C451]/50 text-ink-muted')}
+            className={cx('absolute flex items-center justify-center rounded-[3px] border-2 text-[11px] font-bold', r.key === 'Q' ? 'border-[#F5C451] text-[#F5C451]' : 'border-[#F5C451]/50 text-ink-muted')}
             style={{ left: (r.cx - r.size / 2 - left) * scale, top: (r.cy - r.size / 2 - top) * scale, width: r.size * scale, height: r.size * scale }}
           >
             {r.key}
@@ -56,7 +56,7 @@ export default function SkillHudSettings() {
     <div className={cx(box, 'flex flex-col gap-2.5')}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-ink-body">Level-up buttons position</span>
-        <button type="button" onClick={() => set({ ...DEFAULT_HUD })} className="flex items-center gap-1 text-[11px] font-semibold text-ink-body hover:text-ink">
+        <button type="button" onClick={() => set({ ...DEFAULT_HUD })} className="flex items-center gap-1 text-[12px] font-semibold text-ink-body hover:text-ink">
           <RotateCcw size={11} /> Defaults
         </button>
       </div>
@@ -67,13 +67,13 @@ export default function SkillHudSettings() {
           role="switch"
           aria-checked={h.auto}
           onClick={() => set({ auto: !h.auto })}
-          className={cx('rounded-lg px-3 py-1 text-[11px] font-bold transition', h.auto ? 'bg-[#10B981] text-obsidian' : 'bg-[#1E293B] text-ink-muted')}
+          className={cx('rounded-lg px-3 py-1 text-[12px] font-bold transition', h.auto ? 'bg-[#7B5CFA] text-white' : 'bg-[#1E293B] text-ink-muted')}
         >
           {h.auto ? 'ON' : 'OFF'}
         </button>
       </label>
       {h.auto && (
-        <p className="text-[11px]">
+        <p className="text-[12px]">
           {cfg?.hudScale != null ? <>Read from game.cfg: HUD Scale <b className="num text-ink-body">{cfg.hudScale}</b>{cfg.width && cfg.height ? <> · {cfg.width}×{cfg.height}</> : null}</> : 'game.cfg not found yet: start League once, or set the HUD Scale yourself.'}
         </p>
       )}
@@ -82,7 +82,7 @@ export default function SkillHudSettings() {
       <Slider label="Y offset" value={h.offsetY} min={-200} max={200} unit="px" onChange={(v) => set({ offsetY: v })} />
       <Slider label="Fine size" value={h.sizeAdjust} min={-30} max={30} unit="%" onChange={(v) => set({ sizeAdjust: v })} />
       <HudPreview hud={h} w={screenW} h={screenH} />
-      <p className="text-[11px] leading-snug">
+      <p className="text-[12px] leading-snug">
         The emerald ring and arrow appear over the level-up button of Q / W / E / R only while you have a skill point to spend. Press Test with League
         open in Borderless: the frames stay on all four buttons while you move the X / Y sliders, so they line up in two seconds.
       </p>

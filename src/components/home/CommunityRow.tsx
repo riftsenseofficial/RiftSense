@@ -76,10 +76,10 @@ function FounderCard() {
         <p data-no-i18n className="font-display text-[22px] font-extrabold leading-tight text-gold-text">
           FOUNDER 100
         </p>
-        <p className="text-[13px] font-semibold text-ink">Rewards for the first 100 players</p>
+        <p className="text-[14px] font-semibold text-ink">Rewards for the first 100 players</p>
         <ul className="mt-3 flex flex-col gap-1.5">
           {PERKS.map(({ text, Icon }) => (
-            <li key={text} className="flex items-center gap-2 text-[12.5px] text-ink-body">
+            <li key={text} className="flex items-center gap-2 text-[13.5px] text-ink-body">
               <Icon size={14} className="shrink-0 text-gold" />
               {text}
             </li>
@@ -91,10 +91,10 @@ function FounderCard() {
         {ready ? (
           <div>
             <div className="flex items-baseline justify-between">
-              <span className="text-[12px] text-ink-muted">Spots taken</span>
+              <span className="text-[13px] text-ink-muted">Spots taken</span>
               <span className="num text-[20px] font-bold text-ink">
                 {state.taken}
-                <span className="text-[13px] text-ink-muted"> / {state.total}</span>
+                <span className="text-[14px] text-ink-muted"> / {state.total}</span>
               </span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
@@ -102,11 +102,11 @@ function FounderCard() {
             </div>
           </div>
         ) : (
-          <p className="text-[12px] text-ink-muted">{state.status === 'loading' ? 'Counting the spots…' : 'The spot counter isn’t available right now.'}</p>
+          <p className="text-[13px] text-ink-muted">{state.status === 'loading' ? 'Counting the spots…' : 'The spot counter isn’t available right now.'}</p>
         )}
 
         {mine ? (
-          <p className="flex items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 px-3 py-2.5 text-[12.5px] font-semibold text-gold-text">
+          <p className="flex items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 px-3 py-2.5 text-[13.5px] font-semibold text-gold-text">
             <Crown size={15} />
             <span>
               Founder <span className="num" data-no-i18n>#{mine}</span>
@@ -120,7 +120,7 @@ function FounderCard() {
               void ask();
             }}
           >
-            <label className="text-[11.5px] text-ink-muted" htmlFor="founder-riot-id">
+            <label className="text-[12.5px] text-ink-muted" htmlFor="founder-riot-id">
               Your Riot ID (League account, level 30+)
             </label>
             <input
@@ -131,12 +131,12 @@ function FounderCard() {
               placeholder="Name#TAG"
               maxLength={40}
               autoComplete="off"
-              className="h-10 rounded-xl border border-white/15 bg-white/5 px-3 text-[13px] text-ink outline-none focus:border-gold/70"
+              className="h-10 rounded-xl border border-white/15 bg-white/5 px-3 text-[14px] text-ink outline-none focus:border-gold/70"
             />
             <button
               type="submit"
               disabled={claiming || !riotId.includes('#')}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[14px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
               {claiming && <Loader2 size={15} className="animate-spin" />}
               Continue
@@ -152,16 +152,16 @@ function FounderCard() {
                   className="h-12 w-12 shrink-0 rounded-lg border border-gold/50"
                 />
               ) : (
-                <span className="num flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-gold/50 text-[12px] text-gold-text" data-no-i18n>
+                <span className="num flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-gold/50 text-[13px] text-gold-text" data-no-i18n>
                   #{chal.icon_id}
                 </span>
               )}
-              <p className="text-[11.5px] leading-snug text-ink-body">
+              <p className="text-[12.5px] leading-snug text-ink-body">
                 To prove <span data-no-i18n className="font-semibold text-ink">{chal.riot_id}</span> is yours, set this profile icon in the League client, then press Verify. You can change it back right after.
               </p>
             </div>
             {iconSet && (
-              <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-status-success-text">
+              <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-status-success-text">
                 <Check size={13} /> Icon set in the League client
               </p>
             )}
@@ -169,12 +169,12 @@ function FounderCard() {
               type="button"
               disabled={claiming}
               onClick={() => void check()}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[14px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
               {claiming && <Loader2 size={15} className="animate-spin" />}
               Verify
             </button>
-            <button type="button" onClick={() => { setStep('riot'); setChal(null); setMsg(null); }} className="text-[11.5px] text-ink-muted underline-offset-2 hover:underline">
+            <button type="button" onClick={() => { setStep('riot'); setChal(null); setMsg(null); }} className="text-[12.5px] text-ink-muted underline-offset-2 hover:underline">
               Use a different Riot ID
             </button>
           </div>
@@ -183,7 +183,7 @@ function FounderCard() {
             type="button"
             disabled={claiming || full || state.status !== 'ready'}
             onClick={activate}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[13px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:border disabled:border-gold/40 disabled:bg-transparent disabled:text-gold-text/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-gold px-4 text-[14px] font-extrabold text-obsidian transition hover:brightness-110 disabled:cursor-default disabled:border disabled:border-gold/40 disabled:bg-transparent disabled:text-gold-text/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
             {full ? 'All spots are taken' : account.status === 'signed_out' ? 'Sign in to activate' : 'Activate Founder status'}
           </button>
@@ -192,13 +192,13 @@ function FounderCard() {
           <button
             type="button"
             onClick={() => void openDiscord()}
-            className="flex h-9 items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 text-[12.5px] font-semibold text-[#C7D2FE] transition hover:bg-[#5865F2]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5865F2]"
+            className="flex h-9 items-center justify-center gap-2 rounded-xl border border-[#5865F2]/50 text-[13.5px] font-semibold text-[#C7D2FE] transition hover:bg-[#5865F2]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5865F2]"
           >
             <DiscordIcon size={15} />
             Founder role on Discord
           </button>
         )}
-        {msg && <p role="alert" className="text-[11.5px] text-status-warning-text">{msg}</p>}
+        {msg && <p role="alert" className="text-[12.5px] text-status-warning-text">{msg}</p>}
       </div>
     </section>
   );
@@ -216,10 +216,10 @@ function DiscordCard() {
         </span>
         <div>
           <p className="font-display text-[17px] font-bold text-ink">RiftSense Official Discord</p>
-          <p className="text-[12px] text-ink-muted">The community of RiftSense players</p>
+          <p className="text-[13px] text-ink-muted">The community of RiftSense players</p>
         </div>
       </div>
-      <ul className="flex flex-col gap-1.5 text-[12.5px] text-ink-body">
+      <ul className="flex flex-col gap-1.5 text-[13.5px] text-ink-body">
         <li className="flex items-center gap-2">
           <Users size={14} className="text-[#A5B4FC]" /> Find teammates for your next game
         </li>
@@ -235,7 +235,7 @@ function DiscordCard() {
         disabled={!linked}
         onClick={() => void openDiscord()}
         className={cx(
-          'mt-auto flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]',
+          'mt-auto flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5865F2]',
           linked ? 'bg-[#5865F2] text-white hover:brightness-110' : 'cursor-default border border-white/15 text-ink-muted',
         )}
       >

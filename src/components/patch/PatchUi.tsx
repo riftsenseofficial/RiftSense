@@ -54,7 +54,7 @@ export function useEntryIcon(): (game: PatchGame, entry: Pick<PatchEntry, 'name'
 export const GameBadge = ({ game, className }: { game: PatchGame; className?: string }) => (
   <span
     className={cx(
-      'rounded-[4px] border px-[3px] font-display text-[8px] font-bold leading-[11px] tracking-[0.04em]',
+      'rounded-[4px] border px-[3px] font-display text-[10px] font-bold leading-[11px] tracking-[0.04em]',
       game === 'lol' ? 'border-brand-active/60 bg-obsidian text-brand-soft' : 'border-[#FB7185]/60 bg-obsidian text-[#FDBA74]',
       className,
     )}
