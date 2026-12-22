@@ -56,6 +56,8 @@ export const Message = z.strictObject({
   confidence: z.enum(['insufficient', 'low', 'medium', 'high']).nullable(),
   topic: z.string().max(60).nullable(),
   feedback: z.enum(['helpful', 'not_helpful']).nullable(),
+  /** Said through the microphone, so it can be deleted on its own. The sound itself is never kept. */
+  spoken: z.literal(true).optional(),
 });
 export type Message = z.infer<typeof Message>;
 export const Conversation = z.strictObject({
@@ -94,6 +96,8 @@ export type CoachRecord = z.infer<typeof CoachRecord>;
 
 export const COACH_LIMITS = { conversations: 40, messages: 80, drills: 400, objectives: 120 };
 const fresh = (profileId: string): CoachRecord => ({ profileId, settings: { ...DEFAULT_SETTINGS }, preferences: [], conversations: [], objectives: [], drills: [] });
+
+const titleOf = (s: string): string => s.trim().slice(0, 120);
 
 export class CoachStore {
   private readonly doc: Doc<{ records: CoachRecord[]; quarantine: { reason: string; record: unknown }[] }>;
@@ -154,12 +158,25 @@ export class CoachStore {
       const old = r.conversations.find((x) => x.id === c.id);
       const next: Conversation = old
         ? { ...old, updatedAt: at, messages: [...old.messages, ...add].slice(-COACH_LIMITS.messages) }
-        : { id: randomId('conv'), game: c.game, playerId: c.playerId, matchId: c.matchId, title: c.title.trim().slice(0, 120) || '…', createdAt: at, updatedAt: at, messages: add };
+        : { id: randomId('conv'), game: c.game, playerId: c.playerId, matchId: c.matchId, title: titleOf(c.title) || '…', createdAt: at, updatedAt: at, messages: add };
       r.conversations = [next, ...r.conversations.filter((x) => x.id !== next.id)].slice(0, COACH_LIMITS.conversations);
       return structuredClone(next);
     });
   }
   removeConversation(profileId: string, convId: string): Promise<void> { return this.edit(profileId, (r) => void (r.conversations = r.conversations.filter((x) => x.id !== convId))); }
+  /** Everything said through the microphone, with its answers. What was typed stays. Returns the number of questions. */
+  removeSpoken(profileId: string): Promise<number> {
+    return this.edit(profileId, (r) => {
+      let n = 0;
+      for (const c of r.conversations) {
+        if (c.messages.some((m) => m.spoken) && c.title === titleOf(c.messages.find((m) => m.spoken)!.text)) c.title = '…';
+        n += c.messages.filter((m) => m.spoken && m.by === 'player').length;
+        c.messages = c.messages.filter((m) => !m.spoken);
+      }
+      r.conversations = r.conversations.filter((c) => c.messages.length);
+      return n;
+    });
+  }
   rate(profileId: string, convId: string, messageId: string, feedback: Message['feedback']): Promise<void> {
     return this.edit(profileId, (r) => { const m = r.conversations.find((c) => c.id === convId)?.messages.find((x) => x.id === messageId); if (m && m.by === 'coach') m.feedback = feedback; });
   }

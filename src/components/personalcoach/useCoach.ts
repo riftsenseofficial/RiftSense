@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CoachApiError, coachChat, isOffline } from '../../coach/api';
+import { CoachApiError, coachChat, isOffline, type WrittenAnswer } from '../../coach/api';
 import { getSession } from '../../coach/supabase';
 import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useLang } from '../../i18n';
 import {
-  answerQuestion, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names,
+  answerQuestion, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names, type Packet, type Reply,
 } from '../../intelligence/coach';
 import { appStorage } from '../../intelligence/app/storage';
 import type { MatchSummary, PlayerIdentity } from '../../intelligence/core';
+import type { Known } from '../../intelligence/voice';
+import { announce, onCoachChange } from '../../state/coachChange';
 import { text, type LolMatchValues, type LolRecord, type Text } from '../../intelligence/lol';
 import type { MemoryRecord } from '../../intelligence/memory';
 import { CURRENT_SET, SETS, TftStore, scopes, type RoundLog, type Scope } from '../../intelligence/tft';
@@ -34,6 +36,16 @@ const WHY: Record<string, Text> = {
 };
 const whyNot = (reason: string): Text => (reason.startsWith('check_') ? WHY.check! : WHY[reason] ?? WHY.offline!);
 
+/** A question asked by voice: the answer is handed over in pieces while it is being made. */
+export interface Spoken {
+  signal: AbortSignal; lang: 'en' | 'sr'; mic: boolean;
+  onContext: () => void;
+  onText: (paragraph: string, quiet?: boolean) => void;
+  /** Written answer, paragraph by paragraph. */
+  write: (p: Packet, signal: AbortSignal, onParagraph: (p: WrittenAnswer['paragraphs'][number]) => void) => Promise<WrittenAnswer>;
+}
+interface AskOptions { conversationId: string | null; matchId: string | null; intent?: Intent; known?: Known | null; spoken?: Spoken }
+
 export type Coach = NonNullable<ReturnType<typeof useCoach>['ready']>;
 
 /** Loads the player's own local data and builds the facts of the coach. Reads only what is on this computer. */
@@ -41,7 +53,7 @@ export function useCoach(game: 'lol' | 'tft') {
   const lang = useLang(), { status, summoner } = useLcu(), dd = useDDragon();
   const [loaded, setLoaded] = useState<Loaded | null>(null), [record, setRecord] = useState<CoachRecord>(emptyRecord), [failed, setFailed] = useState(false);
   const [player, setPlayer] = useState<string | null>(null), [role, setRole] = useState<Role | undefined>(undefined), [scope, setScope] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false), [note, setNote] = useState<Text | null>(null), stop = useRef<AbortController | null>(null);
+  const [asking, setAsking] = useState(false), [note, setNote] = useState<Text | null>(null), stop = useRef<AbortController | null>(null), busy = useRef(false);
   const puuid = status === 'connected' ? summoner?.puuid ?? '' : '';
 
   const load = useCallback(async () => {
@@ -59,6 +71,9 @@ export function useCoach(game: 'lol' | 'tft') {
   }, [puuid, dd.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
   useEffect(() => () => stop.current?.abort(), []);
+  // The voice panel and the coach page can be open together: a change in one is shown in the other.
+  const profile = loaded?.profileId;
+  useEffect(() => profile === undefined ? undefined : onCoachChange(() => { void import('../../intelligence/app').then((app) => app.coach.read(profile)).then(setRecord, (e: unknown) => console.warn('[coach]', e)); }), [profile]);
 
   const lolPlayers = useMemo(() => {
     const n = new Map<string, number>();
@@ -92,39 +107,52 @@ export function useCoach(game: 'lol' | 'tft') {
   const act = async <T,>(f: (s: CoachStore) => Promise<T>): Promise<T> => {
     const app = await import('../../intelligence/app'), r = await f(app.coach);
     setRecord(await app.coach.read(id));
+    announce();
     return r;
   };
 
-  async function ask(question: string, o: { conversationId: string | null; matchId: string | null; intent?: Intent }): Promise<string | null> {
+  async function ask(question: string, o: AskOptions): Promise<string | null> {
     const q = question.trim().slice(0, 600);
-    if (!facts || !q || asking) return null;
+    if (!facts || !q || busy.current) return null;
+    const sp = o.spoken, say = sp?.lang ?? lang, mark = sp?.mic ? { spoken: true as const } : {};
     const line = { text: q, facts: [], lines: [], status: 'ok' as const, confidence: null, topic: null };
-    setAsking(true); setNote(null);
+    busy.current = true; setAsking(true); setNote(null);
     try {
-      const reply = answerQuestion(q, facts, { names, matchId: o.matchId, intent: o.intent });
-      let answer: Omit<Message, 'id' | 'at' | 'feedback'> = { by: 'coach', source: 'rules', text: '', lines: reply.lines, facts: reply.facts, status: reply.status, confidence: reply.confidence, topic: reply.intent };
+      const reply: Reply = o.known
+        ? { intent: null, topic: o.known.topic, status: o.known.status, lines: [...o.known.lines, ...o.known.shown].slice(0, 30).map((l) => text(l.en.slice(0, 1200), l.sr.slice(0, 1200))), facts: o.known.facts.map((f) => ({ ...f, text: text(f.text.en.slice(0, 1200), f.text.sr.slice(0, 1200)) })), confidence: 'insufficient', next: [] }
+        : answerQuestion(q, facts, { names, matchId: o.matchId, intent: o.intent });
+      const aloud = o.known ? o.known.lines.length : reply.lines.length, shown: WrittenAnswer['paragraphs'] = [];
+      sp?.onContext();
+      let answer: Omit<Message, 'id' | 'at' | 'feedback'> = { by: 'coach', source: 'rules', text: '', lines: reply.lines, facts: reply.facts, status: reply.status, confidence: o.known ? null : reply.confidence, topic: reply.topic ?? reply.intent };
       if (record.settings.online) {
         const ctl = new AbortController(), late = setTimeout(() => ctl.abort(), 30_000);
         stop.current = ctl;
+        const end = () => ctl.abort();
+        sp?.signal.addEventListener('abort', end);
+        if (sp?.signal.aborted) ctl.abort();
         try {
-          const w = await coachChat(packet(q, reply, facts, lang, record.conversations.find((c) => c.id === o.conversationId) ?? null), ctl.signal);
+          const p = packet(q, reply, facts, say, record.conversations.find((c) => c.id === o.conversationId) ?? null);
+          // An answer cut off after its first paragraphs is kept as far as it was shown.
+          const w = await (sp ? sp.write(p, ctl.signal, (x) => { shown.push(x); sp.onText(x.text); }).catch((e: unknown): WrittenAnswer => { if (!shown.length) throw e; return { source: 'written', reason: null, paragraphs: shown, lessons: [] }; }) : coachChat(p, ctl.signal));
           if (w.source === 'written') {
             const used = new Set(w.paragraphs.flatMap((p) => p.refs));
-            const general = w.lessons.length ? `\n\n${lang === 'sr' ? 'Opšte znanje, ne iz tvojih mečeva' : 'General knowledge, not from your matches'}: ${w.lessons.map((l) => `${l.tema} (${l.id})`).join(', ')}.` : '';
+            const general = w.lessons.length ? `\n\n${say === 'sr' ? 'Opšte znanje, ne iz tvojih mečeva' : 'General knowledge, not from your matches'}: ${w.lessons.map((l) => `${l.tema} (${l.id})`).join(', ')}.` : '';
             answer = { ...answer, source: 'written', lines: [], status: 'ok', text: (w.paragraphs.map((p) => p.text).join('\n\n') + general).slice(0, 4000), facts: reply.facts.filter((f) => used.has(f.id)) };
           } else if (w.reason && w.reason !== 'nothing_to_say') setNote(whyNot(w.reason));
         } catch (e) {
           if (e instanceof CoachApiError && e.detail === 'cancelled') setNote(text('Stopped. This answer was made on your computer.', 'Zaustavljeno. Ovaj odgovor je napravljen na tvom računaru.'));
           else setNote(whyNot(e instanceof CoachApiError && !isOffline(e) ? e.detail : 'offline'));
-        } finally { clearTimeout(late); stop.current = null; }
+        } finally { clearTimeout(late); sp?.signal.removeEventListener('abort', end); stop.current = null; }
       }
-      const c = await act((s) => s.say(id, { id: o.conversationId, game, playerId: facts.playerId, matchId: o.matchId, title: q.slice(0, 120) }, [{ ...line, by: 'player', source: 'player' }, answer]));
+      if (sp?.signal.aborted && !shown.length) return null;
+      if (sp && answer.source === 'rules') reply.lines.forEach((l, i) => sp.onText(l[say], i >= aloud));
+      const c = await act((s) => s.say(id, { id: o.conversationId, game, playerId: facts.playerId, matchId: o.matchId, title: q.slice(0, 120) }, [{ ...line, by: 'player', source: 'player', ...mark }, { ...answer, ...mark }]));
       return c.id;
     } catch (e) {
       console.warn('[coach]', e);
       setNote(text('The answer could not be saved. Try again.', 'Odgovor nije sačuvan. Pokušaj ponovo.'));
       return null;
-    } finally { setAsking(false); }
+    } finally { busy.current = false; setAsking(false); }
   }
 
   return {

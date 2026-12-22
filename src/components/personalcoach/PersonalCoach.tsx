@@ -7,21 +7,23 @@ import { queueName } from '../../intelligence/tft';
 import { Chips, Empty, Panel, useText } from '../lolcoach/shared';
 import { PLAYING } from '../tft/lab/TftLab';
 import { button, Field, input } from '../theory/parts';
+import { useDeepView } from '../../state/deepView';
 import { MomentPanel, type Spot } from './bits';
 import Chat from './Chat';
 import Exercises from './Exercises';
 import Goals from './Goals';
 import Memory from './Memory';
-import Progress from './Progress';
+import Progress, { showDays } from './Progress';
+import Voice from './Voice';
 import { scopeKey, useCoach, type Coach, type Role } from './useCoach';
 
 export interface Section { c: Coach; lang: 'en' | 'sr'; onSpot: (s: Spot) => void; go: (s: SectionId) => void }
-export type SectionId = 'chat' | 'progress' | 'goals' | 'exercises' | 'memory';
+export type SectionId = 'chat' | 'progress' | 'goals' | 'exercises' | 'memory' | 'voice';
 const SECTIONS = [
   { id: 'chat', t: text('Conversation', 'Razgovor') }, { id: 'progress', t: text('Progress', 'Napredak') }, { id: 'goals', t: text('Training', 'Trening') },
-  { id: 'exercises', t: text('Exercises', 'Vježbe') }, { id: 'memory', t: text('Memory', 'Pamćenje') },
+  { id: 'exercises', t: text('Exercises', 'Vježbe') }, { id: 'memory', t: text('Memory', 'Pamćenje') }, { id: 'voice', t: text('Voice', 'Glas') },
 ] as const;
-const VIEW = { chat: Chat, progress: Progress, goals: Goals, exercises: Exercises, memory: Memory };
+const VIEW = { chat: Chat, progress: Progress, goals: Goals, exercises: Exercises, memory: Memory, voice: Voice };
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 let kept: SectionId = 'chat';
 
@@ -36,6 +38,13 @@ function Open({ game, onOpenMatch }: { game: 'lol' | 'tft'; onOpenMatch?: (gameI
   const tx = useText(), lang = useLang(), { ready: c, failed } = useCoach(game);
   const [section, setSection] = useState<SectionId>(kept), [spot, setSpot] = useState<Spot | null>(null), top = useRef<HTMLDivElement>(null);
   const go = (s: SectionId) => { kept = s; setSection(s); };
+  const [visit, setVisit] = useState(0);
+  useDeepView('coach', (v) => {
+    if (v.days) showDays(v.days);
+    if (v.section) go(v.section);
+    setSpot(v.spot ?? null);
+    setVisit((n) => n + 1);
+  });
   useEffect(() => { if (spot) top.current?.scrollIntoView({ block: 'start' }); }, [spot]);
   if (!c) return <div data-no-i18n className="panel px-5 py-5"><Empty>{tx(failed ? text('Your saved data could not be read. Restart the app and try again.', 'Tvoji sačuvani podaci se ne mogu pročitati. Pokreni aplikaciju ponovo i probaj opet.') : text('Reading your matches…', 'Čitam tvoje mečeve…'))}</Empty></div>;
   const f = c.facts, View = VIEW[section];
@@ -49,11 +58,11 @@ function Open({ game, onOpenMatch }: { game: 'lol' | 'tft'; onOpenMatch?: (gameI
         <button type="button" className={button} onClick={() => void c.reload()}>{tx(text('Refresh', 'Osvježi'))}</button>
       </div>
       <div ref={top} className="scroll-mt-4">{spot && f && <MomentPanel spot={spot} c={c} onClose={() => setSpot(null)} onOpenMatch={onOpenMatch} />}</div>
-      {!f && section !== 'memory' ? (
+      {!f && section !== 'memory' && section !== 'voice' ? (
         <Panel title={text('No matches yet', 'Još nema mečeva')}><Empty>{tx(game === 'lol'
           ? text('The coach learns from your finished matches. Start the League client while RiftSense is open: your matches are read and analysed on their own.', 'Trener uči iz tvojih završenih mečeva. Pokreni League klijent dok je RiftSense otvoren: mečevi se čitaju i analiziraju sami.')
           : text('The coach learns from your finished TFT matches. Load them in Post-game Coach first.', 'Trener uči iz tvojih završenih TFT mečeva. Prvo ih učitaj u Post-game Coachu.'))}</Empty></Panel>
-      ) : <View key={`${section}${c.player}${c.scope ? scopeKey(c.scope) : ''}`} c={c} lang={lang} onSpot={setSpot} go={go} />}
+      ) : <View key={`${section}${c.player}${c.scope ? scopeKey(c.scope) : ''}${visit}`} c={c} lang={lang} onSpot={setSpot} go={go} />}
     </div>
   );
 }

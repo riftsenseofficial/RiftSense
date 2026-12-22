@@ -61,7 +61,9 @@ export function placeIn(q: string): number | null {
 }
 
 export interface Names { champion: (id: number) => string; item: (id: number) => string; trait: (id: string) => string }
-export interface Reply { intent: Intent | null; status: 'ok' | 'not_enough_data'; lines: Text[]; facts: FactRef[]; confidence: AnalysisConfidence['level']; next: Intent[] }
+export interface Reply { intent: Intent | null; status: 'ok' | 'not_enough_data'; lines: Text[]; facts: FactRef[]; confidence: AnalysisConfidence['level']; next: Intent[];
+  /** Set instead of `intent` when the answer is not from matches (voice/knowledge.ts). */
+  topic?: string }
 
 class Draft {
   facts: FactRef[] = [];

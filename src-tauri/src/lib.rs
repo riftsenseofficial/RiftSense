@@ -19,6 +19,7 @@ mod tray;
 mod tts;
 mod vision;
 mod vision_install;
+mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -46,12 +47,14 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
+                    // Voice coach in the main window: press and release of the shortcut the user chose.
+                    let down = event.state() == ShortcutState::Pressed;
+                    let voice = voice::handle_hotkey(app, shortcut, down);
                     if shortcut == &alt_v {
-                        let down = event.state() == ShortcutState::Pressed;
                         let _ = app.emit_to(overlay::LABEL, "coach-ptt", serde_json::json!({ "down": down }));
                         return;
                     }
-                    if event.state() != ShortcutState::Pressed {
+                    if voice || !down {
                         return;
                     }
                     // Window work goes to the async runtime: creating the overlay from this
@@ -71,6 +74,7 @@ pub fn run() {
         .manage(live_state.clone())
         .manage(overlay::OverlayState::new())
         .manage(tray::TrayMenu::new())
+        .manage(voice::VoiceState::default())
         .manage(Arc::new(vision::VisionState::default()))
         // X on the main window hides it to the tray (v2.1.0); "Quit" in the tray menu exits.
         .on_window_event(|window, event| tray::on_window_event(window, event))
@@ -115,6 +119,10 @@ pub fn run() {
             oauth::oauth_listen,
             oauth::oauth_cancel,
             tts::fetch_tts_audio,
+            voice::voice_set_hotkey,
+            voice::voice_set_consent,
+            voice::voice_local_transcribe,
+            voice::voice_local_speak,
             localdb::local_db_read,
             localdb::local_db_write,
             localdb::local_db_path,

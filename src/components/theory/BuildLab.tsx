@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
 import { LATEST_PATCH, loadPatch, PATCHES, shortPatch, text, type PatchData, type SavedSimulation } from '../../intelligence/theory';
+import { useDeepView } from '../../state/deepView';
 import { Chips, Empty, Panel, useText } from '../lolcoach/shared';
 import { nocturneState, runLab, type LabState } from './lab';
 import { button, input } from './parts';
@@ -53,6 +54,13 @@ function Lab() {
     setSt({ patch: PATCHES.includes(x.patch) ? x.patch : LATEST_PATCH, scenario: structuredClone(x.scenario), builds: [{ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes }], budget: null });
     setView('results');
   };
+  useDeepView('buildLab', (v) => {
+    setView(v.view);
+    if (!v.compare) return;
+    // Both builds stand in the fight of the first one, so the numbers can be compared.
+    const [a, b] = v.compare;
+    setSt({ patch: PATCHES.includes(a.patch) ? a.patch : LATEST_PATCH, scenario: structuredClone(a.scenario), builds: [a, b].map((x) => ({ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes })), budget: null });
+  });
   return (
     <div data-no-i18n className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">

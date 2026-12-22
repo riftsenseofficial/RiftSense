@@ -257,3 +257,54 @@ export interface WrittenAnswer {
 /** The personal coach's wording for facts the app found itself. The packet holds no name, id or match list. */
 export const coachChat = (packet: Packet, signal: AbortSignal): Promise<WrittenAnswer> =>
   request<WrittenAnswer>('/api/v1/coach/chat', { method: 'POST', body: packet, signal });
+
+// ------------------------------------------------------------------ voice coach (backend/app/routers/voice.py)
+
+export type VoiceQuota = 'input_seconds' | 'output_seconds' | 'answers';
+export interface VoiceStatus {
+  /** What the server can do right now. */
+  stt: boolean; tts: boolean; answers: boolean;
+  voices: { id: string; lang: 'en' | 'sr'; name: string }[];
+  max_clip_seconds: number; month: string; resets_at: string;
+  limits: Record<VoiceQuota, number>; used: Record<VoiceQuota, number>;
+}
+async function voiceCall(path: string, body: BodyInit, type: string, signal: AbortSignal): Promise<Response> {
+  const token = await getAccessToken();
+  if (!token) throw new CoachApiError(401, 'missing_token');
+  let res: Response;
+  try {
+    res = await fetch(`${COACH_API_URL}/api/v1/coach/voice/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body, signal });
+  } catch {
+    throw new CoachApiError(0, signal.aborted ? 'cancelled' : 'backend_unreachable');
+  }
+  if (!res.ok) throw new CoachApiError(res.status, detailOf(await res.json().catch(() => null), res.status));
+  return res;
+}
+export const voiceStatus = (): Promise<VoiceStatus> => request<VoiceStatus>('/api/v1/coach/voice/status');
+/** One finished recording. An empty text means that no clear speech was heard. */
+export const voiceTranscribe = async (wav: ArrayBuffer, lang: 'en' | 'sr', signal: AbortSignal): Promise<string> =>
+  ((await (await voiceCall(`transcribe?lang=${lang}`, wav, 'audio/wav', signal)).json()) as { text: string }).text;
+export const voiceSpeak = async (text: string, lang: 'en' | 'sr', voice: string | null, signal: AbortSignal): Promise<ArrayBuffer> =>
+  (await voiceCall('speak', JSON.stringify({ text, lang, voice }), 'application/json', signal)).arrayBuffer();
+
+/** The same answer as `coachChat`, but each checked paragraph arrives as soon as it is finished. */
+export async function voiceAnswer(packet: Packet, signal: AbortSignal, onParagraph: (p: WrittenAnswer['paragraphs'][number]) => void): Promise<WrittenAnswer> {
+  const res = await voiceCall('answer', JSON.stringify(packet), 'application/json', signal), paragraphs: WrittenAnswer['paragraphs'] = [];
+  const reader = res.body?.getReader(), decode = new TextDecoder();
+  if (!reader) throw new CoachApiError(0, 'backend_unreachable');
+  for (let rest = ''; ;) {
+    let part: Awaited<ReturnType<typeof reader.read>>;
+    try { part = await reader.read(); } catch { throw new CoachApiError(0, signal.aborted ? 'cancelled' : 'backend_unreachable'); }
+    rest += decode.decode(part.value, { stream: !part.done });
+    const events = rest.split('\n\n');
+    rest = events.pop()!;
+    for (const e of events) {
+      if (!e.startsWith('data: ')) continue;
+      const x = JSON.parse(e.slice(6)) as { type: 'paragraph'; text: string; refs: string[] } | ({ type: 'done' } & Omit<WrittenAnswer, 'paragraphs'>);
+      if (x.type === 'paragraph') { const p = { text: x.text, refs: x.refs }; paragraphs.push(p); onParagraph(p); }
+      else return { source: x.source, reason: x.reason, lessons: x.lessons, paragraphs };
+    }
+    // The server always ends with "done": without it the connection was cut.
+    if (part.done) throw new CoachApiError(0, 'backend_unreachable');
+  }
+}

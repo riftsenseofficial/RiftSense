@@ -21,8 +21,8 @@ fn is_own_origin(uri: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub fn allow_microphone(window: &tauri::WebviewWindow) {
-    let result = window.with_webview(|wv| unsafe {
+pub fn allow_microphone_if(window: &tauri::WebviewWindow, allowed: fn() -> bool) {
+    let result = window.with_webview(move |wv| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
             COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, COREWEBVIEW2_PERMISSION_STATE_ALLOW,
         };
@@ -35,12 +35,15 @@ pub fn allow_microphone(window: &tauri::WebviewWindow) {
                 return;
             }
         };
-        let handler = PermissionRequestedEventHandler::create(Box::new(|_sender, args| {
+        let handler = PermissionRequestedEventHandler::create(Box::new(move |_sender, args| {
             let Some(args) = args else { return Ok(()) };
             let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
             args.PermissionKind(&mut kind)?;
             if kind != COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
                 return Ok(()); // not ours to decide: default WebView2 behaviour
+            }
+            if !allowed() {
+                return Ok(());
             }
             let mut uri = windows_core::PWSTR::null();
             args.Uri(&mut uri)?;
@@ -60,4 +63,9 @@ pub fn allow_microphone(window: &tauri::WebviewWindow) {
 }
 
 #[cfg(not(windows))]
-pub fn allow_microphone(_window: &tauri::WebviewWindow) {}
+pub fn allow_microphone_if(_window: &tauri::WebviewWindow, _allowed: fn() -> bool) {}
+
+/// The overlay window: it has no way to show the question, and records only while Alt+V is held.
+pub fn allow_microphone(window: &tauri::WebviewWindow) {
+    allow_microphone_if(window, || true);
+}

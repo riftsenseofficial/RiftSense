@@ -167,6 +167,35 @@ class Settings(BaseSettings):
     llm_cache_ttl: int = 6 * 3600
     personal_coach_timeout: float = 20.0
 
+    # Voice coach (app/services/voice.py, docs/VOICE_COST_CONTROLS.md). Per package and UTC month:
+    # speech in and out in seconds, and answers worded by a language model. A package that is not
+    # listed has no voice coach.
+    voice_enabled: bool = True
+    voice_limits: dict[SubscriptionTier, dict[str, int]] = {
+        SubscriptionTier.premium: {"input_seconds": 3600, "output_seconds": 7200, "answers": 1000},
+    }
+    # Everybody together per UTC day; 0 = no limit.
+    voice_daily_input_seconds: int = 0
+    voice_requests_per_minute: int = 40  # one player, new recordings and spoken sentences together
+    voice_max_clip_seconds: int = 30
+    # Asked in this order; one without its settings is skipped.
+    voice_stt_providers: list[str] = ["gemini", "openai"]
+    voice_tts_providers: list[str] = ["edge", "openai", "elevenlabs"]
+    # "openai" here is any server with the OpenAI /audio/transcriptions and /audio/speech formats.
+    # An empty model = that part is off.
+    voice_openai_base_url: str = "https://api.openai.com/v1"
+    voice_openai_api_key: str | None = None
+    voice_openai_stt_model: str | None = None
+    voice_openai_tts_model: str | None = None
+    voice_openai_tts_voice: str = "alloy"
+    # {"provider:model": USD}. Speech recognition: per minute of audio. Speech: per 1M characters.
+    # What is not here has no known cost; it is counted as unpriced, never guessed.
+    voice_stt_prices: dict[str, float] = {}
+    voice_tts_prices: dict[str, float] = {"edge:edge-tts": 0.0}
+    voice_stt_timeout: float = 12.0
+    voice_tts_timeout: float = 10.0
+    voice_answer_timeout: float = 15.0
+
     # Pre-game scouting (all 10 players): ranked games read per player, enemy jungler timelines,
     # parallel Riot requests. A dev key (100 req / 2 min) runs out fast: lower scout_recent_matches.
     scout_recent_matches: int = 10

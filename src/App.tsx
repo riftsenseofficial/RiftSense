@@ -31,6 +31,7 @@ import { ScoutingWatcher } from './scouting/useScoutingWatcher';
 import TftPage from './pages/TftPage';
 import ValorantPage from './pages/ValorantPage';
 import { openPlayer, openSearchTarget } from './state/searchNav';
+import VoiceHost from './voicecoach/VoiceHost';
 import UpdateBanner from './updater/UpdateBanner';
 
 interface AppProps {
@@ -141,6 +142,7 @@ export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut 
       <UpdateBanner auto />
       <ScoutingWatcher />
       <FirstRunGuide />
+      <VoiceHost game={game} onNavigate={nav.navigate} />
     </div>
   );
 }

@@ -100,6 +100,37 @@ class MatchSummary(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class VoiceAllowance(Base):
+    """What one player used of the voice coach in one UTC month. Only numbers: no audio, no text."""
+
+    __tablename__ = "voice_allowance"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # "2026-12"
+    input_ms: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    output_ms: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    answers: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class VoiceModelUsage(Base):
+    """The same month per provider and model, for the cost report. `cost_micro` is in millionths of a
+    dollar and covers only calls with a known price; the others are counted in `unpriced`."""
+
+    __tablename__ = "voice_model_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # stt | tts | answer
+    model: Mapped[str] = mapped_column(String(120), primary_key=True)  # "provider:model"
+    calls: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    audio_ms: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    characters: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    tokens_in: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    cost_micro: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    unpriced: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
 class CoachProgress(Base):
     """LoL Coach v1 progress of one player on one skill (lesson) and one criterion.
 
