@@ -9,6 +9,7 @@ import { DataStore, JobQueue, TtlCache } from '../data/index.ts';
 import { CoachingMemory, type CoachingReport, type GameCalendar, type WindowKind } from '../memory/index.ts';
 import { rankBenchmark } from './benchmark.ts';
 import { ANALYZERS, LolStore, analyzeHistory, type LolSource } from '../lol/index.ts';
+import { CoachStore } from '../coach/store.ts';
 import { appStorage } from './storage.ts';
 import { syncHistory, syncTftJournal, syncTftMatches, type LocalPlayer, type SyncSource, type TftLoad, type TftPage } from './sync.ts';
 
@@ -26,6 +27,7 @@ export const memory = new CoachingMemory(appStorage, data, {
   knownMetric: (id, game) => game === 'lol' && ANALYZERS.has(id),
 });
 export const lol = new LolStore(appStorage, data);
+export const coach = new CoachStore(appStorage, data);
 export const jobs = new JobQueue({ mayRun: () => !inGame, retry: { attempts: 5, baseMs: 3000 } });
 
 const source: SyncSource = {

@@ -2,6 +2,7 @@ import { COACH_API_URL } from './config';
 import { PLAN_COPY, PLAN_ORDER } from '../paywall/plans';
 import { ProfileError, effectiveTier, getProfile, isActive, saveRiotId, type Profile } from './profile';
 import { getAccessToken } from './supabase';
+import type { Packet } from '../intelligence/coach';
 
 /** RiftSense Coach backend (backend/). Every call carries the Supabase access token. */
 
@@ -89,7 +90,7 @@ function detailOf(json: unknown, status: number): string {
   return `http_${status}`;
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (init.auth !== false) {
     const token = await getAccessToken();
@@ -103,8 +104,10 @@ async function request<T>(path: string, init: { method?: string; body?: unknown;
       method: init.method ?? 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: init.signal,
     });
   } catch {
+    if (init.signal?.aborted) throw new CoachApiError(0, 'cancelled');
     throw new CoachApiError(0, 'backend_unreachable');
   }
   const json = await res.json().catch(() => null);
@@ -244,3 +247,13 @@ export const founderChallenge = (riotId: string, platform?: string | null) =>
 
 export const founderVerify = () =>
   request<{ number: number; pro_until: string; already: boolean }>('/api/v1/founder/verify', { method: 'POST' });
+
+export interface WrittenAnswer {
+  source: 'written' | 'rules';
+  reason: string | null;
+  paragraphs: { text: string; refs: string[] }[];
+  lessons: { id: string; tema: string }[];
+}
+/** The personal coach's wording for facts the app found itself. The packet holds no name, id or match list. */
+export const coachChat = (packet: Packet, signal: AbortSignal): Promise<WrittenAnswer> =>
+  request<WrittenAnswer>('/api/v1/coach/chat', { method: 'POST', body: packet, signal });

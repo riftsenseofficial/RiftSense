@@ -15,6 +15,7 @@ import { useTrayLanguage } from './lib/tray';
 import { useHudAutoScale } from './overlay/hudConfig';
 import { useVoiceAlerts } from './overlay/voice';
 import ChampionsPage from './pages/ChampionsPage';
+import CoachPage from './pages/CoachPage';
 import HistoryPage from './pages/HistoryPage';
 import GameDashboard from './pages/GameDashboard';
 import type { RiotLink } from './flow/flowState';
@@ -125,6 +126,7 @@ export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut 
               {(nav.view === 'live' || nav.view === 'lol') && <LivePage onNavigate={nav.navigate} />}
               {nav.view === 'champions' && <ChampionsPage />}
               {nav.view === 'history' && <HistoryPage />}
+              {nav.view === 'coach' && <CoachPage onNavigate={nav.navigate} />}
               {nav.view === 'overlays' && <OverlayVoicePage />}
               {nav.view === 'settings' && <SettingsPage onNavigate={nav.navigate} />}
               {nav.view === 'tft' && <TftPage onBack={goHome} />}

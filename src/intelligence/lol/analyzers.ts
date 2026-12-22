@@ -488,6 +488,8 @@ export const ROLE_ANALYZERS: Record<Role, Analyzer[]> = {
 
 // ------------------------------------------------------------------ only for the player profile
 
+/** Our own limit: a component costs 300 to 1300 gold. */
+export const SMALL_RECALL_GOLD = 500;
 const styleOnly: Analyzer[] = [
   {
     id: 'early_takedowns', label: text('Kills and assists before 14:00', 'Ubistva i asistencije prije 14:00'), unit: 'count', better: null, quality: 'measured', improvement: null,
@@ -505,6 +507,20 @@ const styleOnly: Analyzer[] = [
     run: withTimeline((c, t) => {
       const k = t.events.filter((e) => isKill(e) && e.actor === c.me.id);
       return k.length ? { value: share(k.filter((e) => !e.assists.length).length, k.length), explanation: text(`Of ${k.length} kills.`, `Od ${k.length} ubistava.`) } : missing('No kills.', 'Nema ubistava.');
+    }),
+  },
+  {
+    id: 'small_recalls', label: text('Shop visits with little gold before 20:00', 'Kupovine sa malo zlata prije 20:00'), unit: 'count', better: 'lower', quality: 'estimated', improvement: null,
+    run: withTimeline((c, t) => {
+      const visits = shopVisits(t, c.me.id)?.filter((v) => !v.afterDeath && v.tMs < 20 * 60_000);
+      if (!visits?.length) return missing('No shop visit apart from those after a death.', 'Nema kupovine osim onih poslije smrti.');
+      const seen = visits.flatMap((v) => { const gold = t.frames.filter((x) => x.tMs <= v.tMs).pop()?.players.find((p) => p.id === c.me.id)?.currentGold ?? null; return gold === null ? [] : [{ v, gold }]; });
+      if (!seen.length) return NO_STATS;
+      const small = seen.filter((x) => x.gold < SMALL_RECALL_GOLD);
+      return {
+        value: small.length, explanation: text(`${small.length} of ${seen.length} shop visits came with under ${SMALL_RECALL_GOLD} gold at the sample before.`, `${small.length} od ${seen.length} kupovina bilo je sa manje od ${SMALL_RECALL_GOLD} zlata na uzorku prije.`),
+        evidence: small.map(({ v, gold }) => at(v.tMs, `Shop visit with about ${gold} gold`, `Kupovina sa oko ${gold} zlata`)),
+      };
     }),
   },
   ...([['mid_gold_change', 15, 25], ['late_gold_change', 25, 35]] as const).map(([id, from, to]): Analyzer => ({

@@ -3,8 +3,8 @@
 A modular layer for learning from **finished** games. It lives inside the existing app and server; there are no new
 services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is stable.
 
-> The written brief ended at the heading "RS KNOWLEDGE". Core, Data and Memory were specified and are built. The other
-> nine modules are only outlined below and must not be built from this outline before their specification arrives.
+> The table shows what is built. A module marked "outline" must not be built from this outline before its
+> specification arrives.
 
 ## Rules for every module
 
@@ -23,14 +23,14 @@ services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is st
 | **RS Data** | Bring in, check, merge and keep matches, timelines, files and static data | Core | keeps what it has | **built** |
 | **RS Memory** | What is known about one user; corrections, goals, deletion | Core, Data | fully works | **built** |
 | RS Vision | Observations from recordings of finished games ([docs](RIFTSENSE_VISION.md)) | Core, Data (`Recording`) | local module, closed during matches; a separate signed download | built; LoL not checked on real recordings |
-| RS Brain | Choose what to analyse and combine producers (rules first, then an optional model) | Core, Memory | rules only | outline |
+| RS Brain | Choose what to analyse and combine producers (rules first, then an optional model) | Core, Memory | rules only | built: `coach/ask.ts` and the server's `llm_gateway.py` ([AI_COACH.md](AI_COACH.md)) |
 | RS Theory | Deterministic fight, item, rune and build simulator per patch ([RIFTSENSE_THEORY.md](RIFTSENSE_THEORY.md)) | Core | works | Build Lab |
 | RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | outline; brief cut off here |
-| RS Coach | Turn conclusions into a few useful recommendations | Memory, Theory, Knowledge | rule texts | outline |
+| RS Coach | Turn conclusions into a few useful recommendations | Memory, Theory, Knowledge | rule texts | built: `src/intelligence/coach` ([AI_COACH.md](AI_COACH.md)) |
 | RS Voice | Say what Coach has written; it decides nothing itself | existing `voice.ts`, `tts` | text on screen | outline |
-| RS Replay | Moments of a finished match, from timeline and later Vision | Data | works from timelines | outline |
-| RS Academy | Exercises and goals (`TrainingObjective`) | Memory, Theory | works | outline |
-| RS Evaluation | Measure whether results are right before users see them | Core | works | outline |
+| RS Replay | Moments of a finished match, from timeline and later Vision | Data | works from timelines | built: `coach/drills.ts` |
+| RS Academy | Exercises and goals (`TrainingObjective`) | Memory, Theory | works | built: `coach/training.ts` |
+| RS Evaluation | Measure whether results are right before users see them | Core | works | partly: [COACHING_EVALUATION.md](COACHING_EVALUATION.md) |
 
 Dependencies go one way: Core, then Data, then Memory, then the rest. Core knows no game client, no UI and no AI provider.
 
@@ -115,7 +115,7 @@ The user can read everything (`inspect`, `exportJson`), reject, confirm or rewri
 preferences, delete one item or match, or delete everything. "Delete everything" removes the RiftSense Intelligence data.
 It does not remove the separate TFT journal, the older `match_history` file or anything on the server.
 
-**There is no screen for this yet.** The design may not change without approval, so these functions wait for one.
+The Memory page of the personal coach shows, saves and deletes it ([PLAYER_MEMORY.md](PLAYER_MEMORY.md)).
 
 ### In the app
 
@@ -139,6 +139,6 @@ treat it as absent by default.
 
 1. The rest of the brief, from RS Knowledge on.
 2. Merge or update PR #41 first; Coach and Knowledge should build on it.
-3. Approval for a screen to read, correct and delete the memory.
+3. A screen to correct single conclusions (reading and deleting exist).
 4. RS Evaluation with real finished matches, before any conclusion is shown as advice.
 5. Official TFT match download on the server, with one shared rate limiter.

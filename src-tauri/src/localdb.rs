@@ -35,6 +35,7 @@ const COLLECTIONS: &[&str] = &[
     "intelligence_simulations",
     "intelligence_tft",
     "intelligence_vision",
+    "intelligence_coach",
 ];
 /// A collection bigger than this is refused (the UI keeps them far smaller).
 const MAX_BYTES: usize = 2 * 1024 * 1024;

@@ -7,7 +7,7 @@ import type { MatchDraft, PlayerDraft, TimelineDraft } from './adapters.ts';
 import { DataError, errorText } from './errors.ts';
 import { Recording, TrainingExample } from './records.ts';
 
-export type DocName = 'matches' | 'timelines' | 'memory' | 'library' | 'lol_values' | 'lol_records' | 'simulations' | 'tft' | 'vision';
+export type DocName = 'matches' | 'timelines' | 'memory' | 'library' | 'lol_values' | 'lol_records' | 'simulations' | 'tft' | 'vision' | 'coach';
 
 /** Where documents live. Both calls must reject on failure: a silent failure would lose data. */
 export interface DocStorage {
