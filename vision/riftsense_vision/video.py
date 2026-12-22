@@ -226,9 +226,17 @@ def extract_clip(path: str | Path, start: float, end: float, out: str | Path,
     # without ffmpeg: WebM, which the app window can play, but without sound
     dst = out.with_suffix(".webm")
     tmp = dst.with_suffix(".part.webm")
-    writer, step = None, 1 / 30
+    # The file has 30 pictures a second whatever the recording has, so a picture is repeated until the next one is due.
+    writer, prev, n, last, gap = None, None, 0, start, 1 / 30
+
+    def fill(until: float) -> None:
+        nonlocal n
+        while n < round((until - start) * 30):
+            writer.write(prev)
+            n += 1
+
     try:
-        for _, frame in Sampler(str(path), start, end, step):
+        for t, frame in Sampler(str(path), start, end, 1 / 30):
             if cancelled():
                 raise Cancelled()
             if writer is None:
@@ -236,7 +244,15 @@ def extract_clip(path: str | Path, start: float, end: float, out: str | Path,
                 writer = cv2.VideoWriter(str(tmp), cv2.VideoWriter_fourcc(*"VP80"), 30, (w, h))
                 if not writer.isOpened():
                     raise VideoError("write_failed", "The clip could not be saved on this computer.")
-            writer.write(frame[: frame.shape[0] // 2 * 2, : frame.shape[1] // 2 * 2])
+            frame = frame[: frame.shape[0] // 2 * 2, : frame.shape[1] // 2 * 2]
+            if prev is None:
+                prev = frame
+            else:
+                gap = t - last
+            fill(t)
+            prev, last = frame, t
+        if writer:
+            fill(max(start + 1 / 30, min(end, last + gap)))
     except BaseException:
         if writer:
             writer.release()
