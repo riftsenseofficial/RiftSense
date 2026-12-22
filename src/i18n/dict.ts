@@ -435,6 +435,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Choose what shows in game, test it, and set up spoken alerts.', 'Izaberi šta se prikazuje u igri, testiraj i podesi glasovna obavještenja.'],
   ['Best champions this patch by role. Open one for runes, item build and counters.', 'Najbolji šampioni ovog patcha po ulozi. Otvori jednog za rune, build i kontre.'],
   ['Champions & Items', 'Šampioni i itemi'],
+  ['Build Lab', 'Build laboratorija'],
   ['Language, account, League client and updates.', 'Jezik, nalog, League klijent i ažuriranja.'],
   ['Language', 'Jezik'],
   ['The whole app and the overlay follow this language.', 'Cijela aplikacija i overlay prate ovaj jezik.'],

@@ -24,7 +24,7 @@ services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is st
 | **RS Memory** | What is known about one user; corrections, goals, deletion | Core, Data | fully works | **built** |
 | RS Vision | Observations from recordings of finished games | Core, Data (`Recording`) | switched off | outline |
 | RS Brain | Choose what to analyse and combine producers (rules first, then an optional model) | Core, Memory | rules only | outline |
-| RS Theory | Game principles that do not depend on a patch | Core | works | outline |
+| RS Theory | Deterministic fight, item, rune and build simulator per patch ([RIFTSENSE_THEORY.md](RIFTSENSE_THEORY.md)) | Core | works | Build Lab |
 | RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | outline; brief cut off here |
 | RS Coach | Turn conclusions into a few useful recommendations | Memory, Theory, Knowledge | rule texts | outline |
 | RS Voice | Say what Coach has written; it decides nothing itself | existing `voice.ts`, `tts` | text on screen | outline |
