@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -173,3 +175,7 @@ test('saved simulations: kept, compared on another patch, illegal builds give a 
 });
 test('stat sheet: Nocturne level 18 without items', () => { const x = statSheet(P, newLoadout('Nocturne', 18)); assert.equal(x.ad, 62 + 51); assert.equal(x.hp, 640 + 17 * 109); });
 test('every note exists in both languages', () => { for (const [id, d] of Object.entries(ITEMS)) if (d.note) assert.equal(Boolean(d.note.en), Boolean(d.note.sr), id); });
+
+test('the coverage document matches the code', () => {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../theory/coverage-doc.mjs', import.meta.url)), '--check'], { stdio: 'pipe' });
+});

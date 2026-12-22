@@ -141,13 +141,14 @@ export function rankProblem(level: number, r: Record<Slot, number>): boolean {
 }
 
 export interface Spike { label: string; items: number; level: number; cost: number; /** Damage per second. */ damage: number; ttk: number | null; /** Growth over the step before (0.2 = 20% more damage). */ gain: number; per1000Gold: number | null }
-/** The build finished item by item, at the same level. */
-export function itemSpikes(patch: PatchData, s: Scenario): Spike[] {
+/** The build finished item by item, at the same level. The enemy stands still: who dies first would only add noise. */
+export function itemSpikes(patch: PatchData, scenario: Scenario): Spike[] {
+  const s = { ...scenario, enemyFights: false };
   const out: Spike[] = [];
   for (let n = 0; n <= s.attacker.items.length; n++) {
     const items = s.attacker.items.slice(0, n);
     const x = { ...s, attacker: { ...s.attacker, items } };
-    const r = fight(patch, x, { endless: !s.enemyFights });
+    const r = fight(patch, x, { endless: true });
     const dps = r.A.damage / Math.max(0.001, r.endedAt);
     const cost = buildCost(patch, items);
     const prev = out[n - 1];
@@ -156,14 +157,16 @@ export function itemSpikes(patch: PatchData, s: Scenario): Spike[] {
   return out;
 }
 /** Same items, every level against an enemy of the same level. */
-export function levelSpikes(patch: PatchData, s: Scenario): Spike[] {
+export function levelSpikes(patch: PatchData, scenario: Scenario): Spike[] {
+  const s = { ...scenario, enemyFights: false };
   const out: Spike[] = [];
   const at = (lo: Loadout, level: number): Loadout => ({ ...lo, level, ranks: ranksAt(level, SKILL_ORDER[lo.champion]) });
   for (let level = 1; level <= 18; level++) {
-    const r = fight(patch, { ...s, attacker: at(s.attacker, level), enemy: at(s.enemy, level) }, { endless: !s.enemyFights });
+    const x = { ...s, attacker: at(s.attacker, level), enemy: at(s.enemy, level) };
+    const r = fight(patch, x, { endless: true });
     const dps = r.A.damage / Math.max(0.001, r.endedAt);
     const prev = out[level - 2];
-    out.push({ label: String(level), items: s.attacker.items.length, level, cost: buildCost(patch, s.attacker.items), damage: dps, ttk: r.B.diedAt, gain: prev ? dps / prev.damage - 1 : 0, per1000Gold: null });
+    out.push({ label: String(level), items: s.attacker.items.length, level, cost: buildCost(patch, s.attacker.items), damage: dps, ttk: timeToKill(patch, x), gain: prev ? dps / prev.damage - 1 : 0, per1000Gold: null });
   }
   return out;
 }
