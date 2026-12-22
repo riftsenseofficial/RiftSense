@@ -20,8 +20,11 @@ const OUT = join(HERE, '../../src/intelligence/theory/patches');
 const cache = join(cacheArg ?? '/tmp/riftsense-theory', patch);
 mkdirSync(cache, { recursive: true });
 
-/** Champions whose abilities are exported (the ones with an implemented kit, or the next to come). */
-const KITS = ['Nocturne', 'Volibear', 'Kayn', 'MasterYi', 'Naafiri', 'Warwick'];
+/** Champions whose abilities are exported (the ones with an implemented kit). */
+const KITS = ['Nocturne', 'Volibear', 'Kayn', 'MasterYi', 'Naafiri', 'Warwick', 'Jax', 'Diana', 'Viego', 'JarvanIV', 'Trundle', 'XinZhao', 'Vi'];
+
+/** Effect values that a kit needs although no text or formula of the spell names them. */
+const UNNAMED = { JarvanIVGoldenAegis: [4] }; // shield duration
 
 async function get(url, name) {
   const file = join(cache, name);
@@ -84,6 +87,8 @@ function part(e) {
       return { k: 'bp', a: num(e.mLevel1Value), per: num(e.mInitialBonusPerLevel ?? 0), at: (e.mBreakpoints ?? []).map((b) => [b.mLevel, num(b.mBonusPerLevelAtAndAfter ?? 0), num(b.mAdditionalBonusAtThisLevel ?? 0)]) };
     case 'SumOfSubPartsCalculationPart': return { k: '+', p: e.mSubparts.map(part) };
     case 'ProductOfSubPartsCalculationPart': return { k: '*', p: [part(e.mPart1), part(e.mPart2)] };
+    // Older abilities number their values instead of naming them.
+    case 'EffectValueCalculationPart': return { k: 'v', v: `Effect${e.mEffectIndex}` };
     case '{f3cbe7b2}': return { k: 'ref', v: e.mSpellCalculationKey };
     default: return unknown(e);
   }
@@ -156,6 +161,9 @@ for (const [id, c] of Object.entries(ddChamps)) {
     const c2 = calcs(m.mSpellCalculations);
     const loc = m.mClientData?.mTooltipData?.mLocKeys ?? {};
     const text = [loc.keyTooltip, loc.keyTooltipExtended, loc.keyTooltipExtendedBelowLine].map((x) => textOf(x)).join(' ');
+    const used = new Set([...`${text} ${JSON.stringify(c2)}`.matchAll(/Effect(\d+)(?:Amount|")/g)].map((x) => Number(x[1])).concat(UNNAMED[name] ?? []));
+    for (const i of [...used].sort((a, b) => a - b)) { const list = m.mEffectAmount?.[i - 1]?.value; if (list) values[`Effect${i}`] = list.map(num); }
+    if (m.mAmmoRechargeTime && m.mMaxAmmo) { values.MaxAmmo = m.mMaxAmmo.map(num); values.AmmoRechargeTime = m.mAmmoRechargeTime.map(num); }
     spells[name] = {
       cd: (m.cooldownTime ?? []).map(num), cost: (m.mana ?? []).map(num),
       castTime: m.mCastTime != null ? num(m.mCastTime) : null, castTimeOld: m.spellCastTime != null ? num(m.spellCastTime) : null,

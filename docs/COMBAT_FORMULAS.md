@@ -31,7 +31,8 @@ it; effects that depend on the finished stat.
 10. Effects that react to the hit.
 
 **Resistance after penetration:** percent reduction, percent penetration, then lethality or flat magic penetration, which
-cannot go below 0.
+cannot go below 0. Percent reductions from different sources (Black Cleaver, Jarvan IV Q, Trundle R, Vi W) multiply:
+`1 − (1 − a) × (1 − b)`.
 
 **Damage multiplier:** `100 / (100 + resistance)`, or `2 − 100 / (100 − resistance)` when the resistance is negative.
 
@@ -44,6 +45,8 @@ period after the last. A stun during the wind-up cancels the attack.
 
 Order: critical strike, damage of the attack, on-hit effects, on-attack effects, then what the target does when hit.
 
+A dodged attack (Jax E) does nothing: no damage, no on-hit and no on-attack effects.
+
 Average damage with critical strikes: `chance × critical damage + (1 − chance) × normal damage`. The highest and lowest
 result use a chance of 1 and 0 (a chance of 100% stays 100%). Monte Carlo rolls each attack with a seeded generator.
 
@@ -52,6 +55,7 @@ result use a chance of 1 and 0 (a chance of 100% stays 100%). Monte Carlo rolls 
 ## Healing and shields
 
 - Healing: `amount × (1 + increases) × (1 − Grievous Wounds)`, up to maximum health. Only health really restored counts.
+  Increases for healing alone (Trundle W) do not make shields bigger.
 - Lifesteal works on attacks and on-hit damage, omnivamp on everything except pets, both on damage after resistances.
 - Shields are used in the order they were made. A magic shield only stops magic damage.
 - Health regeneration ticks once per second.

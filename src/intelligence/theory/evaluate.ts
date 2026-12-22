@@ -122,7 +122,7 @@ export function goldEfficiency(patch: PatchData, items: number[]): GoldEfficienc
 // ------------------------------------------------------------------ power spikes
 
 /** Order in which abilities are raised when the user did not set ranks (last ability gets the rest). */
-export const SKILL_ORDER: Record<string, [Slot, Slot, Slot]> = { Nocturne: ['Q', 'E', 'W'], Volibear: ['W', 'E', 'Q'], Kayn: ['Q', 'W', 'E'], MasterYi: ['Q', 'E', 'W'], Naafiri: ['Q', 'E', 'W'], Warwick: ['Q', 'W', 'E'] };
+export const SKILL_ORDER: Record<string, [Slot, Slot, Slot]> = { Nocturne: ['Q', 'E', 'W'], Volibear: ['W', 'E', 'Q'], Kayn: ['Q', 'W', 'E'], MasterYi: ['Q', 'E', 'W'], Naafiri: ['Q', 'E', 'W'], Warwick: ['Q', 'W', 'E'], Jax: ['Q', 'W', 'E'], Diana: ['Q', 'W', 'E'], Viego: ['Q', 'E', 'W'], JarvanIV: ['Q', 'E', 'W'], Trundle: ['Q', 'W', 'E'], XinZhao: ['Q', 'W', 'E'], Vi: ['Q', 'E', 'W'] };
 /** Legal ranks at a level: R at 6/11/16, basic abilities by the order, never above half the level. */
 export function ranksAt(level: number, order: [Slot, Slot, Slot] = ['Q', 'E', 'W']): Record<Slot, number> {
   const r: Record<Slot, number> = { Q: 0, W: 0, E: 0, R: 0 };

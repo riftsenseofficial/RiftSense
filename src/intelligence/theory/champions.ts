@@ -1,6 +1,6 @@
 import { type Ability, type Actor, type Effect, type Helper, type HitKind, type Sim } from './engine.ts';
 import { mechanicOk } from './coverage.ts';
-import { Unsupported } from './formula.ts';
+import { Unsupported, withHaste } from './formula.ts';
 import { text, type PatchData, type Slot, type Trust, type Text } from './types.ts';
 
 /**
@@ -464,7 +464,466 @@ const warwick: Kit = {
   },
 };
 
-export const KITS: Record<string, Kit> = { Nocturne: nocturne, Volibear: volibear, Kayn: kayn, MasterYi: masterYi, Naafiri: naafiri, Warwick: warwick };
+/** An empowered next attack is used between two attacks, because it resets the attack timer. */
+const afterAttack = (k: K) => reachable(k) && k.a.nextAttack > k.sim.t;
+
+const jax: Kit = {
+  order: ['R', 'E', 'W', 'Q'],
+  mechanics: [
+    m('P', 'JaxPassive', 'assumed', 'An attack counts for the ones after it.', 'Napad se računa tek za sljedeće napade.'),
+    m('Q', 'JaxQ', 'assumed', 'Lands at once; the time of the leap is not counted.', 'Pogađa odmah; vrijeme skoka se ne računa.'),
+    m('W', 'JaxW', 'assumed', 'Used between two attacks, and waits up to 10 seconds for the next attack or Leap Strike (the time is from the wiki, not the game files).', 'Koristi se između dva napada i čeka do 10 sekundi na sljedeći napad ili Leap Strike (vrijeme je sa wikija, ne iz fajlova igre).'),
+    m('E', 'JaxE', 'assumed', 'Held for its whole duration. A dodged attack does nothing at all. The lower damage from area abilities is not counted.', 'Drži se cijelo trajanje. Izbjegnut napad ne radi ništa. Manja šteta od sposobnosti koje pogađaju oblast se ne računa.'),
+    m('R', 'JaxR', 'assumed', 'One champion is hit. Only basic attacks count towards the bonus strike.', 'Pogođen je jedan šampion. Za dodatni udarac računaju se samo osnovni napadi.'),
+  ],
+  parts: {
+    P: (k) => {
+      let n = 0;
+      let until = -1;
+      const per = k.c('AttackSpeedPerStack');
+      const now = () => Math.max(0, k.sim.t <= until ? n : n - Math.ceil((k.sim.t - until) / k.v('FallOffRate')));
+      return { effect: {
+        add: (l) => { l.bonusAs += now() * per; },
+        onAttack: (s) => { if (s.viaAbility) return; n = Math.min(k.v('MaxStacks'), now() + 1); until = k.sim.t + k.v('BuffDuration'); },
+      } };
+    },
+    Q: (k) => ({ abilities: [active(k, 'Q', { run: (blocked) => {
+      k.a.dashedAt = k.sim.t;
+      if (!blocked) k.hit('physical', k.c('TotalDamage'), 'Leap Strike', k.sim.newCast());
+    } })] }),
+    W: (k) => {
+      let until = -1;
+      const strike = (cast: number) => { if (k.sim.t > until) return; until = -1; k.hit('magic', k.c('TotalDamage'), 'Empower', cast); };
+      return {
+        effect: {
+          onHit: (s) => { if (!s.viaAbility) strike(s.cast); },
+          afterHit: (x) => { if (x.label === 'Leap Strike') strike(x.cast); },
+        },
+        abilities: [active(k, 'W', { hostile: false, when: () => afterAttack(k), run: () => { until = k.sim.t + 10; k.a.nextAttack = k.sim.t; } })],
+      };
+    },
+    E: (k) => {
+      let until = -1;
+      let dodged = 0;
+      return {
+        effect: { dodge: () => { if (k.sim.t > until) return false; dodged++; return true; } },
+        abilities: [active(k, 'E', { run: (blocked) => {
+          const time = k.v('DodgeDuration');
+          until = k.sim.t + time;
+          dodged = 0;
+          const cast = k.sim.newCast();
+          k.sim.after(time, () => {
+            if (!k.a.alive || blocked) return;
+            const more = 1 + k.v('PercentIncreasedPerDodge') * Math.min(k.v('MaxDodgesForDamageIncrease'), dodged);
+            k.hit('magic', (k.c('TotalDamage') + (k.v('PercentHealthDamage') / 100) * k.foe.maxHp()) * more, 'Counter Strike', cast);
+            k.sim.control(k.a, k.foe, k.v('StunDuration'), 'Counter Strike');
+          });
+        } })],
+      };
+    },
+    R: (k) => {
+      let until = -1;
+      let armor = 0;
+      let mr = 0;
+      let n = 0;
+      let last = -1e9;
+      return {
+        effect: {
+          add: (l) => { if (k.sim.t <= until) { l.bonusArmor += armor; l.bonusMr += mr; } },
+          onHit: (s) => {
+            if (s.viaAbility) return;
+            if (k.sim.t - last > k.v('PassiveFallOffTime')) n = 0;
+            last = k.sim.t;
+            if (++n < (k.sim.t <= until ? 2 : 3)) return;
+            n = 0;
+            k.hit('magic', k.c('OnHitDamage'), 'Grandmaster-at-Arms', s.cast, { kind: 'onhit' });
+          },
+        },
+        abilities: [active(k, 'R', { castTime: 0.25, run: (blocked) => {
+          if (blocked) return;
+          k.hit('magic', k.c('SwingDamageTotal'), 'Grandmaster-at-Arms (slam)', k.sim.newCast(), { ult: true });
+          armor = k.c('BaseArmor');
+          mr = k.c('BaseMR');
+          until = k.sim.t + k.v('Duration');
+        } })],
+      };
+    },
+  },
+};
+
+const diana: Kit = {
+  order: ['R', 'W', 'Q', 'E'],
+  mechanics: [
+    m('P', 'DianaPassive', 'verified'),
+    m('Q', 'DianaQ', 'assumed', 'Always hits; the travel time is not counted.', 'Uvijek pogađa; vrijeme leta se ne računa.'),
+    m('W', 'DianaOrbs', 'assumed', 'All three orbs hit at once. No cast time, as the wiki says; the game files list 0.25 seconds.', 'Sve tri kugle pogađaju odjednom. Bez vremena izvođenja, kako piše na wikiju; u fajlovima igre je 0.25 sekundi.'),
+    m('E', 'DianaTeleport', 'assumed', 'Used only on a target with Moonlight, unless Crescent Strike is not learned. The dash and the 0.25 seconds in the game files are not counted.', 'Koristi se samo na meti sa Moonlightom, osim ako Crescent Strike nije naučen. Skok i 0.25 sekundi iz fajlova igre se ne računaju.'),
+    m('R', 'DianaR', 'assumed', 'One champion is hit. The short pull does not stop the enemy.', 'Pogođen je jedan šampion. Kratko privlačenje ne zaustavlja protivnika.'),
+  ],
+  parts: {
+    P: (k) => {
+      const small = k.c('BonusAS');
+      const big = k.c('EmpoweredAS');
+      let until = -1;
+      let n = 0;
+      let last = -1e9;
+      return { effect: {
+        add: (l) => { l.bonusAs += k.sim.t <= until ? big : small; },
+        onCast: (_key, slot) => { if (slot) until = k.sim.t + k.v('BuffDuration'); },
+        onHit: (s) => {
+          if (s.viaAbility) return;
+          if (k.sim.t - last > k.v('BuffDuration')) n = 0;
+          last = k.sim.t;
+          if (++n < k.v('AttackCount')) return;
+          n = 0;
+          k.hit('magic', k.c('CleaveDamage'), 'Moonsilver Blade', s.cast, { kind: 'onhit' });
+        },
+      } };
+    },
+    Q: (k) => ({ abilities: [active(k, 'Q', { castTime: 0.25, run: (blocked) => {
+      if (blocked) return;
+      k.hit('magic', k.c('TotalDamage'), 'Crescent Strike', k.sim.newCast());
+      k.a.memo.moonlight = k.sim.t + k.v('MoonlightDuration');
+    } })] }),
+    W: (k) => ({ abilities: [active(k, 'W', { run: (blocked) => {
+      const cast = k.sim.newCast();
+      const time = k.v('ShieldDuration');
+      k.a.shield(k.c('ShieldValue'), time, 'Pale Cascade');
+      if (blocked) return;
+      for (let i = 0; i < 3; i++) k.hit('magic', k.c('TotalDamage'), 'Pale Cascade', cast);
+      k.a.shield(k.c('ShieldValue'), time, 'Pale Cascade');
+    } })] }),
+    E: (k) => {
+      const marked = () => (k.a.memo.moonlight ?? -1) >= k.sim.t;
+      return { abilities: [active(k, 'E', { when: () => k.a.rank('Q') < 1 || marked(), run: (blocked) => {
+        k.a.dashedAt = k.sim.t;
+        const reset = marked() && !blocked;
+        k.a.memo.moonlight = -1;
+        if (blocked) return;
+        k.hit('magic', k.c('TotalDamage'), 'Lunar Rush', k.sim.newCast());
+        if (reset) k.a.ready.E = k.sim.t + k.v('CDResetTime');
+      } })] };
+    },
+    R: (k) => ({ abilities: [active(k, 'R', { castTime: 0.25, run: (blocked) => {
+      if (blocked) return;
+      const cast = k.sim.newCast();
+      k.sim.after(k.v('Delay'), () => { if (k.a.alive) k.hit('magic', k.c('RExplosionDamage'), 'Moonfall', cast, { ult: true }); });
+    } })] }),
+  },
+};
+
+const viego: Kit = {
+  order: ['E', 'R', 'W', 'Q'],
+  mechanics: [
+    m('P', 'ViegoPassive', 'unsupported', 'Possession starts after a kill, so it does not matter in a fight against one enemy.', 'Preuzimanje šampiona počinje nakon ubistva, pa nije važno u borbi protiv jednog protivnika.'),
+    m('Q', 'ViegoQ', 'assumed', 'The cast takes 1.4 times the wind-up of an attack (from the wiki, not the game files). The second strike counts as on-hit damage.', 'Izvođenje traje 1.4 pripreme napada (sa wikija, ne iz fajlova igre). Drugi udarac se računa kao on-hit šteta.'),
+    m('W', 'ViegoW', 'assumed', 'Released at once, with the shortest stun.', 'Pušta se odmah, sa najkraćim stunom.'),
+    m('E', 'ViegoE', 'assumed', 'Viego stays in the Mist for its whole duration.', 'Viego ostaje u magli cijelo trajanje.'),
+    m('R', 'ViegoR', 'assumed', 'Used when the enemy is below half health. The 0.5 seconds of the cast are from the wiki, not the game files.', 'Koristi se kad je protivnik ispod pola healtha. Izvođenje od 0.5 sekundi je sa wikija, ne iz fajlova igre.'),
+  ],
+  parts: {
+    Q: (k) => {
+      let marked = -1;
+      const thrust: Ability = active(k, 'Q', {
+        when: () => { thrust.castTime = (1.4 * k.a.windup) / k.a.attackSpeed(); return true; },
+        run: (blocked) => { if (!blocked) k.hit('physical', k.c('TotalDamage'), 'Blade of the Ruined King (thrust)', k.sim.newCast()); },
+      });
+      return {
+        effect: {
+          afterHit: (x) => { if (x.kind === 'ability' && !x.ult) marked = k.sim.t + k.v('MarkDuration'); },
+          onHit: (s, share) => {
+            const crit = 1 + s.chance * k.v('HealthCritMod') * (k.a.live().critDamage - 1);
+            k.hit('physical', Math.max(k.v('MinDamageOnHit'), k.c('TotalPercentHealthOnHit') * crit * s.hpBefore) * share, 'Blade of the Ruined King (passive)', s.cast, { kind: 'onhit' });
+          },
+          onAttack: (s) => {
+            if (s.viaAbility || k.sim.t > marked) return;
+            marked = -1;
+            const crit = k.sim.rollCrit(k.a);
+            const cast = k.sim.newCast();
+            const dealt = k.hit('physical', k.c('SecondAttackDamage') * (1 + crit * (k.a.live().critDamage - 1)), 'Blade of the Ruined King (second strike)', cast, { kind: 'onhit' });
+            k.a.heal(dealt * k.v('HealModVsChamps'), 'Blade of the Ruined King');
+            k.sim.onHits(k.a, k.foe, cast, 1, false, crit);
+          },
+        },
+        abilities: [thrust],
+      };
+    },
+    W: (k) => ({ abilities: [active(k, 'W', { castTime: k.v('DashDistance') / k.v('DashSpeed'), run: (blocked) => {
+      k.a.dashedAt = k.sim.t;
+      if (blocked) return;
+      k.hit('magic', k.c('TotalDamage'), 'Spectral Maw', k.sim.newCast());
+      k.sim.control(k.a, k.foe, k.v('StunDuration'), 'Spectral Maw');
+    } })] }),
+    E: (k) => {
+      let until = -1;
+      return {
+        effect: { add: (l) => { if (k.sim.t <= until) l.bonusAs += k.v('AttackSpeed'); } },
+        abilities: [active(k, 'E', { hostile: false, run: () => { until = k.sim.t + k.v('MistDuration'); } })],
+      };
+    },
+    R: (k) => ({ abilities: [active(k, 'R', { castTime: 0.5, when: () => k.foe.share() < 0.5, run: (blocked) => {
+      k.a.dashedAt = k.sim.t;
+      if (blocked) return;
+      const cast = k.sim.newCast();
+      const missing = k.foe.maxHp() - k.foe.hp;
+      k.hit('physical', k.c('TotalDamage') + (k.c('TotalPercentHealth') / 100) * missing, 'Heartbreaker', cast, { ult: true });
+      k.sim.onHits(k.a, k.foe, cast, 1, false);
+    } })] }),
+  },
+};
+
+const jarvan: Kit = {
+  order: ['R', 'E', 'Q', 'W'],
+  mechanics: [
+    m('P', 'JarvanIVMartialCadence', 'verified'),
+    m('Q', 'JarvanIVDragonStrike', 'assumed', 'While the standard stands, every Dragon Strike pulls Jarvan to it and knocks the enemy up. The 0.4 seconds of the cast are from the wiki, not the game files.', 'Dok zastava stoji, svaki Dragon Strike povuče Jarvana do nje i baci protivnika u vazduh. Izvođenje od 0.4 sekunde je sa wikija, ne iz fajlova igre.'),
+    m('W', 'JarvanIVGoldenAegis', 'assumed', 'Used only when the enemy fights back; one champion is hit. The text does not say how long the shield lasts; the 4 seconds are the unnamed value next to it in the game files.', 'Koristi se samo kada protivnik uzvraća; pogođen je jedan šampion. Tekst ne kaže koliko shield traje; 4 sekunde su neimenovana vrijednost pored njega u fajlovima igre.'),
+    m('E', 'JarvanIVDemacianStandard', 'assumed', 'Lands at once and Jarvan stays near the standard.', 'Pada odmah i Jarvan ostaje blizu zastave.'),
+    m('R', 'JarvanIVCataclysm', 'assumed', 'Lands after 0.25 seconds.', 'Pogađa nakon 0.25 sekundi.'),
+  ],
+  parts: {
+    P: (k) => {
+      let readyAt = 0;
+      return { effect: { onHit: (s) => {
+        if (s.viaAbility || k.sim.t < readyAt) return;
+        readyAt = k.sim.t + k.c('TooltipCooldown');
+        k.hit('physical', Math.max(k.v('MinimumCadenceDamage'), k.v('TooltipCurrentHealthDamage') * s.hpBefore), 'Martial Cadence', s.cast, { kind: 'onhit' });
+      } } };
+    },
+    Q: (k) => {
+      let mine = 0;
+      return { abilities: [active(k, 'Q', { castTime: 0.4, run: (blocked) => {
+        if (blocked) return;
+        k.hit('physical', k.c('TotalDamage'), 'Dragon Strike', k.sim.newCast());
+        k.foe.cut('Dragon Strike', k.v('BaseARShred'));
+        const run = ++mine;
+        k.sim.after(k.v('Effect3'), () => { if (run === mine) k.foe.cut('Dragon Strike', 0); });
+        if ((k.a.memo.standard ?? -1) >= k.sim.t) { k.a.dashedAt = k.sim.t; k.sim.control(k.a, k.foe, 0.75, 'Dragon Strike', false); }
+      } })] };
+    },
+    W: (k) => ({ abilities: [active(k, 'W', { hostile: false, when: () => k.foe.fights && reachable(k), run: () => k.a.shield(k.c('TotalShield') + k.c('BonusShield'), k.v('Effect4'), 'Golden Aegis') })] }),
+    E: (k) => ({
+      effect: { add: (l) => { l.bonusAs += k.v('PermanentAttackSpeed') + ((k.a.memo.standard ?? -1) >= k.sim.t ? k.v('BaseAuraAS') : 0); } },
+      abilities: [active(k, 'E', { run: (blocked) => {
+        if (!blocked) k.hit('magic', k.c('TotalDamage'), 'Demacian Standard', k.sim.newCast());
+        k.a.memo.standard = k.sim.t + k.v('Effect4');
+      } })],
+    }),
+    R: (k) => ({ abilities: [active(k, 'R', { castTime: 0.25, run: (blocked) => { k.a.dashedAt = k.sim.t; if (!blocked) k.hit('physical', k.c('DamageCalc'), 'Cataclysm', k.sim.newCast(), { ult: true }); } })] }),
+  },
+};
+
+const trundle: Kit = {
+  order: ['W', 'R', 'Q'],
+  mechanics: [
+    m('P', 'TrundleDiseaseOverseer', 'unsupported', 'Heals when an enemy dies nearby, so it does not matter in a fight against one enemy.', 'Liječi kad neprijatelj umre u blizini, pa nije važno u borbi protiv jednog protivnika.'),
+    m('Q', 'TrundleTrollSmash', 'assumed', 'Used between two attacks. The bonus part does not critically strike.', 'Koristi se između dva napada. Dodatni dio ne može kritično udariti.'),
+    m('W', 'trundledesecrate', 'assumed', 'Trundle stays in the area for its whole duration.', 'Trundle ostaje u oblasti cijelo trajanje.'),
+    m('E', 'TrundleCircle', 'unsupported', 'Deals no damage; the slow and the short knock back are not simulated.', 'Ne nanosi štetu; usporenje i kratko odbacivanje se ne simuliraju.'),
+    m('R', 'TrundlePain', 'assumed', 'Heals for the damage before magic resist (from the wiki; the game text does not say it). What he steals is worked out when it is cast.', 'Liječi za štetu prije magic resista (sa wikija; tekst igre to ne navodi). Ono što krade računa se u trenutku korištenja.'),
+  ],
+  parts: {
+    Q: (k) => {
+      let armed = -1;
+      let until = -1;
+      return {
+        effect: {
+          add: (l) => { if (k.sim.t <= until) l.bonusAd += k.v('BonusAD'); },
+          curse: (l) => { if (k.sim.t <= until) l.bonusAd += k.v('SappedAD'); },
+          onSwing: (s) => { if (k.sim.t <= armed) { s.by = 'Q'; s.flat += k.v('BonusDamage') + k.v('TooltipQADRatio') * k.a.ad(); } },
+          onAttack: (s) => { if (s.by !== 'Q') return; armed = -1; until = k.sim.t + k.v('SapDebuffDuration'); },
+        },
+        abilities: [active(k, 'Q', { hostile: false, when: () => afterAttack(k), run: () => { armed = k.sim.t + k.v('PrepDuration'); k.a.nextAttack = k.sim.t; } })],
+      };
+    },
+    W: (k) => {
+      let until = -1;
+      return {
+        effect: { add: (l) => { if (k.sim.t <= until) { l.bonusAs += k.v('ASBonus'); l.healOnlyAmp += k.v('HealingBonus'); } } },
+        abilities: [active(k, 'W', { hostile: false, run: () => { until = k.sim.t + k.v('Duration'); } })],
+      };
+    },
+    R: (k) => {
+      let until = -1;
+      let share = 0;
+      let armor = 0;
+      let mr = 0;
+      return {
+        effect: { add: (l) => { if (k.sim.t < until) { l.bonusArmor += armor * share; l.bonusMr += mr * share; } } },
+        abilities: [active(k, 'R', { castTime: 0.25, run: (blocked) => {
+          if (blocked) return;
+          const cast = k.sim.newCast();
+          const total = k.c('TotalPercentHPDamage') * k.foe.maxHp();
+          const steal = k.v('ArmorMRShred');
+          const l = k.foe.live();
+          armor = (l.baseArmor + l.bonusArmor) * steal;
+          mr = (l.baseMr + l.bonusMr) * steal;
+          until = k.sim.t + k.v('ShredDuration');
+          const first = k.v('PercentOfDamageAndShredUpfront');
+          const ticks = k.v('NumberOfTicks');
+          const drain = (part: number, kind: HitKind) => {
+            if (!k.a.alive) return;
+            k.hit('magic', total * part, 'Subjugate', cast, { ult: true, kind });
+            k.a.heal(total * part, 'Subjugate');
+            share += part;
+            k.foe.cut('Subjugate', steal * share, steal * share);
+          };
+          share = 0;
+          drain(first, 'ability');
+          k.sim.every(k.v('DurationOfDrainForTooltip') / ticks, ticks, () => drain((1 - first) / ticks, 'dot'));
+          k.sim.at(until, () => k.foe.cut('Subjugate', 0));
+        } })],
+      };
+    },
+  },
+};
+
+const xinZhao: Kit = {
+  order: ['R', 'E', 'Q', 'W'],
+  mechanics: [
+    m('P', 'XinZhaoP', 'verified', 'Both strikes of Wind Becomes Lightning count.', 'Računaju se oba udarca sposobnosti Wind Becomes Lightning.'),
+    m('Q', 'XinZhaoQ', 'assumed', 'Used between two attacks. The bonus damage does not critically strike. The 5 seconds to use it are from the wiki, not the game files.', 'Koristi se između dva napada. Dodatna šteta ne može kritično udariti. Rok od 5 sekundi je sa wikija, ne iz fajlova igre.'),
+    m('W', 'XinZhaoW', 'assumed', 'Slash and thrust both land at the end of the cast, which attack speed does not shorten.', 'Zamah i ubod pogađaju na kraju izvođenja, koje attack speed ne skraćuje.'),
+    m('E', 'XinZhaoE', 'assumed', 'The charge takes no time. The data also holds a bonus from attack speed that no text explains; it is not applied.', 'Zalet ne traje. U podacima postoji i bonus od attack speeda koji nijedan tekst ne objašnjava; ne primjenjuje se.'),
+    m('R', 'XinZhaoR', 'assumed', 'Opens the fight. Protection from distant enemies is not simulated.', 'Otvara borbu. Zaštita od udaljenih protivnika se ne simulira.'),
+  ],
+  parts: {
+    P: (k) => {
+      let n = 0;
+      const count = (cast: number, kind: HitKind) => {
+        if (++n < 3) return;
+        n = 0;
+        k.hit('physical', k.c('TotalDamage'), 'Determination', cast, { kind });
+        k.a.heal(k.c('TotalHealing'), 'Determination');
+      };
+      return { effect: {
+        onHit: (s) => { if (!s.viaAbility) count(s.cast, 'onhit'); },
+        afterHit: (x) => { if (x.label === 'Wind Becomes Lightning') count(x.cast, 'proc'); },
+      } };
+    },
+    Q: (k) => {
+      let left = 0;
+      let until = -1;
+      return {
+        effect: { onHit: (s) => {
+          if (s.viaAbility || !left || k.sim.t > until) return;
+          left--;
+          until = k.sim.t + 5;
+          k.hit('physical', k.c('BonusDamage'), 'Three Talon Strike', s.cast, { kind: 'onhit' });
+          for (const key of ['W', 'E', 'R']) k.a.hurry(key, 1);
+          if (!left) k.sim.control(k.a, k.foe, k.v('KnockUpDuration'), 'Three Talon Strike', false);
+        } },
+        abilities: [active(k, 'Q', { hostile: false, when: () => afterAttack(k), run: () => { left = 3; until = k.sim.t + 5; k.a.nextAttack = k.sim.t; } })],
+      };
+    },
+    W: (k) => ({ abilities: [active(k, 'W', { castTime: k.p.kits.XinZhao.spells.XinZhaoW.castTime ?? 0, run: (blocked) => {
+      if (blocked) return;
+      const cast = k.sim.newCast();
+      // "Applies Lifesteal at 33% effectiveness on both attacks."
+      for (const f of ['SlashDamage', 'ThrustDamage']) k.a.heal(k.hit('physical', k.c(f), 'Wind Becomes Lightning', cast) * 0.33 * k.a.live().lifesteal, 'lifesteal', true);
+    } })] }),
+    E: (k) => {
+      let until = -1;
+      return {
+        effect: { late: (l) => { if (k.sim.t <= until) l.bonusAs += k.v('ASMod') + k.v('APToASRatio') * l.ap; } },
+        abilities: [active(k, 'E', { run: (blocked) => {
+          k.a.dashedAt = k.sim.t;
+          until = k.sim.t + k.v('ASDuration');
+          if (!blocked) k.hit('magic', k.c('ChargeDamage'), 'Audacious Charge', k.sim.newCast());
+        } })],
+      };
+    },
+    R: (k) => ({ abilities: [active(k, 'R', { castTime: k.p.kits.XinZhao.spells.XinZhaoR.castTimeOld ?? 0, run: (blocked) => {
+      if (!blocked) k.hit('physical', k.c('TotalDamage') + k.v('PercentCurrentHealthDamage') * k.foe.hp, 'Crescent Guard', k.sim.newCast(), { ult: true });
+    } })] }),
+  },
+};
+
+const vi: Kit = {
+  order: ['Q', 'R', 'E'],
+  mechanics: [
+    m('P', 'ViPassive', 'assumed', 'Vault Breaker and Relentless Force give the shield. Cease and Desist does not, as the wiki says.', 'Shield daju Vault Breaker i Relentless Force. Cease and Desist ga ne daje, kako piše na wikiju.'),
+    m('Q', 'ViQ', 'assumed', 'Always charged for the full 1.25 seconds; the dash takes no time.', 'Uvijek se puni punih 1.25 sekundi; zalet ne traje.'),
+    m('W', 'ViW', 'assumed', 'Attacks and Vault Breaker count. The armor is reduced after the bonus damage.', 'Računaju se napadi i Vault Breaker. Armor se smanjuje nakon dodatne štete.'),
+    m('E', 'ViE', 'assumed', 'Used between two attacks. Only the attack damage part critically strikes. Haste shortens the time to get a charge back.', 'Koristi se između dva napada. Kritično udara samo dio od attack damagea. Haste skraćuje vraćanje punjenja.'),
+    m('R', 'ViR', 'assumed', 'Lands after the cast; the dash is not counted.', 'Pogađa nakon izvođenja; zalet se ne računa.'),
+  ],
+  parts: {
+    P: (k) => {
+      let readyAt = 0;
+      const give = () => { if (k.sim.t < readyAt) return; readyAt = k.sim.t + k.c('ShieldCooldown'); k.a.shield(k.c('TotalShield'), k.v('ShieldDuration'), 'Blast Shield'); };
+      return { effect: {
+        afterHit: (x) => { if (x.label === 'Vault Breaker') give(); if (x.label === 'Denting Blows') readyAt -= k.v('CDReductionOn3Hit'); },
+        onAttack: (s) => { if (s.by === 'E') give(); },
+      } };
+    },
+    Q: (k) => ({ abilities: [active(k, 'Q', { castTime: k.p.kits.Vi.spells.ViQ.channel ?? 0, run: (blocked) => {
+      k.a.dashedAt = k.sim.t;
+      if (blocked) return;
+      k.hit('physical', k.c('MaxDamageTooltip'), 'Vault Breaker', k.sim.newCast());
+      k.sim.control(k.a, k.foe, k.v('KnockbackDuration'), 'Vault Breaker', false);
+    } })] }),
+    W: (k) => {
+      let n = 0;
+      let last = -1e9;
+      let until = -1;
+      const count = (cast: number) => {
+        if (k.sim.t - last > k.v('MarkerBuffDuration')) n = 0;
+        last = k.sim.t;
+        if (++n <= k.v('StacksBeforeEffect')) return;
+        n = 0;
+        const time = k.v('SharedBuffsDuration');
+        k.hit('physical', k.c('TotalDamageTooltip') * k.foe.maxHp(), 'Denting Blows', cast, { kind: 'onhit' });
+        until = k.sim.t + time;
+        const mark = until;
+        k.foe.cut('Denting Blows', k.v('ShredAmount') / 100);
+        k.sim.after(time, () => { if (mark === until) k.foe.cut('Denting Blows', 0); });
+      };
+      return { effect: {
+        add: (l) => { if (k.sim.t <= until) l.bonusAs += k.v('AttackSpeed') / 100; },
+        onHit: (s) => { if (!s.viaAbility) count(s.cast); },
+        afterHit: (x) => { if (x.label === 'Vault Breaker') count(x.cast); },
+      } };
+    },
+    E: (k) => {
+      let armed = -1;
+      let charges = k.v('MaxAmmo');
+      let nextAt = 0;
+      const refill = () => { while (charges < k.v('MaxAmmo') && k.sim.t >= nextAt - 1e-9) { charges++; nextAt += wait(); } };
+      const wait = () => { const l = k.a.live(); return withHaste(k.v('AmmoRechargeTime'), l.haste + l.basicHaste); };
+      return {
+        effect: {
+          onSwing: (s) => {
+            if (k.sim.t > armed) return;
+            armed = -1;
+            s.by = 'E';
+            const l = k.a.live();
+            s.normal *= k.v('ADRatio');
+            s.crit *= k.v('ADRatio');
+            s.flat += k.c('TotalDamageTooltip') - k.v('ADRatio') * k.a.ad(l);
+          },
+        },
+        abilities: [active(k, 'E', { hostile: false, fixedCooldown: true, cooldown: k.v('StaticCooldown'), when: () => { refill(); return charges > 0 && afterAttack(k); }, run: () => {
+          if (charges === k.v('MaxAmmo')) nextAt = k.sim.t + wait();
+          charges--;
+          armed = k.sim.t + k.v('AttackBuffDuration');
+          k.a.nextAttack = k.sim.t;
+        } })],
+      };
+    },
+    R: (k) => ({ abilities: [active(k, 'R', { castTime: k.p.kits.Vi.spells.ViR.castTime ?? 0, run: (blocked) => {
+      k.a.dashedAt = k.sim.t;
+      if (blocked) return;
+      k.hit('physical', k.c('Damage'), 'Cease and Desist', k.sim.newCast(), { ult: true });
+      k.sim.control(k.a, k.foe, k.v('RStunDuration'), 'Cease and Desist', false);
+    } })] }),
+  },
+};
+
+export const KITS: Record<string, Kit> = {
+  Nocturne: nocturne, Volibear: volibear, Kayn: kayn, MasterYi: masterYi, Naafiri: naafiri, Warwick: warwick,
+  Jax: jax, Diana: diana, Viego: viego, JarvanIV: jarvan, Trundle: trundle, XinZhao: xinZhao, Vi: vi,
+};
 export const kitForms = (champion: string) => KITS[champion]?.forms ?? [];
 
 /** Effects and abilities of a champion at its ranks, or null when the champion only has basic attacks here. */
@@ -483,7 +942,6 @@ export function championKit(p: PatchData, a: Actor): { effects: Effect[]; abilit
     if (!mechanicOk(p, id)) { sim.off.add(id); continue; }
     const rank = mech.part === 'P' ? 1 : a.rank(mech.part);
     if (rank < 1) continue;
-    if (mech.part === 'R' && !sim.scenario.useUltimate) continue;
     const spell = (s: string, r = rank): K => {
       const d = data.spells[s];
       if (!d) throw new Unsupported(`no data for ${s}`);
@@ -497,7 +955,8 @@ export function championKit(p: PatchData, a: Actor): { effects: Effect[]; abilit
     try {
       const made = make(spell(mech.spells[0]));
       if (made?.effect) effects.push({ ...made.effect, id });
-      if (made?.abilities) abilities.push(...made.abilities);
+      // Without the ultimate only its passive part stays (Jax).
+      if (made?.abilities && (mech.part !== 'R' || sim.scenario.useUltimate)) abilities.push(...made.abilities);
     } catch (e) { if (!(e instanceof Unsupported)) throw e; sim.off.add(id); }
   }
   abilities.sort((x, y) => kit.order.indexOf(x.key) - kit.order.indexOf(y.key));
