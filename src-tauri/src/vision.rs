@@ -26,7 +26,7 @@ use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::lcu::LcuState;
+use crate::{lcu::LcuState, vision_install};
 
 const EXTENSIONS: &[&str] = &["mp4", "mkv", "mov", "avi"];
 /// What the UI may ask for. `true` = long work: one at a time and never during a game.
@@ -42,14 +42,18 @@ const COMMANDS: &[(&str, bool)] = &[
     ("assets", true),
     ("dataset", true),
 ];
-const GAME_RUNNING: &str = "GAME_RUNNING";
-const BUSY: &str = "BUSY";
+pub const GAME_RUNNING: &str = "GAME_RUNNING";
+pub const BUSY: &str = "BUSY";
+/// Name of the program inside the module's folder.
+pub const PROGRAM: &str = if cfg!(windows) { "riftsense-vision.exe" } else { "riftsense-vision" };
 const NOT_INSTALLED: &str = "NOT_INSTALLED";
 const MAX_REPORT: u64 = 64 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct VisionState {
-    busy: AtomicBool,
+    pub busy: AtomicBool,
+    /// Asks a download of the module to stop.
+    pub stop: AtomicBool,
     job: Mutex<Option<ChildStdin>>,
     files: Mutex<()>,
 }
@@ -75,13 +79,12 @@ fn module(app: &AppHandle) -> Option<(PathBuf, Vec<String>)> {
     if let Ok(py) = std::env::var("RIFTSENSE_VISION_PYTHON") {
         return Some((PathBuf::from(py), vec!["-m".into(), "riftsense_vision".into()]));
     }
-    let name = if cfg!(windows) { "riftsense-vision.exe" } else { "riftsense-vision" };
-    let bundled = app.path().resource_dir().ok().map(|d| d.join("vision").join(name));
-    let added = app.path().app_local_data_dir().ok().map(|d| d.join("vision-module").join(name));
+    let bundled = app.path().resource_dir().ok().map(|d| d.join("vision").join(PROGRAM));
+    let added = vision_install::folder(app).map(|d| d.join(PROGRAM));
     [bundled, added].into_iter().flatten().find(|p| p.is_file()).map(|p| (p, vec![]))
 }
 
-fn game_running(lcu: &LcuState) -> bool {
+pub fn game_running(lcu: &LcuState) -> bool {
     is_game(&lcu.snapshot().gameflow)
 }
 
@@ -123,8 +126,13 @@ fn recording(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub fn vision_status(app: AppHandle, state: State<'_, Arc<VisionState>>, lcu: State<'_, Arc<LcuState>>) -> Value {
+    let added = vision_install::folder(&app).filter(|d| d.join(PROGRAM).is_file());
+    let version = added.as_deref().and_then(vision_install::version_in);
     json!({
         "installed": module(&app).is_some(),
+        // downloaded by the app, so the app may also remove it
+        "removable": added.is_some(),
+        "outdated": version.is_some_and(|v| v != vision_install::VERSION),
         "busy": state.busy.load(Ordering::SeqCst),
         "gameRunning": game_running(&lcu),
     })
@@ -200,6 +208,7 @@ pub fn vision_cancel(state: State<'_, Arc<VisionState>>) {
 }
 
 fn cancel(state: &VisionState) {
+    state.stop.store(true, Ordering::SeqCst);
     if let Ok(mut job) = state.job.lock() {
         // dropping the pipe also stops the job, even if this line does not arrive
         if let Some(mut stdin) = job.take() {
@@ -260,7 +269,7 @@ fn start(program: &Path, first: &[String], command: &str, log: &Path) -> std::io
     c.spawn()
 }
 
-struct Free(Arc<VisionState>);
+pub struct Free(pub Arc<VisionState>);
 impl Drop for Free {
     fn drop(&mut self) {
         if let Ok(mut j) = self.0.job.lock() {

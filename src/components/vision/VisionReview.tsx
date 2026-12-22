@@ -14,6 +14,7 @@ import GameReview from './GameReview';
 
 const STAGES: Record<string, Text> = {
   calibrating: text('Looking for the interface', 'Tražim interfejs'), reading: text('Reading the recording', 'Čitam snimak'), checking: text('Checking the values', 'Provjeravam vrijednosti'),
+  module: text('Downloading the module', 'Preuzimam modul'), verifying: text('Checking the signature', 'Provjeravam potpis'), unpacking: text('Unpacking', 'Raspakujem'),
   downloading: text('Downloading pictures', 'Preuzimam slike'), thumbnails: text('Making pictures', 'Pravim slike'),
 };
 const TITLE = text('Video review', 'Pregled snimka');
@@ -31,13 +32,21 @@ function Open({ game }: { game: GameKind }) {
   const tx = useText(), dd = useDDragon();
   const [status, setStatus] = useState<Status | null>(null), [info, setInfo] = useState<Info | null>(null), [list, setList] = useState<StoredRecording[] | null>(null), [windows, setWindows] = useState<Record<string, Window>>({});
   const [chosen, setChosen] = useState<string | null>(null), [done, setDone] = useState(false), [error, setError] = useState<Text | null>(null), [note, setNote] = useState<Text | null>(null);
-  const [busy, setBusy] = useState(false), [progress, setProgress] = useState<Progress | null>(null);
+  const [mine, setBusy] = useState(false), [progress, setProgress] = useState<Progress | null>(null);
   const refresh = useCallback(async () => { const f = await vision.read(); setList(f.recordings.filter((r) => r.recording.game === game)); setWindows(f.windows); }, [game]);
+  const look = useCallback(async () => { const s = await api.status(); setStatus(s); setInfo(s.installed ? await api.info() : null); }, []);
   useEffect(() => {
     refresh().catch((e) => { console.warn('[vision]', e); setError(text('Your saved recordings could not be read. Nothing was changed.', 'Sačuvani snimci se ne mogu pročitati. Ništa nije promijenjeno.')); });
-    api.status().then((s) => { setStatus(s); if (s.installed) return api.info().then(setInfo); }).catch((e) => setError(errorText(e)));
+    look().catch((e) => setError(errorText(e)));
     return onProgress(setProgress);
-  }, [refresh]);
+  }, [refresh, look]);
+  // a job started before this screen was left goes on; it is shown until it ends
+  const earlier = !mine && !!status?.busy, busy = mine || earlier;
+  useEffect(() => {
+    if (!earlier) return;
+    const id = setInterval(() => void api.status().then(async (s) => { if (!s.busy) { setProgress(null); await look(); await refresh(); } }).catch((e) => setError(errorText(e))), 2000);
+    return () => clearInterval(id);
+  }, [earlier, look, refresh]);
   /** One job at a time, and every failure is said. */
   const wrap = useCallback(async <T,>(f: () => Promise<T>): Promise<T | null> => {
     setBusy(true); setError(null); setNote(null); setProgress(null);
@@ -52,10 +61,27 @@ function Open({ game }: { game: GameKind }) {
   });
   const current = list?.find((r) => r.recording.id === chosen) ?? null;
 
+  const install = () => void wrap(async () => { await api.install(); await look(); setNote(text('The video module is ready.', 'Video modul je spreman.')); });
+  const says = (
+    <>
+      {busy && (
+        <div className="mt-3 flex flex-wrap items-center gap-3" role="status">
+          <span className="h-1.5 w-56 overflow-hidden rounded-full bg-obsidian-raised" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress ? Math.round(progress.value * 100) : undefined}><span className="block h-full rounded-full bg-brand-primary transition-[width]" style={{ width: `${(progress?.value ?? 0) * 100}%` }} /></span>
+          <span className="num text-[13px] text-ink-body">{progress ? `${tx(STAGES[progress.stage] ?? text('Working', 'Radim'))} ${Math.round(progress.value * 100)}%` : tx(text('Working…', 'Radim…'))}</span>
+          <button type="button" className={button} onClick={() => void api.cancel()}>{tx(text('Stop', 'Zaustavi'))}</button>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-3 text-[13px] leading-snug text-status-danger-text">{tx(error)}</p>}
+      {note && <p role="status" className="mt-3 text-[13px] leading-snug text-ink-body">{tx(note)}</p>}
+    </>
+  );
+
   if (status && !status.installed) {
     return (
       <div data-no-i18n><Panel title={TITLE}>
-        <p className="max-w-[70ch] text-[13.5px] leading-snug text-ink-body">{tx(text('Reading recordings needs the RiftSense video module, and it is not on this computer. It is a separate part because it is large. Without it nothing else in the app changes.', 'Za čitanje snimaka treba RiftSense video modul, a nema ga na ovom računaru. Odvojen je jer je velik. Bez njega ostatak aplikacije radi isto.'))}</p>
+        <p className="mb-3 max-w-[70ch] text-[13.5px] leading-snug text-ink-body">{tx(text('Reading recordings needs the RiftSense video module, and it is not on this computer. It is a separate download because it is large: about 200 MB, and 350 MB on the disk. Without it nothing else in the app changes.', 'Za čitanje snimaka treba RiftSense video modul, a nema ga na ovom računaru. Preuzima se posebno jer je velik: oko 200 MB, a na disku 350 MB. Bez njega ostatak aplikacije radi isto.'))}</p>
+        <button type="button" className={primary} disabled={busy} onClick={install}>{tx(text('Download the video module (200 MB)', 'Preuzmi video modul (200 MB)'))}</button>
+        {says}
       </Panel></div>
     );
   }
@@ -75,34 +101,28 @@ function Open({ game }: { game: GameKind }) {
               <li key={r.id} className="flex flex-wrap items-center gap-3 py-2">
                 <button type="button" aria-pressed={chosen === r.id} onClick={() => setChosen(chosen === r.id ? null : r.id)} className={cx('min-w-0 flex-1 truncate text-left text-[13.5px] font-semibold hover:underline', chosen === r.id ? 'text-ink' : 'text-ink-body')}>{r.fileName}</button>
                 <span className="num text-[12.5px] text-ink-muted">{[r.durationSec && mmss(r.durationSec), new Date(r.addedAt).toLocaleDateString(), games.length ? null : tx(text('not analysed', 'nije analiziran')), notes.length ? tx(text(`${notes.length} notes`, `bilješki: ${notes.length}`)) : null].filter(Boolean).join(' · ')}</span>
-                <Remove busy={busy} notes={notes.length} onRemove={() => void wrap(async () => { await api.forget(r.id).catch(() => undefined); await vision.remove(r.id); if (chosen === r.id) setChosen(null); await refresh(); })} />
+                <Remove busy={busy} ask={notes.length ? text(`Also your ${notes.length} notes? The video file stays.`, `I tvoje bilješke (${notes.length})? Video fajl ostaje.`) : text('The video file stays.', 'Video fajl ostaje.')} onRemove={() => void wrap(async () => { await api.forget(r.id).catch(() => undefined); await vision.remove(r.id); if (chosen === r.id) setChosen(null); await refresh(); })} />
               </li>
             ))}
           </ul>
         )}
         {list && !list.length && <div className="mt-3"><Empty>{tx(text('No recordings yet. MP4, MKV, MOV and AVI work, for example from OBS or Xbox Game Bar.', 'Još nema snimaka. Mogu MP4, MKV, MOV i AVI, na primjer iz OBS-a ili Xbox Game Bara.'))}</Empty></div>}
-        {busy && (
-          <div className="mt-3 flex flex-wrap items-center gap-3" role="status">
-            <span className="h-1.5 w-56 overflow-hidden rounded-full bg-obsidian-raised" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress ? Math.round(progress.value * 100) : undefined}><span className="block h-full rounded-full bg-brand-primary transition-[width]" style={{ width: `${(progress?.value ?? 0) * 100}%` }} /></span>
-            <span className="num text-[13px] text-ink-body">{progress ? `${tx(STAGES[progress.stage] ?? text('Working', 'Radim'))} ${Math.round(progress.value * 100)}%` : tx(text('Working…', 'Radim…'))}</span>
-            <button type="button" className={button} onClick={() => void api.cancel()}>{tx(text('Stop', 'Zaustavi'))}</button>
-          </div>
-        )}
-        {error && <p role="alert" className="mt-3 text-[13px] leading-snug text-status-danger-text">{tx(error)}</p>}
-        {note && <p role="status" className="mt-3 text-[13px] leading-snug text-ink-body">{tx(note)}</p>}
+        {says}
+        {status?.outdated && <p className="mt-3 flex flex-wrap items-center gap-3 text-[12.5px] text-ink-muted">{tx(text('There is a newer video module for this version of the app.', 'Za ovu verziju aplikacije postoji noviji video modul.'))}<button type="button" className={button} disabled={busy} onClick={install}>{tx(text('Update it (200 MB)', 'Ažuriraj ga (200 MB)'))}</button></p>}
+        {status?.removable && <div className="mt-3 border-t border-line pt-3"><Remove busy={busy} label={text('Remove the video module', 'Ukloni video modul')} ask={text('Frees about 350 MB. Your recordings, analyses and notes stay.', 'Oslobađa oko 350 MB. Snimci, analize i bilješke ostaju.')} onRemove={() => void wrap(async () => { await api.uninstall(); setChosen(null); await look(); })} /></div>}
       </Panel>
       {current && <RecordingView key={current.recording.id} game={game} stored={current} windows={windows} busy={busy} wrap={wrap} refresh={refresh} say={setNote} />}
     </div>
   );
 }
 
-function Remove({ busy, notes, onRemove }: { busy: boolean; notes: number; onRemove: () => void }) {
-  const tx = useText(), [ask, setAsk] = useState(false);
+function Remove({ busy, label = text('Remove', 'Ukloni'), ask, onRemove }: { busy: boolean; label?: Text; ask: Text; onRemove: () => void }) {
+  const tx = useText(), [asking, setAsk] = useState(false);
   const small = 'text-[12.5px] font-semibold text-ink-muted hover:text-ink disabled:opacity-50';
-  if (!ask) return <button type="button" className={small} disabled={busy} onClick={() => setAsk(true)}>{tx(text('Remove', 'Ukloni'))}</button>;
+  if (!asking) return <button type="button" className={small} disabled={busy} onClick={() => setAsk(true)}>{tx(label)}</button>;
   return (
-    <span className="flex items-center gap-2 text-[12.5px] text-ink-body">{tx(notes ? text(`Also your ${notes} notes? The video file stays.`, `I tvoje bilješke (${notes})? Video fajl ostaje.`) : text('The video file stays.', 'Video fajl ostaje.'))}
-      <button type="button" className={cx(small, '!text-status-danger-text')} onClick={onRemove}>{tx(text('Remove', 'Ukloni'))}</button><button type="button" className={small} onClick={() => setAsk(false)}>{tx(text('Cancel', 'Odustani'))}</button></span>
+    <span className="flex items-center gap-2 text-[12.5px] text-ink-body">{tx(ask)}
+      <button type="button" className={cx(small, '!text-status-danger-text')} disabled={busy} onClick={() => { setAsk(false); onRemove(); }}>{tx(text('Remove', 'Ukloni'))}</button><button type="button" className={small} onClick={() => setAsk(false)}>{tx(text('Cancel', 'Odustani'))}</button></span>
   );
 }
 

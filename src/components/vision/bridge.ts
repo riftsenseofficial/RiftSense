@@ -8,7 +8,7 @@ import * as z from 'zod';
 /** Calls to the local vision module (src-tauri/src/vision.rs). The window only knows ids of recordings, never paths it could make up. */
 export const vision = new VisionStore(appStorage);
 export type GameKind = 'lol' | 'tft';
-export interface Status { installed: boolean; busy: boolean; gameRunning: boolean }
+export interface Status { installed: boolean; removable: boolean; outdated: boolean; busy: boolean; gameRunning: boolean }
 export interface Picked { id: string; fileName: string; sizeBytes: number }
 
 const run = <T,>(schema: z.ZodType<T>, command: string, id: string | null, options: object = {}): Promise<T> => invoke<unknown>('vision_run', { command, id, options }).then((x) => schema.parse(x));
@@ -30,6 +30,8 @@ const value = <T,>(schema: z.ZodType<T>) => z.object({ value: schema }).transfor
 
 export const api = {
   status: () => invoke<Status>('vision_status'),
+  install: () => invoke<void>('vision_install'),
+  uninstall: () => invoke<void>('vision_uninstall'),
   pick: () => invoke<Picked | null>('vision_pick'),
   open: (id: string) => invoke<{ path: string | null; exists: boolean }>('vision_open', { id }),
   report: async (id: string, gameIndex: number) => { const r = await invoke<unknown>('vision_report', { id, gameIndex }); return r === null ? null : VisionReport.parse(r); },
@@ -61,8 +63,12 @@ export const fileUrl = (path: string, fresh?: number): string => convertFileSrc(
 
 const ERRORS: Record<string, Text> = {
   GAME_RUNNING: text('Stopped, because a match is running. It goes on from the same place after the match.', 'Zaustavljeno jer je meč u toku. Poslije meča nastavlja od istog mjesta.'),
-  BUSY: text('Another recording is being processed.', 'Već se obrađuje drugi snimak.'),
+  BUSY: text('The video module is already working on something. Wait until it is done or stop it.', 'Video modul već nešto radi. Sačekaj da završi ili ga zaustavi.'),
   NOT_INSTALLED: text('The video module is not installed.', 'Video modul nije instaliran.'),
+  NOT_PUBLISHED: text('The video module is not published yet. Try again later.', 'Video modul još nije objavljen. Pokušaj ponovo kasnije.'),
+  NOT_VERIFIED: text('The downloaded file is not the one RiftSense published, so it was not installed. Try again.', 'Preuzeti fajl nije onaj koji je RiftSense objavio, pa nije instaliran. Pokušaj ponovo.'),
+  DOWNLOAD_FAILED: text('The download was interrupted. Check the connection and start again; it goes on from the same place.', 'Preuzimanje je prekinuto. Provjeri internet i pokreni ponovo; nastavlja se od istog mjesta.'),
+  DISK_FULL: text('There is not enough space on the disk. The module needs about 1 GB while it is being installed.', 'Nema dovoljno mjesta na disku. Modulu treba oko 1 GB dok se instalira.'),
   cancelled: text('Stopped. Start again to go on from the same place.', 'Zaustavljeno. Pokreni ponovo da nastaviš od istog mjesta.'),
   not_found: text('The recording is not where it was. Add it again.', 'Snimak više nije na istom mjestu. Dodaj ga ponovo.'),
   still_recording: text('This file is still being written. Stop the recording first.', 'Ovaj fajl se još snima. Prvo zaustavi snimanje.'),

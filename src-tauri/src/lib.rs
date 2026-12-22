@@ -18,6 +18,7 @@ mod riot;
 mod tray;
 mod tts;
 mod vision;
+mod vision_install;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -124,7 +125,9 @@ pub fn run() {
             vision::vision_cancel,
             vision::vision_report,
             vision::vision_forget,
-            vision::vision_show_clips
+            vision::vision_show_clips,
+            vision_install::vision_install,
+            vision_install::vision_uninstall
         ])
         .setup(move |app| {
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.

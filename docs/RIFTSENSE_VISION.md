@@ -117,11 +117,22 @@ never saw. Everything can also be done from the command line (`dataset` command)
 
 ## Building and installing
 
-The module is about 350 MB unpacked and 150 MB packed (measured on Linux), so it is **not** in the installer. Run the workflow
-**Vision module** in GitHub Actions by hand; it builds the Windows program, tests it and attaches a zip to the run. Unpack it so that
-`riftsense-vision.exe` is in `%LOCALAPPDATA%\com.dukz.gamingcompanion\vision-module\`. Without it the screen says that the module
-is missing and the rest of the app works as before. The app also finds it as `vision/` in its own resources.
+The module is about 350 MB unpacked and 200 MB as a zip (measured on Linux), so it is **not** in the installer. Who wants video review
+presses **Download the video module** on that screen; nobody gets it without asking. Without it the rest of the app works as before.
 
-The program is not signed, so Windows may warn about it. The Windows build and the app window on Windows have not been run yet.
+**Publishing** (by hand, once per module version): Actions > **Vision module** > Run workflow on `main` with *publish* ticked. It
+builds the Windows program, tests it, signs the zip with the key of the app updates and puts it on the release
+`module-vision-<version>`. That release is marked as a pre-release and never as "latest", because the app looks for its own updates
+under "latest". Without *publish* the zip is only attached to the run. Until the first publishing the button says that the module is not
+published yet. A new module version means raising `__version__` in `vision/riftsense_vision/__init__.py` and `VERSION` in
+`src-tauri/src/vision_install.rs` (a test compares them); an app with an older module then offers the update.
+
+**Installing** (`src-tauri/src/vision_install.rs`): fixed HTTPS address, never one from the window; size limits; an interrupted download
+goes on from the same place; the signature **and the signed file name** are checked before anything is unpacked; no path may leave the
+folder; the old module stays until the new one is in place. It goes to `%LOCALAPPDATA%\com.dukz.gamingcompanion\vision-module\`. It
+does not run during a match and stops when one starts. **Remove the video module** deletes only that folder.
+
+The program inside has no Windows (Authenticode) signature, so an antivirus may warn about it. The Windows build, the publishing job and
+the app window on Windows have not been run yet.
 
 Development: see `vision/README.md`.

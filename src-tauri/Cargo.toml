@@ -31,6 +31,11 @@ tokio = { version = "1", features = ["time"] }
 # HTTPS to the League client and 127.0.0.1:2999. On Windows the default TLS is schannel: no OpenSSL needed.
 reqwest = { version = "0.12", features = ["json"] }
 
+# Checking and unpacking the video module (vision_install.rs). The updater already brings all three.
+minisign-verify = "0.3"
+base64 = "0.23"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
 # League client process lookup + live memory figure for the title bar
 sysinfo = "0.33"
 

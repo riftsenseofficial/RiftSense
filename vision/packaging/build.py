@@ -1,8 +1,10 @@
 """Makes the program the app starts: python packaging/build.py <folder>
 
 Needs ``pip install -r requirements.lock pyinstaller``. Works for the system it runs on.
-The licenses of everything inside are put next to it.
+The licenses of everything inside are put next to it, and all of it goes into one zip.
 """
+import re
+import shutil
 import subprocess
 import sys
 from importlib import metadata
@@ -26,3 +28,9 @@ for name in names:
     said = d.metadata.get("License-Expression") or d.metadata.get("License") or "; ".join(c for c in d.metadata.get_all("Classifier") or [] if c.startswith("License"))
     parts.append(f"{'=' * 78}\n{name} {d.version}\n{(said or 'see below').splitlines()[0]}\n\n" + "\n\n".join(texts))
 (out / "riftsense-vision" / "THIRD_PARTY_LICENSES.txt").write_text("\n\n".join(parts), "utf-8")
+
+# the app reads this to know which module it has (src-tauri/src/vision_install.rs), then downloads the zip
+version = re.search(r'__version__ = "([\d.]+)"', (here.parent / "riftsense_vision" / "__init__.py").read_text("utf-8")).group(1)
+(out / "riftsense-vision" / "VERSION").write_text(version, "utf-8")
+system = "windows-x64" if sys.platform == "win32" else sys.platform
+print(shutil.make_archive(str(out / f"riftsense-vision-{version}-{system}"), "zip", out / "riftsense-vision"))
