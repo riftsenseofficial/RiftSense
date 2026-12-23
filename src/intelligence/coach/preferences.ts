@@ -30,10 +30,10 @@ function compareWins(a: { wins: number; n: number }, b: { wins: number; n: numbe
 const wins = (l: { win: boolean }[]) => ({ wins: l.filter((x) => x.win).length, n: l.length });
 
 function checkBuild(p: Preference, f: LolFacts): Omit<PreferenceCheck, 'preference'> {
-  const ms = f.summaries.flatMap((m) => (m.stats.game === 'lol' && m.stats.championId === p.championId && m.stats.items && m.result ? [{ win: m.result === 'win', items: m.stats.items }] : [])).slice(0, 100);
+  const ms = f.summaries.flatMap((m) => (m.stats.game === 'lol' && m.stats.championId === p.championId && m.stats.items && m.result ? [{ win: m.result === 'win', items: m.stats.items, done: f.completed?.(m.patch.patch) ?? null }] : [])).slice(0, 100);
   // The whole build is rarely reached, so "played it" means at least half of its items, two at the least.
   const need = p.items.length === 1 ? 1 : Math.max(2, Math.ceil(p.items.length / 2));
-  const withIt = ms.filter((m) => p.items.filter((i) => m.items.includes(i)).length >= need), other = ms.filter((m) => !withIt.includes(m) && (!f.completed || m.items.filter((i) => f.completed!.has(i)).length >= need));
+  const withIt = ms.filter((m) => p.items.filter((i) => m.items.includes(i)).length >= need), other = ms.filter((m) => !withIt.includes(m) && (!m.done || m.items.filter((i) => m.done!.has(i)).length >= need));
   const [a, b] = [wins(withIt), wins(other)], n = a.n;
   const seen = text(`You ended with at least ${need} of these items in ${a.n} of ${ms.length} matches on this champion and won ${a.wins}. With other items you won ${b.wins} of ${b.n}.`, `Sa najmanje ${need} od ovih itema završio si ${a.n} od ${ms.length} mečeva na ovom šampionu i dobio ${a.wins}. Sa drugim itemima dobio si ${b.wins} od ${b.n}.`);
   const warn = text('Finished items also come from longer or won games, so this compares results, not the strength of the items.', 'Gotovi itemi dolaze i iz dužih ili dobijenih mečeva, pa ovo poredi rezultate, a ne jačinu itema.');

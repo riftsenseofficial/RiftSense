@@ -53,6 +53,9 @@ The Build Lab lists all of these as assumptions.
 
 ## When a new patch comes out
 
+New numbers arrive as a data update, without a new version of the app ([PATCH_UPDATE_SYSTEM.md](PATCH_UPDATE_SYSTEM.md)).
+The steps below move the data *inside* the app, and are needed when a rule has to change:
+
 1. `node scripts/theory/build-patch.mjs 16.25`
 2. `node scripts/theory/review.mjs 16.25` lists every mechanic whose description or formula changed shape.
 3. Read those, correct the rule and its reference test, then run the same command with `--accept`.
@@ -60,7 +63,7 @@ The Build Lab lists all of these as assumptions.
 5. `node scripts/theory/coverage-doc.mjs`, then `npm run test:coach`.
 
 New numbers need no code. A mechanic whose description changed is switched off until step 3, so an old rule is never used
-quietly. The Build Lab tells the user when the game is on a patch the app does not have.
+quietly. The Build Lab tells the user when the game is on a patch whose data is not published yet.
 
 ## Results
 

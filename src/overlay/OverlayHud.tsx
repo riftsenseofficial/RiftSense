@@ -1,3 +1,4 @@
+import { useStoredGameData } from '../intelligence/app/useGameData';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEMO_BUILD } from '../data/mockBuild';
 import { type LiveAnalysis } from '../engine/liveGameEngine';
@@ -116,6 +117,7 @@ function useShownHint(visible: boolean): boolean {
 }
 
 export default function OverlayHud() {
+  useStoredGameData();
   const info = useOverlayInfo();
   const settings = useOverlaySettings();
   const savedMode = useOverlayMode();

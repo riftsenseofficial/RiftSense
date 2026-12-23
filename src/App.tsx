@@ -1,5 +1,6 @@
 import { useAccountBoot } from './coach/useAccountBoot';
 import { useIntelligenceSync } from './intelligence/app/useIntelligenceSync';
+import { useGameDataSync } from './intelligence/app/useGameData';
 import FirstRunGuide from './components/FirstRunGuide';
 import MatchEndedToast from './components/MatchEndedToast';
 import TitleBar, { type SearchSelection } from './components/TitleBar';
@@ -82,6 +83,8 @@ export default function App({ game, link, onSwitchGame, onChangeRiot, onSignOut 
   };
   // RiftSense Intelligence: own finished matches -> local coaching memory (no UI, never during a game).
   useIntelligenceSync();
+  // Published game data (patches, sets) without a new version of the app.
+  useGameDataSync();
   // v2.5.0: profile saved -> Dashboard, Riot ID from the League client, local match history.
   useAccountBoot(goHome);
   // The client follows the match in order: champion select -> Live Draft, loading screen -> Live Game

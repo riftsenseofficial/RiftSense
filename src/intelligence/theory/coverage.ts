@@ -11,6 +11,10 @@ import { text, type Mechanic, type PatchData, type Text, type Trust } from './ty
  * until somebody reads it again (`node scripts/theory/review.mjs <patch>`).
  */
 const cache = new WeakMap<PatchData, Map<string, boolean>>();
+/** What a person decided about a published release: accepted fingerprints, and mechanics switched off. */
+export interface Review { approved: Record<string, string>; disabled: string[] }
+const reviews = new WeakMap<PatchData, Review>();
+export function setReview(p: PatchData, r: Review): PatchData { reviews.set(p, { approved: r.approved, disabled: r.disabled }); cache.delete(p); return p; }
 /** Current fingerprint of a mechanic, or null when the patch does not have it. */
 export function fingerprint(p: PatchData, id: string): string | null {
   const [kind, a, b] = id.split(':');
@@ -24,7 +28,10 @@ export function mechanicOk(p: PatchData, id: string): boolean {
   let m = cache.get(p);
   if (!m) cache.set(p, (m = new Map()));
   let ok = m.get(id);
-  if (ok === undefined) { const now = fingerprint(p, id); m.set(id, (ok = now !== null && REVIEWED[id] === now)); }
+  if (ok === undefined) {
+    const now = fingerprint(p, id), r = reviews.get(p);
+    m.set(id, (ok = now !== null && !r?.disabled.includes(id) && (REVIEWED[id] === now || r?.approved[id] === now)));
+  }
   return ok;
 }
 export const allMechanicIds = () => [
@@ -57,6 +64,7 @@ export function championMechanics(p: PatchData, champion: string): Mechanic[] {
     return m.trust !== 'unsupported' && !mechanicOk(p, id) ? { id, trust: 'unsupported', note: CHANGED } : { id, trust: m.trust, note: m.note };
   });
 }
+/** The abilities of this champion are simulated. The data can hold the abilities of champions that are not. */
 export const hasKit = (champion: string) => champion in KITS;
 
 export interface CoverageCount { verified: number; assumed: number; unsupported: number }

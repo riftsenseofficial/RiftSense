@@ -49,7 +49,7 @@ export function useLolCoach(match: MatchRef | null, active: boolean): LolCoach {
         const src = app.lolSource(connected);
         const playerId = puuid ? await app.lolPlayerId(puuid) : null;
         const opened = await lol.openMatch(app.lol, src, playerId, match);
-        const { report, history } = await lol.analyzeAndSave(app.lol, { ...opened, now: Date.now(), role: chosen, completedItems: src.completedItems() });
+        const { report, history } = await lol.analyzeAndSave(app.lol, { ...opened, now: Date.now(), role: chosen, completedItems: await src.completedItems(opened.record.patch.patch) });
         const records = (await app.lol.records(opened.playerId)).map((x) => x.record);
         const goals = await app.memory.inspect(await profileId()).then((m) => m.record.objectives.filter((o) => o.game === 'lol' && o.target), () => []);
         if (!cancelled) setState({ status: 'ready', record: opened.record, report, history, records, goals });

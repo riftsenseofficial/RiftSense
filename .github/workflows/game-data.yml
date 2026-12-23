@@ -1,0 +1,78 @@
+# Looks for new League of Legends and TFT data twice a day, builds and checks it, and hands it to the
+# RiftSense server for review. It never publishes: a person does that on /admin/gamedata.
+# How it works: docs/PATCH_UPDATE_SYSTEM.md
+#
+# Repository secret (Settings > Secrets and variables > Actions):
+#   GAMEDATA_WORKER_KEY   the same value as GAMEDATA_WORKER_KEY on the server. Without it the job ends without doing anything.
+# Optional repository variable:
+#   GAMEDATA_API_URL      another server than https://riftsense-api.onrender.com
+
+name: Game data
+
+on:
+  schedule:
+    # Patches usually come out in the morning (UTC). The minutes avoid the full hour, when GitHub is busiest.
+    - cron: '23 9,21 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build again, although this build is already known
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-data
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Is the server key set?
+        id: key
+        env:
+          KEY: ${{ secrets.GAMEDATA_WORKER_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "set=yes" >> "$GITHUB_OUTPUT"
+          else echo "GAMEDATA_WORKER_KEY is not set, so there is nothing to do." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.set
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.set
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+        if: steps.key.outputs.set
+
+      - name: Look for updates, build, check and hand in
+        if: steps.key.outputs.set
+        env:
+          GAMEDATA_WORKER_KEY: ${{ secrets.GAMEDATA_WORKER_KEY }}
+          GAMEDATA_API_URL: ${{ vars.GAMEDATA_API_URL || 'https://riftsense-api.onrender.com' }}
+          GAMEDATA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: node scripts/gamedata/pipeline.mjs --upload --out out $FORCE
+
+      - name: Reports in the run summary
+        if: always() && steps.key.outputs.set
+        run: cat out/*.report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.set
+        with:
+          name: game-data-reports
+          path: |
+            out/*.report.json
+            out/*.report.md
+          if-no-files-found: ignore
+          retention-days: 30

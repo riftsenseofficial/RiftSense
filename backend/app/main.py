@@ -15,7 +15,7 @@ from app.db import Base, make_engine, make_sessionmaker
 from app.net import install_log_redaction
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import ads, billing, coach, coach_training, founder, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, voice, webhooks, welcome
+from app.routers import ads, billing, coach, coach_training, founder, gamedata, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, voice, webhooks, welcome
 from app.services.llm_gateway import build_gateway
 from app.services.meta_collector import MetaCollector
 from app.services.valorant_collector import ValorantApi, ValorantCollector
@@ -130,6 +130,7 @@ def create_app(
     app.include_router(ads.router)
     app.include_router(founder.router)
     app.include_router(valorant.router)
+    app.include_router(gamedata.router)
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict:

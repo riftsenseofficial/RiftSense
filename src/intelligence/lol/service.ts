@@ -15,8 +15,8 @@ export interface LolSource {
   riot(id: string): Promise<RawMatch>;
   /** The running League client; null when there is none. */
   client: ((gameId: string) => Promise<RawMatch>) | null;
-  /** Item ids that count as finished; null while the item list is not loaded. */
-  completedItems(): ReadonlySet<number> | null;
+  /** Item ids that counted as finished on the patch of the match; null when that patch's list is not known. */
+  completedItems(patch: string | null): Promise<ReadonlySet<number> | null>;
   now(): number;
 }
 export interface MatchRef {
@@ -112,7 +112,7 @@ export async function analyzeHistory(data: DataStore, store: LolStore, src: LolS
     try {
       const record = await findMe(src, m.identity.sourceId, m.identity.platform, m.stats);
       if (!record) continue;
-      await analyzeAndSave(store, { record, playerId, now: src.now(), completedItems: src.completedItems() });
+      await analyzeAndSave(store, { record, playerId, now: src.now(), completedItems: await src.completedItems(record.patch.patch) });
       n++;
     } catch (e) {
       // One match the client no longer has must not stop the others; a full disk must.

@@ -417,7 +417,7 @@ const firstItem: Analyzer = {
   id: 'first_item_time', label: text('First completed item', 'Prvi završen item'), unit: 'time', better: 'lower', quality: 'measured',
   improvement: text('Compare your CS at 10:00 with earlier matches: most of the delay of the first item comes from there or from deaths.', 'Uporedi CS u 10:00 sa ranijim mečevima: kašnjenje prvog itema najčešće dolazi odatle ili od smrti.'),
   run: withTimeline((c, t) => {
-    if (!c.completedItems) return missing('Item data is not loaded.', 'Podaci o itemima nisu učitani.');
+    if (!c.completedItems) return missing('Item data of this patch is not loaded.', 'Podaci o itemima za ovaj patch nisu učitani.');
     const visits = shopVisits(t, c.me.id);
     if (!visits) return missing('This timeline has no purchases.', 'Ovaj timeline nema kupovine.');
     const v = visits.find((x) => x.items.some((i) => c.completedItems!.has(i)));

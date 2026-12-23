@@ -54,8 +54,10 @@ function rateRow(id: string, label: Text, formula: Text, hits: number, n: number
 export interface BuildUse { items: number[]; matches: number; of: number; wins: number; interval: [number, number] }
 /** Pairs of finished items on one champion, from the final results of all saved matches. */
 export function builds(f: LolFacts, championId: number, role: LolMatchValues['role'] = null): BuildUse[] {
-  if (!f.completed) return [];
-  const mine = f.summaries.flatMap((m) => (m.stats.game === 'lol' && m.stats.championId === championId && m.stats.items && m.result && (role === null || m.stats.role === role) ? [{ win: m.result === 'win', items: [...new Set(m.stats.items.filter((i) => f.completed!.has(i)))].sort((a, b) => a - b) }] : [])).slice(0, 50);
+  const mine = f.summaries.flatMap((m) => {
+    const done = f.completed?.(m.patch.patch);
+    return done && m.stats.game === 'lol' && m.stats.championId === championId && m.stats.items && m.result && (role === null || m.stats.role === role) ? [{ win: m.result === 'win', items: [...new Set(m.stats.items.filter((i) => done.has(i)))].sort((a, b) => a - b) }] : [];
+  }).slice(0, 50);
   const by = new Map<string, boolean[]>();
   for (const m of mine) for (let i = 0; i < m.items.length; i++) for (let j = i + 1; j < m.items.length; j++) { const k = `${m.items[i]},${m.items[j]}`; by.set(k, [...(by.get(k) ?? []), m.win]); }
   return [...by].map(([k, w]) => { const wins = w.filter(Boolean).length; return { items: k.split(',').map(Number), matches: w.length, of: mine.length, wins, interval: winRateInterval(wins, w.length) }; }).filter((b) => b.matches >= 3).sort((a, b) => b.matches - a.matches || b.wins - a.wins).slice(0, 5);

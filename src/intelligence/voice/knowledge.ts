@@ -1,7 +1,7 @@
 import { plainWords } from '../coach/ask.ts';
 import type { FactRef } from '../coach/store.ts';
 import { text, type Text } from '../lol/model.ts';
-import { championMechanics, goldEfficiency, isFinished, itemMechanic, runeMechanic } from '../theory/index.ts';
+import { championMechanics, goldEfficiency, hasKit, isFinished, itemMechanic, runeMechanic } from '../theory/index.ts';
 import type { ItemStat, PatchData, SavedSimulation, Slot, Trust } from '../theory/index.ts';
 import { STRATEGIES, copiesOf, costToLevel, facts as teamFacts, type Composition, type SetRules, type StrategyKind, type TftSet } from '../tft/index.ts';
 import { describe, isSure, untested, warningText, type VisionReport } from '../vision/index.ts';
@@ -149,7 +149,7 @@ function runes(p: PatchData, ids: string[]): Known {
 
 const SLOT: [AbilityInfo['slot'], RegExp][] = [['P', /\b(passive|pasiv\w*)\b/], ['R', /\b(r|ult|ultimate|ulti|ultimejt\w*|ultimativ\w*)\b/], ['Q', /\b(q|kju)\b/], ['W', /\b(w|dablju|duplo ve)\b/], ['E', /\be\b/]];
 async function champion(k: KnowledgeSource, p: PatchData, id: string, q: string): Promise<Known> {
-  const c = p.champions[id]!, kit = p.kits[id], o = new Out(), net = await k.abilities(id).catch(() => null);
+  const c = p.champions[id]!, kit = hasKit(id) ? p.kits[id] : undefined, o = new Out(), net = await k.abilities(id).catch(() => null);
   const list: AbilityInfo[] | null = net?.list ?? (kit ? [{ slot: 'P' as const, name: kit.passive.name, cooldown: [] }, ...(Object.entries(kit.slots) as [Slot, (typeof kit.slots)[Slot]][]).map(([slot, s]) => ({ slot, name: s.name, cooldown: s.spell ? (kit.spells[s.spell]?.cd ?? []).slice(1, s.maxRank + 1) : [] }))] : null);
   const wanted = SLOT.filter(([, r]) => r.test(plainWords(q))).map(([s]) => s);
   // "e" is also a word of its own in both languages, so it counts only next to another sign that an ability is meant.

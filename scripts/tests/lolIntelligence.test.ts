@@ -343,7 +343,7 @@ test('deleting or forgetting removes the analysis too, and it does not come back
   assert.deepEqual([await store.lol.history(store.playerId), await store.lol.records()], [[], []]);
 });
 
-const source = (o: Partial<LolSource>): LolSource => ({ riot: async () => { throw new Error('network: offline'); }, client: null, completedItems: () => null, now: () => NOW, ...o });
+const source = (o: Partial<LolSource>): LolSource => ({ riot: async () => { throw new Error('network: offline'); }, client: null, completedItems: async () => null, now: () => NOW, ...o });
 const ref = { gameId: '1', platform: 'EUW1', participantId: 2, championId: CHAMPIONS[1]! };
 
 test('sources: Riot first, client next, then the stored copy, else an error', async () => {

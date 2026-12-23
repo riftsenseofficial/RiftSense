@@ -7,6 +7,7 @@
 //!   preferences       preferred games, primary server, last signed-in user
 //!   overlay_positions saved coordinates of the movable overlay panels
 //!   match_history     finished matches (newest first, capped by the UI)
+//!   gamedata_*        published game data (src/intelligence/gamedata): the index, and one file per release
 //!   intelligence_*    RiftSense Intelligence (src/intelligence): matches, timelines, memory, library, lol_*, simulations, tft, vision
 //!
 //! Every write goes to `<name>.json.tmp` first and is then renamed over the old file, so a crash
@@ -36,7 +37,14 @@ const COLLECTIONS: &[&str] = &[
     "intelligence_tft",
     "intelligence_vision",
     "intelligence_coach",
+    "gamedata_index",
 ];
+/// `gamedata_<sha256>`: one published release. The name is the checksum of what is inside.
+fn is_release(collection: &str) -> bool {
+    collection
+        .strip_prefix("gamedata_")
+        .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
 /// A collection bigger than this is refused (the UI keeps them far smaller).
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 
@@ -49,7 +57,7 @@ fn dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn file(app: &AppHandle, collection: &str) -> Result<PathBuf, String> {
-    if !COLLECTIONS.contains(&collection) {
+    if !COLLECTIONS.contains(&collection) && !is_release(collection) {
         return Err(format!("unknown collection {collection}"));
     }
     Ok(dir(app)?.join(format!("{collection}.json")))
@@ -99,6 +107,16 @@ pub fn local_db_path(app: AppHandle) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_checksums_name_a_release() {
+        assert!(is_release(&format!("gamedata_{}", "0a".repeat(32))));
+        for bad in ["gamedata_", "gamedata_index", "gamedata_../../x"] {
+            assert!(!is_release(bad));
+        }
+        assert!(!is_release(&format!("gamedata_{}", "0A".repeat(32))));
+        assert!(!is_release(&format!("gamedata_{}/", "0a".repeat(32))));
+    }
 
     #[test]
     fn damaged_collection_is_kept_aside() {

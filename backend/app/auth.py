@@ -5,7 +5,7 @@ import uuid
 import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
 
-from app.config import Settings, admin_key, hs256_secret
+from app.config import Settings, admin_key, gamedata_worker_key, hs256_secret
 
 log = logging.getLogger(__name__)
 
@@ -130,3 +130,12 @@ async def require_admin(
     expected = admin_key(settings)
     if not x_admin_key or expected is None or not hmac.compare_digest(x_admin_key.encode(), expected.encode()):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+
+
+async def require_gamedata_worker(
+    x_worker_key: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings_dep),
+) -> None:
+    expected = gamedata_worker_key(settings)
+    if not x_worker_key or expected is None or not hmac.compare_digest(x_worker_key.encode(), expected.encode()):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "worker_only")

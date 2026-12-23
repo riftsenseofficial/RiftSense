@@ -13,14 +13,14 @@ import type { Known } from '../../intelligence/voice';
 import { announce, onCoachChange } from '../../state/coachChange';
 import { text, type LolMatchValues, type LolRecord, type Text } from '../../intelligence/lol';
 import type { MemoryRecord } from '../../intelligence/memory';
-import { CURRENT_SET, SETS, TftStore, scopes, type RoundLog, type Scope } from '../../intelligence/tft';
+import { currentSet, sets, TftStore, scopes, type RoundLog, type Scope } from '../../intelligence/tft';
 import type { StoredRecording } from '../../intelligence/vision';
 import { useLab } from '../tft/lab/ui';
 
 export type Role = LolFacts['role'];
 interface Loaded {
   profileId: string; players: PlayerIdentity[]; matches: MatchSummary[]; values: LolMatchValues[]; records: { playerId: string; record: LolRecord }[];
-  logs: RoundLog[]; recordings: StoredRecording[]; memory: MemoryRecord | null; completed: ReadonlySet<number> | null; now: number;
+  logs: RoundLog[]; recordings: StoredRecording[]; memory: MemoryRecord | null; completed: Map<string, ReadonlySet<number> | null>; now: number;
 }
 export const scopeKey = (s: Scope): string => `${s.playerId}|${s.set}|${s.queueId}`;
 const profileId = async (): Promise<string> => (await getSession().catch(() => null))?.user.id ?? 'device';
@@ -64,7 +64,10 @@ export function useCoach(game: 'lol' | 'tft') {
         soft(vision.vision.read().then((r) => r.recordings), []), soft(app.memory.inspect(id).then((m) => m.record), null), app.coach.read(id), puuid ? app.lolPlayerId(puuid) : null,
       ]);
       const values = (await Promise.all(players.map((p) => app.lol.history(p.playerId)))).flat();
-      setLoaded({ profileId: id, players, matches, values, records, logs: file, recordings: rec, memory: own, completed: app.lolSource(false).completedItems(), now: Date.now() });
+      // The newest twelve patches: enough for every saved match that still says something, without a queue of downloads.
+      const seen = [...new Set([...records.map((r) => r.record), ...matches.filter((m) => m.stats.game === 'lol')].sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0)).flatMap((m) => m.patch.patch ?? []))].slice(0, 12);
+      const completed = new Map(await Promise.all(seen.map(async (p) => [p, await Promise.race([app.lolSource(false).completedItems(p), new Promise<null>((r) => setTimeout(r, 5000, null))])] as const)));
+      setLoaded({ profileId: id, players, matches, values, records, logs: file, recordings: rec, memory: own, completed, now: Date.now() });
       setRecord(coach); setFailed(false);
       if (me) setPlayer((p) => p ?? me);
     } catch (e) { console.warn('[coach]', e); setFailed(true); }
@@ -82,7 +85,7 @@ export function useCoach(game: 'lol' | 'tft') {
   }, [loaded]);
   const all = useMemo(() => scopes(loaded?.matches ?? []), [loaded]);
   const nowScope = all.find((s) => scopeKey(s) === scope) ?? all[0] ?? null, set = nowScope?.set ?? null;
-  const { lab } = useLab(set !== null && SETS.includes(set) ? set : CURRENT_SET), fit = lab && lab.set.set === set ? lab : null;
+  const { lab } = useLab(set !== null && sets().includes(set) ? set : currentSet()), fit = lab && lab.set.set === set ? lab : null;
   const who = player && lolPlayers.includes(player) ? player : lolPlayers[0] ?? null;
 
   // The analysis of the full matches does not depend on settings or conversations, so it is kept apart.
@@ -91,7 +94,7 @@ export function useCoach(game: 'lol' | 'tft') {
     if (game === 'tft') return !nowScope ? null : tftFacts({ now: loaded.now, matches: loaded.matches, scope: nowScope, logs: loaded.logs, rules: fit?.rules ?? null, set: fit?.set ?? null, recordings: loaded.recordings });
     return !who ? null : lolFacts({
       playerId: who, now: loaded.now, values: loaded.values, records: loaded.records.filter((r) => r.playerId === who).map((r) => r.record), summaries: loaded.matches,
-      role: role ?? mainRole(loaded.values.filter((v) => v.playerId === who)), recordings: loaded.recordings, completed: loaded.completed,
+      role: role ?? mainRole(loaded.values.filter((v) => v.playerId === who)), recordings: loaded.recordings, completed: (p) => (p && loaded.completed.get(p)) || null,
     });
   }, [loaded, game, nowScope, fit, who, role]);
   const facts = useMemo<Facts | null>(() => base && { ...base, record }, [base, record]);

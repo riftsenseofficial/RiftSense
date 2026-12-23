@@ -3,18 +3,20 @@
 //   node scripts/tft/build-set.mjs names 19 16.24.1  names and costs only (Data Dragon), for a set whose
 //                                                    stats are not published yet; items come from the full set
 //   node scripts/tft/build-set.mjs icons 17 16.10.1  portrait file names of an older set (Data Dragon)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Options: --out file.json (never into src/, used by the update pipeline), --folder latest (CommunityDragon folder
+// of a hotfix), --extra (augments, shop odds and streak gold from the same files).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { download } from '../gamedata/files.mjs';
 
-const [mode, setArg, patch] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const option = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
+const outFile = option('--out'), folder = option('--folder'), extraParts = args.includes('--extra');
+const [mode, setArg, patch] = args.filter((x) => x !== '--extra');
 const N = Number(setArg);
 if (!['full', 'names', 'icons'].includes(mode) || !N || !patch) throw new Error('usage: build-set.mjs full|names|icons <set> <patch>');
 const dir = new URL('../../src/intelligence/tft/data/', import.meta.url);
 mkdirSync(dir, { recursive: true });
-const get = async (url) => {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  return r.json();
-};
+const get = async (url) => JSON.parse((await download(url)).toString('utf8'));
 const round = (v) => Math.round(v * 1e4) / 1e4;
 const strip = (s) => s.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/%i:[A-Za-z0-9]+%/g, '').replace(/\{\{[^}]*\}\}/g, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
 /** Fills @Name@ and @Name*100@; anything that only the running game knows is left out. */
@@ -31,17 +33,20 @@ const fnv = (s) => {
   return `{${h.toString(16).padStart(8, '0')}}`;
 };
 const write = (d) => {
-  writeFileSync(new URL(`set${N}.json`, dir), `${JSON.stringify(d)}\n`);
+  writeFileSync(outFile ?? new URL(`set${N}.json`, dir), `${JSON.stringify(d)}\n`);
   console.log(`set${N}.json: ${d.units.length} units, ${d.traits.length} traits, ${d.items.length} items`);
 };
 
 const COMPONENTS = ['BFSword', 'ChainVest', 'GiantsBelt', 'NeedlesslyLargeRod', 'NegatronCloak', 'RecurveBow', 'SparringGloves', 'TearOfTheGoddess'].map((x) => `TFT_Item_${x}`);
 
 async function full() {
-  const base = `https://raw.communitydragon.org/${patch}`;
+  if (folder && !/^[\w.]+$/.test(folder)) throw new Error('--folder: only the name of a CommunityDragon folder');
+  const base = `https://raw.communitydragon.org/${folder ?? patch}`;
+  const build = (await get(`${base}/content-metadata.json`)).version;
+  if (!String(build).startsWith(`${patch}.`)) throw new Error(`The folder ${folder ?? patch} holds ${build}, not ${patch}`);
   const d = await get(`${base}/cdragon/tft/en_us.json`);
   const map = await get(`${base}/game/data/maps/shipping/map22/map22.bin.json`);
-  const set = d.setData.find((s) => s.mutator === `TFTSet${N}`);
+  const set = d.setData.find((s) => s.mutator === `TFTSet${N}`) ?? fail(`Set ${N} is not in the game files of ${patch}`);
   const byId = Object.fromEntries(d.items.filter((i) => i.apiName).map((i) => [i.apiName, i]));
   const traitId = Object.fromEntries(set.traits.map((t) => [t.name, t.apiName]));
   const kindOf = (i) => {
@@ -81,13 +86,27 @@ async function full() {
   const traits = set.traits.filter((t) => used.has(t.apiName)).map((t) => ({
     id: t.apiName, name: t.name, levels: t.effects.filter((e) => e.minUnits).map((e) => ({ min: e.minUnits, vars: numbers(e.variables) })), text: fill(t.desc, numbers(t.effects[0]?.variables ?? {})),
   }));
-  write({ set: N, name: set.name, patch, detail: 'full', source: `CommunityDragon ${patch}`, units, traits, items, roleItems });
+  const augments = () => set.augments.map((a) => byId[a]).filter((a) => a?.isAugment && a.name && !/^(tft_|TFT_)/.test(a.name)).map((a) => { const vars = numbers(a.effects ?? {}); return { id: a.apiName, name: a.name, text: fill(a.desc, vars), vars }; }).sort((a, b) => (a.id < b.id ? -1 : 1));
+  write({ set: N, name: set.name, patch, detail: 'full', source: `CommunityDragon ${patch}`, units, traits, items, roleItems, ...(extraParts ? { extra: { build, augments: augments(), ...economy(map) } } : {}) });
 }
 
+/** Shop odds and streak gold as the game file states them. null when the file no longer has them in the known shape. */
+function economy(map) {
+  const table = map[map[`Maps/Shipping/Map22/Sets/TFTSet${N}`]?.DropRateTables?.Shop]?.mDropRatesByLevel;
+  const rows = table?.map((r) => Object.values(r).find(Array.isArray)?.map((x) => round(x * 100)));
+  const streaks = Object.values(map).filter((v) => v?.__type === 'TFTStreakData');
+  const list = (l) => (l ?? []).map((s) => ({ from: s.mMinimumStreakLength, gold: s.mGoldRewardAmount }));
+  return {
+    odds: rows?.length && rows.every((r) => r?.length) ? Object.fromEntries(rows.map((r, i) => [i + 1, r.slice(0, r.findLastIndex((x) => x > 0) + 1)])) : null,
+    streak: streaks.length === 1 ? { win: list(streaks[0].mWinstreaks), loss: list(streaks[0].mLossStreaks) } : null,
+  };
+}
 async function names() {
   const dd = `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US`;
   const [champs, traits, items] = await Promise.all(['tft-champion', 'tft-trait', 'tft-item'].map((f) => get(`${dd}/${f}.json`)));
-  const extra = JSON.parse(readFileSync(new URL(`../../scripts/tft/set${N}-traits.json`, import.meta.url), 'utf8'));
+  // Without this hand-checked file a new set still gets its names and costs; the rest stays empty, never copied from another set.
+  const own = new URL(`../../scripts/tft/set${N}-traits.json`, import.meta.url);
+  const extra = existsSync(own) ? JSON.parse(readFileSync(own, 'utf8')) : { name: `Set ${N}`, patch: patch.split('.').slice(0, 2).join('.'), source: 'names and costs only', units: {}, traits: {}, items: {} };
   const old = JSON.parse(readFileSync(new URL('set17.json', dir), 'utf8'));
   const key = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const oldByName = new Map(old.items.map((i) => [key(i.name), i]));
@@ -107,6 +126,7 @@ async function names() {
     traits: traitRows.map((t) => ({ ...t, levels: (extra.traits[t.name]?.levels ?? []).map((min) => ({ min, vars: {} })), text: extra.traits[t.name]?.text ?? '' })),
     items: rows.map((r) => ({ id: r.id, name: r.name, kind: kindOf(r), recipe: r.from?.recipe?.every((c) => newId.has(c)) ? r.from.recipe.map((c) => newId.get(c)) : null, unique: r.from?.unique ?? false, traits: / Emblem$/.test(r.name) ? [idOfTrait(r.name.slice(0, -7)) ?? fail(`${r.name}: unknown trait`)] : [], vars: { ...(r.from?.vars ?? {}), ...(extra.items[r.name] ?? {}) }, text: r.from && !extra.items[r.name] ? r.from.text : extra.itemText?.[r.name] ?? '', carried: !!r.from, ...(r.from ? { base: r.from.id } : {}) })),
     roleItems: Object.fromEntries(Object.entries(old.roleItems).map(([k, l]) => [k, l.map((x) => newId.get(x)).filter(Boolean)])),
+    ...(extraParts ? { extra: { build: patch, augments: Object.values((await get(`${dd}/tft-augments.json`)).data).filter((a) => a.name).map((a) => ({ id: a.id, name: a.name, text: strip(a.description ?? ''), vars: {} })).sort((a, b) => (a.id < b.id ? -1 : 1)), odds: null, streak: null } } : {}),
   });
 }
 function fail(m) { throw new Error(m); }

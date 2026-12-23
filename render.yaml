@@ -45,6 +45,9 @@ services:
         sync: false
       - key: ADMIN_API_KEY
         generateValue: true
+      # Update job for game data (docs/PATCH_UPDATE_SYSTEM.md): the same value as the GitHub secret.
+      - key: GAMEDATA_WORKER_KEY
+        sync: false
       - key: CORS_ORIGINS
         value: '["http://localhost:1420","tauri://localhost","http://tauri.localhost","https://riftsense.live","https://www.riftsense.live"]'
       - key: PADDLE_ENVIRONMENT

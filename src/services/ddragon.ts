@@ -244,12 +244,7 @@ async function downloadData(version: string): Promise<DDragonData> {
       into: (it.into ?? []).map(Number),
       depth: it.depth ?? 1,
       // Summoner's Rift shop: map 11, buyable, not champion / ally locked, not hidden from the shop.
-      sr:
-        it.maps?.['11'] === true &&
-        it.gold?.purchasable !== false &&
-        it.inStore !== false &&
-        !it.requiredChampion &&
-        !it.requiredAlly,
+      sr: inShop(it),
       consumable: Boolean(it.consumed || it.consumables),
       armor: it.stats?.FlatArmorMod ?? 0,
       mr: it.stats?.FlatSpellBlockMod ?? 0,
@@ -409,6 +404,41 @@ export function getAllChampions(): ChampionEntry[] {
     championsMemo = { data, list };
   }
   return championsMemo.list;
+}
+
+const inShop = (it: RawItem): boolean => it.maps?.['11'] === true && it.gold?.purchasable !== false && it.inStore !== false && !it.requiredChampion && !it.requiredAlly;
+/** Boots and components are not "finished": three steps deep and expensive. */
+const finished = (depth: number, gold: number): boolean => depth >= 3 && gold >= 2000;
+const FINISHED_KEY = 'ddragon:finished:v1';
+const finishedInflight = new Map<string, Promise<ReadonlySet<number> | null>>();
+
+/**
+ * Finished items as they were on exactly this patch, from Data Dragon's own copy of that patch. null =
+ * not known (offline, or no such patch): a match is never judged with the items of another patch.
+ */
+export function finishedItemsOf(patch: string | null): Promise<ReadonlySet<number> | null> {
+  if (!patch || !/^\d+\.\d+$/.test(patch)) return Promise.resolve(null);
+  if (state.data?.version.startsWith(`${patch}.`)) return Promise.resolve(new Set(getAllItems().filter((i) => finished(i.depth, i.gold)).map((i) => i.id)));
+  let p = finishedInflight.get(patch);
+  if (!p) {
+    p = loadFinished(patch).catch(() => { finishedInflight.delete(patch); return null; });
+    finishedInflight.set(patch, p);
+  }
+  return p;
+}
+let versionList: Promise<string[]> | null = null;
+async function loadFinished(patch: string): Promise<ReadonlySet<number> | null> {
+  const stored = (): Record<string, number[]> => { try { return JSON.parse(localStorage.getItem(FINISHED_KEY) ?? '{}') as Record<string, number[]>; } catch { return {}; } };
+  const own = stored()[patch];
+  if (own) return new Set(own);
+  versionList ??= fetchJson<string[]>(`${DDRAGON_CDN}/api/versions.json`).catch((e: unknown) => { versionList = null; throw e; });
+  const versions = await versionList, version = versions.find((v) => v.startsWith(`${patch}.`));
+  if (!version) return null;
+  const { data } = await fetchJson<{ data: Record<string, RawItem> }>(`${DDRAGON_CDN}/cdn/${version}/data/${LOCALE}/item.json`);
+  const ids = Object.entries(data).filter(([, it]) => inShop(it) && finished(it.depth ?? 1, it.gold?.total ?? 0)).map(([id]) => Number(id));
+  // Only a finished patch is kept: the newest one can still get a hotfix.
+  if (!versions[0]!.startsWith(`${patch}.`)) lsSet(FINISHED_KEY, JSON.stringify({ ...stored(), [patch]: ids }));
+  return new Set(ids);
 }
 
 /**

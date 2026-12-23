@@ -136,14 +136,14 @@ const NOCTURNE = pref({ kind: 'build', championId: 56, items: [1, 2, 3, 4] }), D
 
 test('the coach disagrees with a liked build when the results are clearly worse', () => {
   const s = [...Array.from({ length: 14 }, (_, i) => summary(i, [1, 2, 3], i < 1)), ...Array.from({ length: 14 }, (_, i) => summary(20 + i, [5, 6, 7], i < 12))];
-  const c = checkPreference(NOCTURNE, lol(many(10, () => ({})), { summaries: s, completed: DONE }))!;
+  const c = checkPreference(NOCTURNE, lol(many(10, () => ({})), { summaries: s, completed: () => DONE }))!;
   assert.equal(c.verdict, 'not_supported');
   assert.match(c.observed.en, /in 14 of 28 matches .* won 1\. With other items you won 12 of 14/);
   assert.match(c.advice.en, /results are clearly better with other items/);
   assert.match(c.advice.en, /not the strength of the items/);
 });
 test('a few matches neither confirm nor refuse a preference', () => {
-  const at = (n: number, w: number) => checkPreference(NOCTURNE, lol(many(10, () => ({})), { completed: DONE, summaries: [...Array.from({ length: n }, (_, i) => summary(i, [1, 2], i < w)), ...Array.from({ length: 10 }, (_, i) => summary(20 + i, [5, 6], i < 5))] }))!.verdict;
+  const at = (n: number, w: number) => checkPreference(NOCTURNE, lol(many(10, () => ({})), { completed: () => DONE, summaries: [...Array.from({ length: n }, (_, i) => summary(i, [1, 2], i < w)), ...Array.from({ length: 10 }, (_, i) => summary(20 + i, [5, 6], i < 5))] }))!.verdict;
   assert.equal(at(4, 0), 'not_enough');
   assert.equal(at(10, 6), 'open');
 });
@@ -153,7 +153,7 @@ test('a preference never changes what is observed', () => {
   assert.equal(checkPreference(record.preferences[0]!, lol(v))!.verdict, 'open');
 });
 test('builds are pairs of finished items with at least three matches', () => {
-  const f = lol([], { completed: DONE, summaries: [summary(1, [1, 2, 99], true), summary(2, [1, 2], false), summary(3, [2, 1, 3], true), summary(4, [5, 6], true)] });
+  const f = lol([], { completed: () => DONE, summaries: [summary(1, [1, 2, 99], true), summary(2, [1, 2], false), summary(3, [2, 1, 3], true), summary(4, [5, 6], true)] });
   assert.deepEqual(builds(f, 56).map((b) => [b.items, b.matches, b.of, b.wins]), [[[1, 2], 3, 4, 2]]);
 });
 

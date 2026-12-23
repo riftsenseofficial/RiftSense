@@ -25,7 +25,7 @@ services. LoL comes first, then TFT. VALORANT and CS2 wait until this base is st
 | RS Vision | Observations from recordings of finished games ([docs](RIFTSENSE_VISION.md)) | Core, Data (`Recording`) | local module, closed during matches; a separate signed download | built; LoL not checked on real recordings |
 | RS Brain | Choose what to analyse and combine producers (rules first, then an optional model) | Core, Memory | rules only | built: `coach/ask.ts` and the server's `llm_gateway.py` ([AI_COACH.md](AI_COACH.md)) |
 | RS Theory | Deterministic fight, item, rune and build simulator per patch ([RIFTSENSE_THEORY.md](RIFTSENSE_THEORY.md)) | Core | works | Build Lab |
-| RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | outline; brief cut off here |
+| RS Knowledge | Facts of one patch with source and version | Data (`StaticDataRegistry`) | last known version, labelled | game data updates built: `src/intelligence/gamedata` ([PATCH_UPDATE_SYSTEM.md](PATCH_UPDATE_SYSTEM.md)); the rest is an outline, brief cut off here |
 | RS Coach | Turn conclusions into a few useful recommendations | Memory, Theory, Knowledge | rule texts | built: `src/intelligence/coach` ([AI_COACH.md](AI_COACH.md)) |
 | RS Voice | Ask Coach by voice, hear the answer, open pages; it decides nothing itself | Coach, Theory, `edge_voice.py`, `tts.py` | typed questions, text on screen; optional local speech | built: `src/intelligence/voice` ([RIFTSENSE_VOICE.md](RIFTSENSE_VOICE.md)); not checked with real providers |
 | RS Replay | Moments of a finished match, from timeline and later Vision | Data | works from timelines | built: `coach/drills.ts` |

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getSession } from '../../../coach/supabase';
 import { useLcu } from '../../../context/LcuContext';
 import type { PlayerIdentity } from '../../../intelligence/core';
-import { CURRENT_SET, inScope, isTft, parseRound, patchesOf, planFor, queueName, report, reviewEconomy, roundLabel, rulesOf, scopes, SETS, STRATEGIES, text, type Average, type Finding, type RoundEntry, type RoundLog, type Scope, type StrategyKind, type Text, type TftMatch, type TftSet, type Usage } from '../../../intelligence/tft';
+import { currentSet, exactPatch, inScope, isTft, parseRound, patchesOf, planFor, queueName, report, reviewEconomy, roundLabel, rulesOf, scopes, sets, STRATEGIES, text, type Average, type Finding, type RoundEntry, type RoundLog, type Scope, type StrategyKind, type Text, type TftMatch, type TftSet, type Usage } from '../../../intelligence/tft';
 import { cx } from '../../../lib/cx';
 import { Empty, Panel, useText } from '../../lolcoach/shared';
 import { button, Field, fmt, input, primary } from '../../theory/parts';
@@ -69,7 +69,7 @@ export default function TftHistory() {
 
 function Overview({ sample }: { sample: TftMatch[] }) {
   const tx = useText(), r = useMemo(() => report(sample), [sample]), n = sample[0]!.patch.tftSet;
-  const { lab } = useLab(n !== null && SETS.includes(n) ? n : CURRENT_SET), set = lab && n === lab.set.set ? lab.set : null;
+  const { lab } = useLab(n !== null && sets().includes(n) ? n : currentSet()), set = lab && n === lab.set.set ? lab.set : null;
   const avg = (a: Average | null, d = 1) => (a ? a.value.toFixed(d) : '–'), from = (a: Average | null) => (a ? tx(text(`from ${a.from} matches`, `iz ${a.from} mečeva`)) : tx(text('not in the data', 'nema u podacima')));
   const use = (t: Text, l: Usage[], show: (id: string) => React.ReactNode) => <div><p className="mb-1.5 text-[13px] font-semibold text-ink">{tx(t)}</p>{l.length ? <Table label={tx(t)} head={['', tx(text('Matches', 'Mečeva')), tx(text('Your average place', 'Tvoje prosj. mjesto'))]}>{l.slice(0, 8).map((x) => <tr key={x.id}><td className={cell}>{show(x.id)}</td><td className={cell}>{x.games}</td><td className={cell}>{x.placement.toFixed(2)}</td></tr>)}</Table> : <Empty>–</Empty>}</div>;
   const name = { unit: (id: string) => { const k = set && find(set.data.units, id); return k ? <UnitTag set={set!} id={k} /> : plain(id); }, trait: (id: string) => { const k = set && find(set.data.traits, id); return (k && set!.trait(k)?.name) || plain(id); }, item: (id: string) => { const k = set && find(set.data.items, id); return k ? <ItemTag set={set!} id={k} /> : plain(id); } };
@@ -111,11 +111,12 @@ function Review({ m }: { m: TftMatch }) {
   const log: RoundLog | null = saved.file?.logs.find((l) => l.matchId === m.identity.matchId && l.playerId === m.playerId) ?? null;
   const plan = (saved.file && n !== null && m.patch.patch && planFor(saved.file, n, m.patch.patch, kind)?.strategy) || STRATEGIES[kind];
   const list = reviewEconomy(m, log, rules, plan.levels);
-  const s = m.stats, { lab } = useLab(n !== null && SETS.includes(n) ? n : CURRENT_SET), set: TftSet | null = lab && lab.set.set === n ? lab.set : null;
+  const s = m.stats, { lab } = useLab(n !== null && sets().includes(n) ? n : currentSet(), m.patch.patch), set: TftSet | null = lab && lab.set.set === n ? lab.set : null;
   const valid = edit?.every((e) => parseRound(e.round)) && new Set(edit?.map((e) => e.round)).size === edit?.length;
   const num = (e: RoundEntry, i: number, k: 'goldAtFight' | 'level' | 'health' | 'rerolls' | 'xpBought', max: number) => <td className="p-1"><input type="number" min={0} max={max} aria-label={`${e.round} ${k}`} className={cx(input, 'num w-20')} value={e[k] ?? ''} onChange={(x) => { const v = x.target.value === '' ? null : Math.max(k === 'level' ? 1 : 0, Math.min(max, Math.round(Number(x.target.value)))); setEdit(edit!.map((y, j) => (j === i ? { ...y, [k]: v } : y))); }} /></td>;
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-obsidian-card p-4">
+      {set && n !== null && !exactPatch(n, m.patch.patch) && <p className="text-[12.5px] text-ink-muted">{tx(text(`Names are from another patch of set ${n}. The app has no data of patch ${m.patch.patch ?? '?'}.`, `Nazivi su iz drugog patcha seta ${n}. Aplikacija nema podatke patcha ${m.patch.patch ?? '?'}.`))}</p>}
       {s.units && s.units.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1.5">{s.units.map((u, i) => { const k = set && find(set.data.units, u.unitId); return <span key={i} className="inline-flex items-center gap-1 text-[13px]">{k ? <UnitTag set={set!} id={k} /> : plain(u.unitId)}{u.stars && <span className="text-[#F5D76E]">{'★'.repeat(Math.min(4, u.stars))}</span>}{u.items.map((x, j) => { const y = set && find(set.data.items, x); return y ? <ItemTag key={j} set={set!} id={y} name={false} /> : <span key={j} className="text-ink-muted">{plain(x)}</span>; })}</span>; })}</div>}
       {s.traits && <p className="text-[13px] text-ink-body">{s.traits.filter((t) => (t.tier ?? 0) > 0).map((t) => { const k = set && find(set.data.traits, t.traitId); return `${(k && set!.trait(k)?.name) || plain(t.traitId)} ${t.units ?? ''}`.trim(); }).join(' · ')}</p>}
       <p className="text-[12.5px] text-ink-muted">{s.augments?.length ? `${tx(text('Augments', 'Augmenti'))}: ${s.augments.map(plain).join(', ')}` : tx(text('Riot does not send augments for this match.', 'Riot ne šalje augmente za ovaj meč.'))}</p>

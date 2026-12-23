@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getTftState, initTftDragon, subscribeTft, tftChampionIconUrl, tftItemIconUrl } from '../../../services/ddragon';
 import { effectOf, isSimulated, loadSet, rulesOf, text, TftStore, unitAt, type Board, type Hex, type Interval, type SetRules, type Text, type TftFile, type TftSet } from '../../../intelligence/tft';
+import { useGameData } from '../../../intelligence/app/useGameData';
 import { appStorage } from '../../../intelligence/app/storage';
 import { cx } from '../../../lib/cx';
 import { useText } from '../../lolcoach/shared';
@@ -12,15 +13,16 @@ export const pct = (x: number, digits = 1): string => `${(x * 100).toFixed(digit
 export const range = (i: Interval, f: (x: number) => string = (x) => pct(x)): string => `${f(i.low)} – ${f(i.high)}`;
 
 export interface Lab { set: TftSet; rules: SetRules }
-export function useLab(n: number): { lab: Lab | null; failed: boolean } {
+/** `patch`: for a match, the definitions of its own patch when the app has them. */
+export function useLab(n: number, patch?: string | null): { lab: Lab | null; failed: boolean } {
   const [lab, setLab] = useState<Lab | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(false), data = useGameData();
   useEffect(() => {
     let live = true;
     setFailed(false);
-    loadSet(n).then((set) => { if (live) setLab({ set, rules: rulesOf(n)! }); }, () => { if (live) setFailed(true); });
+    loadSet(n, patch).then((set) => { const rules = rulesOf(n); if (live) { if (rules) setLab({ set, rules }); else setFailed(true); } }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [n]);
+  }, [n, patch, data]);
   return { lab: lab?.set.set === n ? lab : null, failed };
 }
 
