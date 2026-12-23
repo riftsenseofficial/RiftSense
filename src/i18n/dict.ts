@@ -130,6 +130,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Top 4', 'Top 4'],
   ['Games', 'Igre'],
   ['Example comps', 'Primjeri kompozicija'],
+  ['Example', 'Primjer'],
   ['in the TFT Hub', 'u TFT Hub-u'],
   ['Ranked Solo/Duo', 'Ranked Solo/Duo'],
   ['Ranked TFT', 'Ranked TFT'],
@@ -704,7 +705,6 @@ export const PHRASES: [en: string, sr: string][] = [
   ['In-Game Overlays', 'Overlay u igri'],
   ['My Profile', 'Moj profil'],
   ['Patch Notes', 'Patch bilješke'],
-  ['Meta Comps', 'Meta kompozicije'],
   ['Item Calculator', 'Kalkulator itema'],
   ['Team Planner', 'Planer tima'],
 

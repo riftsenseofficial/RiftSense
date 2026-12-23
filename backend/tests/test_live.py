@@ -217,3 +217,11 @@ def test_ws_survives_bad_frames(ws_app):
             assert ws.receive_json() == {"type": "error", "detail": "invalid_json"}
         ws.send_json({"type": "ping"})
         assert ws.receive_json()["detail"] == "expected_snapshot"
+
+
+def test_ws_refuses_an_oversized_snapshot(ws_app):
+    uid = _user(ws_app, "standard")
+    with ws_app.websocket_connect("/api/v1/coach/live", headers=auth(uid)) as ws:
+        for data in ({"champion": "x" * 65}, {"champion": "Ahri", "enemies": [{"champion": "Zed"}] * 21}):
+            ws.send_json({"type": "snapshot", "data": {"game_time": 400, **data}})
+            assert ws.receive_json()["detail"] == "invalid_snapshot"

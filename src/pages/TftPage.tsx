@@ -28,7 +28,7 @@ const VisionReview = lazy(() => import('../components/vision/VisionReview'));
 
 type Tab = TftTab;
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'comps', label: 'Meta Comps' },
+  { id: 'comps', label: 'Comps' },
   { id: 'items', label: 'Item Calculator' },
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },

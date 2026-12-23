@@ -81,7 +81,7 @@ async def test_gemini_request_carries_audio_inline():
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(reply)}]}}]})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        out = await GeminiClient(http, "k", "gemini-3.5-flash").generate_json(
+        out = await GeminiClient(http, "k", "gemini-3.6-flash").generate_json(
             task="t", data={"question": None}, schema={"type": "OBJECT"}, audio=(b"\x1aE\xdf\xa3", "audio/webm"))
     assert out["heard"] == "Gdje je jungler?"
     parts = seen["body"]["contents"][0]["parts"]

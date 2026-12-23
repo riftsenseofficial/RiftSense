@@ -104,6 +104,11 @@ Relevantni citati (doslovno, kratko):
 ### RC-13. Treniranje modela na Riot podacima (P0 kapija za roadmap)
 - Bez pisane potvrde od Riota: **ne trenirati** ML modele ni LLM na Match-V5/Live/LCU podacima za komercijalnu upotrebu. Statistički agregati za prikaz (tier lista) su u okviru "displaying Game Information", ali i to ide kroz registraciju. Vidi `CONTINUOUS_LEARNING_ROADMAP.md` §0.
 
+### RC-14. Win rate itema u Areni (riješeno 2026-12-23)
+- **Pravilo:** [LOL] "Products cannot display win rates for Augments or Arena Mode items. This applies to all websites, applications and overlays."
+- **Bilo:** kratki pregled prije meča u Areni prikazivao je win rate itema.
+- **Fix:** u Areni se prikazuje samo koliko često se item kupuje (`backend/app/services/knowledge.py`), uz test. Win rate šampiona u Areni pravilo ne pominje.
+
 ## Šta nije problem (provjereno)
 - Riot ključ nije u `.exe` za server funkcije; klijent ima opcionalni lokalni ključ korisnika (`src-tauri/src/riot.rs:1-10`) za dev način.
 - Nema praćenja neprijateljskih cooldowna ni ult tajmera (`src/overlay/voice.ts:42` to izričito isključuje; grep bez pogodaka).

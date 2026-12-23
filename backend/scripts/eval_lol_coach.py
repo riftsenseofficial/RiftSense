@@ -32,7 +32,7 @@ async def run(out: Path, which: str = "bcs") -> None:
     evals = json.loads((DATA / name).read_text(encoding="utf-8"))["evals"]
     key = os.environ.get("GEMINI_API_KEY")
     async with httpx.AsyncClient() as http:
-        llm = GeminiClient(http, key, os.environ.get("GEMINI_MODEL", "gemini-3.5-flash"), 25) if key else None
+        llm = GeminiClient(http, key, os.environ.get("GEMINI_MODEL", "gemini-3.6-flash"), 25) if key else None
         lines = [f"# LoL Coach v1 eval {which} ({'Gemini' if llm else 'bez modela: tekst iz pravila'})", ""]
         hits = 0
         for ev in evals:

@@ -34,7 +34,9 @@ Prices that were read while this was written. **They are not entered in the tabl
 
 | What | Price | Source | Read |
 | --- | --- | --- | --- |
-| `gemini-3.5-flash` (the configured model) | $1.50 per 1M input tokens, $9.00 per 1M output tokens | ai.google.dev/gemini-api/docs/pricing, paid tier, standard | 2026-12-23, a stored copy of the page of unknown age |
+| `gemini-3.6-flash` (the default model) | $1.50 per 1M input tokens, $7.50 per 1M output tokens. It is not clear whether a lower introductory price applies until 2026-12-31 | ai.google.dev/gemini-api/docs/whats-new-gemini-3.6, paid tier | 2026-12-23, a stored copy of the page |
+| `gemini-3.5-flash` (default until this review; Google sends its calls to 3.6) | $1.50 input, $9.00 output | ai.google.dev/gemini-api/docs/pricing | same |
+| `gemini-3.8-flash` | $0.75 input, $3.75 output until 2026-12-31, then $1.50 and $7.50 | ai.google.dev/gemini-api/docs/whats-new-gemini-3.8 | same |
 | `gemini-3.1-flash-lite` | $0.25 per 1M input (audio $0.50), $1.50 per 1M output | same page | same |
 | Paddle | 5 % + $0.50 per payment, tax handling included | paddle.com/compare/lemon-squeezy | copy of 2026-12-22 |
 
@@ -43,9 +45,15 @@ one it is not. A public service needs the paid tier.
 
 Not read, so no number is given: ElevenLabs, Render, Qdrant Cloud, Supabase, Resend.
 
+**Model setting.** The server asks for as little thinking as the model allows (`thinkingLevel` "minimal", or "low" where
+"minimal" is an error) and sends no temperature, which Gemini 3 ignores and later models refuse. A model chosen in
+`GEMINI_MODEL` or `LLM_ROUTES` gets the right setting by its name. This follows Google's documentation; it was not tried
+with a real key.
+
 ## What a player can cost at most
 
-One text has at most 1024 output tokens. With the prices above that is $0.0092 of output. Input comes on top and
+One text has at most 1024 output tokens, plus up to 512 for what a Gemini 3 model thinks: thinking cannot be switched off
+completely and is billed as output. With $7.50 per 1M that is at most $0.0115 of output. Input comes on top and
 depends on the feature, and a failed answer can be tried a second time; the cost page shows the real average after a few days.
 
 | Package | Texts + live lines per month | Output at most |

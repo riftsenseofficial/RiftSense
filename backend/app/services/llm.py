@@ -105,6 +105,24 @@ def http_error(name: str, r: httpx.Response) -> ProviderError:
                          retry_after=float(after) if after.isdigit() else None)
 
 
+THINKING_ROOM = 512
+
+
+def _thinking(model: str) -> dict[str, Any]:
+    """As little thinking as the model allows: it costs time and tokens that the answer needs.
+
+    From Gemini 3 on the setting is a level instead of a number, and temperature is ignored now and
+    an error later. "minimal" is an error from 3.8 on, "low" works everywhere.
+    (ai.google.dev/gemini-api/docs/generate-content/thinking, read 2026-12-23)
+    """
+    m = re.match(r"gemini-(\d+)(?:\.(\d+))?-", model)
+    version = (int(m[1]), int(m[2] or 0)) if m else (99, 0)
+    flash = "flash" in model
+    if version < (3, 0):
+        return {"temperature": 0.4} | ({"thinkingConfig": {"thinkingBudget": 0}} if flash else {})
+    return {"thinkingConfig": {"thinkingLevel": "minimal" if flash and version <= (3, 6) else "low"}}
+
+
 class LLM(Protocol):
     async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
                             audio: tuple[bytes, str] | None = None) -> Any: ...
@@ -161,15 +179,11 @@ class GeminiClient:
             yield Delta(text, *_gemini_tokens(reply))
 
     def _body(self, system: str, data: dict, schema: dict, audio: tuple[bytes, str] | None, max_tokens: int) -> dict:
-        config: dict[str, Any] = {
-            "temperature": 0.4,
-            "maxOutputTokens": max_tokens,
-            "responseMimeType": "application/json",
-            "responseSchema": schema,
-        }
-        if "flash" in self.model:
-            # Flash models think by default, which costs time and output tokens we need for the answer.
-            config["thinkingConfig"] = {"thinkingBudget": 0}
+        config: dict[str, Any] = {"maxOutputTokens": max_tokens, "responseMimeType": "application/json", "responseSchema": schema}
+        config |= _thinking(self.model)
+        if "thinkingLevel" in config.get("thinkingConfig", {}):
+            # These models cannot switch thinking off, and the limit counts what they think.
+            config["maxOutputTokens"] += THINKING_ROOM
         parts: list[dict] = [{"text": json.dumps(data, ensure_ascii=False, default=str)}]
         if audio is not None:
             parts.append({"inlineData": {"mimeType": audio[1], "data": base64.b64encode(audio[0]).decode()}})

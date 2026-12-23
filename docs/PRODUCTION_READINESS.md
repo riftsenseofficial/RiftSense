@@ -1,6 +1,6 @@
 # Production readiness
 
-State of the code on 2026-12-23 (Phase 9). **Verdict: not ready for a paid public launch.** The code is in good
+State of the code on 2026-12-23 (Phase 9, and the review of Phases 1 to 9 after it). **Verdict: not ready for a paid public launch.** The code is in good
 shape for a closed test. What is missing for selling it is mostly outside the code: Riot's approval, legal texts,
 real payment settings, paid hosting and prices.
 
@@ -37,21 +37,37 @@ server is down, the video module as a download, and the sample TFT compositions 
 | Logging | ~ | Tokens are removed. ✗ No central place and no alerts |
 | Crash handling | ✓ | Crash log, background tasks restart, a dead window reloads |
 | Background jobs | ~ | Collectors and housekeeping run inside the web process and pause when it sleeps. With two servers they would run twice; the counters are safe for that |
-| Rate limits | ✓ | **New:** per player on the coach, per address on patch tips, monthly allowances. ~ They pause when Redis is down; the monthly allowances do not |
-| Error recovery | ✓ | Without Redis, Qdrant or a model the app goes on with its rules. **New:** `/health/ready` checks database and Redis. ✗ No tested backup |
+| Rate limits | ✓ | **New:** per player on the coach, per address on patch tips, monthly allowances. They pause when Redis is down; the monthly allowances do not |
+| Error recovery | ✓ | Without Redis, Qdrant or a model the app goes on with its rules; `backend/tests/test_outages.py` checks it. A Paddle message is the exception: without Redis it is refused, so that Paddle sends it again. **New:** `/health/ready` checks database and Redis. ✗ No tested backup |
 | App updates | ✓ | Signed; an update with a wrong signature is refused. The signing key exists once: keep a safe copy |
 | Licenses | ~ | See below |
 | Riot policy | ✗ | Not registered as far as the repository shows. **New:** the required notice is in Settings. The website needs it too |
 
 ### Dependencies
 
-- `npm audit` and `pip-audit`: no known vulnerabilities on 2026-12-23.
+- `npm audit` (app) and `pip-audit` (server): no known vulnerabilities on 2026-12-23. In the video module Pillow 13.0.0 has
+  CVE-2026-137940 (a crash in `ImageMath` with a crafted TIFF). There is no fixed version yet. The module does not use
+  `ImageMath` and does not open TIFF files.
 - npm: MIT, ISC, Apache-2.0, BSD, 0BSD, OFL (fonts); MPL-2.0 and CC-BY-4.0 only in build tools.
 - Python: permissive, certifi MPL-2.0, **edge-tts LGPL-3.0**: fine on the server, unchanged and not shipped. It uses a Microsoft
   service without a contract, so it can stop any day; the app then uses the Windows voice.
 - Video module: listed in [RIFTSENSE_VISION.md](RIFTSENSE_VISION.md); FFmpeg is LGPL-2.1 and needs its notice.
 - Rust: 566 crates, permissive except a few MPL-2.0 (cssparser, selectors, dtoa-short, option-ext), which are used unchanged. Not checked for known vulnerabilities.
 - The repository is public and has no LICENSE file, so nobody else has a right to use the code. That may be intended.
+
+## What the review of Phases 1 to 9 changed
+
+- Server: a Redis or Qdrant outage no longer breaks pages that do not need them; a counter without an expiry cannot lock
+  a player out; a remake is not analysed; a match without a timeline is; live snapshots have size limits; deleting an
+  account also deletes the coach's short conversation memory; downloading login keys no longer stops other requests.
+- Player statistics of the Rift no longer include ARAM and Arena matches.
+- Arena: item win rates are not shown any more. Riot forbids them ("Products cannot display win rates for Augments or
+  Arena Mode items", developer.riotgames.com/docs/lol).
+- Gemini: the default model is `gemini-3.6-flash`, and thinking is set the way Gemini 3 expects it.
+  See [AI_COST_MODEL.md](AI_COST_MODEL.md).
+- App: the local file is replaced only after the new one is completely on the disk; a change that could not be saved and a
+  search that failed are shown; long answers are saved; made-up TFT examples are called examples everywhere.
+- The card in the sidebar and the numbers of the enemy in the Build Lab are no longer cut off in a small window.
 
 ## What changed in Phase 9
 
@@ -72,11 +88,12 @@ Run on 2026-12-23 in the cloud environment (Linux):
 
 | | |
 | --- | --- |
-| Server (`backend`, pytest with Postgres) | 581 passed |
-| App rules (`npm run test:coach`) | 423 passed |
+| Server (`backend`, pytest with Postgres) | 598 passed |
+| App rules (`npm run test:coach`) | 425 passed |
 | Type check and build of the app | passed |
+| Every page of the app in a browser, both languages, with a stand-in for the native part | no errors, no broken texts |
 | Video module (`vision`, pytest) | 89 passed, 1 skipped |
-| Native part (`cargo test --lib`) | 38 passed, 1 ignored |
+| Native part (`cargo test --lib`) | 39 passed, 1 ignored |
 
 Not tested: the Windows app, real payments, real answers and voices with keys, the live Supabase project, load, and a restored
 backup.

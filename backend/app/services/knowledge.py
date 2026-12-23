@@ -45,9 +45,9 @@ MIN_GAMES = 20  # below this the champion (or matchup, or bucket) gets no fact
 EARLY_END = 25 * 60
 LATE_START = 32 * 60
 SCALING_GAP = 0.03  # 3 pp between short and long games = "jak early" / "jak late"
-CORE_SHARE = 0.25
+CORE_SHARE = 0.25  # an item counts as core when at least this share of the games end with it
 VS_ITEM_SHARE = 0.20  # an item bought in at least this share of the games against one opponent ...
-VS_ITEM_GAP = 0.10  # ... and at least this much more often than in the champion's games overall  # an item counts as core when at least this share of the games end with it
+VS_ITEM_GAP = 0.10  # ... and at least this much more often than in the champion's games overall
 # Trinkets, wards, potions, elixirs and similar non-build slots.
 NON_BUILD = frozenset({2003, 2031, 2033, 2055, 2138, 2139, 2140, 3340, 3363, 3364, 3330, 3513})
 
@@ -253,6 +253,10 @@ async def champion_facts(session: AsyncSession, champion: str, *, role: str | No
     core = [(i, g, w) for i, g, w in rows if g >= CORE_SHARE * games][:3]
     for i, g, w in core:
         name = static.item(i) if static else f"item {i}"
+        if mode.id == "arena":
+            # Riot: "Products cannot display win rates for Augments or Arena Mode items."
+            brief.facts.append(Fact(id=f"item:{i}", games=g, text=f"{name}: u {round(100 * g / games)} % partija."))
+            continue
         iwr = shrink(w, g, wr)
         brief.facts.append(Fact(id=f"item:{i}", games=g, value=round(iwr, 4),
                                 text=f"{name}: u {round(100 * g / games)} % partija, {pct(iwr)} pobjeda."))
