@@ -3,7 +3,7 @@ import DdIcon from '../DdIcon';
 import { useDDragon } from '../../hooks/useDDragon';
 import { appStorage } from '../../intelligence/app/storage';
 import {
-  compareStyles, coverage, itemPool, loadPatch, makeSaved, MATCHUPS, OBJECTIVES, optimize, PATCHES, rerun, scoreIn, SimulationStore, text,
+  compareStyles, coverage, itemPool, loadPatch, makeSaved, MATCHUPS, OBJECTIVES, optimize, correctionsOf, patches, releaseOfPatch, rerun, staleBecause, scoreIn, SimulationStore, text,
   type CoverageCount, type Mechanic, type Objective, type OptimizeResult, type PatchData, type SavedNumbers, type SavedSimulation, type StyleComparison, type Text, type Trust,
 } from '../../intelligence/theory';
 import { cx } from '../../lib/cx';
@@ -154,10 +154,10 @@ export function Saved({ patch, st, rows, onLoad }: ToolProps & { onLoad: (x: Sav
     setError(e instanceof Error && e.message === 'full' ? text('60 simulations are saved, which is the limit. Delete one first.', 'Sačuvano je 60 simulacija, što je granica. Prvo obriši jednu.') : text('This could not be saved.', 'Ovo nije moglo da se sačuva.'));
     return false;
   });
-  const save = async () => { if (row && await attempt(store.save(makeSaved(name.trim() || `${patch.champions[st.scenario.attacker.champion]?.name}, build ${NAMES[row.index]}`, patch, withBuild(st.scenario, row.build), row.e)))) setName(''); };
+  const save = async () => { if (row && await attempt(store.save(makeSaved(name.trim() || `${patch.champions[st.scenario.attacker.champion]?.name}, build ${NAMES[row.index]}`, patch, withBuild(st.scenario, row.build), row.e, undefined, undefined, releaseOfPatch(patch.patch))))) setName(''); };
   const compare = (id: string, p: string) => {
     setOther((o) => ({ ...o, [id]: p }));
-    if (p && !data[p]) loadPatch(p).then((d) => setData((o) => ({ ...o, [p]: d })), () => setError(text('This patch could not be loaded.', 'Ovaj patch nije mogao da se učita.')));
+    if (p) loadPatch(p).then((d) => setData((o) => ({ ...o, [p]: d })), () => setError(text('This patch could not be loaded.', 'Ovaj patch nije mogao da se učita.')));
   };
   return (
     <Panel title={text('Saved simulations', 'Sačuvane simulacije')} note={text('Kept on this computer. Run an old one on another patch to see what changed.', 'Čuvaju se na ovom računaru. Pokreni staru na drugom patchu da vidiš šta se promijenilo.')}>
@@ -177,11 +177,12 @@ export function Saved({ patch, st, rows, onLoad }: ToolProps & { onLoad: (x: Sav
                 <div className="min-w-[180px]"><p className="text-[14px] font-semibold text-ink">{x.name}</p><p className="num text-[12.5px] text-ink-muted">Patch {x.patch} · {x.savedAt.slice(0, 10)} · {x.scenario.seconds} s · {tx(text('against', 'protiv'))} {patch.champions[x.scenario.enemy.champion]?.name ?? x.scenario.enemy.champion}</p></div>
                 <Icons patch={patch} items={x.scenario.attacker.items} />
                 <span className="ml-auto flex flex-wrap items-center gap-2.5">
-                  <select aria-label={tx(text('Compare with a patch', 'Uporedi sa patchem'))} className={input} value={p} onChange={(e) => compare(x.id, e.target.value)}><option value="">{tx(text('Compare with a patch', 'Uporedi sa patchem'))}</option>{PATCHES.map((n) => <option key={n} value={n}>Patch {n}</option>)}</select>
+                  <select aria-label={tx(text('Compare with a patch', 'Uporedi sa patchem'))} className={input} value={p} onChange={(e) => compare(x.id, e.target.value)}><option value="">{tx(text('Compare with a patch', 'Uporedi sa patchem'))}</option>{patches().map((n) => <option key={n} value={n}>Patch {n}</option>)}</select>
                   <button type="button" className={button} onClick={() => onLoad(x)}>{tx(text('Open', 'Otvori'))}</button>
                   <button type="button" className="text-[13px] text-ink-muted hover:text-status-danger-text" onClick={() => void attempt(store.remove(x.id))}>{tx(text('Delete', 'Obriši'))}</button>
                 </span>
               </div>
+              {staleBecause(x, releaseOfPatch(x.patch), correctionsOf(x.patch)) && <p className="mt-2 text-[12.5px] text-status-warning-text">{tx(text(`The data of patch ${x.patch} was corrected after this was saved, and the correction touches this fight. The saved numbers stay as they were. Open it to calculate again.`, `Podaci patcha ${x.patch} su ispravljeni nakon čuvanja, a ispravka se tiče ove borbe. Sačuvani brojevi ostaju kakvi su bili. Otvori je za novi proračun.`))}</p>}
               <SavedTable x={x} other={p ? data[p] ?? null : null} />
             </li>
           );

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useLcu } from '../../../context/LcuContext';
-import { COMBAT_SET, CURRENT_SET, SETS, text } from '../../../intelligence/tft';
+import { useGameData } from '../../../intelligence/app/useGameData';
+import { COMBAT_SET, currentSet, sets, text } from '../../../intelligence/tft';
 import { useDeepView } from '../../../state/deepView';
 import { Chips, Empty, Panel, useText } from '../../lolcoach/shared';
 import { input } from '../../theory/parts';
@@ -19,7 +20,8 @@ const VIEWS = [
   { id: 'comps', t: text('Compositions', 'Kompozicije') }, { id: 'boards', t: text('Boards and fights', 'Table i borbe') }, { id: 'shop', t: text('Shop odds', 'Šanse u shopu') },
   { id: 'economy', t: text('Economy', 'Ekonomija') }, { id: 'items', t: text('Items', 'Itemi') },
 ] as const;
-let kept: { view: View; set: number } = { view: 'comps', set: CURRENT_SET };
+/** `set` null = the one that is played now. */
+let kept: { view: View; set: number | null } = { view: 'comps', set: null };
 
 /** Learning tools for between matches. Everything is typed by the user, and all of it is closed while a match runs. */
 export default function TftLab() {
@@ -32,21 +34,23 @@ function Open() {
   const [st, setSt] = useState(kept);
   const go = (p: Partial<typeof kept>) => setSt((o) => (kept = { ...o, ...p }));
   useDeepView('tftLab', (v) => go({ view: v.view }));
-  const { lab, failed } = useLab(st.set);
+  useGameData();
+  const list = sets(), current = currentSet(), set = st.set !== null && list.includes(st.set) ? st.set : current;
+  const { lab, failed } = useLab(set);
   return (
     <div data-no-i18n className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1"><Chips label={tx(text('Lab section', 'Dio laboratorije'))} items={VIEWS.map((v) => ({ id: v.id, label: tx(v.t) }))} value={st.view} onPick={(view) => go({ view })} /></div>
-        <select aria-label="Set" className={input} value={st.set} onChange={(e) => go({ set: Number(e.target.value) })}>{SETS.map((s) => <option key={s} value={s}>Set {s}{s === CURRENT_SET ? ` (${tx(text('current', 'trenutni'))})` : s === COMBAT_SET ? ` (${tx(text('with fights', 'sa borbama'))})` : ''}</option>)}</select>
+        <select aria-label="Set" className={input} value={set} onChange={(e) => go({ set: Number(e.target.value) })}>{list.map((s) => <option key={s} value={s}>Set {s}{s === current ? ` (${tx(text('current', 'trenutni'))})` : s === COMBAT_SET ? ` (${tx(text('with fights', 'sa borbama'))})` : ''}</option>)}</select>
       </div>
       {failed && <Empty>{tx(text('This set could not be loaded.', 'Ovaj set se ne može učitati.'))}</Empty>}
       {lab && (
         <Suspense fallback={<Empty>{tx(text('Loading…', 'Učitavam…'))}</Empty>}>
-          {st.view === 'comps' && <Comps key={st.set} lab={lab} onBoards={() => go({ view: 'boards' })} />}
-          {st.view === 'boards' && <Boards key={st.set} lab={lab} onSet={(set) => go({ set })} />}
-          {st.view === 'shop' && <Shop key={st.set} lab={lab} />}
-          {st.view === 'economy' && <Economy key={st.set} lab={lab} />}
-          {st.view === 'items' && <Items key={st.set} lab={lab} />}
+          {st.view === 'comps' && <Comps key={set} lab={lab} onBoards={() => go({ view: 'boards' })} />}
+          {st.view === 'boards' && <Boards key={set} lab={lab} onSet={(n) => go({ set: n })} />}
+          {st.view === 'shop' && <Shop key={set} lab={lab} />}
+          {st.view === 'economy' && <Economy key={set} lab={lab} />}
+          {st.view === 'items' && <Items key={set} lab={lab} />}
         </Suspense>
       )}
     </div>

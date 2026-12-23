@@ -9,6 +9,8 @@ import { DEFAULT_SETTINGS, type CoachRecord } from './store.ts';
  * Built once from the local stores; the functions of this module only read it.
  */
 interface Base { playerId: string; now: number; record: CoachRecord; recordings: StoredRecording[] }
+/** Finished items of the patch a match was played on; null = that patch is not known. */
+export type CompletedOf = (patch: string | null) => ReadonlySet<number> | null;
 export interface LolFacts extends Base {
   game: 'lol';
   role: LolMatchValues['role'];
@@ -21,7 +23,7 @@ export interface LolFacts extends Base {
   /** Final results of all saved matches, for builds. */
   summaries: MatchSummary[];
   /** Items that count as finished; null when the item list is not loaded. */
-  completed: ReadonlySet<number> | null;
+  completed: CompletedOf | null;
 }
 export interface TftFacts extends Base {
   game: 'tft';
@@ -43,13 +45,13 @@ export function mainRole(all: LolMatchValues[]): LolMatchValues['role'] {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-export function lolFacts(i: { playerId: string; now: number; values: LolMatchValues[]; records?: LolRecord[]; summaries?: MatchSummary[]; role?: LolMatchValues['role']; record?: CoachRecord; recordings?: StoredRecording[]; completed?: ReadonlySet<number> | null }): LolFacts {
+export function lolFacts(i: { playerId: string; now: number; values: LolMatchValues[]; records?: LolRecord[]; summaries?: MatchSummary[]; role?: LolMatchValues['role']; record?: CoachRecord; recordings?: StoredRecording[]; completed?: CompletedOf | null }): LolFacts {
   const all = i.values.filter((v) => v.playerId === i.playerId).sort(newest);
   const role = i.role ?? mainRole(all);
   return {
     game: 'lol', playerId: i.playerId, now: i.now, role, all, values: all.filter((v) => v.role === role), record: i.record ?? emptyRecord(), recordings: i.recordings ?? [], completed: i.completed ?? null,
     summaries: (i.summaries ?? []).filter((m) => m.playerId === i.playerId && m.stats.game === 'lol' && m.result !== 'remake').sort(newest),
-    full: (i.records ?? []).map((record) => ({ record, report: analyzeLol({ record, playerId: i.playerId, history: all, now: i.now, role: all.find((v) => v.matchId === record.identity.matchId)?.role ?? undefined, completedItems: i.completed ?? null }) })).sort((a, b) => newest(a.record, b.record)),
+    full: (i.records ?? []).map((record) => ({ record, report: analyzeLol({ record, playerId: i.playerId, history: all, now: i.now, role: all.find((v) => v.matchId === record.identity.matchId)?.role ?? undefined, completedItems: i.completed?.(record.patch.patch) ?? null }) })).sort((a, b) => newest(a.record, b.record)),
   };
 }
 

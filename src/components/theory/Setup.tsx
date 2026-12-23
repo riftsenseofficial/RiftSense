@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { buildCost, itemPool, kitForms, ranksAt, SKILL_ORDER, statSheet, text, type Loadout, type PatchData, type Problem, type Scenario, type Slot } from '../../intelligence/theory';
+import { buildCost, hasKit, itemPool, kitForms, ranksAt, SKILL_ORDER, statSheet, text, type Loadout, type PatchData, type Problem, type Scenario, type Slot } from '../../intelligence/theory';
 import { atLevel } from '../../intelligence/theory/formula';
 import { cx } from '../../lib/cx';
 import { Chips, Panel, useText } from '../lolcoach/shared';
@@ -18,7 +18,7 @@ export function Problems({ list }: { list: Problem[] }) {
 function Fighter({ patch, who, lo, onChange }: { patch: PatchData; who: 'attacker' | 'enemy'; lo: Loadout; onChange: (l: Loadout) => void }) {
   const tx = useText();
   const forms = kitForms(lo.champion);
-  const kit = patch.kits[lo.champion];
+  const kit = hasKit(lo.champion) ? patch.kits[lo.champion] : undefined;
   const setChampion = (champion: string) => onChange({ ...lo, champion, ranks: ranksAt(lo.level, SKILL_ORDER[champion]), form: undefined });
   return (
     <div className="flex flex-col gap-3">

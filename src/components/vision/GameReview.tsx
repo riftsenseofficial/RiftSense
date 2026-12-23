@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDDragon } from '../../hooks/useDDragon';
 import { text, type Text } from '../../intelligence/lol';
-import { CURRENT_SET } from '../../intelligence/tft';
+import { currentSet } from '../../intelligence/tft';
 import {
   at, CLIP_KINDS, coverage, describe, factsAt, isSure, kindName, linkLol, linkTft, nearestBoard, officialAround, planClips, questions, roundLog, untested, warningText, WINDOWS,
   type Clip, type LinkResult, type LolCandidate, type Note, type Shape, type StoredRecording, type VisionReport, type Window,
@@ -23,7 +23,7 @@ const TOOLS: { id: Shape['kind']; t: Text }[] = [{ id: 'arrow', t: text('Arrow',
 
 export default function GameReview({ stored, report, windows, busy, wrap, refresh, say }: Props) {
   const tx = useText(), dd = useDDragon(), game: GameKind = report.game, { recording: rec } = stored;
-  const { lab } = useLab(CURRENT_SET);
+  const { lab } = useLab(currentSet());
   const item = useCallback((id: string) => (game === 'tft' ? lab?.set.item(id)?.name : dd.item(Number(id))?.name) ?? plainId(id), [game, lab, dd]);
   const notes = useMemo(() => stored.notes.filter((n) => n.gameIndex === report.game_index), [stored.notes, report.game_index]);
   const clips = useMemo(() => planClips(report, windows), [report, windows]);

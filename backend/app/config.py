@@ -43,6 +43,11 @@ class Settings(BaseSettings):
 
     # Required: the server refuses to start without a real value (see check_secrets).
     admin_api_key: str | None = None
+    # Lets the update job hand in game data for review (docs/PATCH_UPDATE_SYSTEM.md). It cannot publish.
+    # Empty, short or a placeholder = nothing can be handed in.
+    gamedata_worker_key: str | None = None
+    # Statistics on a new patch count as outdated until this many sampled matches of it exist.
+    gamedata_min_patch_games: int = 500
     riot_api_key: str | None = None  # server-side only, never shipped in the client
     # v2.8.0 VALORANT production API key (server-side only). Without it /api/v1/valorant serves preview data.
     valorant_api_key: str | None = None
@@ -273,6 +278,13 @@ def hs256_secret(settings: Settings) -> str | None:
 def admin_key(settings: Settings) -> str | None:
     v = (settings.admin_api_key or "").strip()
     if not v or v.lower() in PLACEHOLDER_SECRETS or len(v) < MIN_ADMIN_KEY_LEN:
+        return None
+    return v
+
+
+def gamedata_worker_key(settings: Settings) -> str | None:
+    v = (settings.gamedata_worker_key or "").strip()
+    if not v or v.lower() in PLACEHOLDER_SECRETS or len(v) < MIN_ADMIN_KEY_LEN or v == admin_key(settings):
         return None
     return v
 

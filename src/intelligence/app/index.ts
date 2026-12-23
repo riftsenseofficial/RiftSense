@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { MatchSummary as AppMatch, MatchTimeline as AppTimeline } from '../../types/match';
 import { SEASON_START_MS } from '../../lib/matchModes';
-import { DDRAGON_CDN, getAllItems } from '../../services/ddragon';
+import { DDRAGON_CDN, finishedItemsOf } from '../../services/ddragon';
 import { riotCall, tftMatchesPath } from '../../services/playerApi';
 import { isTauri } from '../../lib/tauri';
 import { patchesFromVersions, type AnalysisJob, type GameId } from '../core/index.ts';
@@ -49,11 +49,7 @@ export const lolSource = (connected: boolean): LolSource => ({
         return { match, timeline };
       }
     : null,
-  // Boots and components are not "completed items": three steps deep and expensive.
-  completedItems: () => {
-    const items = getAllItems();
-    return items.length ? new Set(items.filter((i) => i.depth >= 3 && i.gold >= 2000).map((i) => i.id)) : null;
-  },
+  completedItems: finishedItemsOf,
   now: () => Date.now(),
 });
 

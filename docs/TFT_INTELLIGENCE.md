@@ -109,12 +109,16 @@ wiki, second on tftips.app) and the level 7 odds of set 19.
 
 ## Adding a set or patch
 
+A new patch of a known set arrives as a data update ([PATCH_UPDATE_SYSTEM.md](PATCH_UPDATE_SYSTEM.md)). A new set also needs
+its rules, which are code:
+
 1. `node scripts/tft/build-set.mjs full <set> <patch>` when the game files have the champions (set 17 was
    `full 17 16.24`), or `names <set> <Data Dragon version>` when only names and traits are public (`names 19 16.24.1`).
    `icons 17 16.10.1` adds pictures of an older set. Behind a proxy set `NODE_USE_ENV_PROXY=1`.
 2. Add an entry to `rules.ts` with a source and a trust level for each table. Nothing is inherited from another set.
 3. Register the file in `sets.ts`, and move `CURRENT_SET` when the set goes live.
-4. For fights, add champions and traits to `coverage.ts` one by one, each with a test worked out by hand.
+4. For fights, add champions and traits to `coverage.ts` one by one, each with a test worked out by hand,
+   then `node scripts/tft/review.mjs --accept`.
 5. `npm run test:coach`.
 
 ## Not checked

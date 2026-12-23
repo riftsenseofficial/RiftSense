@@ -11,9 +11,9 @@ export const source: KnowledgeSource = {
   },
   saved: async () => { const [t, s] = await Promise.all([import('../intelligence/theory'), import('../intelligence/app/storage')]); return new t.SimulationStore(s.appStorage).list(); },
   tft: async () => {
-    const t = await import('../intelligence/tft'), rules = t.rulesOf(t.CURRENT_SET);
+    const t = await import('../intelligence/tft'), n = t.currentSet(), rules = t.rulesOf(n);
     if (!rules) return null;
-    const set = await t.loadSet(t.CURRENT_SET);
+    const set = await t.loadSet(n);
     return { set, rules, comps: t.library(set, rules) };
   },
   recording: async () => {

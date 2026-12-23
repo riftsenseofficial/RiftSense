@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
-import { LATEST_PATCH, loadPatch, PATCHES, shortPatch, text, type PatchData, type SavedSimulation } from '../../intelligence/theory';
+import { useGameData } from '../../intelligence/app/useGameData';
+import { latestPatch, loadPatch, patches, shortPatch, text, type PatchData, type SavedSimulation } from '../../intelligence/theory';
 import { useDeepView } from '../../state/deepView';
 import { Chips, Empty, Panel, useText } from '../lolcoach/shared';
 import { nocturneState, runLab, type LabState } from './lab';
@@ -32,18 +33,21 @@ export default function BuildLab() {
 function Lab() {
   const tx = useText();
   const dd = useDDragon();
-  const [st, setSt] = useState<LabState>(() => kept ?? nocturneState(LATEST_PATCH));
+  const [st, setSt] = useState<LabState>(() => kept ?? nocturneState(latestPatch()));
+  const known = useGameData(), list = patches();
   const [data, setData] = useState<PatchData | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState<View>('results');
   useEffect(() => { kept = st; }, [st]);
-  const wanted = st.patch ?? LATEST_PATCH;
+  // A patch that was taken back while the lab was open: the newest one that is left.
+  const wanted = st.patch && list.includes(st.patch) ? st.patch : latestPatch();
+  useEffect(() => { if (st.patch !== wanted) setSt((o) => ({ ...o, patch: wanted })); }, [st.patch, wanted]);
   useEffect(() => {
     let live = true;
     setFailed(false);
     loadPatch(wanted).then((d) => { if (live) setData(d); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [wanted]);
+  }, [wanted, known]);
   const patch = data?.patch === wanted ? data : null;
   // Typing stays smooth: results follow one step behind the inputs.
   const slow = useDeferredValue(st);
@@ -51,7 +55,7 @@ function Lab() {
   const livePatch = shortPatch(dd.version);
   const use = (i: number, items: number[]) => setSt((o) => ({ ...o, builds: i < o.builds.length ? o.builds.map((b, k) => (k === i ? { ...b, items } : b)) : [...o.builds, { items, runes: o.builds[0]!.runes }] }));
   const open = (x: SavedSimulation) => {
-    setSt({ patch: PATCHES.includes(x.patch) ? x.patch : LATEST_PATCH, scenario: structuredClone(x.scenario), builds: [{ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes }], budget: null });
+    setSt({ patch: list.includes(x.patch) ? x.patch : latestPatch(), scenario: structuredClone(x.scenario), builds: [{ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes }], budget: null });
     setView('results');
   };
   useDeepView('buildLab', (v) => {
@@ -59,16 +63,16 @@ function Lab() {
     if (!v.compare) return;
     // Both builds stand in the fight of the first one, so the numbers can be compared.
     const [a, b] = v.compare;
-    setSt({ patch: PATCHES.includes(a.patch) ? a.patch : LATEST_PATCH, scenario: structuredClone(a.scenario), builds: [a, b].map((x) => ({ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes })), budget: null });
+    setSt({ patch: list.includes(a.patch) ? a.patch : latestPatch(), scenario: structuredClone(a.scenario), builds: [a, b].map((x) => ({ items: [...x.scenario.attacker.items], runes: x.scenario.attacker.runes })), budget: null });
   });
   return (
     <div data-no-i18n className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="min-w-[280px] flex-1 text-[13.5px] leading-snug text-ink-body">{tx(text('Every number is simulated by fixed rules from the game files. It describes the model, not a promise for a real match.', 'Svaki broj je simuliran po fiksnim pravilima iz fajlova igre. Opisuje model, a ne obećanje za pravi meč.'))}</p>
-        <select aria-label="Patch" className={input} value={wanted} onChange={(e) => setSt((o) => ({ ...o, patch: e.target.value }))}>{PATCHES.map((p) => <option key={p} value={p}>Patch {p}</option>)}</select>
+        <select aria-label="Patch" className={input} value={wanted} onChange={(e) => setSt((o) => ({ ...o, patch: e.target.value }))}>{list.map((p) => <option key={p} value={p}>Patch {p}</option>)}</select>
         <button type="button" className={button} onClick={() => setSt(nocturneState(wanted))}>{tx(text('Nocturne scenario', 'Nocturne scenario'))}</button>
       </div>
-      {livePatch && livePatch !== wanted && <p className="rounded-lg border border-line bg-obsidian-card px-4 py-2.5 text-[13px] text-status-warning-text">{tx(PATCHES.includes(livePatch) ? text(`The game is on patch ${livePatch}, and you are simulating ${wanted}.`, `Igra je na patchu ${livePatch}, a ti simuliraš ${wanted}.`) : text(`The game is on patch ${livePatch}, which is not in this version of the app yet. Results are for patch ${wanted}.`, `Igra je na patchu ${livePatch}, koji još nije u ovoj verziji aplikacije. Rezultati su za patch ${wanted}.`))}</p>}
+      {livePatch && livePatch !== wanted && <p className="rounded-lg border border-line bg-obsidian-card px-4 py-2.5 text-[13px] text-status-warning-text">{tx(list.includes(livePatch) ? text(`The game is on patch ${livePatch}, and you are simulating ${wanted}.`, `Igra je na patchu ${livePatch}, a ti simuliraš ${wanted}.`) : text(`The game is on patch ${livePatch}, whose data has not been checked and published yet. Results are for patch ${wanted}.`, `Igra je na patchu ${livePatch}, čiji podaci još nisu provjereni i objavljeni. Rezultati su za patch ${wanted}.`))}</p>}
       {failed && <Panel title={text('Patch data', 'Podaci patcha')}><p role="alert" className="text-[13.5px] text-status-danger-text">{tx(text('The data of this patch could not be loaded. Pick another patch or restart the app.', 'Podaci ovog patcha nisu mogli da se učitaju. Izaberi drugi patch ili restartuj aplikaciju.'))}</p></Panel>}
       {!failed && (!patch || !lab) && <Panel title={text('Patch data', 'Podaci patcha')}><Empty>{tx(text('Loading…', 'Učitavanje…'))}</Empty></Panel>}
       {patch && lab && (

@@ -1,7 +1,8 @@
-import { effectOf, roleClass } from './items.ts';
+import { effectOf, keyOf, roleClass } from './items.ts';
+import REVIEWED from './reviewed.ts';
 import type { Board } from './board.ts';
 import { activeTraits, type TftSet } from './sets.ts';
-import { text, type Text, type Trust } from './types.ts';
+import { text, type ItemData, type Text, type TraitData, type Trust, type UnitData } from './types.ts';
 
 /** What the fight simulator can do. Everything that is not listed is refused or named as missing, never approximated in silence. */
 export interface Coverage { trust: Trust; note: Text }
@@ -32,6 +33,28 @@ export const TRAITS: Record<string, Coverage> = {
 };
 export const isSimulated = (unitId: string): boolean => unitId in UNITS;
 
+/**
+ * Same safety as in the build simulator (theory/coverage.ts): `reviewed.ts` holds the fingerprint of every
+ * mechanic as it was described when its rule was written. New numbers are fine, a new description or a new
+ * value name switches the mechanic off until a person has read it.
+ */
+export function fingerprintOf(x: UnitData | TraitData | ItemData): string {
+  const [words, names] = 'ability' in x ? [x.ability?.text, Object.keys(x.ability?.vars ?? {})] : 'levels' in x ? [x.text, Object.keys(x.levels[0]?.vars ?? {})] : [x.text, Object.keys(x.vars)];
+  const t = `${(words ?? '').replace(/\d+(\.\d+)?/g, '#').replace(/\s+/g, ' ').trim()}|${names.sort().join()}`;
+  // Two FNV-1a sums: a check for changes, not for secrecy.
+  return [0x811c9dc5, 0x9747b28c].map((seed) => { let h = seed; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); }).join('');
+}
+export const mechanicIdOf = (x: UnitData | TraitData | ItemData): string => ('ability' in x ? `unit:${x.id}` : 'levels' in x ? `trait:${x.id}` : `item:${keyOf(x)}`);
+export function mechanicOk(set: TftSet, x: UnitData | TraitData | ItemData): boolean {
+  const id = mechanicIdOf(x), now = fingerprintOf(x);
+  return !set.review?.disabled.includes(id) && (REVIEWED[id] === now || set.review?.approved[id] === now);
+}
+/** Every mechanic of this set that the fight simulator has a rule for. */
+export const simulatedMechanics = (set: TftSet): (UnitData | TraitData | ItemData)[] => [
+  ...set.data.units.filter((u) => u.id in UNITS), ...set.data.traits.filter((t) => t.id in TRAITS),
+  ...set.data.items.filter((i) => { const e = effectOf(i); return e && e.trust !== 'unsupported'; }),
+];
+
 export interface Report {
   /** The fight is not calculated while there is one of these. */
   blocking: Text[];
@@ -39,6 +62,7 @@ export interface Report {
   missing: Text[];
   assumed: Text[];
 }
+const changed = (name: string): Text => text(`${name}: the description changed on this patch. It is switched off until it is reviewed.`, `${name}: opis je promijenjen na ovom patchu. Isključeno je dok se ne pregleda.`);
 export function coverageOf(set: TftSet, boards: [Board, Board]): Report {
   const out: Report = { blocking: [], missing: [], assumed: [] };
   const add = (l: Text[], t: Text) => { if (!l.some((x) => x.en === t.en)) l.push(t); };
@@ -50,18 +74,21 @@ export function coverageOf(set: TftSet, boards: [Board, Board]): Report {
       const d = set.unit(u.unitId);
       if (!d?.stats) { add(out.blocking, text(`${d?.name ?? u.unitId}: no public stats in this set.`, `${d?.name ?? u.unitId}: nema javnih brojeva u ovom setu.`)); continue; }
       const c = UNITS[u.unitId];
-      if (!c) add(out.blocking, text(`${d.name}: the ability is not simulated.`, `${d.name}: sposobnost se ne simulira.`));
+      if (c && !mechanicOk(set, d)) add(out.blocking, changed(d.name));
+      else if (!c) add(out.blocking, text(`${d.name}: the ability is not simulated.`, `${d.name}: sposobnost se ne simulira.`));
       else if (c.trust === 'assumed') add(out.assumed, text(`${d.name}: ${c.note.en}`, `${d.name}: ${c.note.sr}`));
       if (!roleClass(d.role)) add(out.blocking, text(`${d.name}: role not known.`, `${d.name}: uloga nije poznata.`));
       for (const id of u.items) {
         const i = set.item(id), e = i && effectOf(i);
         if (!i || !e || e.trust === 'unsupported') add(out.blocking, text(`${i?.name ?? id}: the item is not simulated.`, `${i?.name ?? id}: item se ne simulira.`));
+        else if (!mechanicOk(set, i)) add(out.blocking, changed(i.name));
         else if (e.trust === 'assumed') add(out.assumed, text(`${i.name}: ${e.note!.en}`, `${i.name}: ${e.note!.sr}`));
       }
     }
     for (const t of activeTraits(set, b.units).filter((x) => x.level > 0)) {
-      const name = set.trait(t.id)!.name, c = TRAITS[t.id];
-      if (!c) add(out.missing, text(`${name} (${t.min}): the trait is not simulated.`, `${name} (${t.min}): trait se ne simulira.`));
+      const trait = set.trait(t.id)!, name = trait.name, c = TRAITS[t.id];
+      if (c && !mechanicOk(set, trait)) add(out.blocking, changed(name));
+      else if (!c) add(out.missing, text(`${name} (${t.min}): the trait is not simulated.`, `${name} (${t.min}): trait se ne simulira.`));
       else if (c.trust === 'assumed') add(out.assumed, text(`${name}: ${c.note.en}`, `${name}: ${c.note.sr}`));
     }
   }

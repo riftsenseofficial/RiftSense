@@ -1,24 +1,32 @@
 /**
  * Builds one versioned data file for RiftSense Theory from Riot's own game files.
  *
- *   node scripts/theory/build-patch.mjs 16.24 [cacheFolder]
+ *   node scripts/theory/build-patch.mjs 16.24 [cacheFolder] [--out file.json] [--folder latest] [--all]
+ *
+ * --out      another output file (the update pipeline never writes into src/)
+ * --folder   the CommunityDragon folder to read, when a hotfix of the same patch is only in "latest"
+ * --all      abilities of every champion, not only of the ones with an implemented kit
  *
  * Sources: the game files that CommunityDragon unpacks per patch (numbers and formulas the game
  * itself uses) and Data Dragon of the same patch (shop, names, maps). Nothing is typed by hand:
  * a value that is not in these files is not in the output. Where the two disagree the game file
  * is used and the difference is listed under `conflicts`.
  */
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { base, calcs, download, num, reader, signature, textReader } from '../gamedata/files.mjs';
 
-const [patch, cacheArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const option = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
+const outFile = option('--out');
+const folder = option('--folder');
+const all = args.includes('--all');
+const [patch, cacheArg] = args.filter((x) => x !== '--all');
 if (!/^\d+\.\d+$/.test(patch ?? '')) throw new Error('Usage: build-patch.mjs <patch, e.g. 16.24> [cacheFolder]');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../src/intelligence/theory/patches');
 const cache = join(cacheArg ?? '/tmp/riftsense-theory', patch);
-mkdirSync(cache, { recursive: true });
 
 /** Champions whose abilities are exported (the ones with an implemented kit). */
 const KITS = ['Nocturne', 'Volibear', 'Kayn', 'MasterYi', 'Naafiri', 'Warwick', 'Jax', 'Diana', 'Viego', 'JarvanIV', 'Trundle', 'XinZhao', 'Vi'];
@@ -26,27 +34,18 @@ const KITS = ['Nocturne', 'Volibear', 'Kayn', 'MasterYi', 'Naafiri', 'Warwick', 
 /** Effect values that a kit needs although no text or formula of the spell names them. */
 const UNNAMED = { JarvanIVGoldenAegis: [4] }; // shield duration
 
-async function get(url, name) {
-  const file = join(cache, name);
-  if (!existsSync(file)) {
-    for (let i = 0; ; i++) {
-      const r = await fetch(url).catch((e) => ({ ok: false, status: String(e) }));
-      if (r.ok) { writeFileSync(file, Buffer.from(await r.arrayBuffer())); break; }
-      if (i === 3) throw new Error(`${url}: ${r.status}`);
-      await new Promise((f) => setTimeout(f, 1000 * 2 ** i));
-    }
-  }
-  return JSON.parse(readFileSync(file, 'utf8'));
-}
-const CD = `https://raw.communitydragon.org/${patch}`;
-const versions = await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();
+const get = reader(cache);
+if (folder && !/^[\w.]+$/.test(folder)) throw new Error('--folder: only the name of a CommunityDragon folder');
+const CD = `https://raw.communitydragon.org/${folder ?? patch}`;
+const versions = JSON.parse(await download('https://ddragon.leagueoflegends.com/api/versions.json'));
 const ddv = versions.find((v) => v.startsWith(patch + '.'));
 if (!ddv) throw new Error(`Data Dragon has no ${patch}`);
 const DD = `https://ddragon.leagueoflegends.com/cdn/${ddv}/data/en_US`;
 
 const meta = await get(`${CD}/content-metadata.json`, 'meta.json');
+if (!String(meta.version).startsWith(patch + '.')) throw new Error(`The folder ${folder ?? patch} holds ${meta.version}, not ${patch}`);
 const strings = await get(`${CD}/game/en_us/data/menu/en_us/lol.stringtable.json`, 'strings.json');
-const S = strings.entries ?? strings;
+const textOf = textReader(strings.entries ?? strings);
 const itemBin = await get(`${CD}/game/items.cdtb.bin.json`, 'items.json');
 const perkBin = await get(`${CD}/game/perks.cdtb.bin.json`, 'perks.json');
 const perkText = await get(`${CD}/plugins/rcp-be-lol-game-data/global/default/v1/perks.json`, 'perktext.json');
@@ -55,68 +54,6 @@ const ddItems = (await get(`${DD}/item.json`, 'dd_item.json')).data;
 const ddChamps = (await get(`${DD}/champion.json`, 'dd_champion.json')).data;
 
 const conflicts = [];
-/** Game files store 32-bit floats: 0.35 is 0.3499999940395355. */
-const num = (x) => (typeof x === 'number' ? Number(x.toPrecision(6)) : 0);
-const base = (o) => num(o && typeof o === 'object' ? o.baseValue : o);
-
-// ------------------------------------------------------------------ formulas
-
-/** Stat numbers of the game's formula parts, each confirmed by at least one tooltip (see docs/COMBAT_FORMULAS.md). */
-const STAT = { 0: 'ap', 1: 'armor', 2: 'ad', 4: 'bonusAs', 6: 'mr', 7: 'ms', 8: 'critChance', 9: 'critDamage', 12: 'hp', 29: 'lethality' };
-const FORM = { 0: 'total', 1: 'base', 2: 'bonus' };
-const stat = (e) => {
-  const s = STAT[e.mStat ?? 0];
-  return s ? { s, f: FORM[e.mStatFormula ?? 0] } : null;
-};
-const unknown = (e) => ({ k: 'unknown', type: String(e?.__type ?? typeof e), stat: e?.mStat });
-function part(e) {
-  if (!e || typeof e !== 'object') return unknown(e);
-  const st = stat(e);
-  switch (e.__type) {
-    case 'NumberCalculationPart': return { k: 'n', v: num(e.mNumber) };
-    case 'NamedDataValueCalculationPart': return { k: 'v', v: e.mDataValue };
-    case 'StatByCoefficientCalculationPart': return st ? { k: 's', ...st, c: { k: 'n', v: num(e.mCoefficient) } } : unknown(e);
-    case 'StatByNamedDataValueCalculationPart': return st ? { k: 's', ...st, c: { k: 'v', v: e.mDataValue } } : unknown(e);
-    case 'StatBySubPartCalculationPart': return st ? { k: 's', ...st, c: part(e.mSubpart) } : unknown(e);
-    case 'ByCharLevelInterpolationCalculationPart':
-      return { k: 'lvl', a: num(e.mStartValue), b: num(e.mEndValue), ...(e.mScaleByStatProgressionMultiplier ? { curve: true } : {}) };
-    // Unnamed in the unpacked files. Same meaning as the part above, with named values:
-    // Kayn's older pair 18.823 + 1.1777 per level gives exactly its 20% -> 40% over levels 1-18.
-    case '{ee18a47b}': return { k: 'lvlv', a: e.StartDataValue, b: e.EndDataValue };
-    case 'ByCharLevelBreakpointsCalculationPart':
-      return { k: 'bp', a: num(e.mLevel1Value), per: num(e.mInitialBonusPerLevel ?? 0), at: (e.mBreakpoints ?? []).map((b) => [b.mLevel, num(b.mBonusPerLevelAtAndAfter ?? 0), num(b.mAdditionalBonusAtThisLevel ?? 0)]) };
-    case 'SumOfSubPartsCalculationPart': return { k: '+', p: e.mSubparts.map(part) };
-    case 'ProductOfSubPartsCalculationPart': return { k: '*', p: [part(e.mPart1), part(e.mPart2)] };
-    // Older abilities number their values instead of naming them.
-    case 'EffectValueCalculationPart': return { k: 'v', v: `Effect${e.mEffectIndex}` };
-    case '{f3cbe7b2}': return { k: 'ref', v: e.mSpellCalculationKey };
-    default: return unknown(e);
-  }
-}
-function calc(e) {
-  if (e.__type === 'GameCalculationModified') return { parts: [{ k: 'ref', v: e.mModifiedGameCalculation }], mult: part(e.mMultiplier) };
-  if (!e.mFormulaParts) return { parts: [unknown(e)] };
-  return {
-    parts: e.mFormulaParts.map(part),
-    ...(e.mMultiplier ? { mult: part(e.mMultiplier) } : {}),
-    ...(e.mRangedMultiplier ? { ranged: part(e.mRangedMultiplier) } : {}),
-  };
-}
-const calcs = (o) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => k !== 'ChampRange').map(([k, v]) => [k, calc(v)]));
-
-/** The shape of a mechanic without its numbers. A new patch that changes the shape needs a human look. */
-function signature(text, valueNames, calculations) {
-  const shape = JSON.stringify(calculations, (k, v) => (typeof v === 'number' && k !== '0' ? '#' : v));
-  const t = String(text ?? '').replace(/<[^>]+>/g, '').replace(/\d+(\.\d+)?/g, '#').replace(/\s+/g, ' ').trim();
-  return createHash('sha256').update([t, [...valueNames].sort().join(), shape].join('|')).digest('hex').slice(0, 12);
-}
-/** Follows {{ key }} includes one level at a time, so a changed sub-text changes the signature too. */
-function textOf(key, depth = 0) {
-  const raw = S[String(key ?? '').toLowerCase()] ?? '';
-  if (depth > 3) return raw;
-  return raw.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, k) => textOf(k.replace(/@f1@/g, '0'), depth + 1) || k);
-}
-
 // ------------------------------------------------------------------ champions
 
 const champions = {};
@@ -148,7 +85,15 @@ for (const [id, c] of Object.entries(ddChamps)) {
   const windup = a.mAttackCastTime && a.mAttackTotalTime ? a.mAttackCastTime / a.mAttackTotalTime : off != null ? 0.3 + off : null;
   champions[id] = { key: Number(c.key), name: c.name, resource: c.partype || 'None', tags: c.tags, windup: windup == null ? null : Number(windup.toFixed(4)), ...s };
 
-  if (!KITS.includes(id)) continue;
+  if (!all && !KITS.includes(id)) continue;
+  try { kits[id] = await kitOf(id, c, r, bin); } catch (e) {
+    // The kits the engine uses must be complete; for the others a gap is only listed.
+    if (KITS.includes(id)) throw e;
+    conflicts.push({ what: `${c.name}: abilities could not be read (${e.message})`, game: null, ddragon: null });
+  }
+}
+async function kitOf(id, c, r, bin) {
+  const l = id.toLowerCase();
   const detail = (await get(`${DD}/champion/${id}.json`, `dd_${l}.json`)).data[id];
   const spells = {};
   for (const [k, v] of Object.entries(bin)) {
@@ -184,7 +129,7 @@ for (const [id, c] of Object.entries(ddChamps)) {
       if (sp.cost.length && Math.abs((sp.cost[rank - 1] ?? 0) - e.cost[rank - 1]) > 0.01) conflicts.push({ what: `${c.name} ${slot} cost, rank ${rank}`, game: sp.cost[rank - 1] ?? null, ddragon: e.cost[rank - 1] });
     }
   });
-  kits[id] = { slots, passive: { name: detail.passive.name, icon: detail.passive.image.full, spell: r.passiveSpell ?? null }, spells };
+  return { slots, passive: { name: detail.passive.name, icon: detail.passive.image.full, spell: r.passiveSpell ?? null }, spells };
 }
 
 // ------------------------------------------------------------------ items
@@ -270,6 +215,7 @@ if (adG.length > 100) {
 
 for (const g of Object.keys(groups)) if (!Object.values(items).some((i) => i.groups.includes(g))) delete groups[g];
 const out = { format: 1, patch, gameVersion: meta.version, ddragon: ddv, champions, kits, items, groups, runes, styles, shards, conflicts };
-mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, `${patch}.json`), JSON.stringify(out) + '\n');
+const file = outFile ?? join(OUT, `${patch}.json`);
+mkdirSync(dirname(file), { recursive: true });
+writeFileSync(file, JSON.stringify(out) + '\n');
 console.log(`${patch}: ${Object.keys(champions).length} champions, ${Object.keys(kits).length} kits, ${Object.keys(items).length} items, ${Object.keys(runes).length} runes, ${conflicts.length} differences`);

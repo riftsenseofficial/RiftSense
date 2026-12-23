@@ -1,7 +1,9 @@
 import { Coins, Compass } from 'lucide-react';
 import HexBoard from '../../components/tft/HexBoard';
 import { compById } from '../../data/tftComps';
-import { CURRENT_SET, rulesOf } from '../../intelligence/tft/rules';
+import { useGameData } from '../../intelligence/app/useGameData';
+import { rulesOf } from '../../intelligence/tft/rules';
+import { currentSet } from '../../intelligence/tft/sets';
 import type { TftState } from '../tftState';
 
 /**
@@ -26,10 +28,10 @@ export function TftPivotWidget({ state }: Props) {
   );
 }
 
-const rules = rulesOf(CURRENT_SET);
-
 /** Shop odds and XP of every level: the same table for everyone, all match long. */
 export function TftEconomyWidget() {
+  useGameData();
+  const rules = rulesOf(currentSet());
   if (!rules) return null;
   return (
     <div className="glass-hud w-[300px] rounded-xl p-3">

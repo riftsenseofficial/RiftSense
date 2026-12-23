@@ -12,11 +12,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
     func,
+    text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -272,3 +274,57 @@ class ValPick(Base):
     headshots: Mapped[int] = mapped_column(Integer)
     bodyshots: Mapped[int] = mapped_column(Integer)
     legshots: Mapped[int] = mapped_column(Integer)
+
+
+class GameDataRelease(Base):
+    """One checked data pack of the game (docs/PATCH_UPDATE_SYSTEM.md).
+
+    `pack`, `sha256`, `version` and `revision` never change after the insert: corrected data is a new
+    revision, so what a match was played with stays what it was. Only the status and what a person
+    decided about single mechanics change.
+    """
+
+    __tablename__ = "gamedata_releases"
+    __table_args__ = (
+        UniqueConstraint("line", "version", "revision", name="uq_gamedata_revision"),
+        Index("ix_gamedata_line_status", "line", "status"),
+        # One release per version is out, whatever two requests do at the same time.
+        Index("uq_gamedata_published", "line", "version", unique=True, postgresql_where=text("status = 'published'")),
+        CheckConstraint("status IN ('ready','failed','rejected','replaced','published','superseded','withdrawn')", name="ck_gamedata_status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    game: Mapped[str] = mapped_column(String(8))  # lol | tft
+    line: Mapped[str] = mapped_column(String(16))  # lol | tft-19: each has a current release of its own
+    version: Mapped[str] = mapped_column(String(24))  # 16.25 | 19-16.25
+    patch: Mapped[str] = mapped_column(String(16))
+    tft_set: Mapped[int | None] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    build: Mapped[str] = mapped_column(String(200))
+    ddragon: Mapped[str] = mapped_column(String(32))
+    format: Mapped[int] = mapped_column(Integer)
+    live: Mapped[bool] = mapped_column(Boolean)  # False: an older TFT set kept for its fights
+    sha256: Mapped[str] = mapped_column(String(64), index=True)  # of the unpacked text
+    size: Mapped[int] = mapped_column(Integer)
+    pack: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)  # gzip; None after an unpublished one is cleaned up
+    report: Mapped[dict] = mapped_column(JSONB, deferred=True)
+    status: Mapped[str] = mapped_column(String(12))
+    approved: Mapped[dict] = mapped_column(JSONB, default=dict)  # mechanic id -> fingerprint a person has read
+    disabled: Mapped[list] = mapped_column(JSONB, default=list)  # mechanic ids switched off from here
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GameDataEvent(Base):
+    """What happened to the releases, for the dashboard. Rows are only added."""
+
+    __tablename__ = "gamedata_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    actor: Mapped[str] = mapped_column(String(8))  # worker | admin
+    action: Mapped[str] = mapped_column(String(24))
+    line: Mapped[str | None] = mapped_column(String(16))
+    release_id: Mapped[int | None] = mapped_column(BigInteger)
+    detail: Mapped[dict] = mapped_column(JSONB, default=dict)

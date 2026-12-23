@@ -1,3 +1,4 @@
+import { releasedRules } from '../gamedata/registry.ts';
 import { text, type SetRules } from './types.ts';
 
 /**
@@ -44,5 +45,7 @@ const RULES: SetRules[] = [
 /** The set this version of the app was built for. */
 export const CURRENT_SET = 19;
 export const setsWithRules = (): number[] => RULES.map((r) => r.set).sort((a, b) => b - a);
-/** No rules for a set = null, never the rules of another set. */
-export const rulesOf = (set: number): SetRules | null => RULES.find((r) => r.set === set) ?? null;
+/** The rules written into the app; what the update pipeline starts from. */
+export const bundledRules = (set: number): SetRules | null => RULES.find((r) => r.set === set) ?? null;
+/** No rules for a set = null, never the rules of another set. A published update comes before the app's own copy. */
+export const rulesOf = (set: number): SetRules | null => releasedRules(set) ?? bundledRules(set);

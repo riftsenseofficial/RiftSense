@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import DdIcon from '../DdIcon';
 import { useDDragon } from '../../hooks/useDDragon';
-import { itemMechanic, text, type PatchData, type RunePage, type Text, type Trust } from '../../intelligence/theory';
+import { hasKit, itemMechanic, text, type PatchData, type RunePage, type Text, type Trust } from '../../intelligence/theory';
 import { useText } from '../lolcoach/shared';
 import { cx } from '../../lib/cx';
 
@@ -111,13 +111,13 @@ export function Picker({ label, rows, onPick, groups, children, triggerClass }: 
 export function ChampionPicker({ patch, value, onPick, label }: { patch: PatchData; value: string; onPick: (id: string) => void; label: Text }) {
   const tx = useText();
   const dd = useDDragon();
-  const rows = useMemo(() => Object.entries(patch.champions).map(([id, c]): PickRow => ({ id, name: c.name, icon: dd.champion(c.key)?.iconUrl ?? '', group: patch.kits[id] ? 0 : 1 })).sort((a, b) => a.name.localeCompare(b.name)), [patch, dd]);
+  const rows = useMemo(() => Object.entries(patch.champions).map(([id, c]): PickRow => ({ id, name: c.name, icon: dd.champion(c.key)?.iconUrl ?? '', group: hasKit(id) ? 0 : 1 })).sort((a, b) => a.name.localeCompare(b.name)), [patch, dd]);
   const c = patch.champions[value];
   return (
     <Picker label={`${tx(label)}: ${c?.name ?? value}`} rows={rows} onPick={onPick} groups={[text('Abilities simulated', 'Sposobnosti se simuliraju'), text('Basic attacks only', 'Samo osnovni napadi')]}
       triggerClass="flex h-14 w-full items-center gap-3 rounded-lg border border-line bg-obsidian-raised px-3 text-left transition hover:border-brand-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent">
       <DdIcon src={dd.champion(c?.key)?.iconUrl} alt="" size={38} />
-      <span className="min-w-0"><span className="block truncate font-display text-[16px] font-bold text-ink">{c?.name ?? value}</span><span className="block text-[12px] text-ink-muted">{tx(patch.kits[value] ? text('Abilities simulated', 'Sposobnosti se simuliraju') : text('Basic attacks only', 'Samo osnovni napadi'))}</span></span>
+      <span className="min-w-0"><span className="block truncate font-display text-[16px] font-bold text-ink">{c?.name ?? value}</span><span className="block text-[12px] text-ink-muted">{tx(hasKit(value) ? text('Abilities simulated', 'Sposobnosti se simuliraju') : text('Basic attacks only', 'Samo osnovni napadi'))}</span></span>
     </Picker>
   );
 }
