@@ -101,6 +101,23 @@ def test_stop_and_go_on(ocr, tft_video, tmp_path):
     assert seen[0] > (lines - 1) / 36 and r.range[0] < 1 and "health_loss" in {e.kind for e in r.events}
 
 
+def test_the_same_recording_is_read_once(ocr, tft_video, tmp_path, monkeypatch):
+    o = analyze.Options("tft", data_dir=tmp_path, profile="0123456789abcdef-tft", interval=2)
+    reads, samples = [], analyze.samples
+    monkeypatch.setattr(analyze, "samples", lambda *a: (reads.append(1), samples(*a))[1])
+    (a,), (b,) = analyze.run(str(tft_video), o, ocr), analyze.run(str(tft_video), o, ocr)
+    assert len(reads) == 1 and [e.model_dump(exclude={"id"}) for e in a.events] == [e.model_dump(exclude={"id"}) for e in b.events] and a.samples == b.samples
+    (kept,) = (tmp_path / "jobs").iterdir()
+    assert kept.name.startswith("0123456789abcdef-tft.") and kept.name.endswith(".done.jsonl")
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "units.npz").write_bytes(b"new examples")
+    analyze.run(str(tft_video), o, ocr)
+    assert len(reads) == 2, "new examples can give other results"
+    monkeypatch.setattr(analyze, "KEEP", 1)
+    analyze.run(str(tft_video), analyze.Options("tft", data_dir=tmp_path, profile="0123456789abcdef-tft", interval=3), ocr)
+    assert len(list((tmp_path / "jobs").iterdir())) == 1
+
+
 def test_wrong_game_or_no_game(ocr, tmp_path):
     f = synth.video(tmp_path / "n.mp4", [(6, synth.Canvas("lol").img)])
     e = pytest.raises(video.VideoError, analyze.run, str(f), analyze.Options("lol"), ocr)

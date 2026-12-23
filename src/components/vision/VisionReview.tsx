@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRight } from '../../coach/entitlements';
 import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
 import { text, type Text } from '../../intelligence/lol';
@@ -6,6 +7,7 @@ import type { StoredRecording, VisionReport, Window } from '../../intelligence/v
 import { isTauri } from '../../lib/tauri';
 import { cx } from '../../lib/cx';
 import { Empty, Panel, useText } from '../lolcoach/shared';
+import Locked from '../personalcoach/Locked';
 import { PLAYING } from '../tft/lab/TftLab';
 import { button, Field, input, primary, Toggle } from '../theory/parts';
 import { api, errorText, mmss, onProgress, vision, type GameKind, type Info, type Progress, type Status } from './bridge';
@@ -29,7 +31,7 @@ export default function VisionReview({ game }: { game: GameKind }) {
 }
 
 function Open({ game }: { game: GameKind }) {
-  const tx = useText(), dd = useDDragon();
+  const tx = useText(), dd = useDDragon(), reading = useRight('video_analysis'), review = useRight('replay_review');
   const [status, setStatus] = useState<Status | null>(null), [info, setInfo] = useState<Info | null>(null), [list, setList] = useState<StoredRecording[] | null>(null), [windows, setWindows] = useState<Record<string, Window>>({});
   const [chosen, setChosen] = useState<string | null>(null), [done, setDone] = useState(false), [error, setError] = useState<Text | null>(null), [note, setNote] = useState<Text | null>(null);
   const [mine, setBusy] = useState(false), [progress, setProgress] = useState<Progress | null>(null);
@@ -76,7 +78,10 @@ function Open({ game }: { game: GameKind }) {
     </>
   );
 
-  if (status && !status.installed) {
+  const lock = reading.state === 'no' && <Locked right={reading} what={text('RiftSense reads a recording of your finished game and shows what happened and when.', 'RiftSense čita snimak tvoje završene partije i pokazuje šta se desilo i kada.')} />;
+  // Nothing of the player is hidden: saved recordings stay in the list and can be removed.
+  if (lock && !list?.length) return <div data-no-i18n><Panel title={TITLE}>{lock}</Panel></div>;
+  if (status && !status.installed && !lock) {
     return (
       <div data-no-i18n><Panel title={TITLE}>
         <p className="mb-3 max-w-[70ch] text-[13.5px] leading-snug text-ink-body">{tx(text('Reading recordings needs the RiftSense video module, and it is not on this computer. It is a separate download because it is large: about 200 MB, and 350 MB on the disk. Without it nothing else in the app changes.', 'Za čitanje snimaka treba RiftSense video modul, a nema ga na ovom računaru. Preuzima se posebno jer je velik: oko 200 MB, a na disku 350 MB. Bez njega ostatak aplikacije radi isto.'))}</p>
@@ -89,12 +94,12 @@ function Open({ game }: { game: GameKind }) {
   return (
     <div data-no-i18n className="flex flex-col gap-4">
       <Panel title={TITLE} note={text('Recordings of finished games. The video and everything read from it stay on this computer.', 'Snimci završenih partija. Video i sve što se iz njega pročita ostaje na ovom računaru.')}>
-        <div className="flex flex-wrap items-center gap-3">
+        {lock || <div className="flex flex-wrap items-center gap-3">
           <Toggle on={done} onChange={setDone} label={text('The game in the recording is over', 'Partija na snimku je završena')} />
           <button type="button" className={primary} disabled={!done || busy || !status?.installed} onClick={() => void add()}>{tx(text('Add a recording', 'Dodaj snimak'))}</button>
           {info && !pictures && <button type="button" className={button} disabled={busy} title={tx(text('Official pictures from Riot (Data Dragon), about 50 MB', 'Zvanične slike od Riota (Data Dragon), oko 50 MB'))} onClick={() => void wrap(async () => { const r = await api.assets(dd.version!); setInfo(await api.info()); setNote(text(`${r.pictures} of ${r.wanted} pictures are ready.`, `Spremno slika: ${r.pictures} od ${r.wanted}.`)); })}>{tx(text('Download item pictures (50 MB)', 'Preuzmi slike itema (50 MB)'))}</button>}
-        </div>
-        {info && !pictures && <p className="mt-2 text-[12.5px] text-ink-muted">{tx(text('Without the pictures of this patch, items are not recognised. Everything else works.', 'Bez slika ovog patcha itemi se ne prepoznaju. Sve ostalo radi.'))}</p>}
+        </div>}
+        {info && !pictures && !lock && <p className="mt-2 text-[12.5px] text-ink-muted">{tx(text('Without the pictures of this patch, items are not recognised. Everything else works.', 'Bez slika ovog patcha itemi se ne prepoznaju. Sve ostalo radi.'))}</p>}
         {list && list.length > 0 && (
           <ul className="mt-3 flex flex-col divide-y divide-line">
             {list.map(({ recording: r, games, notes }) => (
@@ -111,7 +116,7 @@ function Open({ game }: { game: GameKind }) {
         {status?.outdated && <p className="mt-3 flex flex-wrap items-center gap-3 text-[12.5px] text-ink-muted">{tx(text('There is a newer video module for this version of the app.', 'Za ovu verziju aplikacije postoji noviji video modul.'))}<button type="button" className={button} disabled={busy} onClick={install}>{tx(text('Update it (200 MB)', 'Ažuriraj ga (200 MB)'))}</button></p>}
         {status?.removable && <div className="mt-3 border-t border-line pt-3"><Remove busy={busy} label={text('Remove the video module', 'Ukloni video modul')} ask={text('Frees about 350 MB. Your recordings, analyses and notes stay.', 'Oslobađa oko 350 MB. Snimci, analize i bilješke ostaju.')} onRemove={() => void wrap(async () => { await api.uninstall(); setChosen(null); await look(); })} /></div>}
       </Panel>
-      {current && <RecordingView key={current.recording.id} game={game} stored={current} windows={windows} busy={busy} wrap={wrap} refresh={refresh} say={setNote} />}
+      {current && review.state === 'no' ? <Panel title={text(current.recording.fileName, current.recording.fileName)}><Locked right={review} what={text('The review shows the recording next to what was read from it.', 'Pregled prikazuje snimak pored onoga što je iz njega pročitano.')} /></Panel> : current && <RecordingView key={current.recording.id} game={game} stored={current} windows={windows} busy={busy || !!lock} wrap={wrap} refresh={refresh} say={setNote} />}
     </div>
   );
 }

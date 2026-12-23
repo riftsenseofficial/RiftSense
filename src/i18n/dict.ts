@@ -456,6 +456,7 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Overlay & Voice settings', 'Podešavanja overlaya i glasa'],
   ['Show the welcome guide again', 'Prikaži uvodni vodič ponovo'],
   ['Updates', 'Ažuriranja'],
+  ['My data', 'Moji podaci'],
   ['You have the latest version.', 'Imaš najnoviju verziju.'],
   ['Updates install automatically when you confirm them.', 'Ažuriranja se instaliraju kad ih potvrdiš.'],
   ['Checking…', 'Provjeravam…'],

@@ -159,6 +159,11 @@ export async function getMe(): Promise<CoachUser> {
   }
 }
 
+/** Everything the server stores about the signed-in player. */
+export const exportMyData = (): Promise<unknown> => request('/api/v1/users/me/export');
+/** Deletes the account and its data on the server. `complete` false = calling it again finishes the rest. */
+export const deleteAccount = (): Promise<{ deleted: boolean; complete: boolean }> => request('/api/v1/users/me', { method: 'DELETE', body: { confirm: 'DELETE' } });
+
 /** Link the Riot ID: saved in Supabase `profiles`; the RiftSense server is told too when it runs. */
 export async function registerMe(riotId: string, platform?: string | null): Promise<CoachUser> {
   try {
