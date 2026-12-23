@@ -52,7 +52,7 @@ server is down, the video module as a download, and the sample TFT compositions 
 - Python: permissive, certifi MPL-2.0, **edge-tts LGPL-3.0**: fine on the server, unchanged and not shipped. It uses a Microsoft
   service without a contract, so it can stop any day; the app then uses the Windows voice.
 - Video module: listed in [RIFTSENSE_VISION.md](RIFTSENSE_VISION.md); FFmpeg is LGPL-2.1 and needs its notice.
-- Rust: 566 crates, permissive except a few MPL-2.0 (cssparser, selectors, dtoa-short, option-ext), which are used unchanged. Not checked for known vulnerabilities.
+- Rust: 566 crates, permissive except a few MPL-2.0 (cssparser, selectors, dtoa-short, option-ext), which are used unchanged. `cargo audit` (2026-12-23): no known vulnerabilities after `serde_json` was updated to 1.0.157; 11 notices about unmaintained, unsound or withdrawn versions remain (among them `chrono`, `zvariant`, `glib`, `serde`), none with a known vulnerability.
 - The repository is public and has no LICENSE file, so nobody else has a right to use the code. That may be intended.
 
 ## What the review of Phases 1 to 9 changed
