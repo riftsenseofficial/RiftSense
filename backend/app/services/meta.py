@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import MatchSummary
 from app.schemas import ChampionMeta, ChampionStat, ItemStat, MatchupStat
-from app.services.game_modes import Mode
+from app.services.game_modes import SUMMONERS_RIFT, Mode
 
 Z = 1.96
 
@@ -30,8 +30,9 @@ async def latest_patch(session: AsyncSession) -> str | None:
     return await session.scalar(select(MatchSummary.patch).order_by(MatchSummary.played_at.desc()).limit(1))
 
 
-def _filters(patch: str | None, role: str | None = None) -> list:
-    conds = []
+def _filters(patch: str | None, role: str | None = None, mode: Mode = SUMMONERS_RIFT) -> list:
+    """One mode at a time: ARAM or Arena games would falsify the Rift's numbers."""
+    conds = [mode_filter(mode)]
     if patch:
         conds.append(MatchSummary.patch == patch)
     if role:
@@ -102,13 +103,11 @@ async def item_stats(
     opponent: str | None = None,
     min_games: int = 20,
     limit: int = 10,
-    mode: Mode | None = None,
+    mode: Mode = SUMMONERS_RIFT,
 ) -> list[ItemStat]:
-    conds = [MatchSummary.champion == champion, *_filters(patch)]
+    conds = [MatchSummary.champion == champion, *_filters(patch, mode=mode)]
     if opponent:
         conds.append(MatchSummary.opponent_champion == opponent)
-    if mode is not None:
-        conds.append(mode_filter(mode))
     # One row per (game, distinct item) so a doubled item isn't counted twice.
     per_game = (
         select(MatchSummary.id, func.unnest(MatchSummary.items).label("item_id"), MatchSummary.win)

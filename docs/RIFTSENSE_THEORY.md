@@ -112,5 +112,5 @@ and can be changed in the Build Lab.
 - One against one, both in range. No movement, positions, minions, summoner spells or allies.
 - Abilities are used as soon as they are ready, in a fixed order per champion. A good player can do better.
 - Critical strikes are independent. The game evens out streaks, which this does not copy.
-- Levels 1 to 18.
+- Levels 1 to 18. Since season 2026 a top laner can go higher through the role quest; that is not simulated.
 - Results were compared with calculations by hand, not with the live game.

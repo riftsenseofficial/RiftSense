@@ -70,7 +70,7 @@ export function Fighters({ patch, st, set, enemyIssues }: { patch: PatchData; st
         <div className="mt-3 flex flex-col gap-3">
           <ItemSlots patch={patch} items={s.enemy.items} pool={enemyPool} size={34} name={tx(text('Enemy', 'Protivnik'))} onChange={(items) => change({ enemy: { ...s.enemy, items } })} />
           <Problems list={enemyIssues} />
-          <div className="grid grid-cols-2 gap-2 min-[1240px]:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 min-[1600px]:grid-cols-4">
             {([['hp', 'Health', 'Health', own?.hp, 1], ['bonusHp', 'Bonus HP', 'Bonus HP', bonusHp, 0], ['armor', 'Armor', 'Armor', own?.armor, 0], ['mr', 'MR', 'MR', own?.mr, 0]] as const).map(([k, en, sr, v, min]) => (
               <Field key={k} label={text(en, sr)}><NumberInput value={s.target[k] ?? null} min={min} max={k === 'hp' || k === 'bonusHp' ? 30000 : 2000} placeholder={v === undefined ? '' : String(Math.max(0, Math.round(v)))} onChange={(x) => target(k, x)} /></Field>
             ))}

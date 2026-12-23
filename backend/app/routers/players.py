@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, status
 
-from app.net import client_ip
+from app.net import client_ip, over_limit
 from app.riot import RiotError, RiotNotConfigured, RiotNotFound, RiotRateLimited
 from app.services import player_profile as pp
 
@@ -35,10 +35,7 @@ def _client_ip(request: Request) -> str:
 async def _limit(request: Request, bucket: str, max_calls: int) -> None:
     redis = request.app.state.redis
     key = f"player:rl:{bucket}:{_client_ip(request)}"
-    n = await redis.incr(key)
-    if n == 1:
-        await redis.expire(key, LIMIT_WINDOW)
-    if n > max_calls:
+    if await over_limit(redis, key, max_calls, LIMIT_WINDOW):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited", headers={"Retry-After": "60"})
 
 

@@ -29,6 +29,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.config import Settings
+from app.net import bump
 from app.models import SubscriptionTier, VoiceAllowance, VoiceModelUsage
 from app.services.edge_voice import EdgeVoice, clean_text
 from app.services.llm import ProviderError, http_error
@@ -324,9 +325,7 @@ class VoiceService:
         """A short-term brake. It needs Redis; the monthly allowance does not."""
         try:
             key = f"voice:rl:{user}"
-            n = await self.redis.incr(key)
-            if n == 1:
-                await self.redis.expire(key, 60)
+            n = await bump(self.redis, key, 60)
         except Exception:  # noqa: BLE001
             return
         if n > self.settings.voice_requests_per_minute:

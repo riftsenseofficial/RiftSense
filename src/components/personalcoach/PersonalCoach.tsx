@@ -59,6 +59,7 @@ function Open({ game, onOpenMatch }: { game: 'lol' | 'tft'; onOpenMatch?: (gameI
         {f?.game === 'tft' && c.scopes.length > 1 && <Field label={text('Set and queue', 'Set i queue')}><select className={input} value={c.scope ? scopeKey(c.scope) : ''} onChange={(e) => c.setScope(e.target.value)}>{c.scopes.map((s) => <option key={scopeKey(s)} value={scopeKey(s)}>Set {s.set}, {tx(queueName(s.queueId))}</option>)}</select></Field>}
         <button type="button" className={button} onClick={() => void c.reload()}>{tx(text('Refresh', 'Osvježi'))}</button>
       </div>
+      {c.unsaved && <p role="alert" className="text-[13px] text-status-danger-text">{tx(text('The last change could not be saved. Try again.', 'Posljednja promjena nije sačuvana. Pokušaj ponovo.'))}</p>}
       <div ref={top} className="scroll-mt-4">{spot && f && <MomentPanel spot={spot} c={c} onClose={() => setSpot(null)} onOpenMatch={onOpenMatch} />}</div>
       {!f && section !== 'memory' && section !== 'voice' ? (
         <Panel title={text('No matches yet', 'Još nema mečeva')}><Empty>{tx(game === 'lol'

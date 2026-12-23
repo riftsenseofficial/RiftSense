@@ -63,7 +63,7 @@ export default function PostGameCoach() {
           setBusy(true);
           try {
             const incoming: Finish[] = [];
-            for (const file of data.getAll('matches')) {
+            for (const file of data.getAll('match-files')) {
               if (!(file instanceof File) || file.size > 5000000) throw Error('Choose files under 5 MB.');
               const json = JSON.parse(await file.text());
               for (const m of Array.isArray(json) ? json : [json])
@@ -76,7 +76,7 @@ export default function PostGameCoach() {
           finally { setBusy(false); }
         }}>
           <input name="player" aria-label="Player PUUID" placeholder="Player PUUID" required className={field} />
-          <input name="matches" aria-label="Match JSON" type="file" multiple required accept=".json" className={field} />
+          <input name="match-files" aria-label="Match JSON" type="file" multiple required accept=".json" className={field} />
           <button className={action}>Import</button>
         </form>
       </details>

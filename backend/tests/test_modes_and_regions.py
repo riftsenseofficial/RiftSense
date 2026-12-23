@@ -262,6 +262,18 @@ async def test_brief_route_per_server_and_mode(client, app, http_routes):
         assert r.status_code == 422, bad
 
 
+async def test_arena_brief_shows_no_item_win_rates(client, app, http_routes):
+    """Riot does not allow win rates of Arena items on any product."""
+    http_routes.update(ddragon_routes())
+    app.state.llm = None
+    app.state.settings.knowledge_min_games = 20
+    await seed_servers(app, euw=25, eun=0, na=0, queue=1700, role="ALL", vs="Lux")
+    uid = await paid_user(client, "basic")
+    body = (await client.get("/api/v1/coach/brief", params={"champion": "Ahri", "mode": "arena"}, headers=auth(uid))).json()
+    items = [f for f in body["facts"] if f["id"].startswith("item:")]
+    assert items and all(f["value"] is None and "pobjeda" not in f["text"] for f in items)
+
+
 async def test_lessons_route_by_mode(client):
     uid = await paid_user(client, "basic")
     body = (await client.get("/api/v1/coach/lessons", params={"mode": "arena", "limit": 50}, headers=auth(uid))).json()

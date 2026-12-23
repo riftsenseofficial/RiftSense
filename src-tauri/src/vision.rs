@@ -158,7 +158,7 @@ pub async fn vision_pick(app: AppHandle, state: State<'_, Arc<VisionState>>) -> 
 }
 
 /// Path of a file the window may show through the asset protocol. Only this one file is opened up.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vision_open(app: AppHandle, id: String) -> Result<Value, String> {
     let path = recording(&app, &id)?;
     let direct = matches!(path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("mp4" | "mov"));
@@ -171,7 +171,7 @@ pub fn vision_open(app: AppHandle, id: String) -> Result<Value, String> {
     Ok(json!({ "path": show.to_string_lossy(), "exists": path.is_file() }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vision_report(app: AppHandle, id: String, game_index: u32) -> Result<Value, String> {
     recording(&app, &id)?;
     let f = data_dir(&app)?.join("reports").join(format!("{id}-{game_index}.json"));
@@ -183,7 +183,7 @@ pub fn vision_report(app: AppHandle, id: String, game_index: u32) -> Result<Valu
 }
 
 /// Removes what RiftSense made for a recording. The recording itself is never touched.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vision_forget(app: AppHandle, state: State<'_, Arc<VisionState>>, id: String) -> Result<(), String> {
     recording(&app, &id)?;
     let d = data_dir(&app)?;
@@ -375,7 +375,7 @@ pub async fn vision_run(
 }
 
 /// Shows the saved clips in Explorer.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vision_show_clips(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let d = data_dir(&app)?.join("clips");

@@ -24,6 +24,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 
+from app.cache import keep, peek
 from app.riot import RiotClient, RiotError, RiotNotFound, RiotRateLimited, StaticData
 from app.services.llm import LLM, clean, short
 
@@ -127,7 +128,7 @@ class ScoutFetcher:
         self.partial = False
 
     async def _cached(self, key: str, ttl: int, call):
-        raw = await self.redis.get(key)
+        raw = await peek(self.redis, key)
         if raw is not None:
             return json.loads(raw)
         if self.partial:
@@ -140,7 +141,7 @@ class ScoutFetcher:
             except RiotRateLimited:
                 self.partial = True
                 raise _Stop() from None
-        await self.redis.set(key, json.dumps(value), ex=ttl)
+        await keep(self.redis, key, json.dumps(value), ttl)
         return value
 
     async def safe(self, coro, default=None):

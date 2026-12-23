@@ -97,8 +97,12 @@ async def register_me(
 async def get_me(
     request: Request, user_id: uuid.UUID = Depends(current_user_id), session: AsyncSession = Depends(db_session)
 ) -> UserOut:
-    st = request.app.state
-    user = await ensure_user(session, user_id, st.settings.riot_platform)
+    return await _with_flags(await ensure_user(session, user_id, request.app.state.settings.riot_platform), request)
+
+
+async def _with_flags(user: User, request: Request) -> UserOut:
+    """The account with Premium from the VIP / Tester flag or a founder month counted in."""
+    st, user_id = request.app.state, user.user_id
     vip = await has_vip_or_tester(user_id, st.settings, st.redis, st.http)
     paid = user.subscription_tier == SubscriptionTier.premium and is_subscription_active(
         user.subscription_tier, user.subscription_expires_at
@@ -130,7 +134,7 @@ async def update_me(
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "riot_id_taken") from None
     await session.refresh(user)
-    return _out(user)
+    return await _with_flags(user, request)
 
 
 @router.get("/users/me/export")

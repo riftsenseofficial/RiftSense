@@ -14,7 +14,7 @@ from tests.conftest import auth
 from tests.test_postgame import EU, MATCH, match_payload, user_with
 from tests.test_scouting import game_routes, seed_matchup, standard_user
 
-GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"
+GEMINI = "generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent"
 
 
 class FakeLLM:
@@ -46,16 +46,28 @@ async def test_client_sends_key_in_header_and_parses_json():
         return httpx.Response(200, json=gemini_reply([{"kind": "tempo", "title": "T", "text": "X"}]))
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as h:
-        c = GeminiClient(h, "AIza-test", "gemini-3.5-flash")
+        c = GeminiClient(h, "AIza-test", "gemini-3.6-flash")
         out = await c.generate_json(task="zadatak", data={"a": 1}, schema=tips_schema(["tempo"], 1))
     assert out == [{"kind": "tempo", "title": "T", "text": "X"}]
     assert seen["url"] == "https://" + GEMINI  # key is not in the URL
     assert seen["key"] == "AIza-test"
     cfg = seen["body"]["generationConfig"]
     assert cfg["responseMimeType"] == "application/json" and cfg["responseSchema"]["type"] == "ARRAY"
-    assert cfg["thinkingConfig"] == {"thinkingBudget": 0}
+    assert cfg["thinkingConfig"] == {"thinkingLevel": "minimal"} and "temperature" not in cfg
     assert "zadatak" in seen["body"]["systemInstruction"]["parts"][0]["text"]
     assert json.loads(seen["body"]["contents"][0]["parts"][0]["text"]) == {"a": 1}
+
+
+def test_thinking_setting_follows_the_model():
+    def cfg(model):
+        return GeminiClient(None, "k", model)._body("s", {}, {}, None, 100)["generationConfig"]
+
+    assert cfg("gemini-2.5-flash")["thinkingConfig"] == {"thinkingBudget": 0}
+    assert cfg("gemini-2.5-flash")["temperature"] == 0.4 and cfg("gemini-2.5-flash")["maxOutputTokens"] == 100
+    assert cfg("gemini-3.1-flash-lite")["thinkingConfig"] == {"thinkingLevel": "minimal"}
+    for model in ("gemini-3.8-flash", "gemini-3.1-pro", "gemini-4-argon", "gemini-flash-latest"):
+        assert cfg(model)["thinkingConfig"] == {"thinkingLevel": "low"}  # "minimal" is an error on some of these
+        assert "temperature" not in cfg(model) and cfg(model)["maxOutputTokens"] > 100
 
 
 async def test_client_returns_none_on_errors():
@@ -72,7 +84,7 @@ async def test_client_returns_none_on_errors():
             raise httpx.ConnectTimeout("slow", request=req)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as h:
-        c = GeminiClient(h, "k", "gemini-3.5-flash")
+        c = GeminiClient(h, "k", "gemini-3.6-flash")
         for _ in range(4):
             assert await c.generate_json(task="t", data={}, schema={}) is None
 

@@ -14,7 +14,10 @@ import json
 from datetime import UTC, datetime
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
+from app.cache import keep, peek
+from app.net import bump
 from app.services.llm import LLM, LINE_SCHEMA, clean, short
 
 TASK = (
@@ -61,7 +64,7 @@ def rules_tip(body: dict, stats: list[dict]) -> dict:
 async def patch_tip(body: dict, stats: list[dict], *, redis: Redis, llm: LLM | None, daily_limit: int,
                     cache_days: int) -> dict:
     key = cache_key(body)
-    cached = await redis.get(key)
+    cached = await peek(redis, key)
     if cached:
         return json.loads(cached)
 
@@ -69,9 +72,10 @@ async def patch_tip(body: dict, stats: list[dict], *, redis: Redis, llm: LLM | N
     if llm is not None:
         day = datetime.now(UTC).strftime("%Y%m%d")
         counter = f"meta:tip:count:{day}"
-        used = await redis.incr(counter)
-        if used == 1:
-            await redis.expire(counter, 2 * 86400)
+        try:
+            used = await bump(redis, counter, 2 * 86400)
+        except RedisError:  # the daily cap cannot be counted: no paid call, the rules answer
+            used = daily_limit + 1
         if used <= daily_limit:
             data = {
                 "game": body["game"],
@@ -89,7 +93,7 @@ async def patch_tip(body: dict, stats: list[dict], *, redis: Redis, llm: LLM | N
     if tip is None:
         tip = {**rules_tip(body, stats), "source": "rules"}
         # Rules tips are cheap: cache briefly so a later call can still get the Gemini one.
-        await redis.set(key, json.dumps(tip), ex=3600)
+        await keep(redis, key, json.dumps(tip), 3600)
     else:
-        await redis.set(key, json.dumps(tip), ex=cache_days * 86400)
+        await keep(redis, key, json.dumps(tip), cache_days * 86400)
     return tip

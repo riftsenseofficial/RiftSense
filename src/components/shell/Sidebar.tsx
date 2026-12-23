@@ -112,7 +112,7 @@ export default function Sidebar({ view, game, onNavigate, onSwitchGame, onSignOu
       <div data-tauri-drag-region className="min-h-2 flex-1" />
 
       {overlay && (
-        <div className="relative flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-[#2E2A5C] bg-rs-promo p-[18px]">
+        <div className="relative flex shrink-0 flex-col gap-2.5 overflow-hidden rounded-2xl border border-[#2E2A5C] bg-rs-promo p-[18px]">
           <img src={overlayArt} alt="" draggable={false} className="-mx-[18px] -mt-[18px] mb-1 h-[84px] w-[calc(100%+36px)] max-w-none object-cover [@media(max-height:960px)]:hidden" />
           <span className="relative text-[14px] font-bold leading-[1.35]">In-game overlay</span>
           <span className="relative text-[13px] leading-[1.45] text-[#DEDCEE]">{overlay}</span>

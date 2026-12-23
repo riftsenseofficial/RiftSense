@@ -28,7 +28,7 @@ const VisionReview = lazy(() => import('../components/vision/VisionReview'));
 
 type Tab = TftTab;
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'comps', label: 'Meta Comps' },
+  { id: 'comps', label: 'Comps' },
   { id: 'items', label: 'Item Calculator' },
   { id: 'tiers', label: 'Tier List' },
   { id: 'planner', label: 'Team Planner' },
@@ -38,6 +38,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'lab', label: 'Training Lab' },
   { id: 'overlays', label: 'In-Game Overlays' },
 ];
+/** Tabs that show the comps of data/tftComps.ts. */
+const SAMPLE_TABS = new Set<Tab>(['comps', 'items', 'tiers', 'planner']);
 const PLAYSTYLES = [...new Set(COMPS.map((c) => c.playstyle))];
 
 /**
@@ -134,7 +136,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           game="tft"
           icon={<img src="/games/icons/tft.png" alt="" draggable={false} className="h-9 w-9 object-contain" />}
           title={<span data-no-i18n>Teamfight Tactics</span>}
-          subtitle="Comps with the most top 4 placements, with positioning and items, plus the item calculator."
+          subtitle="Example comps with positioning and items, plus the item calculator, your match review and the training lab."
           aside={
           <span className={cx('pill flex items-center gap-1.5 border', ready ? 'border-status-success/40 bg-obsidian text-status-success-text' : 'border-line bg-obsidian-card text-ink-muted')}>
             <span className={cx('h-1.5 w-1.5 rounded-full', ready ? 'bg-status-success' : 'bg-ink-muted')} />
@@ -157,6 +159,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
+        {META_INFO.isSample && SAMPLE_TABS.has(tab) && <p className="text-[12px] text-ink-muted">Example data: the comps, tiers, statistics and lobby numbers here are made up to show how the tool works. They do not come from the current patch.</p>}
         {tab === 'review' && <div className="flex flex-col gap-8"><TftHistory /><PostGameCoach /></div>}
         {tab === 'coach' && <Suspense fallback={null}><PersonalCoach game="tft" /></Suspense>}
         {tab === 'video' && <Suspense fallback={null}><VisionReview game="tft" /></Suspense>}
@@ -179,11 +182,6 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
                   </div>
                 ))}
                 {visible.length === 0 && <p className="rounded-xl border border-line bg-obsidian-card p-5 text-sm text-ink-muted">No comps match this playstyle.</p>}
-                {META_INFO.isSample && (
-                  <p className="text-[12px] text-ink-muted">
-                    Sample dataset ({META_INFO.set}): comps, stats and lobby info are placeholders, not live patch data. Swap in your own feed in <code>src/data/tftComps.ts</code>.
-                  </p>
-                )}
               </div>
               <SimulatorPanel state={state} previewing={previewing} onPreview={() => void togglePreview()} />
             </div>

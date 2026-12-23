@@ -8,7 +8,7 @@ import { looseComponents, patterns, type Pattern } from './patterns.ts';
 import { checkPreferences } from './preferences.ts';
 import { plan } from './training.ts';
 import { voiced, type Mood } from './voice.ts';
-import type { FactRef } from './store.ts';
+import { MAX_LINES, type FactRef } from './store.ts';
 
 /**
  * Answers from rules. The question only decides WHICH facts are looked up; every fact carries the match
@@ -162,10 +162,11 @@ function lolLosses(want: number, f: LolFacts, names: Names, d: Draft, done: Done
   return done('work', [...lines, ORDER_ONLY], 'low');
 }
 
-function oneTft(m: TftMatch, f: TftFacts, d: Draft): Text[] {
+function oneTft(m: TftMatch, f: TftFacts, d: Draft, max = MAX_LINES - 4): Text[] {
   const id = m.identity.matchId, s = m.stats, out = [d.fact(text(`Place ${s.placement ?? '?'}${day(m.playedAt, 'en')}, level ${s.level ?? '?'}, out in round ${roundLabel(s.lastRound) ?? '?'}.`, `Mjesto ${s.placement ?? '?'}${day(m.playedAt, 'sr')}, nivo ${s.level ?? '?'}, kraj u rundi ${roundLabel(s.lastRound) ?? '?'}.`), { matchId: id, round: roundLabel(s.lastRound) })];
   const log = f.logs.find((l) => l.matchId === id) ?? null, rules = f.rules && f.rules.set === m.patch.tftSet ? f.rules : null;
-  for (const r of reviewEconomy(m, log, rules)) if (r.status === 'look') out.push(d.fact(text(`${r.title.en}: ${r.detail.en}`, `${r.title.sr}: ${r.detail.sr}`), { matchId: id, round: r.rounds[0] ?? null }));
+  // Three lines below are not from the economy review.
+  for (const r of reviewEconomy(m, log, rules)) if (r.status === 'look' && out.length < max - 3) out.push(d.fact(text(`${r.title.en}: ${r.detail.en}`, `${r.title.sr}: ${r.detail.sr}`), { matchId: id, round: r.rounds[0] ?? null }));
   const loose = looseComponents(m);
   if (loose !== null && loose >= 2) out.push(d.fact(text(`${loose} components were never combined on your final board.`, `Na završnoj tabli je ostalo nespojenih komponenti: ${loose}.`), { matchId: id }));
   const weak = s.units?.filter((u) => u.stars === 1).length ?? null;
@@ -176,7 +177,7 @@ function oneTft(m: TftMatch, f: TftFacts, d: Draft): Text[] {
 function tftLosses(want: number, f: TftFacts, d: Draft, done: Done): Reply {
   const lost = f.matches.filter((m) => m.stats.placement !== null && m.stats.placement > 4).slice(0, want);
   if (!lost.length) return done('no_data', [text('There is no saved match below the top four in this set and queue.', 'U ovom setu i queueu nema sačuvanog meča ispod top 4.')], 'insufficient');
-  return done('work', [...lost.flatMap((m) => oneTft(m, f, d)), ORDER_ONLY], 'low');
+  return done('work', [...lost.flatMap((m) => oneTft(m, f, d, Math.floor((MAX_LINES - 4) / lost.length))), ORDER_ONLY], 'low');
 }
 
 const TREND = { JUNGLE: ['jungle_cs_per_min', 'deaths_before_objectives', 'objective_participation', 'deaths_per_10'], UTILITY: ['vision_per_min', 'wards_before_objectives', 'deaths_per_10'], OTHER: ['cs_per_min', 'gold_diff_15', 'deaths_per_10', 'deaths_before_objectives'], TFT: ['tft_placement', 'tft_top4', 'tft_gold_left'] };

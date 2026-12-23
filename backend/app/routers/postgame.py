@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id, player_memory
-from app.riot import RiotError
+from app.riot import RiotError, RiotNotFound
 from app.routers.riot_helpers import resolve_platform, ensure_puuid, riot_http_error
 from app.services.allowance import player_llm
 from app.services.memory import PlayerMemory
@@ -44,7 +44,10 @@ async def post_game(
     try:
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
         match = await state.riot.match(platform, match_id)
-        timeline = await state.riot.timeline(platform, match_id)
+        try:
+            timeline = await state.riot.timeline(platform, match_id)
+        except RiotNotFound:  # some modes and old games have none: the analysis then has no exact times
+            timeline = None
         static = await state.ddragon.load()
     except RiotError as exc:
         raise riot_http_error(exc, "match_not_found") from None

@@ -11,7 +11,7 @@ import FlowChrome from './FlowChrome';
 const DESC: Record<GameId, string> = {
   lol: 'Live draft, builds and runes, tier list and a review after every match.',
   valorant: 'Agent statistics, maps, leaderboard and your player profile.',
-  tft: 'Meta comps, augments, items and rank tracking.',
+  tft: 'Match review, training lab, items and rank tracking.',
   cs2: 'Map and weapon statistics. Connects through your Steam account.',
 };
 

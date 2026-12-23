@@ -251,11 +251,13 @@ async def releases(s: AsyncSession, limit: int = 200) -> list[GameDataRelease]:
 async def manifest(s: AsyncSession) -> dict:
     """What the app may use: the published revision of every version, old patches included, so a match
     from an earlier patch keeps its own definitions."""
-    was_out = list(await s.scalars(select(GameDataRelease).options(undefer(GameDataRelease.report)).where(GameDataRelease.published_at.is_not(None))))
+    was_out = list(await s.scalars(select(GameDataRelease).where(GameDataRelease.published_at.is_not(None))))
+    # Only the tags of corrections: a whole report is large, and this is read again every minute.
+    fixes = await s.execute(select(GameDataRelease.line, GameDataRelease.version, GameDataRelease.report["tags"]).where(
+        GameDataRelease.published_at.is_not(None), GameDataRelease.report["correction"].as_boolean().is_(True)))
     corrected: dict[tuple[str, str], set[str]] = {}
-    for r in was_out:
-        if r.report.get("correction"):
-            corrected.setdefault((r.line, r.version), set()).update(t for t in r.report.get("tags", []) if isinstance(t, str))
+    for line, version, tags in fixes:
+        corrected.setdefault((line, version), set()).update(t for t in tags or [] if isinstance(t, str))
     out = [
         {"sha256": r.sha256, "game": r.game, "line": r.line, "version": r.version, "patch": r.patch, "tftSet": r.tft_set, "revision": r.revision, "format": r.format, "size": r.size, "live": r.live,
          "approved": r.approved, "disabled": r.disabled, "corrected": sorted(corrected.get((r.line, r.version), ()))[:2000]}

@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache import keep, peek
 from app.deps import db_session, paid_user_id, player_memory, redis_client
 from app.models import CoachProgress
 from app.services import coach_kb, game_modes
@@ -98,7 +99,7 @@ async def ask(
     when it is recorded."""
     conv = None
     if body.conversation_id:
-        raw = await redis.get(_conv_key(user_id, body.conversation_id))
+        raw = await peek(redis, _conv_key(user_id, body.conversation_id))
         if raw is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, {"detail": "conversation_not_found"})
         conv = coach_kb.Conversation.model_validate_json(raw)
@@ -119,7 +120,7 @@ async def ask(
                                 lang=lang, prior=prior, conversation=follow_up,
                                 timeout=request.app.state.settings.gemini_question_timeout)
     conv = coach_kb.remember(conv.model_copy(update={"role": role, "phase": phase, "lang": lang}), body.question, res)
-    await redis.set(_conv_key(user_id, conv.id), conv.model_dump_json(), ex=CONVERSATION_TTL)
+    await keep(redis, _conv_key(user_id, conv.id), conv.model_dump_json(), CONVERSATION_TTL)
     return res.model_copy(update={"conversation_id": conv.id})
 
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 
 from app.access import NOBODY, access_of
-from app.auth import AuthError, bearer_token, decode_user_id
+from app.auth import AuthError, bearer_token, verify_user_id
 from app.entitlements import FeatureOut
 from app.models import SubscriptionTier
 
@@ -31,7 +31,7 @@ async def entitlements(request: Request) -> EntitlementsOut:
     access, used = NOBODY, {}
     if (token := bearer_token(request.headers.get("authorization"))) is not None:
         try:
-            user_id = decode_user_id(token, state.settings)
+            user_id = await verify_user_id(token, state.settings)
         except AuthError:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_token", headers={"WWW-Authenticate": "Bearer"}) from None
         access, used = await access_of(user_id, state), await state.allowances.used(user_id)

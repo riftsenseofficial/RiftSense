@@ -353,3 +353,21 @@ test('a moment is found in the recording only near a clock or round that was rea
   assert.deepEqual(seekOf(r, { tMs: null, round: '3-2' }), { from: 300, at: 300, to: 345 });
   assert.equal(seekOf(r, { tMs: null, round: '5-1' }), null);
 });
+
+test('five long TFT losses with round logs still fit into one saved answer', async () => {
+  const ms = Array.from({ length: 5 }, (_, i) => tft(i, { placement: 8, goldLeft: 60, units: Array.from({ length: 6 }, (_, k) => ({ unitId: `U${k}`, stars: 1, items: ['TFT_Item_BFSword'] })) }));
+  const rounds = ['2-1', '2-5', '3-1', '3-2', '3-5', '4-1', '4-2', '4-5', '5-1'].map((r, i) => round(r, { goldAtFight: 70, level: 4, health: 100 - i * 11, rerolls: i % 2 ? 9 : 0, result: 'loss' }));
+  const f = tftOf(ms, { logs: ms.map((m) => ({ matchId: m.identity.matchId, playerId: 'p', source: 'typed', rounds })) });
+  const a = answerQuestion('Why did I lose my last 5 matches?', f, { names, intent: 'last_losses' });
+  assert.ok(a.lines.length <= 30 && a.facts.length <= 40, `${a.lines.length} lines, ${a.facts.length} facts`);
+  assert.equal(new Set(a.facts.map((x) => x.matchId)).size, 5, 'every loss is still there');
+});
+
+test('ARAM and Arena results are not part of the build statistics', () => {
+  const rift = [summary(1, [1, 2], true), summary(2, [1, 2], false), summary(3, [1, 2], true)];
+  const aram = [4, 5, 6].map((i) => { const m = summary(i, [1, 2], true); return { ...m, game: { ...m.game, queueId: 450 } }; });
+  const arena = [7, 8].map((i) => { const m = summary(i, [1, 2], true); return { ...m, game: { ...m.game, queueId: 1700 } }; });
+  const f = lol([], { completed: () => DONE, summaries: [...rift, ...aram, ...arena] });
+  assert.equal(f.summaries.length, 3);
+  assert.deepEqual(builds(f, rift[0]!.stats.game === 'lol' ? rift[0]!.stats.championId! : 0).map((b) => [b.of, b.wins]), [[3, 2]]);
+});

@@ -8,6 +8,7 @@ from app.accounts import ensure_user
 from app.auth import current_user_id
 from app.deps import db_session
 from app.models import MatchSummary
+from app.net import over_limit
 from app.schemas import IngestResult, MatchSummaryIn
 
 router = APIRouter(prefix="/api/v1", tags=["matches"])
@@ -28,10 +29,7 @@ async def ingest_match(
     MATCH_INGEST_PER_HOUR games an hour (a real player finishes a few, a script many)."""
     redis = request.app.state.redis
     key = f"ingest:{user_id}"
-    n = await redis.incr(key)
-    if n == 1:
-        await redis.expire(key, 3600)
-    if n > request.app.state.settings.match_ingest_per_hour:
+    if await over_limit(redis, key, request.app.state.settings.match_ingest_per_hour, 3600):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited", headers={"Retry-After": "600"})
     await ensure_user(session, user_id, request.app.state.settings.riot_platform)
     stmt = (

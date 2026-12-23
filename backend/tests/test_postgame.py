@@ -144,3 +144,25 @@ async def test_numeric_game_id_from_client_uses_users_server(client, http_routes
     assert (await client.post(URL, json={}, headers=auth(uid))).status_code == 422
     both = {"game_id": 1, "match_id": MATCH}
     assert (await client.post(URL, json=both, headers=auth(uid))).status_code == 422
+
+
+async def test_a_remake_is_not_remembered(client, http_routes, app):
+    uid = await user_with(client, http_routes, "premium")
+    match = match_payload()
+    for p in match["info"]["participants"]:
+        p["gameEndedInEarlySurrender"] = True
+    http_routes[f"{EU}/lol/match/v5/matches/{MATCH}"] = (200, match)
+    r = await client.post(URL, json={"match_id": MATCH}, headers=auth(uid))
+    assert r.status_code == 200, r.text
+    assert r.json()["mistakes"] == []
+    async with app.state.sessionmaker() as s:
+        assert await s.scalar(select(func.count()).select_from(MatchSummary)) == 0
+
+
+async def test_a_match_without_a_timeline_is_still_analysed(client, http_routes):
+    uid = await user_with(client, http_routes, "premium")
+    http_routes[f"{EU}/lol/match/v5/matches/{MATCH}/timeline"] = (404, {})
+    r = await client.post(URL, json={"match_id": MATCH}, headers=auth(uid))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mistakes"] and body["cs_at_10"] is None

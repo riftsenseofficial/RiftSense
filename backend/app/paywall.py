@@ -19,7 +19,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.access import access_of
-from app.auth import AuthError, bearer_token, decode_user_id
+from app.auth import AuthError, bearer_token, verify_user_id
 from app.entitlements import OWN_DATA, route_feature
 from app.models import SubscriptionTier
 from app.net import over_limit
@@ -49,7 +49,7 @@ class PaywallMiddleware:
         if token is None:
             return await _reject(scope, receive, send, 401, {"detail": "missing_token"})
         try:
-            user_id = decode_user_id(token, settings)
+            user_id = await verify_user_id(token, settings)
         except AuthError:
             return await _reject(scope, receive, send, 401, {"detail": "invalid_token"})
 

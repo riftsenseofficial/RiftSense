@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache import keep, peek
 from app.riot import RiotClient, RiotNotFound, StaticData
 from app.services import meta
 from app.services.llm import LLM, clean, short, tips_schema
@@ -241,7 +242,7 @@ async def scout(
         raise RiotNotFound(404, "player not in this game")
 
     cache_key = f"scout:report:{platform}:{game.get('gameId')}:{puuid}"
-    if redis is not None and (cached := await redis.get(cache_key)):
+    if redis is not None and (cached := await peek(redis, cache_key)):
         return ScoutingReport.model_validate_json(cached)
 
     my_champ = static.champion(me["championId"])
@@ -273,7 +274,7 @@ async def scout(
                             game_id=game.get("gameId"), my_team=lobby.my_team, enemy_team=lobby.enemy_team,
                             advice=advice, advice_source=advice_source, partial=lobby.partial)
     if redis is not None and not lobby.partial:
-        await redis.set(cache_key, report.model_dump_json(), ex=REPORT_TTL)
+        await keep(redis, cache_key, report.model_dump_json(), REPORT_TTL)
     return report
 
 

@@ -30,6 +30,7 @@ import httpx
 from redis.asyncio import Redis
 
 from app.config import Settings
+from app.net import bump
 
 log = logging.getLogger("riftsense.founder")
 
@@ -76,9 +77,7 @@ async def take_attempt(user_id: uuid.UUID, settings: Settings, redis: Redis) -> 
     """One more try for this user; raises 429 past the hourly limit. Fail-closed if Redis is down."""
     key = f"founder:tries:{user_id}"
     try:
-        n = await redis.incr(key)
-        if n == 1:
-            await redis.expire(key, 3600)
+        n = await bump(redis, key, 3600)
         ttl = await redis.ttl(key)
     except Exception as e:  # noqa: BLE001
         log.warning("founder attempt counter unavailable: %s", e)

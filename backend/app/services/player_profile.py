@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 from redis.asyncio import Redis
 
+from app.cache import keep, peek
 from app.riot import REGIONAL, RiotClient, RiotError, RiotNotFound, RiotRateLimited, regional_for
 
 ACCOUNT_REGION = "europe"  # Account-V1 answers for every account on any cluster
@@ -245,11 +246,11 @@ def platform_of_match(match_id: str) -> str:
 
 async def _match_json(riot: RiotClient, redis: Redis, match_id: str) -> dict:
     key = f"player:match:{match_id}"
-    cached = await redis.get(key)
+    cached = await peek(redis, key)
     if cached:
         return json.loads(cached)
     data = await riot_get(riot, regional_for(platform_of_match(match_id)), f"/lol/match/v5/matches/{quote(match_id)}")
-    await redis.set(key, json.dumps(data), ex=MATCH_TTL)
+    await keep(redis, key, json.dumps(data), MATCH_TTL)
     return data
 
 
@@ -309,7 +310,7 @@ async def single_match(riot: RiotClient, redis: Redis, match_id: str, puuid: str
 
 async def _timeline_json(riot: RiotClient, redis: Redis, match_id: str) -> dict:
     key = f"player:timeline:{match_id}"
-    cached = await redis.get(key)
+    cached = await peek(redis, key)
     if cached:
         return json.loads(cached)
     region = regional_for(platform_of_match(match_id))
@@ -317,7 +318,7 @@ async def _timeline_json(riot: RiotClient, redis: Redis, match_id: str) -> dict:
     # Keep only what parse_timeline and the LoL analysis read: the raw payload is several MB.
     raw = {"frames": [{"timestamp": f.get("timestamp"), "participantFrames": f.get("participantFrames"),
                        "events": f.get("events")} for f in ((raw.get("info") or raw).get("frames") or [])]}
-    await redis.set(key, json.dumps(raw), ex=TIMELINE_TTL)
+    await keep(redis, key, json.dumps(raw), TIMELINE_TTL)
     return raw
 
 
@@ -405,12 +406,12 @@ async def tft_matches(riot: RiotClient, redis: Redis, game_name: str, tag_line: 
 
     async def one(match_id: str) -> dict | None:
         key = f"player:tft:{puuid}:{match_id}"
-        cached = await redis.get(key)
+        cached = await peek(redis, key)
         if cached:
             return json.loads(cached)
         own = own_tft_match(await riot_get(riot, region, f"/tft/match/v1/matches/{quote(match_id)}"), puuid)
         if own:
-            await redis.set(key, json.dumps(own), ex=MATCH_TTL)
+            await keep(redis, key, json.dumps(own), MATCH_TTL)
         return own
 
     matches: list[dict] = []
@@ -430,7 +431,7 @@ async def lookup(riot: RiotClient, redis: Redis, game_name: str, tag_line: str, 
     """Riot ID -> account, level, ranked entries and the first page of current-season matches."""
     game_name, tag_line = game_name.strip(), tag_line.strip()
     cache_key = f"player:profile:{game_name.lower()}#{tag_line.lower()}"
-    cached = await redis.get(cache_key)
+    cached = await peek(redis, cache_key)
     if cached:
         return json.loads(cached)
 
@@ -508,5 +509,5 @@ async def lookup(riot: RiotClient, redis: Redis, game_name: str, tag_line: str, 
         "matchesOk": matches_ok,
     }
     if matches_ok:
-        await redis.set(cache_key, json.dumps(profile), ex=PROFILE_TTL)
+        await keep(redis, cache_key, json.dumps(profile), PROFILE_TTL)
     return profile

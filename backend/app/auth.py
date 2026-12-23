@@ -1,3 +1,4 @@
+import asyncio
 import hmac
 import logging
 import uuid
@@ -19,7 +20,8 @@ _jwks_clients: dict[tuple[str, str | None], jwt.PyJWKClient] = {}
 
 
 def _jwks(url: str, apikey: str | None = None) -> jwt.PyJWKClient:
-    """One cached JWKS client per project: keys are kept for an hour and refetched when a new `kid` shows up.
+    """One cached JWKS client per project: keys are kept for an hour and refetched when a new `kid` shows up
+    (PyJWT waits 30 s between such refetches, so made-up key ids cannot make the server hammer Supabase).
 
     A browser-like User-Agent is sent because Supabase sits behind Cloudflare, which can refuse
     Python's default "Python-urllib" agent; that refusal used to turn every ES256 login into a 401.
@@ -29,7 +31,7 @@ def _jwks(url: str, apikey: str | None = None) -> jwt.PyJWKClient:
         headers = {"User-Agent": "RiftSense-API/1.0 (+https://riftsense.live)", "Accept": "application/json"}
         if apikey:
             headers["apikey"] = apikey
-        _jwks_clients[cache_key] = jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=10, headers=headers)
+        _jwks_clients[cache_key] = jwt.PyJWKClient(url, lifespan=3600, timeout=10, headers=headers)
     return _jwks_clients[cache_key]
 
 
@@ -80,6 +82,12 @@ def decode_claims(token: str, settings: Settings) -> dict:
         raise AuthError(f"{type(exc).__name__}: {exc}") from exc
 
 
+async def verify_user_id(token: str, settings: Settings) -> uuid.UUID:
+    """For request handlers. Checking a token can download the project's keys, which may take seconds: in a
+    worker thread that download makes only this request wait, not every player on the server."""
+    return await asyncio.to_thread(decode_user_id, token, settings)
+
+
 def bearer_token(authorization: str | None) -> str | None:
     if not authorization:
         return None
@@ -101,7 +109,7 @@ async def current_user_id(
     if token is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing_token")
     try:
-        return decode_user_id(token, settings)
+        return await verify_user_id(token, settings)
     except AuthError as exc:
         # The reason goes to the server log (never the token itself), so a 401 can be diagnosed on Render.
         log.warning("auth: token rejected (%s)", exc)
@@ -117,7 +125,7 @@ async def current_claims(
     if token is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing_token")
     try:
-        return decode_claims(token, settings)
+        return await asyncio.to_thread(decode_claims, token, settings)
     except AuthError as exc:
         log.warning("auth: token rejected (%s)", exc)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_token") from None

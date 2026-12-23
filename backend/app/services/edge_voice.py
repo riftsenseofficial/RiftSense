@@ -71,7 +71,7 @@ class EdgeVoice:
         self._cache: OrderedDict[tuple[str, str, str], bytes] = OrderedDict()
         self._cache_size = cache_size
         self._sem = asyncio.Semaphore(concurrency)
-        self._inflight: dict[tuple[str, str, str], asyncio.Future[bytes]] = {}
+        self._inflight: dict[tuple[str, str, str], asyncio.Task[bytes]] = {}
 
     def cached(self, key: tuple[str, str, str]) -> bytes | None:
         hit = self._cache.get(key)
@@ -97,23 +97,25 @@ class EdgeVoice:
         if hit is not None:
             return hit, True
         # Two windows asking for the same line at once share one synthesis.
-        pending = self._inflight.get(k)
-        if pending is not None:
-            return await asyncio.shield(pending), True
-        fut: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
-        self._inflight[k] = fut
-        try:
-            voice, r, plain = k
-            async with self._sem:
-                audio = await self._synth(plain, voice, r)
-            if self._ledger is not None:
-                self._ledger.add("speech_synthesis", "edge:edge-tts", len(plain))
-            self._store(k, audio)
-            fut.set_result(audio)
-            return audio, False
-        except Exception as exc:
-            fut.set_exception(exc)
-            fut.exception()  # mark retrieved: nobody else may be waiting
-            raise
-        finally:
-            self._inflight.pop(k, None)
+        # It runs in a task of its own, so a caller that gives up does not take the line from the others.
+        task = self._inflight.get(k)
+        shared = task is not None
+        if task is None:
+            task = asyncio.create_task(self._make(k))
+            self._inflight[k] = task
+            task.add_done_callback(lambda t: self._finished(k, t))
+        return await asyncio.shield(task), shared
+
+    async def _make(self, k: tuple[str, str, str]) -> bytes:
+        voice, rate, plain = k
+        async with self._sem:
+            audio = await self._synth(plain, voice, rate)
+        if self._ledger is not None:
+            self._ledger.add("speech_synthesis", "edge:edge-tts", len(plain))
+        self._store(k, audio)
+        return audio
+
+    def _finished(self, k: tuple[str, str, str], task: asyncio.Task[bytes]) -> None:
+        self._inflight.pop(k, None)
+        if not task.cancelled():
+            task.exception()  # mark retrieved: every caller may have left already

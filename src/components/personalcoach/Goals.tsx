@@ -46,8 +46,8 @@ export default function Goals({ c, lang, go }: Section) {
                 <p className="border-l-2 border-brand-accent pl-2.5 text-[13.5px] leading-snug text-ink">{tx(o.exercise)}</p>
                 <div className="flex flex-wrap gap-2">
                   {o.metric === 'exercises' && g.state === 'running' && <button type="button" className={button} onClick={() => go('exercises')}>{tx(text('Open exercises', 'Otvori vježbe'))}</button>}
-                  {g.state === 'running' ? <button type="button" className={button} onClick={() => void c.act((s) => s.close(c.id, o.id, 'dropped'))}>{tx(text('Stop this goal', 'Odustani od cilja'))}</button>
-                    : <button type="button" className={primary} onClick={() => void c.act((s) => s.close(c.id, o.id, g.state === 'met' ? 'achieved' : 'dropped'))}>{tx(text('Close the goal', 'Završi cilj'))}</button>}
+                  {g.state === 'running' ? <button type="button" className={button} onClick={() => void c.change((s) => s.close(c.id, o.id, 'dropped'))}>{tx(text('Stop this goal', 'Odustani od cilja'))}</button>
+                    : <button type="button" className={primary} onClick={() => void c.change((s) => s.close(c.id, o.id, g.state === 'met' ? 'achieved' : 'dropped'))}>{tx(text('Close the goal', 'Završi cilj'))}</button>}
                 </div>
               </li>
             );
@@ -68,7 +68,7 @@ export default function Goals({ c, lang, go }: Section) {
                     <p className="text-[14px] font-semibold leading-snug text-ink">{scope(x) && `${scope(x)}: `}{tx(x.title)}</p>
                     <p className="text-[13px] leading-snug text-ink-body">{tx(x.why)}</p>
                     <p className="text-[13px] leading-snug text-ink-muted">{tx(x.exercise)}</p>
-                    <div className="mt-auto pt-1"><button type="button" className={button} disabled={same(x)} onClick={() => void c.act((s) => s.start(c.id, x))}>{tx(same(x) ? text('Running', 'U toku') : text('Start', 'Započni'))}</button></div>
+                    <div className="mt-auto pt-1"><button type="button" className={button} disabled={same(x)} onClick={() => void c.change((s) => s.start(c.id, x))}>{tx(same(x) ? text('Running', 'U toku') : text('Start', 'Započni'))}</button></div>
                   </li>
                 ))}
               </ul>

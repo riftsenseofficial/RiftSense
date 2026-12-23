@@ -160,7 +160,7 @@ class Settings(BaseSettings):
 
     # Google Gemini (AI tekst za scouting, in-game i post-game). Bez ključa koriste se pravila.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.5-flash"  # 2.5-flash is closed to new users
+    gemini_model: str = "gemini-3.6-flash"  # Google already sends 3.5-flash calls here
     gemini_timeout: float = 25.0
     gemini_live_timeout: float = 2.5  # in-game: ako Gemini kasni, ide tekst iz pravila
     gemini_question_timeout: float = 8.0  # odgovor na pitanje igrača (glas/tekst)
