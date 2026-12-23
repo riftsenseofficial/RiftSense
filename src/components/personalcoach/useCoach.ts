@@ -56,7 +56,7 @@ export function useCoach(game: 'lol' | 'tft') {
   const lang = useLang(), { status, summoner } = useLcu(), dd = useDDragon();
   const [loaded, setLoaded] = useState<Loaded | null>(null), [record, setRecord] = useState<CoachRecord>(emptyRecord), [failed, setFailed] = useState(false);
   const [player, setPlayer] = useState<string | null>(null), [role, setRole] = useState<Role | undefined>(undefined), [scope, setScope] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false), [note, setNote] = useState<Text | null>(null), stop = useRef<AbortController | null>(null), busy = useRef(false);
+  const [unsaved, setUnsaved] = useState(false), [asking, setAsking] = useState(false), [note, setNote] = useState<Text | null>(null), stop = useRef<AbortController | null>(null), busy = useRef(false);
   const puuid = status === 'connected' ? summoner?.puuid ?? '' : '';
 
   const load = useCallback(async () => {
@@ -109,13 +109,16 @@ export function useCoach(game: 'lol' | 'tft') {
 
   if (!loaded) return { failed, ready: null };
   const id = loaded.profileId;
-  /** Runs one change and shows the stored result. */
+  /** Runs one change and shows the stored result. Throws when it could not be stored. */
   const act = async <T,>(f: (s: CoachStore) => Promise<T>): Promise<T> => {
     const app = await import('../../intelligence/app'), r = await f(app.coach);
     setRecord(await app.coach.read(id));
+    setUnsaved(false);
     announce();
     return r;
   };
+  /** The same for a button: a failure is told on the page. True when it was stored. */
+  const change = (f: (s: CoachStore) => Promise<unknown>): Promise<boolean> => act(f).then(() => true, (e: unknown) => { console.warn('[coach]', e); setUnsaved(true); return false; });
 
   async function ask(question: string, o: AskOptions): Promise<string | null> {
     const q = question.trim().slice(0, 600);
@@ -164,7 +167,7 @@ export function useCoach(game: 'lol' | 'tft') {
   return {
     failed,
     ready: {
-      game, id, loaded, record, facts, names, act, ask, asking, note, cancel: () => stop.current?.abort(), reload: load,
+      game, id, loaded, record, facts, names, act, change, unsaved, ask, asking, note, cancel: () => stop.current?.abort(), reload: load,
       players: lolPlayers, player: who, setPlayer: (p: string) => { setPlayer(p); setRole(undefined); }, setRole,
       scopes: all, scope: nowScope, setScope,
     },

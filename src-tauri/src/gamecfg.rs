@@ -169,6 +169,7 @@ fn registry_install_dir(_product: &str) -> Option<PathBuf> {
 }
 
 /// Value of `InstallLocation    REG_SZ    C:\Riot Games\League of Legends` in `reg query` output.
+#[cfg_attr(not(windows), allow(dead_code))] // only the Windows build reads the registry; the test runs everywhere
 pub fn parse_reg_install_location(out: &str) -> Option<PathBuf> {
     out.lines().find_map(|l| {
         let (_, rest) = l.trim().split_once("InstallLocation")?;

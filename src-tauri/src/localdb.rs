@@ -12,9 +12,12 @@
 //!
 //! Every write goes to `<name>.json.tmp` first and is then renamed over the old file, so a crash
 //! or power cut mid-write never leaves a half-written collection. One mutex serialises writes.
+//! The commands run off the main thread (`async`), so a large file never freezes the window. The UI
+//! waits for one write of a collection before it starts the next (updateLocal, Doc), which keeps their order.
 
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -74,7 +77,7 @@ fn parse_or_keep(path: &Path, text: &str) -> Result<Value, String> {
 }
 
 /// The whole collection, or `null` when it was never written (or the file is damaged).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn local_db_read(app: AppHandle, collection: String) -> Result<Value, String> {
     let path = file(&app, &collection)?;
     match fs::read_to_string(&path) {
@@ -84,8 +87,17 @@ pub fn local_db_read(app: AppHandle, collection: String) -> Result<Value, String
     }
 }
 
+/// The new file is on the disk before it takes the old one's name, so a power cut leaves one of the two.
+fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut f = fs::File::create(tmp)?;
+    f.write_all(bytes)?;
+    f.sync_all()?;
+    drop(f);
+    fs::rename(tmp, path)
+}
+
 /// Replaces the whole collection (atomic: temp file + rename).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn local_db_write(app: AppHandle, collection: String, value: Value) -> Result<(), String> {
     let path = file(&app, &collection)?;
     let text = serde_json::to_string(&value).map_err(|e| e.to_string())?;
@@ -94,12 +106,11 @@ pub fn local_db_write(app: AppHandle, collection: String, value: Value) -> Resul
     }
     let _guard = WRITE_LOCK.lock().map_err(|_| "local db lock poisoned".to_string())?;
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    save(&tmp, &path, text.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Folder of the local database (shown in Settings so the user can find / back it up).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn local_db_path(app: AppHandle) -> Result<String, String> {
     Ok(dir(&app)?.to_string_lossy().into_owned())
 }
@@ -116,6 +127,19 @@ mod tests {
         }
         assert!(!is_release(&format!("gamedata_{}", "0A".repeat(32))));
         assert!(!is_release(&format!("gamedata_{}/", "0a".repeat(32))));
+    }
+
+    #[test]
+    fn a_write_replaces_the_file_and_leaves_no_temp_file() {
+        let d = std::env::temp_dir().join(format!("riftsense-localdb-save-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let (tmp, p) = (d.join("profiles.json.tmp"), d.join("profiles.json"));
+        for text in ["[1]", "[1,2]"] {
+            save(&tmp, &p, text.as_bytes()).unwrap();
+            assert_eq!(fs::read_to_string(&p).unwrap(), text);
+            assert!(!tmp.exists());
+        }
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

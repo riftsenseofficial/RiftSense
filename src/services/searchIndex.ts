@@ -145,7 +145,7 @@ function tftEntries(data: DdTftData | null): Entry[] {
     const inComps = COMPS.filter((c) => c.units.some((x) => norm(x.name) === k)).length;
     list.push(entry({
       key: `tu:${k}`, group: 'tft-unit', title: u.name,
-      subtitle: [u.cost ? `${u.cost}-cost` : '', inComps ? `in ${inComps} meta comp${inComps === 1 ? '' : 's'}` : 'Tier list'].filter(Boolean).join(' · '),
+      subtitle: [u.cost ? `${u.cost}-cost` : '', inComps ? `in ${inComps} example comp${inComps === 1 ? '' : 's'}` : 'Tier list'].filter(Boolean).join(' · '),
       iconUrl: unitIcon.get(k), target: inComps ? { kind: 'tft-unit', name: u.name } : { kind: 'tft-tiers' }, boost: 1,
     }));
   }

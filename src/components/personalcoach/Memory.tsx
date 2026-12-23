@@ -44,7 +44,7 @@ export default function Memory({ c, lang }: Section) {
             return (
               <li key={p.id} className="flex flex-col gap-1.5 rounded-lg bg-obsidian-raised px-4 py-3">
                 <div className="flex flex-wrap items-center gap-x-3"><h3 className="flex-1 text-[14px] font-semibold text-ink"><span className="font-normal text-ink-muted">{tx(KIND[p.kind])}: </span>{said(p)}</h3>{k && <span className={`text-[13px] font-semibold ${VERDICT[k.verdict].c}`}>{tx(VERDICT[k.verdict].t)}</span>}
-                  <button type="button" className="text-[13px] font-semibold text-ink-muted hover:text-ink" onClick={() => void c.act((s) => s.removePreference(c.id, p.id))}>{tx(text('Remove', 'Ukloni'))}</button></div>
+                  <button type="button" className="text-[13px] font-semibold text-ink-muted hover:text-ink" onClick={() => void c.change((s) => s.removePreference(c.id, p.id))}>{tx(text('Remove', 'Ukloni'))}</button></div>
                 {p.note && <p className="text-[13px] text-ink-muted">{p.note}</p>}
                 {k && <p className="text-[13.5px] leading-snug text-ink-body">{tx(k.observed)}</p>}
                 {k && <p className="text-[13.5px] leading-snug text-ink">{tx(k.advice)}</p>}
@@ -94,9 +94,9 @@ function Add({ c }: { c: Section['c'] }) {
   const champions = useMemo(() => [...getAllChampions()].sort((a, b) => a.name.localeCompare(b.name)), [c.names]), all = useMemo(() => getAllItems().filter((i) => i.depth >= 3 && i.gold >= 2000).sort((a, b) => a.name.localeCompare(b.name)), [c.names]);
   const traits = c.facts?.game === 'tft' ? [...new Set(c.facts.matches.flatMap((m) => (m.stats.traits ?? []).map((t) => t.traitId)))].sort() : [];
   const ok = kind === 'champion' ? champ > 0 : kind === 'build' ? champ > 0 && items.length > 0 : kind === 'composition' ? trait !== '' : true;
-  const add = () => void c.act((s) => s.addPreference(c.id, {
+  const add = () => void c.change((s) => s.addPreference(c.id, {
     game: c.game, kind, note, role: kind === 'role' ? role : null, championId: kind === 'champion' || kind === 'build' ? champ : null, items: kind === 'build' ? items : [], traitId: kind === 'composition' ? trait : null, style: kind === 'style' ? style : null,
-  })).then(() => { setNote(''); setItems([]); });
+  })).then((ok) => { if (ok) { setNote(''); setItems([]); } });
   return (
     <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (ok) add(); }}>
       <Field label={text('I like', 'Volim')}><select className={input} value={kind} onChange={(e) => setKind(e.target.value as Preference['kind'])}>{KINDS[c.game].map((k) => <option key={k} value={k}>{tx(KIND[k])}</option>)}</select></Field>

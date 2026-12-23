@@ -44,11 +44,12 @@ export type Preference = z.infer<typeof Preference>;
 export const FactRef = z.strictObject({ id: words(12), text: Both, matchId: id.nullable(), tMs: z.number().int().nonnegative().nullable(), round: z.string().max(5).nullable() });
 export type FactRef = z.infer<typeof FactRef>;
 
+export const MAX_LINES = 30;
 export const Message = z.strictObject({
   id, by: z.enum(['player', 'coach']), at: epochMs,
   /** The player's words, or a written answer in one language. Empty when `lines` holds the answer. */
   text: z.string().max(4000),
-  lines: z.array(Both).max(30),
+  lines: z.array(Both).max(MAX_LINES),
   facts: z.array(FactRef).max(40),
   /** "rules" = built on this computer; "written" = worded by the server and checked against the facts. */
   source: z.enum(['player', 'rules', 'written']),

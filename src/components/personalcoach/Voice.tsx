@@ -39,7 +39,8 @@ export default function Voice({ c, lang }: Section) {
   };
   const erase = async () => {
     forget(); clearTimes(); setTalk(null); setAsking(false);
-    const n = await c.act((x) => x.removeSpoken(c.id));
+    let n = 0;
+    if (!await c.change(async (x) => { n = await x.removeSpoken(c.id); })) return;
     setGone(n ? text(`Deleted. Questions asked by voice: ${n}.`, `Obrisano. Pitanja postavljenih glasom: ${n}.`) : text('Deleted. No conversation had a question asked by voice.', 'Obrisano. Nijedan razgovor nije imao pitanje postavljeno glasom.'));
   };
   const voices = st?.voices.filter((x) => x.lang === s.lang) ?? [], buy = access.state === 'no' && (access.code === 'upgrade_required' || access.code === 'subscription_required');

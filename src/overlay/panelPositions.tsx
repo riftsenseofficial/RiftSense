@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { GripVertical } from 'lucide-react';
 import { cx } from '../lib/cx';
-import { readLocal, writeLocal } from '../lib/localDb';
+import { readLocal, updateLocal } from '../lib/localDb';
 import type { ModuleId } from './settings';
 
 /**
@@ -45,7 +45,7 @@ function write(next: Record<string, Offset>, mirror = true) {
   } catch {
     /* storage unavailable: the local database copy below still keeps it */
   }
-  if (mirror) void writeLocal('overlay_positions', next);
+  if (mirror) void updateLocal('overlay_positions', () => next);
   notify();
 }
 

@@ -1,4 +1,5 @@
 import type { MatchSummary } from '../core/index.ts';
+import { excludedBecause } from '../memory/metrics.ts';
 import { analyzeLol, type LolMatchValues, type LolRecord, type MatchReport } from '../lol/index.ts';
 import { inScope, isTft, scopes, type RoundLog, type Scope, type SetRules, type TftMatch, type TftSet } from '../tft/index.ts';
 import type { StoredRecording } from '../vision/index.ts';
@@ -20,7 +21,7 @@ export interface LolFacts extends Base {
   all: LolMatchValues[];
   /** Newest matches stored in full, newest first: only these have moments to show. */
   full: { record: LolRecord; report: MatchReport }[];
-  /** Final results of all saved matches, for builds. */
+  /** Final results of all saved matches on Summoner's Rift, for builds. ARAM and Arena have other items and rules. */
   summaries: MatchSummary[];
   /** Items that count as finished; null when the item list is not loaded. */
   completed: CompletedOf | null;
@@ -50,7 +51,7 @@ export function lolFacts(i: { playerId: string; now: number; values: LolMatchVal
   const role = i.role ?? mainRole(all);
   return {
     game: 'lol', playerId: i.playerId, now: i.now, role, all, values: all.filter((v) => v.role === role), record: i.record ?? emptyRecord(), recordings: i.recordings ?? [], completed: i.completed ?? null,
-    summaries: (i.summaries ?? []).filter((m) => m.playerId === i.playerId && m.stats.game === 'lol' && m.result !== 'remake').sort(newest),
+    summaries: (i.summaries ?? []).filter((m) => m.playerId === i.playerId && m.stats.game === 'lol' && !excludedBecause(m)).sort(newest),
     full: (i.records ?? []).map((record) => ({ record, report: analyzeLol({ record, playerId: i.playerId, history: all, now: i.now, role: all.find((v) => v.matchId === record.identity.matchId)?.role ?? undefined, completedItems: i.completed?.(record.patch.patch) ?? null }) })).sort((a, b) => newest(a.record, b.record)),
   };
 }

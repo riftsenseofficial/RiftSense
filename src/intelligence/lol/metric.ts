@@ -85,7 +85,7 @@ export const missing = (en: string, sr: string): Finding => ({ value: null, why:
 export const NO_OPPONENT = missing('It is not clear who your direct opponent was.', 'Nije jasno ko ti je bio direktni protivnik.');
 export const NO_STATS = missing('The source does not contain this number.', 'Izvor ne sadrži ovaj podatak.');
 
-export const VIDEO: Finding = { value: null, why: text('Needs the recording of the game. Video analysis is not available yet.', 'Potreban je snimak partije. Analiza videa još nije dostupna.') };
+export const VIDEO: Finding = { value: null, why: text('Match data does not show this. Watch the recording in Video Review; the video module does not measure it yet.', 'Podaci meča ovo ne pokazuju. Pogledaj snimak u Pregledu snimka; video modul to još ne mjeri.') };
 /** A metric that match data cannot answer. It is listed, never estimated. */
 export const videoOnly = (id: string, en: string, sr: string): Analyzer => ({ id, label: text(en, sr), unit: 'count', better: null, quality: 'estimated', improvement: null, run: () => VIDEO });
 

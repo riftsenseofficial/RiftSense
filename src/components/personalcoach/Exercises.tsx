@@ -16,7 +16,7 @@ export default function Exercises({ c, lang, onSpot }: Section) {
   const choose = (id: string) => {
     if (chosen || !d) return;
     setChosen(id);
-    void c.act((s) => s.addDrill(c.id, { playerId: f.playerId, game: d.game, drillId: d.id, kind: d.kind, matchId: d.matchId, option: id, leaned: feedback(d, id).leaned }));
+    void c.change((s) => s.addDrill(c.id, { playerId: f.playerId, game: d.game, drillId: d.id, kind: d.kind, matchId: d.matchId, option: id, leaned: feedback(d, id).leaned }));
   };
   const next = () => { setChosen(null); if (i + 1 < list.length) setI(i + 1); else { setList(drills(f)); setI(0); } };
   if (!d) return <Panel title={text('Exercises', 'Vježbe')}><Empty>{tx(done.length ? text('You have answered all exercises from your saved matches. New ones come with new matches, and old ones return after two weeks.', 'Uradio si sve vježbe iz sačuvanih mečeva. Nove dolaze sa novim mečevima, a stare se vraćaju poslije dvije sedmice.')

@@ -163,7 +163,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         { label: 'Rank', value: t ? formatRank(t).split(' • ')[0] : clientOn ? 'Unranked' : '—', sub: t ? `${t.leaguePoints} LP` : 'Ranked TFT' },
         { label: 'Top 4', value: t && played ? `${Math.round((t.wins / played) * 100)}%` : '—', sub: t ? `${t.wins} of ${played} games` : 'from the League client', color: t && played ? (t.wins / played >= 0.5 ? W : L) : N },
         { label: 'Games', value: played != null ? String(played) : '—', sub: 'this season, ranked' },
-        { label: 'Meta comps', value: String(COMPS.length), sub: 'in the TFT Hub' },
+        { label: 'Example comps', value: String(COMPS.length), sub: 'in the TFT Hub' },
       ];
       const top: Top[] = [...COMPS]
         .sort((a, b) => a.tier.localeCompare(b.tier) || b.top4Rate - a.top4Rate)
@@ -171,19 +171,20 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         .map((c, i) => ({
           key: c.id,
           name: c.name,
-          meta: `${c.playstyle} · Top 4: ${Math.round(c.top4Rate)}%`,
-          badge: c.avgPlace.toFixed(1),
-          tag: `Tier ${c.tier}`,
+          meta: c.playstyle,
+          // The numbers of these comps are made up (data/tftComps.ts), so none of them is shown here.
+          badge: `Lvl ${c.level}`,
+          tag: 'Example',
           bg: tile(...TILE_PAIRS[i % 3]),
           image: splashUrl(carrySlug(c.units)),
           onOpen: () => open('comps'),
         }));
       return {
         stats, top, rows: [] as Row[],
-        topTitle: 'META COMPS',
+        topTitle: 'EXAMPLE COMPS',
         emptyTop: '',
         emptyRows: 'TFT match history shows here once your games are tracked. Use the Team planner and the overlay meanwhile.',
-        hero: { kicker: 'META', title: 'COMPS THAT GET YOU TOP 4.', text: 'Comps with the most top 4 placements, with positioning and items, plus the item calculator.', cta: 'See the comps', go: 'comps' },
+        hero: { kicker: 'TFT', title: 'COMPS WITH POSITIONS AND ITEMS.', text: 'Example comps with positioning and items, plus the item calculator, your match review and the training lab.', cta: 'See the comps', go: 'comps' },
       };
     }
     // VALORANT: Riot's VALORANT data needs the production key, so the dashboard links the module.

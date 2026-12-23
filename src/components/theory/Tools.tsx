@@ -27,6 +27,7 @@ function UseAs({ onUse, count }: { onUse: (i: number) => void; count: number }) 
 }
 /** Whether anything a search depends on is different now. */
 const changed = (a: LabState, b: LabState, items: boolean) => a.scenario !== b.scenario || a.patch !== b.patch || a.budget !== b.budget || a.builds[0]!.runes !== b.builds[0]!.runes || (items && a.builds[0]!.items !== b.builds[0]!.items);
+const Broken = () => { const tx = useText(); return <p role="alert" className="text-[13px] text-status-danger-text">{tx(text('The search could not finish for this setup. Check the champions, items and runes above.', 'Pretraga nije mogla da se završi za ova podešavanja. Provjeri šampione, iteme i rune iznad.'))}</p>; };
 interface ToolProps { patch: PatchData; st: LabState; rows: Row[]; onUse: (index: number, items: number[]) => void }
 
 export function Optimizer({ patch, st, onUse }: ToolProps) {
@@ -40,15 +41,17 @@ export function Optimizer({ patch, st, onUse }: ToolProps) {
   const [partial, setPartial] = useState(false);
   const [share, setShare] = useState<number | null>(null);
   const [out, setOut] = useState<{ r: OptimizeResult; objective: Objective; st: LabState } | null>(null);
+  const [broken, setBroken] = useState(false);
   const job = useRef(0);
   useEffect(() => () => { job.current++; }, []);
   const pool = useMemo(() => itemPool(patch, champion, { allowPartial: true }), [patch, champion]);
   const run = async () => {
     const id = ++job.current;
-    setShare(0);
-    const r = await optimize(patch, { scenario: withBuild(st.scenario, { items: [], runes: st.builds[0]!.runes }), objective, slots, goldBudget: st.budget ?? undefined, locked, banned, requireBoots: boots, allowPartial: partial, onProgress: (v) => { if (job.current === id) setShare(v); }, cancelled: () => job.current !== id });
+    setShare(0); setBroken(false);
+    const r = await optimize(patch, { scenario: withBuild(st.scenario, { items: [], runes: st.builds[0]!.runes }), objective, slots, goldBudget: st.budget ?? undefined, locked, banned, requireBoots: boots, allowPartial: partial, onProgress: (v) => { if (job.current === id) setShare(v); }, cancelled: () => job.current !== id }).catch((e: unknown) => { console.warn('[build lab]', e); return null; });
     if (job.current !== id) return;
     setShare(null);
+    if (!r) { setBroken(true); return; }
     setOut({ r, objective, st });
   };
   const stop = () => { job.current++; setShare(null); };
@@ -68,6 +71,7 @@ export function Optimizer({ patch, st, onUse }: ToolProps) {
           {share === null ? <button type="button" className={primary} onClick={() => void run()}>{tx(text('Search', 'Traži'))}</button> : <button type="button" className={button} onClick={stop}>{tx(text('Stop', 'Zaustavi'))}</button>}
           {share !== null && <span className="h-1.5 w-48 overflow-hidden rounded-full bg-obsidian-raised" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100}><span className="block h-full bg-brand-accent transition-[width]" style={{ width: `${share * 100}%` }} /></span>}
         </div>
+        {broken && <Broken />}
         {out && (
           <div className="flex flex-col gap-2.5 border-t border-line pt-3.5" aria-live="polite">
             {changed(out.st, st, false) && <p className="text-[13px] text-status-warning-text">{tx(text('The setup has changed since this search. Search again for current numbers.', 'Podešavanja su promijenjena poslije ove pretrage. Traži ponovo za tačne brojeve.'))}</p>}
@@ -92,22 +96,24 @@ export function Optimizer({ patch, st, onUse }: ToolProps) {
 
 export function Styles({ patch, st, rows, onUse }: ToolProps) {
   const tx = useText();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [broken, setBroken] = useState(false);
   const [out, setOut] = useState<{ c: StyleComparison; st: LabState } | null>(null);
   const job = useRef(0);
   useEffect(() => () => { job.current++; }, []);
   const ready = rows[0]?.e != null && st.builds[0]!.items.length > 0;
   const run = async () => {
     const id = ++job.current;
-    setBusy(true);
-    const c = await compareStyles(patch, withBuild(st.scenario, st.builds[0]!), { cancelled: () => job.current !== id });
+    setBusy(true); setBroken(false);
+    const c = await compareStyles(patch, withBuild(st.scenario, st.builds[0]!), { cancelled: () => job.current !== id }).catch((e: unknown) => { console.warn('[build lab]', e); return null; });
     if (job.current !== id) return;
     setBusy(false);
+    if (!c) { setBroken(true); return; }
     setOut({ c, st });
   };
   return (
     <Panel title={text('Build A against other styles', 'Build A protiv drugih stilova')} note={text('For every style the best legal build is searched with the same number of items, for the same gold or less.', 'Za svaki stil traži se najbolji dozvoljen build sa istim brojem itema, za isti gold ili manje.')}>
       {!ready ? <Empty>{tx(text('Put a legal build in A first.', 'Prvo stavi dozvoljen build u A.'))}</Empty> : <button type="button" className={primary} disabled={busy} onClick={() => void run()}>{tx(busy ? text('Searching…', 'Tražim…') : text('Compare', 'Uporedi'))}</button>}
+      {broken && <div className="mt-3"><Broken /></div>}
       {out && (
         <div className="mt-4 flex flex-col gap-2">
           {changed(out.st, st, true) && <p className="text-[13px] text-status-warning-text">{tx(text('The setup has changed since this comparison.', 'Podešavanja su promijenjena poslije ovog poređenja.'))}</p>}

@@ -45,15 +45,15 @@ export default function Chat({ c, lang, onSpot, go }: Section) {
                 <span className="block truncate text-[13px] font-semibold">{x.title}</span>
                 <span className="num block truncate text-[12px] text-ink-muted">{x.matchId ? matchName(c, x.matchId, lang) : new Date(x.updatedAt).toLocaleDateString(lang === 'sr' ? 'sr-Latn' : 'en-GB')}</span>
               </button>
-              <button type="button" className={icon} aria-label={`${tx(text('Delete conversation', 'Obriši razgovor'))}: ${x.title}`} onClick={() => { if (open === x.id) start(null); void c.act((s) => s.removeConversation(c.id, x.id)); }}><Trash2 size={14} /></button>
+              <button type="button" className={icon} aria-label={`${tx(text('Delete conversation', 'Obriši razgovor'))}: ${x.title}`} onClick={() => { if (open === x.id) start(null); void c.change((s) => s.removeConversation(c.id, x.id)); }}><Trash2 size={14} /></button>
             </li>
           ))}
         </ul>
         <div className="flex flex-col gap-2.5 border-t border-line pt-3">
           <Field label={text('How the coach talks', 'Kako trener govori')}>
-            <select className={input} value={set.personality} title={tx(PERSONALITY_NAMES[set.personality].note)} onChange={(e) => void c.act((s) => s.setSettings(c.id, { personality: e.target.value as Personality }))}>{PERSONALITIES.map((p) => <option key={p} value={p}>{tx(PERSONALITY_NAMES[p].name)}</option>)}</select>
+            <select className={input} value={set.personality} title={tx(PERSONALITY_NAMES[set.personality].note)} onChange={(e) => void c.change((s) => s.setSettings(c.id, { personality: e.target.value as Personality }))}>{PERSONALITIES.map((p) => <option key={p} value={p}>{tx(PERSONALITY_NAMES[p].name)}</option>)}</select>
           </Field>
-          <Toggle on={set.online} onChange={(online) => void c.act((s) => s.setSettings(c.id, { online }))} label={text('Written answers', 'Pisani odgovori')} />
+          <Toggle on={set.online} onChange={(online) => void c.change((s) => s.setSettings(c.id, { online }))} label={text('Written answers', 'Pisani odgovori')} />
           <p className="text-[12px] leading-snug text-ink-muted">{tx(set.online
             ? text('Your question and the few facts it needs go to the RiftSense server and its language service. Your name, match list and match ids do not.', 'Tvoje pitanje i nekoliko činjenica koje su mu potrebne idu na RiftSense server i njegov jezički servis. Ime, lista mečeva i oznake mečeva ne idu.')
             : text('Off: answers are made on this computer and nothing is sent.', 'Isključeno: odgovori se prave na ovom računaru i ništa se ne šalje.'))}</p>
@@ -93,7 +93,7 @@ export default function Chat({ c, lang, onSpot, go }: Section) {
   function answer(m: Message) {
     // Two matches can give the same sentence, so each line takes the next unused fact with its text.
     const left = [...m.facts], next = (en: string) => { const i = left.findIndex((x) => x.text.en === en); return i < 0 ? null : left.splice(i, 1)[0]!; };
-    const rate = (r: 'helpful' | 'not_helpful') => void c.act((s) => s.rate(c.id, now!.id, m.id, m.feedback === r ? null : r));
+    const rate = (r: 'helpful' | 'not_helpful') => void c.change((s) => s.rate(c.id, now!.id, m.id, m.feedback === r ? null : r));
     return (
       <article key={m.id} className="flex max-w-[82ch] flex-col gap-2 border-l-2 border-brand-accent pl-4">
         {m.source === 'written' && m.text.split('\n\n').map((p, i) => <p key={i} className="text-[14px] leading-relaxed text-ink">{p}</p>)}
