@@ -45,15 +45,22 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+async def bump(redis, key: str, seconds: int) -> int:
+    """Counts one call in a window that starts with the first call. A counter that lost its expiry (the connection
+    broke between the two steps) gets it here: without one it would lock its player out for good."""
+    n = int(await redis.incr(key))
+    if n == 1 or await redis.ttl(key) < 0:
+        await redis.expire(key, seconds)
+    return n
+
+
 async def over_limit(redis, key: str, limit: int, seconds: int) -> bool:
     """Counts one call and says whether there were too many in this window. 0 = no limit. Without Redis
     nobody is refused: this is a brake, the monthly allowances do not depend on it."""
     if limit <= 0:
         return False
     try:
-        n = await redis.incr(key)
-        if n == 1:
-            await redis.expire(key, seconds)
+        n = await bump(redis, key, seconds)
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).warning("rate limit unavailable (%s)", type(exc).__name__)
         return False

@@ -28,7 +28,7 @@ from app.models import SubscriptionTier
 from app.services import game_modes
 from app.services.game_modes import BARON, DRAGON, RECALL, Mode
 from app.services.llm import LINE_SCHEMA, LLM, clean, short
-from app.services.memory import PlayerMemory
+from app.services.memory import PlayerMemory, reminders
 from app.services.tts import TTSProvider, encode_audio
 from app.tiers import has_tier
 
@@ -40,27 +40,28 @@ BARON_FIRST, BARON_RESPAWN = 1200, 360
 
 
 class LivePlayer(BaseModel):
-    champion: str
+    champion: str = Field(max_length=64)
     is_dead: bool = False
     respawn_timer: float = 0.0
     level: int = 1
 
 
 class LiveEvent(BaseModel):
-    name: str  # Live Client EventName: DragonKill, BaronKill, ChampionKill, ...
+    name: str = Field(max_length=64)  # Live Client EventName: DragonKill, BaronKill, ChampionKill, ...
     time: float
 
 
 class LiveSnapshot(BaseModel):
     game_time: float = Field(ge=0)
-    champion: str
+    champion: str = Field(max_length=64)
     level: int = 1
     current_gold: float = 0
     health_pct: float = Field(default=1.0, ge=0, le=1)
     is_dead: bool = False
-    allies: list[LivePlayer] = []
-    enemies: list[LivePlayer] = []
-    events: list[LiveEvent] = []
+    # Bounded so one message cannot make the server hold or compare a huge list (Arena has 16 to 18 players).
+    allies: list[LivePlayer] = Field(default=[], max_length=20)
+    enemies: list[LivePlayer] = Field(default=[], max_length=20)
+    events: list[LiveEvent] = Field(default=[], max_length=5000)
     # Which mode is being played (Live Client gameData.gameMode / mapNumber, or the queue id from
     # the lobby). Older app versions send none of them: then the coach assumes Summoner's Rift.
     game_mode: str | None = Field(default=None, max_length=32)
@@ -257,7 +258,7 @@ class LiveCoachSession:
         # Only mistakes from games of the SAME mode, and never a line about something this mode
         # doesn't have (a dragon reminder in ARAM).
         mode = self.mode
-        hits = await self.memory.search(query, limit=1, champion=s.champion, mode=mode.id)
+        hits = await reminders(self.memory, query, limit=1, champion=s.champion, mode=mode.id)
         if not hits or (hits[0].score is not None and hits[0].score < 0.15) or not game_modes.fits(hits[0].text, mode):
             return None
         text = hits[0].text

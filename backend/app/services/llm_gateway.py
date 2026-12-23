@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import re
 import time
 from collections.abc import AsyncIterator
@@ -34,6 +35,7 @@ import httpx
 from redis.asyncio import Redis
 
 from app.config import Settings
+from app.net import bump
 from app.services.llm import BASE_RULES, Completion, Delta, GeminiClient, ProviderError, http_error, sse_json
 
 if TYPE_CHECKING:
@@ -75,7 +77,7 @@ def schema_error(value: Any, schema: dict, at: str = "$") -> str | None:
     if value is None and schema.get("nullable"):
         return None
     if kind in ("NUMBER", "INTEGER"):
-        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and (kind == "NUMBER" or value == int(value))
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and (kind == "NUMBER" or value == int(value))
     else:
         ok = kind is None or isinstance(value, _TYPES[kind])
     if not ok:
@@ -373,9 +375,7 @@ class LLMGateway:
 
     async def _player_may(self, player: str) -> bool:
         key = f"llm:player:{player}"
-        used = await self._quiet(self.redis.incr(key))
-        if used == 1:
-            await self._quiet(self.redis.expire(key, 86_400))
+        used = await self._quiet(bump(self.redis, key, 86_400))
         # Without Redis there is no count: the server's own ceiling is gone too, so nothing is sent.
         return used is not None and used <= self.player_daily
 

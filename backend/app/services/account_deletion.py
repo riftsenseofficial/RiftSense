@@ -4,7 +4,7 @@ What goes, in this order:
   1. Qdrant: every remembered mistake of the player (player memory).
   2. Postgres: the `users` row. coach_progress and the usage numbers go with it (ON DELETE CASCADE); match summaries
      stay only as anonymous rows (user_id SET NULL), they carry no Riot ID or name.
-  3. Redis: cached package, VIP / FOUNDER answers, limits and challenges keyed by the user id.
+  3. Redis: cached package, VIP / FOUNDER answers, coach conversations, limits and challenges keyed by the user id.
   4. Supabase: the auth user (Auth admin API, service role). `profiles` and the other per-user
      tables reference auth.users ON DELETE CASCADE, so they go with it.
 
@@ -87,7 +87,9 @@ async def delete_account(
     rep.postgres = True
 
     try:
-        await redis.delete(*[k.format(u=user_id) for k in REDIS_KEYS])
+        # The coach conversations hold the player's own questions (they would expire after two hours).
+        talks = [k async for k in redis.scan_iter(match=f"coach:conv:{user_id}:*", count=500)]
+        await redis.delete(*[k.format(u=user_id) for k in REDIS_KEYS], *talks)
         rep.cache = True
     except Exception:  # noqa: BLE001
         rep.notes.append("cache_failed")

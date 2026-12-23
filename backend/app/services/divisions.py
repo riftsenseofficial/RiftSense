@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache import keep, peek
 from app.models import DivisionPick, MatchSummary, User
 from app.services import regions
 from app.services.game_modes import Mode
@@ -96,7 +97,7 @@ async def player_tier(*, session: AsyncSession, redis, riot, user_id: uuid.UUID,
     if user is None or not user.riot_puuid or not platform or riot is None:
         return None, None
     key = f"coach:tier:{platform}:{user.riot_puuid}"
-    hit = await redis.get(key)
+    hit = await peek(redis, key)
     if hit is not None:
         data = json.loads(hit)
         return data.get("tier"), data.get("division")
@@ -107,7 +108,7 @@ async def player_tier(*, session: AsyncSession, redis, riot, user_id: uuid.UUID,
     solo = next((e for e in entries if e.get("queueType") == "RANKED_SOLO_5x5"), None)
     tier = normalize(solo.get("tier")) if solo else None
     division = str(solo.get("rank") or "") or None if solo else None
-    await redis.set(key, json.dumps({"tier": tier, "division": division}), ex=TIER_CACHE_TTL)
+    await keep(redis, key, json.dumps({"tier": tier, "division": division}), TIER_CACHE_TTL)
     return tier, division
 
 

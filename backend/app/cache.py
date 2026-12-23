@@ -1,4 +1,5 @@
-"""Redis cache for subscription status, so the paywall doesn't hit Postgres on every request."""
+"""Redis cache: subscription status (so the paywall doesn't hit Postgres on every request) and the three
+small helpers for everything else that is only a cache. Redis being down makes an answer slower, never an error."""
 
 import contextlib
 import json
@@ -22,6 +23,30 @@ log = logging.getLogger(__name__)
 class SubscriptionStatus:
     tier: SubscriptionTier
     expires_at: datetime | None
+
+
+async def peek(redis: Redis, key: str) -> str | None:
+    """A cached value, or None when it is not there or Redis is down."""
+    try:
+        return await redis.get(key)
+    except RedisError as exc:
+        log.warning("cache unavailable (%s)", type(exc).__name__)
+        return None
+
+
+async def keep(redis: Redis, key: str, value: str, ttl: int) -> None:
+    with contextlib.suppress(RedisError):
+        await redis.set(key, value, ex=ttl)
+
+
+async def drop(redis: Redis, *keys: str) -> bool:
+    """False when Redis is down: the old value then lives until its own expiry."""
+    try:
+        await redis.delete(*keys)
+    except RedisError as exc:
+        log.warning("cache not cleared (%s)", type(exc).__name__)
+        return False
+    return True
 
 
 def _key(user_id: uuid.UUID) -> str:
@@ -57,4 +82,5 @@ async def get_subscription(
 
 
 async def invalidate_subscription(user_id: uuid.UUID, redis: Redis) -> None:
+    """Raises when Redis is down: the webhook then fails, and Paddle sends the same event again."""
     await redis.delete(_key(user_id))

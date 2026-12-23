@@ -20,9 +20,13 @@ into audio. Riot's rules on what may be said in game are handled where the lines
 from __future__ import annotations
 
 import base64
+import contextlib
 import re
 from dataclasses import dataclass
 
+from redis.exceptions import RedisError
+
+from app.cache import peek
 from app.services.edge_voice import EdgeVoice, clean_text
 
 LANGS = ("sr", "en")
@@ -72,11 +76,12 @@ class ClipLibrary:
 
     async def get(self, lang: str, clip: Clip) -> tuple[bytes, bool]:
         """MP3 of one clip and whether it was already stored. Raises when the voice fails."""
-        hit = await self.redis.get(KEY.format(lang=lang, id=clip.id))
+        hit = await peek(self.redis, KEY.format(lang=lang, id=clip.id))
         if hit is not None:
             return base64.b64decode(hit), True
         audio, _ = await self.voice.speak(clip.text, lang, 0)
-        await self._put(lang, clip.id, audio, "generated")
+        with contextlib.suppress(RedisError):  # not stored: the player still hears it
+            await self._put(lang, clip.id, audio, "generated")
         return audio, False
 
     async def _put(self, lang: str, clip_id: str, audio: bytes, source: str) -> None:

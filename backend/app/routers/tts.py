@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from pydantic import BaseModel, Field
 
 from app.auth import require_admin
+from app.net import over_limit
 from app.routers.players import _client_ip
 from app.services import voice_clips
 from app.services.edge_voice import MAX_TEXT_CHARS, clean_text
@@ -43,10 +44,7 @@ class TTSRequest(BaseModel):
 async def _limit(request: Request) -> None:
     redis = request.app.state.redis
     key = f"tts:rl:{_client_ip(request)}"
-    n = await redis.incr(key)
-    if n == 1:
-        await redis.expire(key, LIMIT_WINDOW)
-    if n > LIMIT_NEW_LINES:
+    if await over_limit(redis, key, LIMIT_NEW_LINES, LIMIT_WINDOW):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate_limited", headers={"Retry-After": "60"})
 
 

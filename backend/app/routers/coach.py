@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -18,9 +19,11 @@ from app.schemas import ChampionMeta, ChampionStat, MistakeIn, MistakeOut
 from app.services import divisions, game_modes, knowledge, lessons, meta, regions
 from app.services.allowance import player_llm
 from app.services.tierlist import latest_meta_patch
-from app.services.memory import PlayerMemory
+from app.services.memory import PlayerMemory, reminders
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
+
+log = logging.getLogger(__name__)
 
 PLATFORM = r"^[A-Za-z0-9]{2,5}$"
 MODE = r"^[a-z_]{3,20}$"
@@ -161,11 +164,15 @@ async def coach_brief(
 
     key = f"brief:v2:{gm.id}:{plat}:{champion}:{role}:{opponent}:{patch}:{s.knowledge_min_games}"
     brief = knowledge.Brief(**await _cached(redis, key, s.meta_cache_ttl, build))
-    mistakes = await memory.search(f"{champion} {opponent or ''}".strip(), limit=2, champion=champion, mode=gm.id)
+    mistakes = await reminders(memory, f"{champion} {opponent or ''}".strip(), limit=2, champion=champion, mode=gm.id)
     mistakes = [m for m in mistakes if game_modes.fits(m.text, gm)]
     brief.personal = [m.text for m in mistakes]
-    mine = [m for m in await memory.recent(limit=500)
-            if game_modes.same_mode(m.mode, gm) and m.champion == champion]
+    try:
+        remembered = await memory.recent(limit=500)
+    except Exception as exc:  # noqa: BLE001  the statistics of the brief do not need the player's memory
+        log.warning("brief: player memory unavailable (%s)", type(exc).__name__)
+        remembered = []
+    mine = [m for m in remembered if game_modes.same_mode(m.mode, gm) and m.champion == champion]
     tracked = knowledge.track(mine, played=await _played(session, user_id, gm, champion), limit=1)
     brief.recurring = [c.text for c in tracked[0].categories if c.streak >= 2][:2] if tracked else []
     vs = lessons.archetype_tags(opponent, tags=static.tags, ranges=static.ranges, role=role,

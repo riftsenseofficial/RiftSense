@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache import keep, peek
 from app.deps import db_session
 from app.models import MetaGame
 from app.net import client_ip, over_limit
@@ -82,7 +83,7 @@ async def tierlist(
     s = request.app.state.settings
     redis = request.app.state.redis
     key = f"meta:tierlist:{mode}:{patch or 'latest'}"
-    cached = await redis.get(key)
+    cached = await peek(redis, key)
     if cached:
         data = json.loads(cached)
     else:
@@ -90,7 +91,7 @@ async def tierlist(
         data = await build_tierlist(session, patch=patch, mode=mode, queues=s.meta_modes.get(mode, []),
                                     min_games=s.meta_tier_min_games if ranked else s.meta_side_min_games,
                                     role_share=s.meta_role_share, sample_ok=s.meta_sample_ok if ranked else s.meta_sample_ok // 3)
-        await redis.set(key, json.dumps(data), ex=s.meta_tierlist_cache_ttl)
+        await keep(redis, key, json.dumps(data), s.meta_tierlist_cache_ttl)
     if role and mode == "ranked":
         data = {**data, "roles": {role: data["roles"].get(role, [])}}
     return TierList(**data)
@@ -113,12 +114,12 @@ async def builds(
     s = request.app.state.settings
     redis = request.app.state.redis
     key = f"meta:builds:{champion_key}:{role or 'any'}:{patch or 'latest'}"
-    cached = await redis.get(key)
+    cached = await peek(redis, key)
     if cached:
         return json.loads(cached)
     data = await build_stats(session, champion_key=champion_key, role=role, patch=patch,
                              min_games=s.meta_build_min_games, queues=s.meta_modes.get("ranked", [420]))
-    await redis.set(key, json.dumps(data), ex=s.meta_tierlist_cache_ttl)
+    await keep(redis, key, json.dumps(data), s.meta_tierlist_cache_ttl)
     return data
 
 
@@ -128,7 +129,7 @@ async def status(request: Request, session: AsyncSession = Depends(db_session)) 
     rows = (await session.execute(
         select(MetaGame.patch, func.count()).group_by(MetaGame.patch).order_by(func.max(MetaGame.played_at).desc())
     )).all()
-    raw = await request.app.state.redis.get(STATUS_KEY)
+    raw = await peek(request.app.state.redis, STATUS_KEY)
     return {
         "collector_enabled": bool(s.meta_collector_enabled and s.riot_api_key),
         "platforms": s.meta_platforms,

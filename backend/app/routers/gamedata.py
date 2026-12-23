@@ -17,11 +17,13 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi import Path as PathParam
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from app.auth import require_admin, require_gamedata_worker
+from app.cache import drop, keep, peek
 from app.deps import db_session
 from app.models import GameDataEvent, GameDataRelease
 from app.services import gamedata as gd
@@ -46,10 +48,10 @@ def _http(exc: gd.GameDataError) -> HTTPException:
 @router.get("/api/v1/gamedata/manifest")
 async def get_manifest(request: Request, s: AsyncSession = Depends(db_session)) -> Response:
     redis = request.app.state.redis
-    body = await redis.get(MANIFEST_KEY)
+    body = await peek(redis, MANIFEST_KEY)
     if body is None:
         body = json.dumps(await gd.manifest(s), separators=(",", ":"))
-        await redis.set(MANIFEST_KEY, body, ex=MANIFEST_SECONDS)
+        await keep(redis, MANIFEST_KEY, body, MANIFEST_SECONDS)
     tag = f'"{hashlib.sha256(body.encode()).hexdigest()[:32]}"'
     headers = {"ETag": tag, "Cache-Control": "public, max-age=300"}
     if request.headers.get("if-none-match") == tag:
@@ -152,16 +154,22 @@ class Mechanic(BaseModel):
 
 
 async def _changed(request: Request) -> None:
-    """After every decision: the app sees it at once, and answers about "the newest patch" are made new."""
-    await request.app.state.redis.delete(MANIFEST_KEY)
-    n = await gd.clear_caches(request.app.state.redis)
+    """After every decision: the app sees it at once, and answers about "the newest patch" are made new. The decision
+    is already stored, so a Redis error only means that the old answers live until they expire (a minute, for the manifest)."""
+    if not await drop(request.app.state.redis, MANIFEST_KEY):
+        return
+    try:
+        n = await gd.clear_caches(request.app.state.redis)
+    except RedisError as exc:
+        log.warning("gamedata: cached answers not cleared (%s)", type(exc).__name__)
+        return
     log.info("gamedata: %s cached answers cleared", n)
 
 
 async def _newest(request: Request) -> str | None:
     """Newest Data Dragon version, so a new patch shows here before the update job has run."""
     redis = request.app.state.redis
-    v = await redis.get(VERSIONS_KEY)
+    v = await peek(redis, VERSIONS_KEY)
     if v is None:
         try:
             r = await request.app.state.http.get(f"{request.app.state.settings.ddragon_base.rstrip('/')}/api/versions.json", timeout=8)
@@ -170,7 +178,7 @@ async def _newest(request: Request) -> str | None:
         except (httpx.HTTPError, ValueError, LookupError) as exc:
             log.warning("gamedata: version list not available (%s)", type(exc).__name__)
             return None
-        await redis.set(VERSIONS_KEY, v, ex=600)
+        await keep(redis, VERSIONS_KEY, v, 600)
     return v
 
 

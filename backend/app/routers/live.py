@@ -59,7 +59,7 @@ async def live_coach(ws: WebSocket) -> None:
             try:
                 snap = LiveSnapshot.model_validate(msg.get("data"))
             except ValidationError as exc:
-                await ws.send_json({"type": "error", "detail": "invalid_snapshot", "errors": exc.errors()[:3]})
+                await ws.send_json({"type": "error", "detail": "invalid_snapshot", "errors": exc.errors(include_url=False, include_context=False, include_input=False)[:3]})
                 continue
             for out in await session.handle(snap):
                 await ws.send_json(out)

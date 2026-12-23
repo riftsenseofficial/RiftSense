@@ -6,7 +6,9 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.http.exceptions import ApiException
 from redis.asyncio import Redis
 from sqlalchemy import text
 
@@ -122,6 +124,13 @@ def create_app(
     # Added last = outermost, so preflights and 401/402/403 paywall replies also carry CORS headers.
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+
+    @app.exception_handler(ApiException)
+    async def memory_down(request, exc: ApiException) -> JSONResponse:
+        """Qdrant did not answer. An empty list would tell the player that they made no mistakes."""
+        log.error("player memory unavailable (%s)", type(exc).__name__)
+        return JSONResponse({"detail": "memory_unavailable"}, status_code=503)
+
     app.add_middleware(CountTransfer)
     app.include_router(users.router)
     app.include_router(entitlements.router)

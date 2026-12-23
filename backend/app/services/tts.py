@@ -1,9 +1,13 @@
 """Text to speech for short in-game voice lines and coach answers (Premium)."""
 
 import base64
+import logging
 from typing import Protocol
 
 import httpx
+
+
+log = logging.getLogger(__name__)
 
 
 class TTSProvider(Protocol):
@@ -22,12 +26,16 @@ class ElevenLabsTTS:
         self.http, self.api_key, self.voice_id, self.model = http, api_key, voice_id, model
 
     async def synthesize(self, text: str) -> tuple[bytes, str] | None:
-        r = await self.http.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{self.voice_id}",
-            params={"output_format": "mp3_44100_64"},
-            headers={"xi-api-key": self.api_key},
-            json={"text": text, "model_id": self.model},
-        )
+        try:
+            r = await self.http.post(
+                f"https://api.elevenlabs.io/v1/text-to-speech/{self.voice_id}",
+                params={"output_format": "mp3_44100_64"},
+                headers={"xi-api-key": self.api_key},
+                json={"text": text, "model_id": self.model},
+            )
+        except httpx.HTTPError as exc:  # no sound for this line: the app speaks the text itself
+            log.warning("elevenlabs: %s", type(exc).__name__)
+            return None
         if r.status_code != 200:
             return None
         return r.content, "audio/mpeg"

@@ -9,12 +9,19 @@ from urllib.parse import quote
 import httpx
 from redis.asyncio import Redis
 
+from app.cache import keep, peek
+
 REGIONAL = {
     "euw1": "europe", "eun1": "europe", "tr1": "europe", "ru": "europe", "me1": "europe",
     "na1": "americas", "br1": "americas", "la1": "americas", "la2": "americas",
     "kr": "asia", "jp1": "asia",
     "oc1": "sea", "ph2": "sea", "sg2": "sea", "th2": "sea", "tw2": "sea", "vn2": "sea",
 }
+
+
+def _seconds(retry_after: str | None) -> int:
+    """Retry-After may also be a date (a proxy in front of Riot): then the usual wait is used."""
+    return int(retry_after) if retry_after and retry_after.strip().isdigit() else 10
 
 
 class RiotError(Exception):
@@ -62,7 +69,7 @@ class RiotClient:
         if r.status_code == 404:
             raise RiotNotFound(404)
         if r.status_code == 429:
-            raise RiotRateLimited(int(r.headers.get("Retry-After", "10")))
+            raise RiotRateLimited(_seconds(r.headers.get("Retry-After")))
         if r.status_code >= 400:
             raise RiotError(r.status_code)
         return r.json()
@@ -167,7 +174,7 @@ class DataDragon:
         self.http, self.redis, self.base = http, redis, base.rstrip("/")
 
     async def load(self) -> StaticData:
-        cached = await self.redis.get(self.KEY)
+        cached = await peek(self.redis, self.KEY)
         if cached:
             d = json.loads(cached)
         else:
@@ -184,7 +191,7 @@ class DataDragon:
                 "runes": await self._runes(version),
                 "spells": await self._spells(version),
             }
-            await self.redis.set(self.KEY, json.dumps(d), ex=6 * 3600)
+            await keep(self.redis, self.KEY, json.dumps(d), 6 * 3600)
         return StaticData(
             d["version"], {int(k): v for k, v in d["champions"].items()}, {int(k): v for k, v in d["items"].items()},
             d.get("tags", {}), d.get("ranges", {}), d.get("names", {}),

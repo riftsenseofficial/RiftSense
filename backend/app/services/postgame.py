@@ -11,8 +11,9 @@ candidates, so numbers and times always come from the rules. On any problem
 the rule ranking and text are used.
 """
 
-import uuid
 import json
+import logging
+import uuid
 from datetime import UTC, datetime
 
 from pydantic import BaseModel
@@ -28,6 +29,8 @@ from app.services.game_modes import Mode
 from app.services.lessons import Lesson
 from app.services.llm import LLM, mistakes_schema, short
 from app.services.memory import PlayerMemory
+
+log = logging.getLogger(__name__)
 
 # Used until the collective database has enough winning games for a champion.
 DEFAULT_BENCH = {"cs_per_min": 7.0, "deaths": 4.5, "vision_per_min": 0.9}
@@ -288,6 +291,11 @@ async def analyse(
     game = extract_player_game(match, timeline, puuid)
     mode = game_modes.detect_or(queue_id=game.queue_id, map_id=(match.get("info") or {}).get("mapId"))
 
+    # A remake is nobody's game: no statistics, no mistakes, nothing remembered.
+    if any(p.get("gameEndedInEarlySurrender") for p in match["info"]["participants"]):
+        return PostGameReport(match_id=game.match_id, champion=game.champion, win=game.win, deep=deep, mistakes=[],
+                              benchmarks=await benchmarks(session, game.champion, game.role, min_games, mode), mode=mode.id)
+
     # Feed the collective database (idempotent per user and match).
     await session.execute(
         insert(MatchSummary).values(
@@ -313,11 +321,15 @@ async def analyse(
 
     for m in mistakes:
         pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"riftsense:{user_id}:{game.match_id}:{m.category}"))
-        await memory.add_mistake(
-            MistakeIn(text=m.text, category=m.category, match_id=game.match_id, champion=game.champion,
-                      game_time_seconds=m.times_seconds[0] if m.times_seconds else None, mode=mode.id),
-            point_id=pid,
-        )
+        try:
+            await memory.add_mistake(
+                MistakeIn(text=m.text, category=m.category, match_id=game.match_id, champion=game.champion,
+                          game_time_seconds=m.times_seconds[0] if m.times_seconds else None, mode=mode.id),
+                point_id=pid,
+            )
+        except Exception as exc:  # noqa: BLE001  the analysis is done: the player gets it, opening it again stores it
+            log.warning("postgame: mistake not remembered (%s)", type(exc).__name__)
+            break
 
     return PostGameReport(match_id=game.match_id, champion=game.champion, win=game.win, deep=deep,
                           benchmarks=bench, mistakes=mistakes, cs_at_10=game.cs_at_10 if deep else None, source=source,

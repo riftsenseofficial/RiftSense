@@ -14,6 +14,7 @@ collection must be recreated if the vector size changes).
 """
 
 import hashlib
+import logging
 import math
 import re
 import uuid
@@ -24,6 +25,9 @@ from qdrant_client import AsyncQdrantClient, models
 
 from app.schemas import MistakeIn, MistakeOut
 
+log = logging.getLogger(__name__)
+SCROLL_PAGE = 256
+MAX_POINTS = 5_000
 _TOKEN = re.compile(r"[\w']+", re.UNICODE)
 
 
@@ -115,17 +119,32 @@ class PlayerMemory:
         return out
 
     async def recent(self, *, limit: int = 20) -> list[MistakeOut]:
-        points, _ = await self._store.client.scroll(
-            self._store.collection, scroll_filter=self._scope(), limit=limit, with_payload=True
-        )
-        items = [_to_out(p.id, p.payload) for p in points]
+        """Newest first. Qdrant pages by point id, which says nothing about time, so all of the player's points
+        are read before the cut (three per game, a few hundred bytes each)."""
+        items, offset = [], None
+        while True:
+            points, offset = await self._store.client.scroll(
+                self._store.collection, scroll_filter=self._scope(), limit=SCROLL_PAGE, offset=offset, with_payload=True
+            )
+            items += [_to_out(p.id, p.payload) for p in points]
+            if offset is None or len(items) >= MAX_POINTS:
+                break
         items.sort(key=lambda m: m.created_at, reverse=True)
-        return items
+        return items[:limit]
 
     async def delete_all(self) -> None:
         await self._store.client.delete(
             self._store.collection, points_selector=models.FilterSelector(filter=self._scope())
         )
+
+
+async def reminders(memory: PlayerMemory, query: str, *, limit: int, champion: str, mode: str) -> list[MistakeOut]:
+    """search() for places where a remembered mistake is an extra: while Qdrant is down there is none."""
+    try:
+        return await memory.search(query, limit=limit, champion=champion, mode=mode)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("player memory unavailable (%s)", type(exc).__name__)
+        return []
 
 
 def _to_out(point_id, payload: dict, score: float | None = None) -> MistakeOut:

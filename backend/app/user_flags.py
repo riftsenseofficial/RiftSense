@@ -20,6 +20,7 @@ import uuid
 import httpx
 from redis.asyncio import Redis
 
+from app.cache import drop
 from app.config import Settings
 
 log = logging.getLogger("riftsense.user_flags")
@@ -77,4 +78,4 @@ async def has_vip_or_tester(
 
 
 async def invalidate_user_flags(user_id: uuid.UUID, redis: Redis) -> None:
-    await redis.delete(_key(user_id))
+    await drop(redis, _key(user_id))
