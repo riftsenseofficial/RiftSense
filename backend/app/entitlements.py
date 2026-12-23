@@ -52,15 +52,15 @@ FEATURES: dict[str, Feature] = {
     "tft_guides": Feature("TFT composition guides", "app", _from(FREE)),
     "basic_postgame": Feature("Basic post-game analysis", "app", _from(FREE)),
     "simulator": Feature("Mathematical simulator", "app", _from(FREE)),
-    # Paid.
+    # Paid. The numbers are careful starting points (docs/AI_COST_MODEL.md), not a calculation from real use.
     "coach_library": Feature("Coach lessons, champion briefs and counters", "server", _from(BASIC)),
     "postgame_report": Feature("Full post-game report", "server", _from(BASIC)),
     "player_memory": Feature("Player memory", "server", _from(BASIC)),
     "coaching_history": Feature("Advanced coaching history", "server", _from(BASIC)),
-    "ai_text_analysis": Feature("Advanced text analysis", "server", {FREE: 0, BASIC: 300, STANDARD: 1000, PREMIUM: 3000}, "texts"),
+    "ai_text_analysis": Feature("Advanced text analysis", "server", {FREE: 0, BASIC: 100, STANDARD: 300, PREMIUM: 600}, "texts"),
     "pre_game_scouting": Feature("Pre-game scouting", "server", _from(STANDARD)),
     "live_cards": Feature("Live cards", "server", _from(STANDARD)),
-    "live_ai_text": Feature("Written and spoken lines in the live coach", "server", {FREE: 0, BASIC: 0, STANDARD: 2000, PREMIUM: 3000}, "lines"),
+    "live_ai_text": Feature("Written and spoken lines in the live coach", "server", {FREE: 0, BASIC: 0, STANDARD: 300, PREMIUM: 600}, "lines"),
     "video_analysis": Feature("Video analysis", "app", _from(STANDARD)),
     "replay_review": Feature("Interactive replay review", "app", _from(STANDARD)),
     "deep_timeline": Feature("Post-game analysis with exact times", "server", _from(PREMIUM)),

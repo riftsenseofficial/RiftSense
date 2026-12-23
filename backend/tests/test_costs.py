@@ -59,7 +59,7 @@ async def test_tokens_cost_nothing_known_until_there_is_a_price(client, app):
     assert await g.generate_json(task="t", data={"a": 1}, schema=SCHEMA, purpose="scouting") == {"text": "a"}
     d = await report(client)
     x = line(d, "llm_input_tokens", purpose="scouting")
-    assert (x["quantity"], x["cost_usd"], d["complete"]) == (100, None, False) and "llm_input_tokens fake:m1" in d["unpriced"]
+    assert (x["quantity"], x["cost_usd"], d["complete"]) == (100, None, False) and "LLM input (fake:m1)" in d["unpriced"]
 
     assert (await client.post("/api/v1/admin/prices", headers=KEY, json=price())).status_code == 201
     assert (await client.post("/api/v1/admin/prices", headers=KEY, json=price(meter="llm_output_tokens", usd="10"))).status_code == 201

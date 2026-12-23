@@ -23,6 +23,13 @@ Bez Dockera: Python 3.12+, `pip install -r requirements-dev.txt`, pokreni Postgr
 | Lična memorija | `app/services/memory.py` (Qdrant) | greške igrača; jedna kolekcija s `user_id` tenant indeksom, svaki upit je zaključan na igrača kroz `PlayerMemory` |
 | Paywall | `app/paywall.py` | sve pod `/api/v1/coach/*` (HTTP i WebSocket) traži aktivan plaćeni paket |
 
+## Paketi, troškovi i privatnost (faza 9)
+
+- Šta ulazi u koji paket: `app/entitlements.py`, izmjene kroz `ENTITLEMENTS` ([docs](../docs/SUBSCRIPTION_ENTITLEMENTS.md))
+- Troškovi, tabela cijena i kalkulator: `/admin/costs` ([docs](../docs/AI_COST_MODEL.md))
+- Šta se čuva i koliko dugo: [PRIVACY_AND_RETENTION.md](../docs/PRIVACY_AND_RETENTION.md)
+- Šta fali do prodaje: [PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md)
+
 ## Paywall odgovori
 
 | Kod | `detail` | Kad |

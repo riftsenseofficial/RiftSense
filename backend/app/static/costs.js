@@ -68,7 +68,7 @@ async function costs() {
   const d = await call(`costs?month=${month}`);
   const pick = el('input', { type: 'month', value: month, max: new Date().toISOString().slice(0, 7), required: true });
   const go = el('button', { type: 'submit' }, 'Show');
-  const price = (x) => (x.price ? [`$${x.price.usd} per ${num(x.price.per)}`, el('div', { class: 'hint' }, `${x.price.source}${x.price.updated_at ? `, entered ${day(x.price.updated_at)}` : ', no date'}`)] : x.note ? el('span', { class: 'hint' }, x.note) : x.quantity ? el('span', { class: 'warn' }, 'No price') : '');
+  const price = (x) => (x.price ? [`$${x.price.usd} per ${num(x.price.per)}`, el('div', { class: 'hint' }, `${x.price.source}${x.price.updated_at ? `, entered ${day(x.price.updated_at)}` : ', no date'}`)] : [x.cost_usd === null && el('div', { class: 'warn' }, 'No price'), x.note && el('div', { class: 'hint' }, x.note)].filter(Boolean));
   return [
     el('form', { onsubmit: (e) => { e.preventDefault(); month = pick.value; void act(go, () => open('costs')); } }, el('div', { class: 'row' }, el('label', {}, 'Month (UTC)', pick), go)),
     el('section', {}, el('h2', {}, `${d.complete ? 'Total' : 'Known part'}: $${num(d.total_usd, 4)}`),

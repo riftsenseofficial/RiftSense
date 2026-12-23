@@ -129,7 +129,7 @@ async def test_the_app_sees_the_package_and_the_allowance(client, app):
     await app.state.allowances.take(uid, "ai_text_analysis", 5)
     d = (await client.get(E_URL, headers=auth(uid))).json()
     assert (d["tier"], d["source"]) == ("standard", "subscription")
-    assert d["features"]["ai_text_analysis"] == {"allowed": True, "required": "basic", "limit": 1000, "used": 1}
+    assert d["features"]["ai_text_analysis"] == {"allowed": True, "required": "basic", "limit": 300, "used": 1}
     assert d["features"]["replay_review"]["allowed"] and not d["features"]["training_plans"]["allowed"] and not d["features"]["voice_coach"]["allowed"]
     await set_tier(client, uid, "standard", expires_in_days=-1)
     d = (await client.get(E_URL, headers=auth(uid))).json()

@@ -147,7 +147,7 @@ async def cost_report(ledger: Ledger, book: PriceBook, month: str) -> dict:
     seen = {k[0] for k in lines}
     out += [{"meter": k, "name": m.name, "item": None, "purpose": "", "unit": m.unit, "quantity": 0, "cost_usd": money(Decimal(0)), "price": None, "note": m.note} for k, m in METERS.items() if k not in seen]
     out.sort(key=lambda x: (list(METERS).index(x["meter"]), x["item"] or "", x["purpose"]))
-    unpriced = sorted({f"{x['meter']} {x['item']}" for x in out if x["cost_usd"] is None})
+    unpriced = sorted({f"{x['name']} ({x['item']})" for x in out if x["cost_usd"] is None})
     async with ledger.sessions() as s:
         paid = await s.scalar(select(func.count()).select_from(User).where(User.subscription_tier.in_(PAID_TIERS), User.subscription_expires_at > datetime.now(UTC)))
         everyone = await s.scalar(select(func.count()).select_from(User))
