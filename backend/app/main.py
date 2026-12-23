@@ -4,19 +4,25 @@ import logging
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
+from sqlalchemy import text
 
 from app import migrations, models  # noqa: F401  (models registers tables on Base.metadata)
 from app.config import Settings, check_secrets, get_settings
 from app.db import Base, make_engine, make_sessionmaker
 from app.net import install_log_redaction
+from app.entitlements import Entitlements
 from app.paywall import PaywallMiddleware
 from app.riot import DataDragon, RiotClient
-from app.routers import ads, billing, coach, coach_training, founder, gamedata, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, voice, webhooks, welcome
+from app.routers import ads, billing, coach, coach_training, costs, entitlements, founder, gamedata, live, matches, meta_public, personal_coach, players, postgame, scouting, tts, users, valorant, voice, webhooks, welcome
+from app.services import housekeeping
+from app.services.allowance import Allowances
+from app.services.ledger import CountTransfer, Ledger
 from app.services.llm_gateway import build_gateway
+from app.services.prices import PriceBook
 from app.services.meta_collector import MetaCollector
 from app.services.valorant_collector import ValorantApi, ValorantCollector
 from app.services.memory import HashingEmbedder, NullMemoryStore, PlayerMemoryStore
@@ -75,9 +81,13 @@ def create_app(
             if settings.elevenlabs_api_key
             else NullTTS()
         )
-        app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size)
-        app.state.llm = build_gateway(settings, h, r)
-        app.state.voice = build_voice(settings, h, r, app.state.sessionmaker, app.state.llm, app.state.edge_voice)
+        app.state.ledger = Ledger(app.state.sessionmaker)
+        app.state.allowances = Allowances(app.state.sessionmaker)
+        app.state.edge_voice = EdgeVoice(cache_size=settings.tts_cache_size, ledger=app.state.ledger)
+        app.state.llm = build_gateway(settings, h, r, app.state.ledger)
+        app.state.voice = build_voice(settings, h, r, app.state.sessionmaker, app.state.llm, app.state.edge_voice, app.state.ledger)
+        app.state.prices = PriceBook(app.state.sessionmaker, settings)
+        keeper = asyncio.create_task(housekeeping.run_forever(app.state))
         collector_task = None
         if settings.meta_collector_enabled and settings.riot_api_key:
             app.state.meta_collector = MetaCollector(settings, app.state.riot, app.state.ddragon, r,
@@ -91,11 +101,12 @@ def create_app(
         try:
             yield
         finally:
-            for task in (collector_task, val_task):
+            for task in (keeper, collector_task, val_task):
                 if task is not None:
                     task.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
                         await task
+            await app.state.ledger.flush()
             await engine.dispose()
             if http is None:
                 await h.aclose()
@@ -106,11 +117,15 @@ def create_app(
 
     app = FastAPI(title="RiftSense AI Coach API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.entitlements = Entitlements(settings.entitlements, lambda: app.state.voice.meter.limits if settings.voice_enabled else {})
     app.add_middleware(PaywallMiddleware)
     # Added last = outermost, so preflights and 401/402/403 paywall replies also carry CORS headers.
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])
+    app.add_middleware(CountTransfer)
     app.include_router(users.router)
+    app.include_router(entitlements.router)
+    app.include_router(costs.router)
     app.include_router(matches.router)
     app.include_router(coach.router)
     if settings.lol_coach_kb_enabled:
@@ -135,6 +150,28 @@ def create_app(
     @app.get("/health", tags=["meta"])
     async def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/health/ready", tags=["meta"])
+    async def ready(response: Response) -> dict:
+        """Can it serve players: the database and Redis answer. /health only says that the process runs."""
+        async def database() -> None:
+            async with app.state.sessionmaker() as s:
+                await s.execute(text("SELECT 1"))
+
+        async def cache() -> None:
+            await app.state.redis.ping()
+
+        parts = {}
+        for name, check in (("database", database), ("cache", cache)):
+            try:
+                await asyncio.wait_for(check(), 3)
+                parts[name] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                log.error("not ready: %s: %s", name, type(exc).__name__)
+                parts[name] = "failed"
+        ok = all(v == "ok" for v in parts.values())
+        response.status_code = 200 if ok else 503
+        return {"status": "ok" if ok else "failed", **parts}
 
     return app
 

@@ -1,9 +1,10 @@
 """In-game coach over WebSocket: /api/v1/coach/live
 
 Auth: the paywall checks the token (Authorization header, or `?token=` since
-browser WebSockets can't set headers) before the socket is accepted.
-Live cards need Standard or Premium: Basic is post-game only and is closed with
-4409 "upgrade_required".
+browser WebSockets can't set headers) before the socket is accepted. By default live
+cards need Standard or Premium: Basic is closed with 4409 "upgrade_required"
+(app/entitlements.py). Written and spoken lines use the monthly allowance `live_ai_text`;
+without it the cards keep the text of the rules.
 
 Client -> server: {"type": "snapshot", "data": LiveSnapshot}
                   {"type": "question", "text": "..."}                       (Premium)
@@ -20,30 +21,26 @@ import binascii
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
-from app.models import SubscriptionTier
+from app.services.allowance import player_llm, player_tts
 from app.services.live_coach import AUDIO_MIMES, MAX_AUDIO_BYTES, CoachSettings, LiveCoachSession, LiveSnapshot
 
-from app.tiers import has_tier
-
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
-UPGRADE_CLOSE = 4409
 
 
 @router.websocket("/live")
 async def live_coach(ws: WebSocket) -> None:
-    if not has_tier(ws.state.subscription_tier, SubscriptionTier.standard):
-        await ws.close(code=UPGRADE_CLOSE, reason="upgrade_required")
-        return
-    state = ws.app.state
+    state, tier, player = ws.app.state, ws.state.subscription_tier, ws.state.user_id
     s = state.settings
     session = LiveCoachSession(
-        tier=ws.state.subscription_tier,
+        tier=tier,
         settings=CoachSettings(s.live_card_cooldown, s.live_min_gap, s.live_voice_cooldown, s.live_back_gold,
                                s.gemini_live_timeout, s.live_question_cooldown, s.live_max_questions,
                                s.gemini_question_timeout),
-        memory=state.memory_store.for_player(ws.state.user_id),
-        tts=state.tts,
-        llm=getattr(state, "llm", None),
+        memory=state.memory_store.for_player(player),
+        tts=player_tts(state, tier, player),
+        llm=player_llm(state, tier, player, "live_card", "live_ai_text"),
+        question_llm=player_llm(state, tier, player, "live_question", "live_ai_text"),
+        questions=state.entitlements.allows("live_questions", tier),
     )
     await ws.accept()
     try:

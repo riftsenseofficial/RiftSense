@@ -65,7 +65,8 @@ async def edge_synth(text: str, voice: str, rate: str) -> bytes:
 
 
 class EdgeVoice:
-    def __init__(self, synth: Synth = edge_synth, *, cache_size: int = 300, concurrency: int = 4) -> None:
+    def __init__(self, synth: Synth = edge_synth, *, cache_size: int = 300, concurrency: int = 4, ledger=None) -> None:
+        self._ledger = ledger
         self._synth = synth
         self._cache: OrderedDict[tuple[str, str, str], bytes] = OrderedDict()
         self._cache_size = cache_size
@@ -105,6 +106,8 @@ class EdgeVoice:
             voice, r, plain = k
             async with self._sem:
                 audio = await self._synth(plain, voice, r)
+            if self._ledger is not None:
+                self._ledger.add("speech_synthesis", "edge:edge-tts", len(plain))
             self._store(k, audio)
             fut.set_result(audio)
             return audio, False

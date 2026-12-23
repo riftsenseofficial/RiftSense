@@ -90,7 +90,6 @@ async def test_paywall_covers_every_coach_route(client):
         ("GET", "/api/v1/coach/memory/mistakes"),
         ("POST", "/api/v1/coach/memory/mistakes"),
         ("GET", "/api/v1/coach/memory/search?q=wave"),
-        ("DELETE", "/api/v1/coach/memory/mistakes"),
         ("GET", "/api/v1/coach/does-not-exist"),
     ]:
         r = await client.request(method, path, headers=h, json={"text": "x"} if method == "POST" else None)

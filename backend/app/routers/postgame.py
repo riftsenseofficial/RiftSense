@@ -5,12 +5,11 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id, player_memory
-from app.models import SubscriptionTier
 from app.riot import RiotError
 from app.routers.riot_helpers import resolve_platform, ensure_puuid, riot_http_error
+from app.services.allowance import player_llm
 from app.services.memory import PlayerMemory
 from app.services.postgame import PostGameReport, analyse
-from app.tiers import has_tier
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
 
@@ -39,7 +38,8 @@ async def post_game(
     """All paid tiers: top 3 mistakes, saved to the player's memory. Premium: deep analysis with exact times."""
     state = request.app.state
     platform = await resolve_platform(request, session, user_id, body.platform)
-    deep = has_tier(request.state.subscription_tier, SubscriptionTier.premium)
+    tier = request.state.subscription_tier
+    deep = state.entitlements.allows("deep_timeline", tier)
     match_id = body.match_id or f"{platform.upper()}_{body.game_id}"
     try:
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
@@ -51,7 +51,7 @@ async def post_game(
     try:
         return await analyse(session=session, memory=memory, static=static, user_id=user_id, match=match,
                              timeline=timeline, puuid=puuid, deep=deep, min_games=state.settings.postgame_min_games,
-                             llm=getattr(state, "llm", None),
+                             llm=player_llm(state, tier, user_id, "postgame_deep" if deep else "postgame"),
                              knowledge_min_games=state.settings.knowledge_min_games, platform=platform)
     except LookupError:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "player_not_in_match") from None

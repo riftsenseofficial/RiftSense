@@ -22,6 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session
 from app.models import MetaGame
+from app.net import client_ip, over_limit
+from app.services.allowance import for_purpose
 from app.services.item_scoring import (
     EnemyComp,
     LiveEnemy,
@@ -174,7 +176,9 @@ async def tip(body: TipIn, request: Request, session: AsyncSession = Depends(db_
             for e in data["roles"][r]:
                 if _norm(e["champion"]) == want:
                     stats.append({**e, "role": r})
-    out = await patch_tip(body.model_dump(), stats, redis=request.app.state.redis, llm=request.app.state.llm,
+    # Public, so one address must not use up the day's texts for everybody.
+    many = await over_limit(request.app.state.redis, f"meta:tip:ip:{client_ip(request)}", s.meta_tip_per_ip, 600)
+    out = await patch_tip(body.model_dump(), stats, redis=request.app.state.redis, llm=None if many else for_purpose(request.app.state.llm, "patch_tip"),
                           daily_limit=s.meta_tip_daily_limit, cache_days=s.meta_tip_cache_days)
     return TipOut(**out)
 

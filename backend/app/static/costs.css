@@ -1,0 +1,9 @@
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px 18px;align-items:end}
+.fields label,.row label{display:flex;flex-direction:column;gap:5px}
+.fields input,.fields select{width:100%}
+select{font:inherit;color:var(--ink);border-radius:8px;border:1px solid var(--line);background:var(--raised);padding:8px 12px}
+.hint{font-size:13px;color:var(--muted)}
+form{display:flex;flex-direction:column;gap:18px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.result td:first-child{color:var(--muted)}
+tr.sum td{color:var(--ink);font-weight:600}

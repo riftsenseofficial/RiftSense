@@ -16,6 +16,7 @@ from app.deps import db_session, paid_user_id, player_memory, redis_client
 from app.models import MatchSummary, MetaGame, User
 from app.schemas import ChampionMeta, ChampionStat, MistakeIn, MistakeOut
 from app.services import divisions, game_modes, knowledge, lessons, meta, regions
+from app.services.allowance import player_llm
 from app.services.tierlist import latest_meta_patch
 from app.services.memory import PlayerMemory
 
@@ -171,7 +172,7 @@ async def coach_brief(
                                 own=champion) if static and gm.roles else []
     brief.lessons = lessons.for_brief(role=role, categories=[m.category for m in mistakes],
                                       tags=knowledge.tags(brief) + vs, phase="loading", limit=3, mode=gm.id)
-    return await knowledge.summarise(getattr(request.app.state, "llm", None), brief,
+    return await knowledge.summarise(player_llm(request.app.state, request.state.subscription_tier, user_id, "champion_brief"), brief,
                                      timeout=s.gemini_question_timeout)
 
 
