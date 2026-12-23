@@ -14,14 +14,17 @@ from __future__ import annotations
 import contextlib
 import re
 from collections.abc import AsyncIterator
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app.services import coach_kb
 from app.services.knowledge import grounded
 from app.services.llm import short
-from app.services.llm_gateway import LLMGateway, Result
+from app.services.llm_gateway import Level, LLMGateway, Result
+
+if TYPE_CHECKING:
+    from app.services.allowance import Budget
 
 PROMPT_VERSION = "personal-coach@1"
 MAX_CHARS = 14_000  # question, facts, draft, conversation and lessons together
@@ -142,6 +145,13 @@ def lessons_for(p: ChatIn) -> list[coach_kb.KbLesson]:
     return found[:3] if sure else []
 
 
+def level_of(p: ChatIn) -> Level:
+    """How hard the question is for a model: by how much it has to weigh, never by asking a model."""
+    if len(p.facts) <= 3 and not p.turns:
+        return "simple"
+    return "complex" if len(p.facts) > 12 else "normal"
+
+
 def request_data(p: ChatIn, lessons: list[coach_kb.KbLesson]) -> dict:
     """What the model sees, cut to MAX_CHARS: old turns go first, then lessons, then the last facts."""
     facts = [{"id": f.id, "text": private(f.text)} for f in p.facts]
@@ -193,7 +203,7 @@ async def stream_answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, t
         yield ChatOut(source="rules", reason="off" if gateway is None else "nothing_to_say"), None
         return
     data, shown, bad, end = request_data(p, lessons), [], None, None
-    run = gateway.stream(system=system_text(p, spoken=True), data=data, schema=SCHEMA, items="paragraphs", purpose="voice_answer", player=player, timeout=timeout)
+    run = gateway.stream(system=system_text(p, spoken=True), data=data, schema=SCHEMA, items="paragraphs", purpose="voice_answer", player=player, timeout=timeout, level=level_of(p))
     async with contextlib.aclosing(run):
         async for x in run:
             if isinstance(x, Result):
@@ -208,17 +218,22 @@ async def stream_answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, t
     yield (ChatOut(source="written" if shown else "rules", reason=reason, **(_written(shown, lessons, p.lang) if shown else {})), end)
 
 
-async def answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, timeout: float) -> ChatOut:
+async def answer(gateway: LLMGateway | None, p: ChatIn, *, player: str, timeout: float, budget: Budget | None = None) -> ChatOut:
     if gateway is None:
         return ChatOut(source="rules", reason="off")
     lessons = lessons_for(p)
     if not p.facts and not lessons:
         return ChatOut(source="rules", reason="nothing_to_say")  # the rules already say what is missing
-    data = request_data(p, lessons)
-    res = await gateway.ask(system=system_text(p), data=data, schema=SCHEMA, purpose="personal_coach", player=player, timeout=timeout)
+    data, month = request_data(p, lessons), None
+    if budget is not None and (month := await budget.take()) is None:
+        return ChatOut(source="rules", reason="month_limit")
+    res = await gateway.ask(system=system_text(p), data=data, schema=SCHEMA, purpose="personal_coach", player=player, timeout=timeout, level=level_of(p))
+    out = res.value["paragraphs"] if res.value is not None else []
+    bad = problem_in(out, data)
+    if budget is not None and (res.status != "ok" or bad is not None):
+        await budget.give_back(month)  # cached, failed or not shown
     if res.value is None:
         return ChatOut(source="rules", reason=res.status)
-    out = res.value["paragraphs"]
-    if (bad := problem_in(out, data)) is not None:
+    if bad is not None:
         return ChatOut(source="rules", reason=f"check_{bad}")
     return ChatOut(source="written", paragraphs=[Paragraph(text=short(x["text"], 900), refs=x["refs"]) for x in out], **_written(out, lessons, p.lang))

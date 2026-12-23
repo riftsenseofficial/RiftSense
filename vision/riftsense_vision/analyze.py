@@ -36,7 +36,7 @@ class Options:
     game_index: Optional[int] = None
     hud_scale: Optional[float] = None
     profile: Optional[str] = None
-    data_dir: Optional[Path] = None   # profiles, icons and unfinished jobs
+    data_dir: Optional[Path] = None   # profiles, icons and what was already read
     classifier: Any = None
     windows: dict[str, clips.Window] = field(default_factory=dict)
 
@@ -61,9 +61,16 @@ class Sample:
         return cls(d["t"], {k: Reading(field=k, t=d["t"], **v) for k, v in d["f"].items()}, d["p"], d["b"], d["d"], d["a"], d["pl"])
 
 
+KEEP = 10  # finished readings; one is a few megabytes at most
+
+
 def _key(info: VideoInfo, o: Options, cal: Calibration) -> str:
-    st = Path(info.path).stat()
-    what = [info.path, st.st_size, st.st_mtime_ns, __version__, SCHEMA_VERSION, o.game, o.start, o.end, o.interval, o.detail_every, cal.model_dump_json()]
+    """Everything the readings depend on: the file, the options, the regions, and the pictures and examples that name what is seen."""
+    st, data = Path(info.path).stat(), Path(o.data_dir)
+    known = sorted((f.relative_to(data).as_posix(), f.stat().st_mtime_ns, f.stat().st_size) for f in [*data.glob("icons/*/index.*.json"), *data.glob("models/*.npz")])
+    pictures = sum(1 for _ in data.glob("icons/**/*.png"))
+    what = [info.path, st.st_size, st.st_mtime_ns, __version__, SCHEMA_VERSION, o.game, o.start, o.end, o.interval, o.fast, o.slow, o.detail_every, cal.model_dump_json(),
+            known, pictures, o.classifier is not None]
     return hashlib.sha256(json.dumps(what).encode()).hexdigest()[:24]
 
 
@@ -161,7 +168,13 @@ def run(path: str, o: Options, ocr: Optional[OcrProvider] = None, progress: Call
         save_profile(Path(o.data_dir) / "profiles", o.profile, cal)
 
     total = (o.end or info.duration or 0) - o.start
-    part = Path(o.data_dir) / "jobs" / f"{_key(info, o, cal)}.jsonl" if o.data_dir else None
+    jobs, name = Path(o.data_dir) / "jobs" if o.data_dir else None, f"{o.profile}.{_key(info, o, cal)}" if o.profile and o.data_dir else _key(info, o, cal) if o.data_dir else None
+    part, whole = (jobs / f"{name}.jsonl", jobs / f"{name}.done.jsonl") if jobs else (None, None)
+    if whole and (read := _resume(whole)):
+        # The same recording with the same settings was read before: only the conclusions are made again.
+        whole.touch()
+        progress("checking", 1.0)
+        return build(read, info, o, cal, hw, ocr.name)
     done: list[Sample] = _resume(part) if part else []
     start = done[-1].t + o.interval if done else o.start
     out = None
@@ -183,8 +196,12 @@ def run(path: str, o: Options, ocr: Optional[OcrProvider] = None, progress: Call
             out.close()
     progress("checking", 1.0)
     reports = build(done, info, o, cal, hw, ocr.name)
-    if part:
-        part.unlink(missing_ok=True)
+    if part and o.profile:
+        part.replace(whole)
+        for old in sorted(jobs.glob("*.done.jsonl"), key=lambda f: f.stat().st_mtime_ns, reverse=True)[KEEP:]:
+            old.unlink(missing_ok=True)
+    elif part:
+        part.unlink(missing_ok=True)  # nobody could find or delete it later
     return reports
 
 

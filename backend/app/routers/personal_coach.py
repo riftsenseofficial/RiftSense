@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from app.auth import require_admin
 from app.deps import paid_user_id
 from app.services import personal_coach
+from app.services.allowance import budget_for
 from app.services.llm_gateway import LLMGateway
 
 router = APIRouter(prefix="/api/v1", tags=["personal-coach"])
@@ -27,7 +28,8 @@ async def chat(body: personal_coach.ChatIn, request: Request, user_id: uuid.UUID
     player: only a count of the day, and the answer under a hash for a few hours. When the player closes
     the question, the call to the model is cancelled too."""
     work = asyncio.create_task(personal_coach.answer(
-        _gateway(request), body, player=str(user_id), timeout=request.app.state.settings.personal_coach_timeout))
+        _gateway(request), body, player=str(user_id), timeout=request.app.state.settings.personal_coach_timeout,
+        budget=budget_for(request.app.state, request.state.subscription_tier, user_id, "ai_text_analysis")))
     try:
         while not (await asyncio.wait({work}, timeout=0.25))[0]:
             if await request.is_disconnected():

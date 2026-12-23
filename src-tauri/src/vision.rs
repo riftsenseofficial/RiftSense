@@ -188,10 +188,13 @@ pub fn vision_forget(app: AppHandle, state: State<'_, Arc<VisionState>>, id: Str
     recording(&app, &id)?;
     let d = data_dir(&app)?;
     let _guard = state.files.lock().map_err(|_| "lock")?;
-    if let Ok(files) = fs::read_dir(d.join("reports")) {
-        for f in files.flatten() {
-            if f.file_name().to_string_lossy().starts_with(&format!("{id}-")) {
-                let _ = fs::remove_file(f.path());
+    // reports, and what was read from the recording ("<id>-<game>...")
+    for folder in ["reports", "jobs"] {
+        if let Ok(files) = fs::read_dir(d.join(folder)) {
+            for f in files.flatten() {
+                if f.file_name().to_string_lossy().starts_with(&format!("{id}-")) {
+                    let _ = fs::remove_file(f.path());
+                }
             }
         }
     }

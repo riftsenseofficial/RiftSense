@@ -1,5 +1,6 @@
 import logging
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -13,7 +14,8 @@ from app.auth import current_user_id, require_admin
 from app.cache import invalidate_subscription
 from app.deps import db_session, redis_client
 from app.founder import has_founder_pro
-from app.models import SubscriptionTier, User
+from app.models import CoachProgress, FeatureUsage, MatchSummary, SubscriptionTier, User, VoiceAllowance, VoiceModelUsage
+from app.net import over_limit
 from app.riot import REGIONAL, RiotError
 from app.routers.riot_helpers import valid_platform
 from app.services.account_deletion import ActiveSubscription, delete_account
@@ -129,6 +131,32 @@ async def update_me(
         raise HTTPException(status.HTTP_409_CONFLICT, "riot_id_taken") from None
     await session.refresh(user)
     return _out(user)
+
+
+@router.get("/users/me/export")
+async def export_me(
+    request: Request, user_id: uuid.UUID = Depends(current_user_id), session: AsyncSession = Depends(db_session)
+) -> dict:
+    """Everything this server stores about the signed-in player, as one JSON document. No package needed.
+    The profile in Supabase and the data on the player's own computer are not on this server."""
+    st = request.app.state
+    if await over_limit(st.redis, f"export:rl:{user_id}", 10, 3600):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too_many_requests", headers={"Retry-After": "3600"})
+    user = await session.get(User, user_id)
+    out: dict = {"made_at": datetime.now(UTC), "account": None if user is None else _row(user)}
+    for name, table in (("matches", MatchSummary), ("training_progress", CoachProgress), ("allowances", FeatureUsage),
+                        ("voice_allowance", VoiceAllowance), ("voice_usage", VoiceModelUsage)):
+        out[name] = [_row(r) for r in await session.scalars(select(table).where(table.user_id == user_id))]
+    try:
+        out["remembered_mistakes"] = await st.memory_store.for_player(user_id).recent(limit=10_000)
+    except Exception as exc:  # noqa: BLE001  the rest is still given, and the gap is named
+        log.error("export: player memory of %s not read (%s)", user_id, type(exc).__name__)
+        out["remembered_mistakes"], out["missing"] = None, ["remembered_mistakes"]
+    return out
+
+
+def _row(r) -> dict:
+    return {c.key: getattr(r, c.key) for c in type(r).__table__.columns}
 
 
 class DeleteAccountIn(BaseModel):

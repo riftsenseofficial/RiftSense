@@ -235,6 +235,7 @@ async def test_api_language_and_follow_up(client):
     default = await client.post("/api/v1/coach/ask", headers=h, json={"question": "kako razbiti freeze", "role": "top"})
     assert default.json()["lang"] == "sr" and "Izuzetak:" in default.json()["answer"]
 
+    h = auth(await paid_user(client, "premium"))  # training plans are Premium
     drills = (await client.get("/api/v1/coach/drills", params={"role": "adc", "lang": "en"}, headers=h)).json()
     assert drills[0]["lang"] == "en" and "answer_index" not in drills[0]
     res = (await client.post(f"/api/v1/coach/drills/{drills[0]['id']}/answer", json={"choice": 1, "lang": "en"},

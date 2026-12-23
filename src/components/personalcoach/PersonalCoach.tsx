@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLcu } from '../../context/LcuContext';
+import { useRight } from '../../coach/entitlements';
 import { useLang } from '../../i18n';
 import { roleName } from '../../intelligence/coach';
 import { text } from '../../intelligence/lol';
@@ -12,6 +13,7 @@ import { MomentPanel, type Spot } from './bits';
 import Chat from './Chat';
 import Exercises from './Exercises';
 import Goals from './Goals';
+import Locked from './Locked';
 import Memory from './Memory';
 import Progress, { showDays } from './Progress';
 import Voice from './Voice';
@@ -35,7 +37,7 @@ export default function PersonalCoach({ game, onOpenMatch }: { game: 'lol' | 'tf
 }
 
 function Open({ game, onOpenMatch }: { game: 'lol' | 'tft'; onOpenMatch?: (gameId: number) => void }) {
-  const tx = useText(), lang = useLang(), { ready: c, failed } = useCoach(game);
+  const tx = useText(), lang = useLang(), { ready: c, failed } = useCoach(game), training = useRight('training_plans');
   const [section, setSection] = useState<SectionId>(kept), [spot, setSpot] = useState<Spot | null>(null), top = useRef<HTMLDivElement>(null);
   const go = (s: SectionId) => { kept = s; setSection(s); };
   const [visit, setVisit] = useState(0);
@@ -62,6 +64,8 @@ function Open({ game, onOpenMatch }: { game: 'lol' | 'tft'; onOpenMatch?: (gameI
         <Panel title={text('No matches yet', 'Još nema mečeva')}><Empty>{tx(game === 'lol'
           ? text('The coach learns from your finished matches. Start the League client while RiftSense is open: your matches are read and analysed on their own.', 'Trener uči iz tvojih završenih mečeva. Pokreni League klijent dok je RiftSense otvoren: mečevi se čitaju i analiziraju sami.')
           : text('The coach learns from your finished TFT matches. Load them in Post-game Coach first.', 'Trener uči iz tvojih završenih TFT mečeva. Prvo ih učitaj u Post-game Coachu.'))}</Empty></Panel>
+      ) : training.state === 'no' && (section === 'goals' || section === 'exercises') ? (
+        <Panel title={section === 'goals' ? text('Training', 'Trening') : text('Exercises', 'Vježbe')}><Locked right={training} what={text('A training plan and exercises made from your own matches.', 'Plan treninga i vježbe napravljene iz tvojih mečeva.')} /></Panel>
       ) : <View key={`${section}${c.player}${c.scope ? scopeKey(c.scope) : ''}${visit}`} c={c} lang={lang} onSpot={setSpot} go={go} />}
     </div>
   );

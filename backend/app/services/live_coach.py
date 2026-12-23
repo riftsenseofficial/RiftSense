@@ -129,6 +129,8 @@ class LiveCoachSession:
     memory: PlayerMemory | None = None
     tts: TTSProvider | None = None
     llm: LLM | None = None
+    question_llm: LLM | None = None  # the same model with another purpose; None = `llm`
+    questions: bool | None = None  # may ask and hear the coach; None = Premium
     _last_kind: dict[str, float] = field(default_factory=dict)
     _last_card: float = -1e9
     _last_voice: float = -1e9
@@ -140,7 +142,7 @@ class LiveCoachSession:
 
     @property
     def voice_enabled(self) -> bool:
-        return has_tier(self.tier, SubscriptionTier.premium)
+        return has_tier(self.tier, SubscriptionTier.premium) if self.questions is None else self.questions
 
     @property
     def mode(self) -> Mode:
@@ -179,13 +181,13 @@ class LiveCoachSession:
         self._questions += 1
 
         out = None
-        if self.llm is not None:
+        if (llm := self.question_llm or self.llm) is not None:
             mode = self.mode
             data = {"question": clean(text, 300), "game": self._game_state(), "mode": mode.name,
                     "not_in_mode": game_modes.missing(mode)}
             kw = {"audio": audio} if audio is not None else {}
-            out = await self.llm.generate_json(task=QUESTION_TASK, data=data, schema=QUESTION_SCHEMA,
-                                               timeout=self.settings.question_timeout, **kw)
+            out = await llm.generate_json(task=QUESTION_TASK, data=data, schema=QUESTION_SCHEMA,
+                                          timeout=self.settings.question_timeout, **kw)
         if (isinstance(out, dict) and str(out.get("answer", "")).strip()
                 and game_modes.fits(str(out["answer"]), self.mode)):
             heard, answer, source = short(out.get("heard") or text or "", 120), short(out["answer"], 220), "gemini"

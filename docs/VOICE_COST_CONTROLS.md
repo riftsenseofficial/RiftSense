@@ -54,6 +54,8 @@ one before the voice coach is opened to many players.
 
 ## Prices
 
+Prices can also be entered with their source on `/admin/costs` ([AI_COST_MODEL.md](AI_COST_MODEL.md)); those come first.
+
 A price that is not configured is never guessed. The use is counted and marked as unpriced.
 
 | Setting | Format |

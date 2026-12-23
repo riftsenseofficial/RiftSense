@@ -1,18 +1,21 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     ARRAY,
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -131,6 +134,46 @@ class VoiceModelUsage(Base):
     tokens_out: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     cost_micro: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     unpriced: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class FeatureUsage(Base):
+    """What one player used of a feature with a monthly allowance (app/entitlements.py). Only a number."""
+
+    __tablename__ = "feature_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    feature: Mapped[str] = mapped_column(String(40), primary_key=True)
+    used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class UsageDaily(Base):
+    """What the whole service used per UTC day (app/services/ledger.py). No player in it."""
+
+    __tablename__ = "usage_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    meter: Mapped[str] = mapped_column(String(32), primary_key=True)
+    item: Mapped[str] = mapped_column(String(120), primary_key=True)  # "provider:model", or what was measured
+    purpose: Mapped[str] = mapped_column(String(32), primary_key=True)
+    quantity: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
+class ProviderPrice(Base):
+    """A price somebody read on a provider's page. Rows are only added, so an old month keeps its price."""
+
+    __tablename__ = "provider_prices"
+    __table_args__ = (Index("ix_provider_prices_lookup", "meter", "item", "effective_from"),
+                      CheckConstraint("usd >= 0 AND per > 0", name="ck_provider_price"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    meter: Mapped[str] = mapped_column(String(32))
+    item: Mapped[str] = mapped_column(String(120))  # "provider:model"; "*" = every item of this meter
+    usd: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    per: Mapped[int] = mapped_column(BigInteger)  # the price is for this many units of the meter
+    source: Mapped[str] = mapped_column(String(300))  # the page, contract or invoice it was read from
+    effective_from: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class CoachProgress(Base):

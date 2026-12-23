@@ -10,6 +10,7 @@ The rest of the server keeps calling `generate_json(task=, data=, schema=)` as b
   - tokens and cost per day, provider and purpose in Redis (GET /api/v1/admin/llm/usage). The cost is
     only known for models with a price in LLM_PRICES; it is never estimated from another model;
   - a daily token ceiling (LLM_DAILY_TOKEN_LIMIT). Above it every feature uses its rule-based text;
+  - different models by how hard the task is (LLM_ROUTES);
   - a size limit, so a mistake in a caller cannot send a whole match history.
 
 Everything returns None (or a reason) instead of raising: callers always have a text without a model.
@@ -27,7 +28,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import httpx
 from redis.asyncio import Redis
@@ -35,12 +36,20 @@ from redis.asyncio import Redis
 from app.config import Settings
 from app.services.llm import BASE_RULES, Completion, Delta, GeminiClient, ProviderError, http_error, sse_json
 
+if TYPE_CHECKING:
+    from app.services.ledger import Ledger
+
 log = logging.getLogger(__name__)
 
 RETRIES = 2  # calls per provider
 BACKOFF = 0.4
 COOLDOWN = 30.0  # a provider that just failed twice is asked last for this long
 USAGE_DAYS = 40
+
+
+Level = Literal["simple", "normal", "complex"]
+# How hard a task is, by its purpose. What is not here is "normal"; the personal coach decides per question.
+LEVELS: dict[str, Level] = {"live_card": "simple", "patch_tip": "simple", "champion_brief": "simple", "postgame_deep": "complex"}
 
 
 class Provider(Protocol):
@@ -197,40 +206,63 @@ def _today(offset: int = 0) -> str:
 class LLMGateway:
     def __init__(self, providers: list[Provider], redis: Redis, *, timeout: float = 25.0, max_chars: int = 60_000,
                  daily_tokens: int = 0, player_daily: int = 100, prices: dict[str, tuple[float, float]] | None = None,
-                 cache_ttl: int = 6 * 3600) -> None:
+                 cache_ttl: int = 6 * 3600, routes: dict[Level, list[Provider]] | None = None, ledger: Ledger | None = None) -> None:
         self.providers, self.redis, self.timeout, self.max_chars = providers, redis, timeout, max_chars
         self.daily_tokens, self.player_daily, self.prices, self.cache_ttl = daily_tokens, player_daily, prices or {}, cache_ttl
-        self._down: dict[str, float] = {}
+        self.routes, self.ledger = routes or {}, ledger
+        self._down: dict[tuple[str, str], float] = {}
+
+    def all_providers(self) -> list[Provider]:
+        return list({(p.name, p.model): p for p in [*self.providers, *(p for r in self.routes.values() for p in r)]}.values())
+
+    def use_prices(self, prices: dict[str, tuple[float, float]]) -> None:
+        self.prices = self.prices | prices
+
+    def _for(self, level: Level) -> list[Provider]:
+        """The models of this level, one that just failed last."""
+        now = time.monotonic()
+        return sorted(self.routes.get(level) or self.providers, key=lambda p: self._down.get((p.name, p.model), 0) > now)
 
     # The interface every existing feature uses.
     async def generate_json(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
-                            audio: tuple[bytes, str] | None = None) -> Any:
-        """The features written before the gateway check their answers themselves, item by item."""
-        res = await self._run(system=BASE_RULES + "\n\n" + task, data=data, schema=schema, timeout=timeout, audio=audio,
-                              purpose="feature", validate=False, max_tokens=1024)
-        return res.value
+                            audio: tuple[bytes, str] | None = None, purpose: str = "feature") -> Any:
+        return (await self.feature(task=task, data=data, schema=schema, timeout=timeout, audio=audio, purpose=purpose)).value
+
+    async def feature(self, *, task: str, data: dict, schema: dict, timeout: float | None = None,
+                      audio: tuple[bytes, str] | None = None, purpose: str = "feature") -> Result:
+        """The features written before the gateway check their answers themselves, item by item. Only an answer
+        that matches the schema is kept for the same question again; one with a recording never is."""
+        system, level = BASE_RULES + "\n\n" + task, LEVELS.get(purpose, "normal")
+        key = self._cache_key(system, data, schema, level) if audio is None else None
+        if key and (hit := await self._quiet(self.redis.get(key))) is not None:
+            await self._count(None, purpose, cached=1)
+            return Result(json.loads(hit), "cached")
+        res = await self._run(system=system, data=data, schema=schema, timeout=timeout, audio=audio, purpose=purpose, validate=False, max_tokens=1024, level=level)
+        if key and res.status == "ok" and schema_error(res.value, schema) is None:
+            await self._quiet(self.redis.set(key, json.dumps(res.value, ensure_ascii=False), ex=self.cache_ttl))
+        return res
 
     async def ask(self, *, system: str, data: dict, schema: dict, purpose: str, player: str | None = None,
-                  timeout: float | None = None, max_tokens: int = 1024) -> Result:
+                  timeout: float | None = None, max_tokens: int = 1024, level: Level = "normal") -> Result:
         """Cache, the player's daily limit, then a model whose answer must match `schema`."""
-        key = self._cache_key(system, data, schema)
+        key = self._cache_key(system, data, schema, level)
         if (hit := await self._quiet(self.redis.get(key))) is not None:
             await self._count(None, purpose, cached=1)
             return Result(json.loads(hit), "cached")
         if player is not None and not await self._player_may(player):
             return Result(status="player_limit")
         res = await self._run(system=system, data=data, schema=schema, timeout=timeout, audio=None, purpose=purpose,
-                              validate=True, max_tokens=max_tokens)
+                              validate=True, max_tokens=max_tokens, level=level)
         if res.status == "ok":
             await self._quiet(self.redis.set(key, json.dumps(res.value, ensure_ascii=False), ex=self.cache_ttl))
         return res
 
     async def stream(self, *, system: str, data: dict, schema: dict, items: str, purpose: str, player: str | None = None,
-                     timeout: float | None = None, max_tokens: int = 1024) -> AsyncIterator[Any | Result]:
+                     timeout: float | None = None, max_tokens: int = 1024, level: Level = "normal") -> AsyncIterator[Any | Result]:
         """Like `ask`, for an answer that is a list of objects under `items`: every finished object that
         matches its schema is yielded at once, and a Result comes last. A provider is changed only while
         nothing was yielded. The cache is shared with `ask`."""
-        key = self._cache_key(system, data, schema)
+        key = self._cache_key(system, data, schema, level)
         if (hit := await self._quiet(self.redis.get(key))) is not None:
             await self._count(None, purpose, cached=1)
             value = json.loads(hit)
@@ -245,8 +277,8 @@ class LLMGateway:
             yield Result(status=stop)
             return
         shape = schema["properties"][items]["items"]
-        end, now = time.monotonic() + (timeout or self.timeout), time.monotonic()
-        for p in sorted((p for p in self.providers if hasattr(p, "stream")), key=lambda x: self._down.get(x.name, 0) > now):
+        end = time.monotonic() + (timeout or self.timeout)
+        for p in (p for p in self._for(level) if hasattr(p, "stream")):
             if end - time.monotonic() < 0.2:
                 break
             text, sent, tin, tout = "", 0, None, None
@@ -266,7 +298,7 @@ class LLMGateway:
             except (ProviderError, TimeoutError, ValueError) as exc:
                 log.warning("llm: %s", exc.reason if isinstance(exc, ProviderError) else f"{p.name}: {type(exc).__name__}")
                 await self._count(p, purpose, done=Completion(None, tin, tout) if tin is not None else None, errors=1)
-                self._down[p.name] = time.monotonic() + COOLDOWN
+                self._down[p.name, p.model] = time.monotonic() + COOLDOWN
                 if sent:
                     yield Result(None, "cut", p.name, p.model, tin, tout)
                     return
@@ -277,7 +309,7 @@ class LLMGateway:
                     asyncio.get_running_loop().create_task(self._count(p, purpose, done=Completion(None, tin, tout)))
                 raise
             await self._count(p, purpose, done=Completion(value, tin, tout))
-            self._down.pop(p.name, None)
+            self._down.pop((p.name, p.model), None)
             await self._quiet(self.redis.set(key, json.dumps(value, ensure_ascii=False), ex=self.cache_ttl))
             yield Result(value, "ok", p.name, p.model, tin, tout)
             return
@@ -292,8 +324,8 @@ class LLMGateway:
     def hears(self) -> bool:
         return any(getattr(p, "hears", True) for p in self.providers)
 
-    def _cache_key(self, system: str, data: dict, schema: dict) -> str:
-        raw = json.dumps([[(p.name, p.model) for p in self.providers], system, data, schema], ensure_ascii=False, sort_keys=True, default=str)
+    def _cache_key(self, system: str, data: dict, schema: dict, level: Level) -> str:
+        raw = json.dumps([[(p.name, p.model) for p in self.routes.get(level) or self.providers], system, data, schema], ensure_ascii=False, sort_keys=True, default=str)
         return "llm:cache:" + hashlib.sha256(raw.encode()).hexdigest()
 
     async def _may_send(self, system: str, data: dict, purpose: str) -> str | None:
@@ -306,12 +338,13 @@ class LLMGateway:
         return None
 
     async def _run(self, *, system: str, data: dict, schema: dict, timeout: float | None, audio: tuple[bytes, str] | None,
-                   purpose: str, validate: bool, max_tokens: int) -> Result:
+                   purpose: str, validate: bool, max_tokens: int, level: Level = "normal") -> Result:
         if (stop := await self._may_send(system, data, purpose)) is not None:
             return Result(status=stop)
         end = time.monotonic() + (timeout or self.timeout)
-        now = time.monotonic()
-        for p in sorted((p for p in self.providers if audio is None or getattr(p, "hears", True)), key=lambda x: self._down.get(x.name, 0) > now):
+        # A level whose models cannot hear leaves a recording to the ones that can.
+        found = [p for p in self._for(level) if audio is None or getattr(p, "hears", True)]
+        for p in found or [p for p in self.providers if getattr(p, "hears", True)]:
             for attempt in range(RETRIES):
                 left = end - time.monotonic()
                 if left < 0.2:
@@ -321,7 +354,7 @@ class LLMGateway:
                     problem = schema_error(done.value, schema) if validate else None
                     await self._count(p, purpose, done=done, errors=int(problem is not None))
                     if problem is None:
-                        self._down.pop(p.name, None)
+                        self._down.pop((p.name, p.model), None)
                         return Result(done.value, "ok", p.name, p.model, done.tokens_in, done.tokens_out)
                     log.warning("llm: %s answer does not match the schema (%s)", p.name, problem)
                     exc = ProviderError("schema", retry=True)
@@ -335,7 +368,7 @@ class LLMGateway:
                 if wait >= end - time.monotonic():
                     break
                 await asyncio.sleep(wait)
-            self._down[p.name] = time.monotonic() + COOLDOWN
+            self._down[p.name, p.model] = time.monotonic() + COOLDOWN
         return Result()
 
     async def _player_may(self, player: str) -> bool:
@@ -358,6 +391,11 @@ class LLMGateway:
             if price and tin is not None and tout is not None:
                 # Price is USD per million tokens, so this is in millionths of a dollar.
                 add["cost_micro"] = round(tin * price[0] + tout * price[1])
+        if p is not None and self.ledger is not None:
+            item = f"{p.name}:{p.model}"
+            self.ledger.add("llm_input_tokens", item, add.get("tokens_in", 0), purpose)
+            self.ledger.add("llm_output_tokens", item, add.get("tokens_out", 0), purpose)
+            self.ledger.add("llm_unmetered_calls", item, add.get("unmetered", 0), purpose)
         async def write() -> None:
             day, key = f"llm:tokens:{_today()}", f"llm:usage:{_today()}"
             async with self.redis.pipeline(transaction=False) as pipe:
@@ -395,16 +433,26 @@ class LLMGateway:
         return rows
 
 
-def build_gateway(settings: Settings, http: httpx.AsyncClient, redis: Redis) -> LLMGateway | None:
+def build_gateway(settings: Settings, http: httpx.AsyncClient, redis: Redis, ledger: Ledger | None = None) -> LLMGateway | None:
     """None when no provider has a key: every feature then uses its rules, as before."""
-    made: dict[str, Provider] = {}
-    if settings.gemini_api_key:
-        made["gemini"] = GeminiClient(http, settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout)
-    if settings.openai_model:
-        made["openai"] = OpenAICompatible(http, settings.openai_api_key, settings.openai_base_url, settings.openai_model, settings.gemini_timeout)
-    providers = [made[n] for n in settings.llm_providers if n in made]
+    def make(name: str, model: str | None = None) -> Provider | None:
+        if name == "gemini" and settings.gemini_api_key:
+            return GeminiClient(http, settings.gemini_api_key, model or settings.gemini_model, settings.gemini_timeout)
+        if name == "openai" and (model or settings.openai_model):
+            return OpenAICompatible(http, settings.openai_api_key, settings.openai_base_url, model or settings.openai_model, settings.gemini_timeout)
+        return None
+
+    providers = [p for n in settings.llm_providers if (p := make(n)) is not None]
     if not providers:
         return None
+    routes: dict[Level, list[Provider]] = {}
+    for level, names in settings.llm_routes.items():
+        for entry in names:
+            name, _, model = entry.partition(":")
+            if name not in ("gemini", "openai") or not model:
+                raise ValueError(f"LLM_ROUTES: {entry!r} is not \"gemini:<model>\" or \"openai:<model>\"")
+            if (p := make(name, model)) is not None:
+                routes.setdefault(level, []).append(p)
     return LLMGateway(providers, redis, timeout=settings.gemini_timeout, max_chars=settings.llm_max_input_chars,
                       daily_tokens=settings.llm_daily_token_limit, player_daily=settings.llm_player_daily_limit,
-                      prices=settings.llm_prices, cache_ttl=settings.llm_cache_ttl)
+                      prices=settings.llm_prices, cache_ttl=settings.llm_cache_ttl, routes=routes, ledger=ledger)

@@ -6,12 +6,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, paid_user_id
-from app.models import SubscriptionTier
 from app.riot import RiotError
 from app.routers.riot_helpers import ensure_puuid, resolve_platform, riot_http_error
+from app.services.allowance import player_llm
 from app.services.player_scout import ROLES, Seat
 from app.services.scouting import ScoutingReport, scout, scout_champ_select
-from app.tiers import require_tier
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
 
@@ -19,7 +18,6 @@ router = APIRouter(prefix="/api/v1/coach", tags=["coach"])
 @router.get(
     "/scouting",
     response_model=ScoutingReport,
-    dependencies=[Depends(require_tier(SubscriptionTier.standard))],
 )
 async def pre_game_scouting(
     request: Request,
@@ -35,7 +33,7 @@ async def pre_game_scouting(
         puuid = await ensure_puuid(session, state.riot, user_id, platform)
         static = await state.ddragon.load()
         return await scout(riot=state.riot, static=static, session=session, platform=platform, puuid=puuid,
-                           min_games=s.meta_min_games, llm=getattr(state, "llm", None), redis=state.redis,
+                           min_games=s.meta_min_games, llm=player_llm(state, request.state.subscription_tier, user_id, "scouting"), redis=state.redis,
                            match_count=s.scout_recent_matches, jungle_timelines=s.scout_jungle_timelines)
     except RiotError as exc:
         raise riot_http_error(exc, "not_in_game") from None
@@ -58,7 +56,6 @@ class LobbyIn(BaseModel):
 @router.post(
     "/scouting/lobby",
     response_model=ScoutingReport,
-    dependencies=[Depends(require_tier(SubscriptionTier.standard))],
 )
 async def champ_select_scouting(
     body: LobbyIn,

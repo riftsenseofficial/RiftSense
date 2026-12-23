@@ -250,15 +250,16 @@ async def test_paywall_lets_an_active_founder_through(settings, http_routes, htt
     """PaywallMiddleware with a free stored package: the founder month opens a paywalled route."""
     from fastapi import Request
 
-    from app import paywall
+    from app import access
     from app.cache import SubscriptionStatus
+    from app.entitlements import Entitlements
     from app.models import SubscriptionTier
     from app.paywall import PaywallMiddleware
 
     async def free_status(*_a, **_k):
         return SubscriptionStatus(tier=SubscriptionTier.free, expires_at=None)
 
-    monkeypatch.setattr(paywall, "get_subscription", free_status)
+    monkeypatch.setattr(access, "get_subscription", free_status)
     http_routes[f"{SUPA_HOST}/rest/v1/user_flags"] = (200, [])
     founders: dict[str, str] = {}
     http_routes[CLAIMS] = lambda r: (200, [{"pro_until": founders[k]} for k in founders
@@ -269,6 +270,7 @@ async def test_paywall_lets_an_active_founder_through(settings, http_routes, htt
     app.state.redis = FakeAsyncRedis(decode_responses=True)
     app.state.http = http_client
     app.state.sessionmaker = None
+    app.state.entitlements = Entitlements()
     app.add_middleware(PaywallMiddleware)
 
     @app.get("/api/v1/coach/x")

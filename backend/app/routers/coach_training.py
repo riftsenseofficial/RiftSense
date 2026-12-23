@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session, paid_user_id, player_memory, redis_client
 from app.models import CoachProgress
 from app.services import coach_kb, game_modes
+from app.services.allowance import player_llm
 from app.services.memory import PlayerMemory
 
 router = APIRouter(prefix="/api/v1/coach", tags=["coach-training"])
@@ -114,7 +115,7 @@ async def ask(
     if not gm.is_rift:
         return coach_kb.other_mode_answer(gm, role=role, phase=phase, lang=lang)
     prior = _prior(await _progress(session, user_id))
-    res = await coach_kb.answer(getattr(request.app.state, "llm", None), body.question, role=role, phase=phase,
+    res = await coach_kb.answer(player_llm(request.app.state, request.state.subscription_tier, user_id, "lesson_question"), body.question, role=role, phase=phase,
                                 lang=lang, prior=prior, conversation=follow_up,
                                 timeout=request.app.state.settings.gemini_question_timeout)
     conv = coach_kb.remember(conv.model_copy(update={"role": role, "phase": phase, "lang": lang}), body.question, res)

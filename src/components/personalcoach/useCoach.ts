@@ -32,6 +32,9 @@ const WHY: Record<string, Text> = {
   missing_token: text('Sign in for written answers. This one was made on your computer.', 'Prijavi se za pisane odgovore. Ovaj je napravljen na tvom računaru.'),
   offline: text('The server did not answer, so this answer was made on your computer.', 'Server nije odgovorio, pa je ovaj odgovor napravljen na tvom računaru.'),
   player_limit: text('You used all written answers for today. This one was made on your computer.', 'Potrošio si današnje pisane odgovore. Ovaj je napravljen na tvom računaru.'),
+  month_limit: text('You used all written answers of your package for this month. This one was made on your computer.', 'Potrošio si pisane odgovore iz svog paketa za ovaj mjesec. Ovaj je napravljen na tvom računaru.'),
+  upgrade_required: text('Your package has no written answers. This one was made on your computer.', 'Tvoj paket nema pisane odgovore. Ovaj je napravljen na tvom računaru.'),
+  too_many_requests: text('Too many questions in one minute. This answer was made on your computer.', 'Previše pitanja u jednom minutu. Ovaj odgovor je napravljen na tvom računaru.'),
   check: text('The written answer said something your matches do not show, so it was not used.', 'Pisani odgovor je tvrdio nešto što tvoji mečevi ne pokazuju, pa nije iskorišćen.'),
 };
 const whyNot = (reason: string): Text => (reason.startsWith('check_') ? WHY.check! : WHY[reason] ?? WHY.offline!);

@@ -32,6 +32,7 @@ from app.config import Settings
 from app.models import SubscriptionTier, VoiceAllowance, VoiceModelUsage
 from app.services.edge_voice import EdgeVoice, clean_text
 from app.services.llm import ProviderError, http_error
+from app.services.ledger import IN_TOKENS, Ledger
 from app.services.llm_gateway import LLMGateway
 from app.services.tts import ElevenLabsTTS
 
@@ -311,8 +312,8 @@ class Heard:
 
 
 class VoiceService:
-    def __init__(self, settings: Settings, meter: Meter, redis: Redis, hearing: list[SpeechToText], speech: list[TextToSpeech]) -> None:
-        self.settings, self.meter, self.redis, self.hearing, self.speech = settings, meter, redis, hearing, speech
+    def __init__(self, settings: Settings, meter: Meter, redis: Redis, hearing: list[SpeechToText], speech: list[TextToSpeech], ledger: Ledger | None = None) -> None:
+        self.settings, self.meter, self.redis, self.hearing, self.speech, self.ledger = settings, meter, redis, hearing, speech, ledger
 
     @property
     def voices(self) -> list[Voice]:
@@ -367,6 +368,8 @@ class VoiceService:
                     continue
                 price = self.settings.voice_stt_prices.get(p.id)
                 await self.meter.record(user, month, "stt", p.id, cost=None if price is None else price * ms / 60_000, audio_ms=ms)
+                if self.ledger is not None:
+                    self.ledger.add("speech_recognition", p.id, ms, IN_TOKENS if isinstance(p, GatewayHearing) else "voice_coach")
                 return Heard(" ".join(text.split())[:600], ms, round((time.monotonic() - start) * 1000))
             raise VoiceError("stt_failed", 503)
         except VoiceError:
@@ -398,12 +401,14 @@ class VoiceService:
             await self.meter.correct(user, month, "output_seconds", ms - guess)
             price = 0.0 if cached else self.settings.voice_tts_prices.get(p.id)
             await self.meter.record(user, month, "tts", p.id, cost=None if price is None else price * len(text) / 1e6, audio_ms=ms, characters=len(text))
+            if self.ledger is not None and not cached and not isinstance(p, EdgeSpeech):  # EdgeVoice counts itself
+                self.ledger.add("speech_synthesis", p.id, len(text), "voice_coach")
             return audio, cached
         await self.meter.correct(user, month, "output_seconds", -guess)
         raise VoiceError("tts_failed", 503)
 
 
-def build_voice(settings: Settings, http: httpx.AsyncClient, redis: Redis, sessions: async_sessionmaker, gateway: LLMGateway | None, edge: EdgeVoice) -> VoiceService:
+def build_voice(settings: Settings, http: httpx.AsyncClient, redis: Redis, sessions: async_sessionmaker, gateway: LLMGateway | None, edge: EdgeVoice, ledger: Ledger | None = None) -> VoiceService:
     key, base = settings.voice_openai_api_key, settings.voice_openai_base_url
     hearing: dict[str, SpeechToText] = {}
     if gateway is not None and gateway.hears:
@@ -416,4 +421,4 @@ def build_voice(settings: Settings, http: httpx.AsyncClient, redis: Redis, sessi
     if settings.elevenlabs_api_key:
         speech["elevenlabs"] = ElevenSpeech(ElevenLabsTTS(http, settings.elevenlabs_api_key, settings.elevenlabs_voice_id, settings.elevenlabs_model))
     return VoiceService(settings, Meter(sessions, settings.voice_limits), redis,
-                        [hearing[n] for n in settings.voice_stt_providers if n in hearing], [speech[n] for n in settings.voice_tts_providers if n in speech])
+                        [hearing[n] for n in settings.voice_stt_providers if n in hearing], [speech[n] for n in settings.voice_tts_providers if n in speech], ledger)

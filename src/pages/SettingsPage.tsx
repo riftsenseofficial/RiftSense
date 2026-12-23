@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Download, Languages, Layers, LifeBuoy, Settings, UserRound } from 'lucide-react';
+import { Database, Download, Languages, Layers, LifeBuoy, Settings, UserRound } from 'lucide-react';
 import { version as APP_VERSION } from '../../package.json';
 import { splashUrl } from '../components/brand/SceneArt';
+import MyData from '../components/settings/MyData';
 import PageShell from '../components/shell/PageShell';
 import { openPaywall } from '../coach/paywall';
 import { useAccount } from '../coach/useAccount';
@@ -116,7 +117,15 @@ export default function SettingsPage({ onNavigate }: { onNavigate: (v: View) => 
             </button>
           </div>
         </Card>
+
+        <Card Icon={Database} title="My data">
+          <MyData primary={PRIMARY} secondary={SECONDARY} />
+        </Card>
       </div>
+      {/* The notice Riot asks every product to show (developer.riotgames.com/policies/general). Not translated. */}
+      <p className="mt-5 max-w-[95ch] text-[12.5px] leading-snug text-ink-muted" data-no-i18n lang="en">
+        RiftSense isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+      </p>
     </PageShell>
   );
 }

@@ -1,35 +1,28 @@
 """Paywall middleware.
 
-Every request whose path starts with one of `settings.paywalled_prefixes`
-must carry a valid Supabase bearer token of a registered user with an
-active paid package (basic / standard / premium, not expired). Anything
-else is rejected before it reaches a route:
+Every request whose path starts with one of `settings.paywalled_prefixes` must carry a valid Supabase
+bearer token, and the player's package must include the feature behind the route (app/entitlements.py).
+Anything else is refused before it reaches a route:
 
   401 missing_token / invalid_token
-  402 subscription_required  (free tier, or paid tier that has expired)
+  429 too_many_requests      (COACH_REQUESTS_PER_MINUTE of one player)
+  402 subscription_required  (no active package: free, or a paid one that has ended)
+  403 upgrade_required       (an active package that does not include the feature)
 
-WebSockets under the same prefix are closed before accept with 4401/4402.
+WebSockets under the same prefix are closed before accept with 4401 / 4429 / 4402 / 4409.
 
-A valid token without a `users` row gets a free row on the spot (app/accounts.py), so VIP, Tester
-and FOUNDER players are never stopped with 403 before their flags are checked.
-
-Users with a VIP or Tester flag (Supabase `user_flags`, see app/user_flags.py) pass as Premium,
-and so does a FOUNDER 100 player during the free month (founder_claims.pro_until, app/founder.py).
-
-The expiry is checked on every request, so a cached status can never
-extend a subscription past subscription_expires_at.
+Users with a VIP or Tester flag and FOUNDER 100 players in their free month pass as Premium
+(app/access.py). Deleting one's own stored data needs a login, not a package.
 """
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.accounts import ensure_user_row
+from app.access import access_of
 from app.auth import AuthError, bearer_token, decode_user_id
-from app.cache import SubscriptionStatus, get_subscription
-from app.founder import has_founder_pro
+from app.entitlements import OWN_DATA, route_feature
 from app.models import SubscriptionTier
-from app.subscription import is_subscription_active
-from app.user_flags import has_vip_or_tester
+from app.net import over_limit
 
 
 class PaywallMiddleware:
@@ -60,41 +53,33 @@ class PaywallMiddleware:
         except AuthError:
             return await _reject(scope, receive, send, 401, {"detail": "invalid_token"})
 
-        status = await get_subscription(user_id, state.redis, state.sessionmaker, settings.subscription_cache_ttl)
-        if status is None:
-            await ensure_user_row(state.sessionmaker, user_id, settings.riot_platform)
-            status = SubscriptionStatus(SubscriptionTier.free, None)
+        if await over_limit(state.redis, f"coach:rl:{user_id}", settings.coach_requests_per_minute, 60):
+            return await _reject(scope, receive, send, 429, {"detail": "too_many_requests"})
 
-        tier = status.tier
-        active = is_subscription_active(status.tier, status.expires_at)
-        if tier != SubscriptionTier.premium or not active:
-            # VIP / Tester (set by the site admin) = every Premium feature. Fail-closed lookup.
-            if await has_vip_or_tester(user_id, settings, state.redis, state.http) or await has_founder_pro(
-                user_id, settings, state.redis, state.http
-            ):
-                tier, active = SubscriptionTier.premium, True
-
-        if not active:
-            body = {
-                "detail": "subscription_required",
-                "tier": status.tier.value,
-                "expired": status.tier != SubscriptionTier.free,
-            }
-            return await _reject(scope, receive, send, 402, body)
+        access = await access_of(user_id, state)
+        feature = route_feature(path)
+        if (scope.get("method"), path.rstrip("/")) not in OWN_DATA and not state.entitlements.allows(feature, access.tier):
+            if access.tier == SubscriptionTier.free:
+                return await _reject(scope, receive, send, 402, {
+                    "detail": "subscription_required", "tier": access.stored.value, "expired": access.expired})
+            need = state.entitlements.required(feature)
+            return await _reject(scope, receive, send, 403, {"detail": {
+                "detail": "upgrade_required", "required": need.value if need else None, "tier": access.tier.value}})
 
         scope.setdefault("state", {})
         scope["state"]["user_id"] = user_id
-        scope["state"]["subscription_tier"] = tier
+        scope["state"]["subscription_tier"] = access.tier
         return await self.app(scope, receive, send)
 
 
-WS_CLOSE_CODES = {401: 4401, 402: 4402, 403: 4403}
+WS_CLOSE_CODES = {401: 4401, 402: 4402, 403: 4409, 429: 4429}
 
 
 async def _reject(scope: Scope, receive: Receive, send: Send, code: int, body: dict) -> None:
     if scope["type"] == "websocket":
         await receive()  # websocket.connect
-        await send({"type": "websocket.close", "code": WS_CLOSE_CODES[code], "reason": body["detail"]})
+        reason = body["detail"] if isinstance(body["detail"], str) else body["detail"]["detail"]
+        await send({"type": "websocket.close", "code": WS_CLOSE_CODES[code], "reason": reason})
         return
-    headers = {"WWW-Authenticate": "Bearer"} if code == 401 else None
+    headers = {401: {"WWW-Authenticate": "Bearer"}, 429: {"Retry-After": "60"}}.get(code)
     await JSONResponse(body, status_code=code, headers=headers)(scope, receive, send)

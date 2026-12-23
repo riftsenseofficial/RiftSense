@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -71,6 +72,12 @@ class Settings(BaseSettings):
 
     # Path prefixes that require an active paid subscription.
     paywalled_prefixes: tuple[str, ...] = ("/api/v1/coach",)
+
+    # What every package includes: changes to the defaults in app/entitlements.py, for example
+    # {"training_plans":{"standard":true},"ai_text_analysis":{"basic":500}} (docs/SUBSCRIPTION_ENTITLEMENTS.md).
+    entitlements: dict[str, dict[str, bool | int]] = {}
+    # One player on everything under /api/v1/coach; 0 = no limit.
+    coach_requests_per_minute: int = 120
 
     subscription_cache_ttl: int = 60
 
@@ -166,6 +173,9 @@ class Settings(BaseSettings):
     openai_model: str | None = None  # empty = this provider is off
     # USD per 1M tokens, {"model": [input, output]}. A model that is not here has no known cost.
     llm_prices: dict[str, tuple[float, float]] = {}
+    # Which models to ask, by how hard the task is: {"simple": ["gemini:<model>"], "complex": [...]}. A level that
+    # is not here uses the providers above. simple = one short line, normal = most answers, complex = long analyses.
+    llm_routes: dict[Literal["simple", "normal", "complex"], list[str]] = {}
     llm_daily_token_limit: int = 0  # all features together, per UTC day; 0 = no limit
     llm_player_daily_limit: int = 100  # written coach answers per player and day
     llm_max_input_chars: int = 60_000
@@ -256,6 +266,16 @@ class Settings(BaseSettings):
     # Short AI tips for patch changes (Gemini, cached per change); hard daily cap on Gemini calls.
     meta_tip_cache_days: int = 14
     meta_tip_daily_limit: int = 400
+    # One address per 10 minutes; above it the tip comes from the rules. 0 = no limit.
+    meta_tip_per_ip: int = 60
+
+    # Cost accounting and housekeeping (docs/AI_COST_MODEL.md, docs/PRIVACY_AND_RETENTION.md).
+    usage_flush_seconds: float = 15.0
+    # Monthly counters of one player are deleted after this many months.
+    usage_keep_months: int = 13
+    # After this many days a stored match summary loses its link to the player and stays as an anonymous
+    # statistic. 0 = the link is kept while the account exists.
+    match_link_days: int = 0
 
 
 PLACEHOLDER_SECRETS = {"change-me", "change-me-admin", "changeme", "secret", "admin", "test", "password"}
