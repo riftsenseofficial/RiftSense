@@ -9,8 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.accounts import ensure_user
 from app.auth import current_user_id
 from app.deps import db_session
-from app.models import TIER_RANK, SubscriptionTier
-from app.services.billing import PaddleError, create_checkout, price_for_tier
+from app.models import SubscriptionTier, User
+from app.routers.webhooks import publish_package
+from app.services.billing import (
+    ChangeRefused,
+    PaddleError,
+    ProfileSyncError,
+    change_package,
+    create_checkout,
+    live_subscription,
+    preview_change,
+    price_for_tier,
+)
 
 router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
 
@@ -66,12 +76,68 @@ async def checkout(
     # A paying player may not have linked a Riot ID yet: the row is made here, the package is
     # still decided only by the Paddle webhook.
     user = await ensure_user(session, user_id, request.app.state.settings.riot_platform)
-    if user.paddle_subscription_id and TIER_RANK[user.subscription_tier] >= TIER_RANK[body.tier]:
-        # The same or a higher package already runs in Paddle: a second one would be charged as well.
-        raise HTTPException(status.HTTP_409_CONFLICT, "already_subscribed")
+    if await live_subscription(session, user) is not None:
+        # A checkout always makes a new subscription, and the running one would be charged as well.
+        raise HTTPException(status.HTTP_409_CONFLICT, "already_subscribed" if user.subscription_tier == body.tier else "change_package")
     try:
-        url = await create_checkout(request.app.state.http, request.app.state.settings, user, body.tier)
+        url = await create_checkout(request.app.state.http, request.app.state.settings, user, body.tier, request.app.state.redis)
     except PaddleError as exc:
-        code = status.HTTP_503_SERVICE_UNAVAILABLE if str(exc) == "paddle_not_configured" else status.HTTP_502_BAD_GATEWAY
-        raise HTTPException(code, str(exc)) from None
+        raise _paddle_failed(exc) from None
     return CheckoutOut(checkout_url=url)
+
+
+def _paddle_failed(exc: PaddleError) -> HTTPException:
+    code = {"paddle_not_configured": status.HTTP_503_SERVICE_UNAVAILABLE,
+            "payment_processing": status.HTTP_409_CONFLICT}.get(str(exc), status.HTTP_502_BAD_GATEWAY)
+    return HTTPException(code, str(exc))
+
+
+class Money(BaseModel):
+    amount: str  # in the smallest unit of the currency
+    currency: str
+
+
+class ChangePreview(BaseModel):
+    direction: str  # upgrade | downgrade
+    due_now: Money | None
+    next_bill: Money | None
+    then: Money | None
+    renews_at: str | None
+
+
+class ChangeOut(BaseModel):
+    tier: SubscriptionTier
+
+
+async def _change(call, body: CheckoutIn, request: Request, user_id: uuid.UUID, session: AsyncSession):
+    if body.tier == SubscriptionTier.free:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_paid_tier")
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no_subscription")
+    try:
+        return await call(session, request.app.state.http, request.app.state.settings, user, body.tier)
+    except ChangeRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except PaddleError as exc:
+        raise _paddle_failed(exc) from None
+
+
+@router.post("/change/preview", response_model=ChangePreview)
+async def change_preview(body: CheckoutIn, request: Request, user_id: uuid.UUID = Depends(current_user_id),
+                         session: AsyncSession = Depends(db_session)) -> dict:
+    """What moving the running subscription to another package costs. Changes nothing."""
+    return await _change(preview_change, body, request, user_id, session)
+
+
+@router.post("/change", response_model=ChangeOut)
+async def change(body: CheckoutIn, request: Request, user_id: uuid.UUID = Depends(current_user_id),
+                 session: AsyncSession = Depends(db_session)) -> ChangeOut:
+    """Moves the running subscription to another package. The app asks the player first, with the amounts."""
+    result = await _change(change_package, body, request, user_id, session)
+    if result.status == "updated":
+        try:
+            await publish_package(request.app.state, request.app.state.redis, result)
+        except ProfileSyncError:
+            pass  # logged; the webhook that follows brings it, and Paddle repeats that one
+    return ChangeOut(tier=body.tier)

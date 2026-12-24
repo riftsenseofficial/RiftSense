@@ -69,6 +69,26 @@ class User(Base):
     )
 
 
+class BillingSubscription(Base):
+    """Every Paddle subscription seen for a player. `users` holds the one that gives the package now; this table
+    is how a second running one is noticed and stopped (app/services/billing.py)."""
+
+    __tablename__ = "billing_subscriptions"
+
+    subscription_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(16))  # Paddle's: active | trialing | past_due | paused | canceled
+    tier: Mapped[SubscriptionTier] = mapped_column(
+        Enum(SubscriptionTier, name="subscription_tier", values_callable=lambda e: [m.value for m in e]))
+    access_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Money for the period up to here was given back, so the period gives no access.
+    refunded_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ends: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # a cancellation is scheduled
+    # A second subscription next to the player's own: it still has to be cancelled in Paddle.
+    surplus: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    event_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class MatchSummary(Base):
     """One finished game of one user. Feeds the collective meta database."""
 

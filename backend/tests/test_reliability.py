@@ -60,12 +60,10 @@ async def test_old_cheaper_subscription_renewing_does_not_downgrade(client):
 async def test_same_or_lower_package_cannot_be_bought_twice(client):
     uid = await register(client)
     await send(client, event(uid, price="pri_standard"))
-    for tier in ("basic", "standard"):
+    # Another package is a change of the running subscription, never a second checkout.
+    for tier, why in (("basic", "change_package"), ("standard", "already_subscribed"), ("premium", "change_package")):
         r = await client.post("/api/v1/billing/checkout", json={"tier": tier}, headers=auth(uid))
-        assert r.status_code == 409 and r.json()["detail"] == "already_subscribed"
-    # An upgrade still reaches Paddle (not configured in tests).
-    r = await client.post("/api/v1/billing/checkout", json={"tier": "premium"}, headers=auth(uid))
-    assert r.status_code == 503
+        assert r.status_code == 409 and r.json()["detail"] == why
 
 
 class DeadRedis:

@@ -31,5 +31,5 @@ const out = [
 ].join('\n');
 const file = new URL('docs/CHAMPION_COVERAGE.md', root);
 if (process.argv.includes('--check')) {
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== out) { console.error('docs/CHAMPION_COVERAGE.md is out of date: run node scripts/theory/coverage-doc.mjs'); process.exit(1); }
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') !== out) { console.error('docs/CHAMPION_COVERAGE.md is out of date: run node scripts/theory/coverage-doc.mjs'); process.exit(1); }
 } else fs.writeFileSync(file, out);

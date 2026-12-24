@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import delete, update
 
 from app.models import FeatureUsage, MatchSummary, VoiceAllowance, VoiceModelUsage
+from app.services.billing import stop_surplus
 from app.services.ledger import today
 
 log = logging.getLogger(__name__)
@@ -50,8 +52,16 @@ async def daily(state) -> bool:
 
 async def run_forever(state) -> None:
     done: date | None = None
+    subscriptions_at = 0.0
     while True:
         await asyncio.sleep(max(1.0, state.settings.usage_flush_seconds))
         await state.ledger.flush()
         if done != today() and await daily(state):
             done = today()
+        if state.settings.paddle_api_key and time.monotonic() >= subscriptions_at:
+            # Normally done right after the webhook; this is for a time when Paddle did not answer.
+            subscriptions_at = time.monotonic() + 3600
+            try:
+                await stop_surplus(state.sessionmaker, state.http, state.settings)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("housekeeping: subscriptions: %s", type(exc).__name__)

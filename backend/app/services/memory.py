@@ -18,7 +18,7 @@ import logging
 import math
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from qdrant_client import AsyncQdrantClient, models
@@ -57,6 +57,17 @@ class HashingEmbedder:
         return [v / norm for v in vec]
 
 
+_last_created = datetime.min.replace(tzinfo=UTC)
+
+
+def _created_now() -> datetime:
+    """Now, but always later than the previous answer: the Windows clock can stand still between two saves,
+    and "newest first" would then be decided by chance."""
+    global _last_created
+    _last_created = max(datetime.now(UTC), _last_created + timedelta(microseconds=1))
+    return _last_created
+
+
 class PlayerMemoryStore:
     def __init__(self, client: AsyncQdrantClient, collection: str, embedder: Embedder) -> None:
         self.client = client
@@ -93,7 +104,7 @@ class PlayerMemory:
     async def add_mistake(self, mistake: MistakeIn, *, point_id: str | None = None) -> MistakeOut:
         """Store a mistake. Pass a deterministic point_id to make re-runs overwrite instead of duplicate."""
         point_id = point_id or str(uuid.uuid4())
-        created_at = datetime.now(UTC)
+        created_at = _created_now()
         payload = {**mistake.model_dump(), "user_id": self.user_id, "created_at": created_at.isoformat()}
         await self._store.client.upsert(
             self._store.collection,
