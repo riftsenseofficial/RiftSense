@@ -55,7 +55,7 @@ export default function CoachInsightPanel({ gameId, demo }: { gameId: number | n
       {entry.status === 'locked' && (
         <div className="panel flex items-center gap-3 px-4 py-3.5">
           <Lock size={15} className="text-brand-accent" />
-          <p className="flex-1 text-[13.5px] text-ink-body">Top 3 greške iz ove partije i savjet Coach-a za sljedeću.</p>
+          <p className="flex-1 text-[13.5px] text-ink-body">Top 3 greške iz ove partije i savjet RiftSense Coach-a za sljedeću.</p>
           <button
             type="button"
             onClick={() => void openPaywall('insight')}

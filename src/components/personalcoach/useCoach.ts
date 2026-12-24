@@ -5,7 +5,7 @@ import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useLang } from '../../i18n';
 import {
-  answerQuestion, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names, type Packet, type Reply,
+  answerQuestion, earlier, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names, type Packet, type Reply,
 } from '../../intelligence/coach';
 import { appStorage } from '../../intelligence/app/storage';
 import type { MatchSummary, PlayerIdentity } from '../../intelligence/core';
@@ -129,7 +129,7 @@ export function useCoach(game: 'lol' | 'tft') {
     try {
       const reply: Reply = o.known
         ? { intent: null, topic: o.known.topic, status: o.known.status, lines: [...o.known.lines, ...o.known.shown].slice(0, 30).map((l) => text(l.en.slice(0, 1200), l.sr.slice(0, 1200))), facts: o.known.facts.map((f) => ({ ...f, text: text(f.text.en.slice(0, 1200), f.text.sr.slice(0, 1200)) })), confidence: 'insufficient', next: [] }
-        : answerQuestion(q, facts, { names, matchId: o.matchId, intent: o.intent });
+        : answerQuestion(q, facts, { names, matchId: o.matchId, intent: o.intent, earlier: earlier(record.conversations.find((c) => c.id === o.conversationId)) });
       const aloud = o.known ? o.known.lines.length : reply.lines.length, shown: WrittenAnswer['paragraphs'] = [];
       sp?.onContext();
       let answer: Omit<Message, 'id' | 'at' | 'feedback'> = { by: 'coach', source: 'rules', text: '', lines: reply.lines, facts: reply.facts, status: reply.status, confidence: o.known ? null : reply.confidence, topic: reply.topic ?? reply.intent };

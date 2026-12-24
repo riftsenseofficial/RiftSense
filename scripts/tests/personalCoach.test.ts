@@ -250,6 +250,52 @@ test('the eight questions of the brief are understood in both languages', () => 
   assert.equal(placeIn('Why did I finish sixth in TFT?'), 6);
   assert.equal(placeIn('zašto sam bio 7.'), 7);
 });
+test('the five questions of the Windows check are understood in both languages', () => {
+  const Q: [Intent, string, string][] = [
+    ['last_losses', 'Why did I lose my previous match?', 'Zašto sam izgubio prethodni meč?'], ['repeating', 'What are my three biggest recurring mistakes?', 'Koje su moje tri najveće greške koje se ponavljaju?'],
+    ['improving', 'Am I improving over my last 20 matches?', 'Da li napredujem u posljednjih 20 mečeva?'], ['evidence', 'Which matches support that conclusion?', 'Koji mečevi potvrđuju taj zaključak?'],
+    ['moment', 'Show me the relevant replay timestamp.', 'Pokaži mi taj trenutak na snimku.'],
+  ];
+  for (const [id, en, sr] of Q) { assert.equal(intentOf(en, false), id, en); assert.equal(intentOf(sr, false), id, sr); }
+});
+test('the previous match is one match, and a won one is not called a loss', () => {
+  const lost = lol(many(12, () => ({ deaths_per_10: 2 }), (i) => ({ win: i % 2 === 1 }))), won = lol(many(12, () => ({ deaths_per_10: 2 }), (i) => ({ win: i % 2 === 0 })));
+  for (const q of ['Why did I lose my previous match?', 'Zašto sam izgubio prethodni meč?']) {
+    const a = answerQuestion(q, lost, { names }), b = answerQuestion(q, won, { names });
+    assert.deepEqual([...new Set(a.facts.map((x) => x.matchId))], ['lol:EUW1_1000'], q);
+    assert.doesNotMatch(a.lines.map((l) => l.en).join(' '), /did not lose/);
+    assert.deepEqual([...new Set(b.facts.map((x) => x.matchId))], ['lol:EUW1_1001'], q);
+    assert.match(b.lines.map((l) => l.en).join(' '), /You did not lose your previous match/);
+  }
+  assert.equal(new Set(answerQuestion('Why did I lose my last three matches?', lost, { names }).facts.map((x) => x.matchId)).size, 3);
+});
+test('a follow-up shows the matches and moments of the answer before it', () => {
+  const f = lol(many(24, (i) => ({ deaths_before_objectives: i % 2 ? 1 : 0, deaths_per_10: 2 }))), ask = (q: string, e?: ReturnType<typeof answerQuestion>) => answerQuestion(q, f, { names, earlier: e ? { topic: e.topic ?? e.intent, facts: e.facts } : null });
+  const evidence = ask('Which matches support that conclusion?', ask('What are my three biggest recurring mistakes?')), hits = new Set(find(f, 'deaths_before_objectives').matchIds);
+  assert.equal(evidence.status, 'ok');
+  assert.ok(evidence.facts.length && evidence.facts.every((x) => hits.has(x.matchId!)));
+  const better = ask('Which matches support that conclusion?', ask('Am I improving over my last 20 matches?'));
+  assert.equal(new Set(better.facts.map((x) => x.matchId)).size, 20);
+  for (const q of ['Which matches support that conclusion?', 'Show me the relevant replay timestamp.']) assert.equal(ask(q).status, 'not_enough_data', q);
+});
+test('factual consistency: every match, moment and clock time of an answer is in the source', () => {
+  const r = full({ ...SCENE, goldDiff: (m) => (m <= 15 ? 200 * m : 3000 - 700 * (m - 15)) }), id = r.identity.matchId;
+  const f = lol([val(0, { deaths_before_objectives: 1 }, { matchId: id, win: false, playedAt: r.playedAt }), ...many(24, (i) => ({ deaths_before_objectives: i % 2, deaths_per_10: 2 }))], { records: [r] });
+  const known = new Set(f.all.map((v) => v.matchId)), end = (r.durationSec ?? 0) * 1000 + 60_000;
+  let before: ReturnType<typeof answerQuestion> | null = null, checked = 0;
+  for (const q of ['Why did I lose my previous match?', 'Show me the relevant replay timestamp.', 'What are my three biggest recurring mistakes?', 'Which matches support that conclusion?', 'Show me the moment I lost my advantage.', 'Am I improving over my last 20 matches?']) {
+    const a = answerQuestion(q, f, { names, earlier: before ? { topic: before.topic ?? before.intent, facts: before.facts } : null });
+    for (const x of a.facts) {
+      assert.ok(x.matchId === null || known.has(x.matchId), `${q}: ${x.matchId}`);
+      if (x.tMs !== null) { checked++; assert.equal(x.matchId, id, 'only the stored timeline has moments'); assert.ok(x.tMs <= end, `${q}: ${x.tMs}`); }
+      // Both languages say the same numbers.
+      const nums = (s: string) => (s.match(/\d+:\d\d|\d+/g) ?? []).map((n) => (n.includes(':') ? n : String(Number(n)))).sort();
+      assert.deepEqual(nums(x.text.sr), nums(x.text.en), `${x.text.en} | ${x.text.sr}`);
+    }
+    if (a.intent !== 'evidence' && a.intent !== 'moment') before = a;
+  }
+  assert.ok(checked > 0);
+});
 test('every answer either has facts or says what is missing', () => {
   const r = full({ ...SCENE, goldDiff: (m) => (m <= 15 ? 200 * m : 3000 - 700 * (m - 15)) }), v = [val(0, { deaths_before_objectives: 1, lead_conversion: -4000 }, { matchId: r.identity.matchId, win: false, playedAt: r.playedAt }), ...many(25, (i) => ({ deaths_before_objectives: i % 3 ? 1 : 0, deaths_per_10: 2, jungle_cs_per_min: 5 }))];
   const sets: Facts[] = [lol([]), lol(v, { records: [r] }), tftOf(Array.from({ length: 24 }, (_, i) => tft(i, { goldLeft: 30 }))), tftOf([tft(1)])];

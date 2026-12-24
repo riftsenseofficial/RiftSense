@@ -11,7 +11,7 @@ import ItemCalculator from '../components/tft/ItemCalculator';
 import SimulatorPanel from '../components/tft/SimulatorPanel';
 import TeamPlanner from '../components/tft/TeamPlanner';
 import TierList from '../components/tft/TierList';
-import { COMPS, META_INFO, SAMPLE_LOBBY } from '../data/tftComps';
+import { COMPS, META_INFO } from '../data/tftComps';
 import { filterCompsByComponents } from '../engine/tftEngine';
 import { useTftAdvice } from '../hooks/useTftAdvice';
 import { cx } from '../lib/cx';
@@ -76,7 +76,6 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
     window.addEventListener(TFT_TAB_EVENT, on);
     return () => window.removeEventListener(TFT_TAB_EVENT, on);
   }, []);
-  const [rank, setRank] = useState('All ranks');
   const [playstyle, setPlaystyle] = useState('All playstyles');
   // Title bar search: jump to a comp (or the first comp using a unit), the Item Calculator or the Tier List.
   const search = useSearchNav();
@@ -159,7 +158,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {META_INFO.isSample && SAMPLE_TABS.has(tab) && <p className="text-[12px] text-ink-muted">Example data: the comps, tiers, statistics and lobby numbers here are made up to show how the tool works. They do not come from the current patch.</p>}
+        {META_INFO.isSample && SAMPLE_TABS.has(tab) && <p className="text-[12px] text-ink-muted">Example data: the comps and tiers here are made up to show how the tool works. They do not come from the current patch or from real matches.</p>}
         {tab === 'review' && <div className="flex flex-col gap-8"><TftHistory /><PostGameCoach /></div>}
         {tab === 'coach' && <Suspense fallback={null}><PersonalCoach game="tft" /></Suspense>}
         {tab === 'video' && <Suspense fallback={null}><VisionReview game="tft" /></Suspense>}
@@ -168,7 +167,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
           <>
             <ComponentBar
               selected={state.components} onChange={(components) => patchTft({ components })}
-              rank={rank} onRank={setRank} playstyle={playstyle} onPlaystyle={setPlaystyle} playstyles={PLAYSTYLES}
+              playstyle={playstyle} onPlaystyle={setPlaystyle} playstyles={PLAYSTYLES}
             />
             <div className="grid grid-cols-[68fr_32fr] items-start gap-5">
               <div className="flex flex-col gap-3">
@@ -176,7 +175,7 @@ export default function TftPage({ onBack }: { onBack: () => void }) {
                   <div key={f.comp.id} id={`comp-${f.comp.id}`} className={cx('rounded-xl transition-shadow duration-500', flashId === f.comp.id && 'shadow-glow-accent')}>
                     <CompCard
                       fit={f} showFit={state.components.length >= 2}
-                      contested={SAMPLE_LOBBY[f.comp.id] ?? 0} tracked={state.trackedCompId === f.comp.id}
+                      tracked={state.trackedCompId === f.comp.id}
                       onToggleTrack={() => patchTft({ trackedCompId: state.trackedCompId === f.comp.id ? null : f.comp.id })}
                     />
                   </div>

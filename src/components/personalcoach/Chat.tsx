@@ -80,7 +80,7 @@ export default function Chat({ c, lang, onSpot, go }: Section) {
           {c.note && !busy && <p role="status" className="text-[13px] text-ink-muted">{tx(c.note)} {c.note.en.includes('package') && <button type="button" className="font-semibold text-brand-soft hover:text-ink" onClick={() => void openPaywall('coach')}>{tx(text('See packages', 'Pogledaj pakete'))}</button>}</p>}
           <div ref={end} />
         </div>
-        {!!now?.messages.length && !busy && <div className="mb-3 flex flex-wrap gap-2">{next.filter((i) => !now.messages.some((m) => m.topic === i)).slice(0, 4).map((i) => <Ask key={i} t={INTENTS[i]} onAsk={(t) => void send(t, i)} />)}</div>}
+        {!!now?.messages.length && !busy && <div className="mb-3 flex flex-wrap gap-2">{(now.messages[now.messages.length - 1]!.facts.length ? (['evidence', 'moment', ...next] as Intent[]) : next).filter((i) => !now.messages.some((m) => m.topic === i)).slice(0, 4).map((i) => <Ask key={i} t={INTENTS[i]} onAsk={(t) => void send(t, i)} />)}</div>}
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(q); }}>
           <input className={cx(input, 'min-w-0 flex-1')} value={q} maxLength={600} onChange={(e) => setQ(e.target.value)} aria-label={tx(text('Your question', 'Tvoje pitanje'))} placeholder={tx(text('Ask about your matches', 'Pitaj o svojim mečevima'))} />
           <button type="submit" className={primary} disabled={busy || !q.trim()}>{tx(text('Ask', 'Pitaj'))}</button>

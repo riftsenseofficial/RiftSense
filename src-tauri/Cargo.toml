@@ -38,6 +38,7 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # League client process lookup + live memory figure for the title bar
 sysinfo = "0.33"
+tauri-plugin-single-instance = "2"
 
 # AI Voice Coach push-to-talk: allow the microphone for our own overlay page (WebView2 permission
 # handler). Same versions wry/tauri already use, so nothing new is compiled in.

@@ -1,10 +1,12 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { GAME_META, GameBadge, RsIcon } from '../components/brand/RsIcons';
 import { SceneArt, carrySlug, splashUrl } from '../components/brand/SceneArt';
 import { useLcu } from '../context/LcuContext';
 import { COMPS } from '../data/tftComps';
 import { GAME_NAV, openNavItem } from '../flow/gameNav';
 import type { RiotLink } from '../flow/flowState';
+import type { TftMatch } from '../intelligence/tft';
+import { queueName as tftQueueName } from '../intelligence/tft/history';
 import { useDDragon } from '../hooks/useDDragon';
 import { useMatchHistory } from '../hooks/useMatchHistory';
 import { LANE_LABEL, ago, duration, kdaRatio, queueName } from '../lib/matchFormat';
@@ -87,12 +89,32 @@ interface Props {
   onChangeRiot: () => void;
 }
 
+/** The latest saved TFT matches of the linked account (loaded in the Post-game Coach). */
+function useTftRows(riotId: string | null): TftMatch[] {
+  const [rows, setRows] = useState<TftMatch[]>([]);
+  useEffect(() => {
+    let on = true;
+    setRows([]);
+    if (!riotId) return;
+    void import('../intelligence/app').then(async ({ data }) => {
+      const mine = new Set((await data.players()).filter((p) => p.riotId?.toLowerCase() === riotId.toLowerCase()).map((p) => p.playerId));
+      const all = (await data.matches(undefined, 'tft')).filter((m): m is TftMatch => m.stats.game === 'tft' && mine.has(m.playerId));
+      if (on) setRows(all.sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0)).slice(0, 4));
+    }).catch((e) => console.warn('[tft dashboard]', e));
+    return () => {
+      on = false;
+    };
+  }, [riotId]);
+  return rows;
+}
+
 export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: Props) {
   const g = GAME_META[game];
   const { status, ranked } = useLcu();
   const dd = useDDragon();
   const history = useMatchHistory(20);
   const valAssets = useValAssets();
+  const tftRows = useTftRows(game === 'tft' ? link?.riotId ?? null : null);
   const clientOn = status === 'connected';
   const navKey = game === 'valorant' ? 'valorant' : game === 'tft' ? 'tft' : 'lol';
   const open = (id: string) => {
@@ -166,13 +188,12 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         { label: 'Example comps', value: String(COMPS.length), sub: 'in the TFT Hub' },
       ];
       const top: Top[] = [...COMPS]
-        .sort((a, b) => a.tier.localeCompare(b.tier) || b.top4Rate - a.top4Rate)
+        .sort((a, b) => a.tier.localeCompare(b.tier))
         .slice(0, 3)
         .map((c, i) => ({
           key: c.id,
           name: c.name,
           meta: c.playstyle,
-          // The numbers of these comps are made up (data/tftComps.ts), so none of them is shown here.
           badge: `Lvl ${c.level}`,
           tag: 'Example',
           bg: tile(...TILE_PAIRS[i % 3]),
@@ -180,10 +201,21 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
           onOpen: () => open('comps'),
         }));
       return {
-        stats, top, rows: [] as Row[],
+        stats, top,
+        rows: tftRows.map((m): Row => {
+          const p = m.stats.placement;
+          return {
+            key: m.identity.matchId,
+            result: p ? `#${p}` : '—',
+            pick: m.stats.level ? `Lvl ${m.stats.level}` : '—',
+            mode: [tftQueueName(m.game.queueId).en, m.patch.tftSet ? `Set ${m.patch.tftSet}` : null, m.playedAt ? ago(m.playedAt) : null].filter(Boolean).join(' · '),
+            score: m.patch.patch ?? '',
+            color: p ? (p <= 4 ? W : L) : N,
+          };
+        }),
         topTitle: 'EXAMPLE COMPS',
         emptyTop: '',
-        emptyRows: 'TFT match history shows here once your games are tracked. Use the Team planner and the overlay meanwhile.',
+        emptyRows: 'No saved TFT matches yet. Load them in the Post-game Coach.',
         hero: { kicker: 'TFT', title: 'COMPS WITH POSITIONS AND ITEMS.', text: 'Example comps with positioning and items, plus the item calculator, your match review and the training lab.', cta: 'See the comps', go: 'comps' },
       };
     }
@@ -215,7 +247,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
       emptyRows: 'Your VALORANT matches show in the Player profile.',
       hero: { kicker: 'MAP STATISTICS', title: 'THE RIGHT AGENT FOR EVERY MAP.', text: 'See every agent by rank and map, then pick the one for your next match.', cta: 'Open statistics', go: 'stats' },
     };
-  }, [game, history.matches, ranked, clientOn, dd, link, valAssets]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [game, history.matches, tftRows, ranked, clientOn, dd, link, valAssets]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // LoL: the splash of your most played champion; VALORANT: a map; otherwise the game's key art.
   const heroArt = game === 'lol' ? data.top[0]?.image : game === 'valorant' ? valAssets.maps.ascent?.splash : undefined;
@@ -297,8 +329,8 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
             <Panel
               title="RECENT MATCHES"
               action={
-                <button type="button" onClick={() => open(game === 'lol' ? 'history' : game === 'valorant' ? 'profile' : 'planner')} className="text-[14px] font-semibold text-[#B6A6FF] hover:text-[#D3C9FF]">
-                  {game === 'lol' ? 'All matches' : game === 'valorant' ? 'Player profile' : 'Team planner'}
+                <button type="button" onClick={() => open(game === 'lol' ? 'history' : game === 'valorant' ? 'profile' : 'review')} className="text-[14px] font-semibold text-[#B6A6FF] hover:text-[#D3C9FF]">
+                  {game === 'lol' ? 'All matches' : game === 'valorant' ? 'Player profile' : 'Post-game Coach'}
                 </button>
               }
             >

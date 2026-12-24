@@ -312,10 +312,9 @@ interface Candidate {
   detail: string;
   mine: number;
   theirs: number;
-  involved: boolean;
+  /** The player has a kill or an assist in it. */
+  scored: boolean;
   died: boolean;
-  teamId: number;
-  singlePick: boolean;
 }
 
 function candidates(m: MatchSummary, tl: MatchTimeline): Candidate[] {
@@ -331,16 +330,11 @@ function candidates(m: MatchSummary, tl: MatchTimeline): Candidate[] {
     const theirs = cluster.length - mine;
     const start = cluster[0].tMs;
     const end = cluster[cluster.length - 1].tMs;
-    const involved = cluster.some((e) => e.actor === me || e.assists.includes(me) || e.victim === me);
+    const scored = cluster.some((e) => e.actor === me || e.assists.includes(me));
     const died = cluster.some((e) => e.victim === me);
-    const wardsBefore = events.some((w) => (w.kind === 'ward' || w.kind === 'wardKill') && w.tMs >= start - 40_000 && w.tMs <= start);
-    const big = cluster.length >= 3;
-    let category: TpCategory = 'Teamfight';
-    if (end < 14 * 60_000 && !big) category = 'Laning';
-    else if (!big && wardsBefore) category = 'Vision';
-    if (cluster.length >= 2 || category !== 'Teamfight') {
-      out.push({ startMs: start, endMs: end, category, detail: '', mine, theirs, involved, died, teamId: m.teamId, singlePick: cluster.length === 1 });
-    }
+    // Riot's ward events have no place on the map, so nothing is said about vision here.
+    const category: TpCategory = end < 14 * 60_000 && cluster.length < 3 ? 'Laning' : 'Teamfight';
+    if (cluster.length >= 2 || category === 'Laning') out.push({ startMs: start, endMs: end, category, detail: '', mine, theirs, scored, died });
     cluster = [];
   };
   for (const k of kills) {
@@ -351,8 +345,9 @@ function candidates(m: MatchSummary, tl: MatchTimeline): Candidate[] {
 
   for (const e of events) {
     if (e.kind !== 'monster' && e.kind !== 'building') continue;
-    const involved = e.actor === me;
-    out.push({ startMs: e.tMs, endMs: e.tMs, category: 'Objective', detail: e.detail, mine: e.teamId === m.teamId ? 1 : 0, theirs: e.teamId === m.teamId ? 0 : 1, involved, died: false, teamId: e.teamId, singlePick: false });
+    if (e.teamId !== 100 && e.teamId !== 200) continue;
+    const mine = e.teamId === m.teamId;
+    out.push({ startMs: e.tMs, endMs: e.tMs, category: 'Objective', detail: e.detail, mine: mine ? 1 : 0, theirs: mine ? 0 : 1, scored: e.actor === me, died: false });
   }
   return out;
 }
@@ -371,18 +366,17 @@ function describe(c: Candidate, delta: number): { title: string; takeaway: strin
     }
     case 'Teamfight':
       return good
-        ? { title: c.involved ? 'You helped win the fight' : 'Your team won the fight', takeaway: c.involved ? 'Your timing in this fight was right: look to repeat it by grouping around objective timers.' : 'Your team won without you: next time be there for the follow-up kills and take the objective after.' }
-        : { title: c.died ? 'You died in a lost fight' : 'Your team lost the fight', takeaway: c.died ? 'You died early in this fight: wait for the enemy cooldowns or your front line before committing.' : 'The fight was lost without you: stay with your team when objectives are close.' };
-    case 'Vision':
-      return good
-        ? { title: 'Vision-backed pick', takeaway: 'Wards before the pick let your team catch the target: keep placing vision on the path to the objective.' }
-        : { title: 'Caught without vision', takeaway: 'You lost a kill in an area with no wards: buy a Control Ward before moving into that side of the map.' };
+        ? { title: c.scored ? 'You helped win the fight' : 'Your team won the fight', takeaway: c.scored ? 'Your timing in this fight was right: look to repeat it by grouping around objective timers.' : 'Your team won without a kill or assist from you: next time be there for the follow-up kills and take the objective after.' }
+        : { title: c.died ? 'You died in a lost fight' : 'Your team lost the fight', takeaway: c.died ? 'You died in this fight: wait for the enemy cooldowns or your front line before committing.' : 'You survived a fight your team lost: look at the recording for whether you could have joined earlier or called it off.' };
     default:
       return good
-        ? { title: 'Strong laning play', takeaway: 'This kill gave you tempo in lane: use it to push, recall with a lead or roam to a nearby objective.' }
-        : { title: 'Lost the lane skirmish', takeaway: 'This early kill put you behind: against a stronger matchup, play near your tower and wait for your jungler.' };
+        ? { title: c.scored ? 'You won an early skirmish' : 'Your team got an early kill', takeaway: c.scored ? 'This kill gave you tempo: use it to push, recall with a lead or roam to a nearby objective.' : 'It happened without you: check whether you used the free time on the map to farm or push.' }
+        : { title: c.died ? 'You died in an early skirmish' : 'Enemy got an early kill', takeaway: c.died ? 'This early death put you behind: play near your tower until your jungler is close.' : 'A teammate died early: check whether you could have warned them or answered on the other side of the map.' };
   }
 }
+
+/** A swing the event cannot explain (the team won the skirmish, but its chance fell) is not shown as caused by it. */
+const explains = (c: Candidate, delta: number) => Math.sign(delta) === Math.sign(c.mine - c.theirs);
 
 function timelineTurningPoints(m: MatchSummary, tl: MatchTimeline): TurningPoint[] {
   const events = [...tl.events].sort((a, b) => a.tMs - b.tMs);
@@ -396,7 +390,7 @@ function timelineTurningPoints(m: MatchSummary, tl: MatchTimeline): TurningPoint
 
   scored.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   const chosen: typeof scored = [];
-  const free = (s: (typeof scored)[number]) => s.delta !== 0 && !chosen.some((x) => Math.abs(x.c.endMs - s.c.endMs) < 90_000);
+  const free = (s: (typeof scored)[number]) => s.delta !== 0 && explains(s.c, s.delta) && !chosen.some((x) => Math.abs(x.c.endMs - s.c.endMs) < 90_000);
   // Pass 1: the biggest swing of each category, so the three cards tell different stories.
   const seen = new Set<TpCategory>();
   for (const s of scored) {
@@ -438,9 +432,10 @@ function estimatedTurningPoints(m: MatchSummary, tier: string | null | undefined
 
   // 1) Laning check at 10:00
   const d: Deltas = m.deltas;
-  const csDiff10 = d.csDiffPerMin.length ? d.csDiffPerMin[0] * 10 : ((d.csPerMin[0] ?? m.cs / min) - base.csPerMin) * 10;
+  // Only with a measured difference to the lane opponent: a whole-game average says nothing about minute 10.
+  const csDiff10 = d.csDiffPerMin.length ? d.csDiffPerMin[0] * 10 : 0;
   const lane = Math.round(signedMin(clamp(csDiff10 * 0.9, -16, 16), 3));
-  out.push({
+  if (Math.abs(csDiff10) >= 1) out.push({
     id: 'tp-lane', tMs: Math.min(600_000, dur * 0.4), clock: clock(Math.min(600_000, dur * 0.4)), approx: true, category: 'Laning', delta: lane,
     title: lane >= 0 ? 'You won the laning phase' : 'You lost the laning phase',
     takeaway: lane >= 0
@@ -451,13 +446,13 @@ function estimatedTurningPoints(m: MatchSummary, tier: string | null | undefined
   // 2) Objective control
   const mine = m.teams.find((t) => t.teamId === m.teamId);
   const them = m.teams.find((t) => t.teamId !== m.teamId);
-  let objNet = m.win ? 2 : -2;
+  let objNet = 0; // without the team totals, or when they are even, there is nothing to say
   if (mine && them) {
     objNet = (mine.dragons - them.dragons) + 2.5 * (mine.barons - them.barons) + 0.5 * (mine.towers - them.towers) + 0.5 * (mine.heralds - them.heralds) + (mine.inhibitors - them.inhibitors);
   }
   const obj = Math.round(signedMin(clamp(objNet * 4, -18, 18), 4));
   const objT = dur * ((mine?.barons ?? 0) + (them?.barons ?? 0) > 0 ? 0.78 : 0.5);
-  out.push({
+  if (objNet !== 0) out.push({
     id: 'tp-obj', tMs: objT, clock: clock(objT), approx: true, category: 'Objective', delta: obj,
     title: obj >= 0 ? 'Your team controlled objectives' : 'The enemy controlled objectives',
     takeaway: obj >= 0
@@ -532,11 +527,6 @@ export function analyzeMatch(m: MatchSummary, opts: AnalyzeOptions = {}): MatchA
     const end = Math.round(m.durationSec / 60);
     for (let min = 0; min <= end; min++) {
       winProbability.push({ minute: min, value: Math.round(100 * winProb(timeline, events, m.teamId, min * 60000, min * 60000)) });
-    }
-    if (turningPoints.length < 3) {
-      const used = new Set(turningPoints.map((t) => t.category));
-      const extra = estimatedTurningPoints(m, tier).filter((t) => !used.has(t.category));
-      turningPoints = [...turningPoints, ...extra].slice(0, 3).sort((a, b) => a.tMs - b.tMs);
     }
   } else {
     turningPoints = estimatedTurningPoints(m, tier);

@@ -39,6 +39,9 @@ pub fn run() {
     let f9 = Shortcut::new(None, Code::F9);
 
     tauri::Builder::default()
+        // First of all plugins: a second start only shows the window of the running one. Two copies would
+        // write the same local files and fight over the hotkeys and the overlay.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -138,6 +141,8 @@ pub fn run() {
             vision_install::vision_uninstall
         ])
         .setup(move |app| {
+            // The version of the installer (releases set it in tauri.conf.json), not the one of this crate.
+            crash::log("start", &format!("RiftSense {} started", app.package_info().version));
             // Sleep / wake: pollers and the UI reconnect cleanly after the PC wakes up.
             crash::spawn_resume_watch(app.handle().clone());
             // WebView2 renderer died (e.g. GPU reset after sleep): reload instead of a white window.

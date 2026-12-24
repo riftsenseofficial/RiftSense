@@ -47,7 +47,7 @@ const itemName = (id: string) => ITEM_BY_ID[id]?.name ?? id;
 
 /**
  * "What can I build?": rank comps by how many of their BiS items you can craft right now.
- * With nothing selected the list is just the default meta order (tier, then average placement).
+ * With nothing selected the list is just the example order (by tier).
  */
 export function filterCompsByComponents(selected: Component[], comps: TftComp[] = COMPS): ComponentFit[] {
   return comps
@@ -61,13 +61,12 @@ export function filterCompsByComponents(selected: Component[], comps: TftComp[] 
         score: bis.length ? Math.round((made.length / bis.length) * 100) : 0,
       };
     })
-    .sort((a, b) => b.score - a.score || TIER_RANK[a.comp.tier] - TIER_RANK[b.comp.tier] || a.comp.avgPlace - b.comp.avgPlace);
+    .sort((a, b) => b.score - a.score || TIER_RANK[a.comp.tier] - TIER_RANK[b.comp.tier]);
 }
 
 // ---------------------------------------------------------------- auto-pivot
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const TIER_BONUS: Record<Tier, number> = { S: 3, A: 1.5, B: 0 };
 
 export interface PivotOptions {
   comps?: TftComp[];
@@ -95,7 +94,7 @@ export function suggestPivot(ownedUnitIds: string[], ownedComponents: Component[
       const itemFit = bis.length ? made.length / bis.length : 0;
 
       const base = ownedComponents.length >= 2 ? 0.7 * unitFit + 0.3 * itemFit : unitFit;
-      const fit = Math.round(Math.min(99, base * 100 + TIER_BONUS[comp.tier]));
+      const fit = Math.round(base * 100);
 
       const missing = comp.units.filter((u) => !owned.has(norm(u.id))).sort((a, b) => w(b) - w(a));
       const carry = comp.units.find((u) => u.carry);
@@ -113,7 +112,7 @@ export function suggestPivot(ownedUnitIds: string[], ownedComponents: Component[
         reason: parts.join(' · '),
       };
     })
-    .sort((a, b) => b.fit - a.fit || a.comp.avgPlace - b.comp.avgPlace)
+    .sort((a, b) => b.fit - a.fit)
     .slice(0, limit);
 }
 

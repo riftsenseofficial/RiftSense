@@ -119,7 +119,6 @@ pub fn install() {
         );
         previous(info);
     }));
-    log("start", &format!("RiftSense {} started", env!("CARGO_PKG_VERSION")));
 }
 
 // ------------------------------------------------------------------ supervisor

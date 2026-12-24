@@ -8,7 +8,7 @@ import { looseComponents, patterns, type Pattern } from './patterns.ts';
 import { checkPreferences } from './preferences.ts';
 import { plan } from './training.ts';
 import { voiced, type Mood } from './voice.ts';
-import { MAX_LINES, type FactRef } from './store.ts';
+import { MAX_LINES, type Conversation, type FactRef } from './store.ts';
 
 /**
  * Answers from rules. The question only decides WHICH facts are looked up; every fact carries the match
@@ -26,6 +26,8 @@ export const INTENTS = {
   practice: text('What should I practise next?', 'Šta da vježbam sljedeće?'),
   preferences: text('Do my preferences match my results?', 'Da li se ono što volim slaže sa rezultatima?'),
   this_match: text('What decided this match?', 'Šta je odlučilo ovaj meč?'),
+  evidence: text('Which matches support that conclusion?', 'Koji mečevi to potvrđuju?'),
+  moment: text('Show me the moment in the match.', 'Pokaži mi trenutak u meču.'),
 } satisfies Record<string, Text>;
 export type Intent = keyof typeof INTENTS;
 export const suggested = (game: 'lol' | 'tft', match: boolean): Intent[] => match
@@ -33,11 +35,15 @@ export const suggested = (game: 'lol' | 'tft', match: boolean): Intent[] => matc
   : game === 'lol' ? ['last_losses', 'weakness', 'repeating', 'improving', 'playstyle_pick', 'lost_lead', 'preferences', 'practice'] : ['place', 'economy', 'last_losses', 'weakness', 'repeating', 'improving', 'playstyle_pick', 'preferences', 'practice'];
 
 export const plainWords = (s: string): string => s.toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const LOSS = /\b(los[et]|losing|losses|lost|izgubi\w*|gubim|poraz\w*)\b/;
 const RULES: [Intent, RegExp][] = [
+  // A question about the answer before it. "Why" asks for reasons, not for the list.
+  ['evidence', /^(?!.*\b(why|zasto)\b).*\b(support\w*|evidence|proof|prove[sn]?|based on|dokaz\w*|potvrdju\w*|podrzava\w*|potkreplj\w*|na osnovu)\b/],
+  ['moment', /\b(timestamp\w*|time stamp\w*|replay|recording|snimak|snimku|snimka)\b/],
   ['lost_lead', /\b(advantage|my lead|the lead|lost (a|the|my) lead|threw|throw|prednost\w*|vodstv\w*|vodio|bacil[aio]?)\b/],
   ['economy', /\b(economy|econ|interest|gold management|ekonomij\w*|kamat\w*)\b/],
   ['place', /\b(finish\w*|place[d]?|placement|zavrsi\w*|mjest\w*|mest\w*)\b.*\b(first|second|third|fourth|fifth|sixth|seventh|eighth|last|[1-8](st|nd|rd|th)?|prv\w*|drug\w*|trec\w*|cetvrt\w*|pet[iao]\w*|sest\w*|sedm\w*|osm\w*|posljednj\w*)\b|\b(sest|sedm|osm|pet|cetvrt)[iao] u tft/],
-  ['last_losses', /\b(los[et]|losing|losses|lost|izgubi\w*|gubim|poraz\w*)\b/],
+  ['last_losses', LOSS],
   ['repeating', /\b(repeat\w*|same mistake|keep (making|doing)|recurring|ponavlja\w*|iste greske|opet)\b/],
   ['weakness', /\b(weak\w*|worst|slabost\w*|najslabij\w*|najgor\w*)\b/],
   ['improving', /\b(improving|getting better|progress|better than|napredujem|napredak|napredov\w*|bolji nego)\b/],
@@ -45,6 +51,8 @@ const RULES: [Intent, RegExp][] = [
   ['preferences', /\b(prefer\w*|favou?rite|is my build|my build|volim|omiljen\w*|moj build|zelje)\b/],
   ['practice', /\b(practi[cs]e|train\w*|work on|vjezba\w*|vezba\w*|trenira\w*|trening\w*|radim na|poprav\w*)\b/],
   ['this_match', /\b(this (match|game)|what decided|ovaj mec|ovom mecu|odlucilo)\b/],
+  ['evidence', /\b(which|what|koji|koje|kojim|kojima)( \w+)? (match(es)?|games?|mec\w*|partij\w*)\b/],
+  ['moment', /\b(show|pokazi|where|gdje|gde|when|kada?)\b.*\b(moments?|minute|trenut\w*|minut\w*)\b/],
 ];
 /** Which question it is; null when none fits. No guess is made then. */
 export function intentOf(question: string, match: boolean): Intent | null {
@@ -53,7 +61,8 @@ export function intentOf(question: string, match: boolean): Intent | null {
   return match && (hit === 'last_losses' || hit === 'place') ? 'this_match' : hit;
 }
 const NUMBER: [RegExp, number][] = [[/\b(two|dva|dvije)\b/, 2], [/\b(three|tri)\b/, 3], [/\b(four|cetiri)\b/, 4], [/\b(five|pet)\b/, 5]];
-const howMany = (q: string): number => { const p = plainWords(q), d = /\b([1-5])\b/.exec(p); return d ? Number(d[1]) : NUMBER.find(([r]) => r.test(p))?.[1] ?? (/\blast (match|game)\b|\b(zadnji|posljednji|poslednji) mec\b/.test(p) ? 1 : 3); };
+const LAST_ONE = /\b(last|previous|latest|most recent) (match|game|loss)\b|\b(prethodn\w*|prosl\w*|zadnj\w*|posljednj\w*|poslednj\w*) (mec|meca|mecu|partij[ui]|igr[ui]|poraz)\b/;
+const howMany = (q: string): number => { const p = plainWords(q), d = /\b([1-5])\b/.exec(p); return d ? Number(d[1]) : NUMBER.find(([r]) => r.test(p))?.[1] ?? (LAST_ONE.test(p) ? 1 : 3); };
 const PLACES = [/\b(first|1st|prv\w*)\b/, /\b(second|2nd|drug\w*)\b/, /\b(third|3rd|trec\w*)\b/, /\b(fourth|4th|cetvrt\w*)\b/, /\b(fifth|5th|pet[iao]\w*)\b/, /\b(sixth|6th|sest\w*)\b/, /\b(seventh|7th|sedm\w*)\b/, /\b(eighth|8th|last|osm\w*|posljednj\w*)\b/];
 export function placeIn(q: string): number | null {
   const p = plainWords(q), d = /\b([1-8])\b/.exec(p), i = PLACES.findIndex((r) => r.test(p));
@@ -76,7 +85,11 @@ class Draft {
 const ORDER_ONLY = text('This is the order of events. A loss usually has more reasons than the data shows.', 'Ovo je redoslijed događaja. Poraz obično ima više razloga nego što podaci pokazuju.');
 const day = (at: number | null, lang: 'en' | 'sr') => (at === null ? '' : ` (${new Date(at).toLocaleDateString(lang === 'sr' ? 'sr-Latn' : 'en-GB', { day: 'numeric', month: 'numeric' })})`);
 
-export function answerQuestion(question: string, f: Facts, o: { names: Names; matchId?: string | null; intent?: Intent }): Reply {
+/** The answer a follow-up question is about: the newest one in the conversation that rests on facts. */
+export interface Earlier { topic: string | null; facts: FactRef[] }
+export const earlier = (c: Pick<Conversation, 'messages'> | null | undefined): Earlier | null => c?.messages.filter((m) => m.by === 'coach' && m.facts.length > 0 && m.topic !== 'evidence' && m.topic !== 'moment').slice(-1)[0] ?? null;
+
+export function answerQuestion(question: string, f: Facts, o: { names: Names; matchId?: string | null; intent?: Intent; earlier?: Earlier | null }): Reply {
   const intent = o.intent ?? intentOf(question, !!o.matchId), d = new Draft(), p = f.record.settings.personality;
   const done = (mood: Mood, lines: Text[], level: AnalysisConfidence['level']): Reply => ({ intent, status: mood === 'no_data' ? 'not_enough_data' : 'ok', lines: voiced(p, mood, lines), facts: d.facts, confidence: level, next: suggested(f.game, !!o.matchId).filter((x) => x !== intent).slice(0, 3) });
   if (intent === null) return done('no_data', [text('This question cannot be read from your matches. These can:', 'Na ovo pitanje tvoji mečevi nemaju odgovor. Na ova imaju:'), ...suggested(f.game, !!o.matchId).slice(0, 4).map((x) => INTENTS[x])], 'insufficient');
@@ -84,6 +97,8 @@ export function answerQuestion(question: string, f: Facts, o: { names: Names; ma
   const few = (need: number): Reply => done('no_data', [text(`This needs ${need} finished matches here. Found: ${n}.`, `Za ovo treba završenih mečeva: ${need}. Nađeno: ${n}.`)], 'insufficient');
 
   switch (intent) {
+    case 'evidence': return evidence(f, o, d, done);
+    case 'moment': return moment(f, o, d, done);
     case 'last_losses': return f.game === 'lol' ? lolLosses(howMany(question), f, o.names, d, done) : tftLosses(howMany(question), f, d, done);
     case 'this_match': {
       if (f.game === 'lol') { const m = f.all.find((v) => v.matchId === o.matchId) ?? f.values[0]; return m ? done(m.win ? 'neutral' : 'work', [...oneLol(m, f, o.names, d), ORDER_ONLY], 'low') : few(1); }
@@ -138,22 +153,27 @@ function patternLines(p: Pattern, d: Draft, max = 3): Text[] {
 function flags(m: LolMatchValues): { id: string; value: number }[] {
   return Object.entries(m.values).filter(([id, v]) => ANALYZERS.get(id)?.flag?.(v)).map(([id, value]) => ({ id, value }));
 }
-function oneLol(m: LolMatchValues, f: LolFacts, names: Names, d: Draft): Text[] {
+function oneLol(m: LolMatchValues, f: LolFacts, names: Names, d: Draft, most = 2): Text[] {
   const full = f.full.find((x) => x.report.matchId === m.matchId), out: Text[] = [], champ = m.championId === null ? '' : names.champion(m.championId), res = m.win === null ? text('result not known', 'rezultat nije poznat') : m.win ? text('won', 'pobjeda') : text('lost', 'poraz');
   out.push(d.fact(text(`${champ || 'Match'}${day(m.playedAt, 'en')}, ${roleName(m.role).en}: ${res.en}.`, `${champ || 'Meč'}${day(m.playedAt, 'sr')}, ${roleName(m.role).sr}: ${res.sr}.`), { matchId: m.matchId }));
   const swing = full?.report.story.filter((s) => s.kind === 'swing' && s.good === false).sort((a, b) => Number(b.title.en.replace(/\D/g, '')) - Number(a.title.en.replace(/\D/g, '')))[0];
   if (swing) out.push(d.fact(text(`The biggest turn against you ended at ${clock(swing.tMs)}. ${swing.evidence[0]!.en}`, `Najveći preokret protiv tebe završio se u ${clock(swing.tMs)}. ${swing.evidence[0]!.sr}`), { matchId: m.matchId, tMs: swing.tMs }));
-  for (const x of flags(m).slice(0, 2)) {
+  const gold = full?.report.teamGold.slice(-1)[0];
+  if (most > 2 && gold) out.push(d.fact(text(`Team gold difference at the last sample: ${signed(gold.diff)}.`, `Razlika u zlatu timova na posljednjem uzorku: ${signed(gold.diff)}.`), { matchId: m.matchId, tMs: gold.tMs }));
+  if (most > 2) for (const s of full?.report.story.filter((x) => x.good === false && x.kind === 'objective').slice(0, 4) ?? []) out.push(d.fact(text(`${clock(s.tMs)}: ${s.title.en}.`, `${clock(s.tMs)}: ${s.title.sr}.`), { matchId: m.matchId, tMs: s.tMs }));
+  for (const x of flags(m).slice(0, most)) {
     const a = ANALYZERS.get(x.id)!, ev = full?.report.metrics.find((y) => y.id === x.id)?.evidence[0];
     out.push(d.fact(text(`${a.label.en}: ${formatValue(a.unit, x.value)}.`, `${a.label.sr}: ${formatValue(a.unit, x.value)}.`), { matchId: m.matchId, tMs: ev?.tMs ?? null }));
   }
   if (!full) out.push(text('Only the numbers of this match are still stored, so there are no moments to open.', 'Od ovog meča su ostali samo brojevi, pa nema trenutaka za otvaranje.'));
   return out;
 }
+const NOT_LOST = text('You did not lose your previous match. This is your last loss.', 'Prethodni meč nisi izgubio. Ovo je tvoj posljednji poraz.');
 function lolLosses(want: number, f: LolFacts, names: Names, d: Draft, done: Done): Reply {
   const lost = f.all.filter((v) => v.win === false).slice(0, want);
   if (!lost.length) return done('no_data', [text('There is no analysed loss stored.', 'Nema sačuvanog analiziranog poraza.')], 'insufficient');
-  const lines = lost.flatMap((m) => oneLol(m, f, names, d));
+  const lines = lost.flatMap((m) => oneLol(m, f, names, d, want === 1 ? 4 : 2));
+  if (want === 1 && f.all[0]!.win === true) lines.unshift(NOT_LOST);
   const n = new Map<string, number>();
   for (const m of lost) for (const x of flags(m)) n.set(x.id, (n.get(x.id) ?? 0) + 1);
   const both = [...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1])[0];
@@ -177,20 +197,87 @@ function oneTft(m: TftMatch, f: TftFacts, d: Draft, max = MAX_LINES - 4): Text[]
 function tftLosses(want: number, f: TftFacts, d: Draft, done: Done): Reply {
   const lost = f.matches.filter((m) => m.stats.placement !== null && m.stats.placement > 4).slice(0, want);
   if (!lost.length) return done('no_data', [text('There is no saved match below the top four in this set and queue.', 'U ovom setu i queueu nema sačuvanog meča ispod top 4.')], 'insufficient');
-  return done('work', [...lost.flatMap((m) => oneTft(m, f, d, Math.floor((MAX_LINES - 4) / lost.length))), ORDER_ONLY], 'low');
+  const top = want === 1 ? f.matches[0]!.stats.placement : null;
+  return done('work', [...(top !== null && top <= 4 ? [text('Your previous match was a top four. This is the last one below it.', 'Prethodni meč ti je bio top 4. Ovo je posljednji ispod toga.')] : []), ...lost.flatMap((m) => oneTft(m, f, d, Math.floor((MAX_LINES - 5) / lost.length))), ORDER_ONLY], 'low');
+}
+
+/** "Lee Sin (24/12)" or "Place 6 (24/12)". */
+function named(matchId: string, f: Facts, names: Names): Text | null {
+  if (f.game === 'lol') {
+    const m = f.all.find((v) => v.matchId === matchId), c = m?.championId ? names.champion(m.championId) : null;
+    return m ? text(`${c ?? 'Match'}${day(m.playedAt, 'en')}`, `${c ?? 'Meč'}${day(m.playedAt, 'sr')}`) : null;
+  }
+  const m = f.matches.find((x) => x.identity.matchId === matchId);
+  return m ? text(`Place ${m.stats.placement ?? '?'}${day(m.playedAt, 'en')}`, `Mjesto ${m.stats.placement ?? '?'}${day(m.playedAt, 'sr')}`) : null;
+}
+const ASK_FIRST = text('Ask a question about your matches first. Then I can show the matches and moments behind the answer.', 'Prvo postavi pitanje o svojim mečevima. Onda mogu da pokažem mečeve i trenutke iza odgovora.');
+
+/** The matches the answer before was counted from. Counted again, so nothing is listed that is not in the data. */
+function evidence(f: Facts, o: { names: Names; earlier?: Earlier | null }, d: Draft, done: Done): Reply {
+  const e = o.earlier;
+  if (!e) return done('no_data', [ASK_FIRST], 'insufficient');
+  if (e.topic === 'improving') {
+    const t = trends(f);
+    // One value is listed: the clearest change, or the first when nothing changed.
+    const x = t.find((y) => y.clear) ?? t[0];
+    if (x) return done('neutral', [
+      text(`${x.label.en} in the 20 matches that were compared, newest first. The first 10 are "your last 10 matches".`, `${x.label.sr} u 20 upoređenih mečeva, od najnovijeg. Prvih 10 su „posljednjih 10 mečeva“.`),
+      ...x.points.map((p) => { const n = named(p.matchId, f, o.names) ?? text('Match', 'Meč'); return d.fact(text(`${n.en}: ${x.format(p.value)}.`, `${n.sr}: ${x.format(p.value)}.`), { matchId: p.matchId }); }),
+    ], 'medium');
+  }
+  const pattern = e.topic === 'repeating' || e.topic === 'weakness' ? patterns(f).filter((p) => p.status === 'pattern').slice(0, e.topic === 'weakness' ? 1 : 3) : [];
+  const lines: Text[] = [];
+  if (pattern.length) {
+    const each = Math.floor((MAX_LINES - 6) / pattern.length);
+    for (const p of pattern) {
+      lines.push(text(`${p.label.en}, in ${p.hits} of ${p.relevant} matches:`, `${p.label.sr}, u ${p.hits} od ${p.relevant} mečeva:`));
+      for (const id of p.matchIds.slice(0, each - 2)) {
+        const n = named(id, f, o.names), at = p.moments.find((m) => m.matchId === id);
+        if (n) lines.push(d.fact(text(`${n.en}.`, `${n.sr}.`), { matchId: id, tMs: at?.tMs ?? null, round: at?.round ?? null }));
+      }
+      if (p.matchIds.length > each - 2) lines.push(text(`And ${p.matchIds.length - each + 2} more.`, `I još ${p.matchIds.length - each + 2}.`));
+    }
+  } else for (const id of [...new Set(e.facts.flatMap((x) => x.matchId ?? []))].slice(0, 20)) {
+    const n = named(id, f, o.names), about = e.facts.find((x) => x.matchId === id)!;
+    if (n) lines.push(d.fact(text(`${n.en}.`, `${n.sr}.`), { matchId: id, tMs: about.tMs, round: about.round }));
+  }
+  return d.facts.length ? done('neutral', lines, 'medium') : done('no_data', [text('That answer is an average of all your matches here, not of single ones.', 'Taj odgovor je prosjek svih tvojih mečeva ovdje, a ne pojedinačnih.')], 'insufficient');
+}
+
+/** Moments with a time, from the answer before; otherwise from its matches; otherwise from the newest match. */
+function moment(f: Facts, o: { names: Names; matchId?: string | null; earlier?: Earlier | null }, d: Draft, done: Done): Reply {
+  const at = (id: string, t: Text, tMs: number | null, round: string | null): Text => {
+    const n = named(id, f, o.names) ?? text('Match', 'Meč'), w = tMs !== null ? clock(tMs) : round;
+    return d.fact(text(`${n.en}, ${w}: ${t.en}`, `${n.sr}, ${w}: ${t.sr}`), { matchId: id, tMs, round });
+  };
+  const e = o.earlier, lines = (e?.facts ?? []).filter((x) => x.matchId !== null && (x.tMs !== null || x.round !== null)).slice(0, 6).map((x) => at(x.matchId!, x.text, x.tMs, x.round));
+  if (!lines.length && f.game === 'lol') {
+    const from = new Set((e?.facts ?? []).flatMap((x) => x.matchId ?? [])), list = o.matchId ? f.full.filter((x) => x.report.matchId === o.matchId) : from.size ? f.full.filter((x) => from.has(x.report.matchId)) : f.full.slice(0, 1);
+    for (const { report: r } of list) for (const s of r.story.filter((x) => x.good === false && x.kind !== 'swing')) if (lines.length < 6) lines.push(at(r.matchId, text(`${s.title.en}.`, `${s.title.sr}.`), s.tMs, null));
+  }
+  if (!lines.length) return done('no_data', [f.game === 'tft' ? text('Riot sends no moments of a TFT match. Add a round log, or a recording in Video review, to have something to open.', 'Riot ne šalje trenutke TFT meča. Dodaj zapis rundi ili snimak u Pregledu snimka da bi bilo šta da se otvori.') : text('No stored moment belongs to this. It needs a match with a timeline.', 'Uz ovo nema sačuvanog trenutka. Potreban je meč sa timeline-om.')], 'insufficient');
+  const film = d.facts.some((x) => f.recordings.some((r) => r.games.some((g) => g.link?.matchId === x.matchId)));
+  return done('neutral', [...lines, film ? text('Open a moment to see it in your recording.', 'Otvori trenutak da ga vidiš na svom snimku.') : text('Open a moment to see it on the timeline of the match. With a linked recording it opens there too.', 'Otvori trenutak da ga vidiš na timeline-u meča. Uz povezan snimak otvara se i na njemu.')], 'medium');
 }
 
 const TREND = { JUNGLE: ['jungle_cs_per_min', 'deaths_before_objectives', 'objective_participation', 'deaths_per_10'], UTILITY: ['vision_per_min', 'wards_before_objectives', 'deaths_per_10'], OTHER: ['cs_per_min', 'gold_diff_15', 'deaths_per_10', 'deaths_before_objectives'], TFT: ['tft_placement', 'tft_top4', 'tft_gold_left'] };
-function improving(f: Facts, d: Draft, done: Done, few: (n: number) => Reply): Reply {
+/** Last 10 matches against the 10 before, for each value of the role that has 20. */
+function trends(f: Facts) {
   const keys = f.game === 'tft' ? TREND.TFT : f.role === 'JUNGLE' ? TREND.JUNGLE : f.role === 'UTILITY' ? TREND.UTILITY : TREND.OTHER;
-  let up = 0, down = 0;
-  const lines = keys.flatMap((k) => {
-    const m = measureOf(k)!, v = points(f, k).filter((p) => f.game === 'tft' || p.role === f.role).map((p) => p.value);
+  return keys.flatMap((k) => {
+    const m = measureOf(k)!, all = points(f, k).filter((p) => f.game === 'tft' || p.role === f.role).slice(0, 20), v = all.map((p) => p.value);
     if (v.length < 20) return [];
-    const [a, b] = [v.slice(10, 20), v.slice(0, 10)], c = compareMeans(a, b), good = c.diff > 0 === (m.better === 'higher');
-    if (c.clear) { if (good) up++; else down++; }
-    const w = !c.clear ? text('no clear change', 'nema jasne promjene') : good ? text('better', 'bolje') : text('worse', 'lošije');
-    return [d.fact(text(`${m.label.en}: ${m.format(mean(a))} before, ${m.format(mean(b))} in your last 10 matches: ${w.en}.`, `${m.label.sr}: ${m.format(mean(a))} ranije, ${m.format(mean(b))} u posljednjih 10 mečeva: ${w.sr}.`))];
+    const [a, b] = [v.slice(10, 20), v.slice(0, 10)], c = compareMeans(a, b);
+    return [{ label: m.label, format: m.format, before: mean(a), now: mean(b), clear: c.clear, good: c.diff > 0 === (m.better === 'higher'), points: all }];
+  });
+}
+function improving(f: Facts, d: Draft, done: Done, few: (n: number) => Reply): Reply {
+  let up = 0, down = 0;
+  const lines = trends(f).map((m) => {
+    const good = m.good;
+    if (m.clear) { if (good) up++; else down++; }
+    const w = !m.clear ? text('no clear change', 'nema jasne promjene') : good ? text('better', 'bolje') : text('worse', 'lošije');
+    return d.fact(text(`${m.label.en}: ${m.format(m.before)} before, ${m.format(m.now)} in your last 10 matches: ${w.en}.`, `${m.label.sr}: ${m.format(m.before)} ranije, ${m.format(m.now)} u posljednjih 10 mečeva: ${w.sr}.`));
   });
   if (!lines.length) return few(20);
   const head = up && !down ? text('Yes, in part of what is measured.', 'Da, u dijelu onoga što se mjeri.') : down && !up ? text('Not right now.', 'Trenutno ne.') : up && down ? text('In some things yes, in others no.', 'U nekim stvarima da, u drugim ne.') : text('No clear change yet. Ten matches move slowly, so this is normal.', 'Još nema jasne promjene. Deset mečeva se sporo pomjera, pa je to normalno.');
