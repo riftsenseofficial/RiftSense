@@ -32,9 +32,6 @@ const COPY: Record<RiotGame, { intro: string; perks: string[]; region: Region }>
   },
 };
 
-/** League client platform -> region of the picker. */
-const PLATFORM_REGION: Record<string, Region> = { EUN1: 'EUNE', EUW1: 'EUW', NA1: 'NA', TR1: 'TR', KR: 'KR' };
-
 export default function RiotLinkScreen({ game, userId, user, onBack, onLinked }: {
   game: RiotGame;
   userId: string | null;
@@ -56,8 +53,8 @@ export default function RiotLinkScreen({ game, userId, user, onBack, onLinked }:
   const linkFromClient = async () => {
     if (!fromClient || busy) return;
     setBusy('client');
-    const platform = (summoner as { platformId?: string } | null)?.platformId?.toUpperCase();
-    await linkRiotAccount(userId, game, fromClient, (platform && PLATFORM_REGION[platform]) || region, 'client');
+    // The server the player is really on, not the one the form starts with.
+    await linkRiotAccount(userId, game, fromClient, REGIONS[game].find((r) => r === summoner?.region) ?? region, 'client');
     setBusy(null);
     onLinked();
   };

@@ -22,7 +22,7 @@ use super::{
     connector::{LcuClient, LcuCredentials, LcuDiscovery},
     history,
     models::{ChampSelectSession, ClientStatus, RankedStats, Summoner},
-    parse::{parse_champ_select, parse_ranked, parse_summoner},
+    parse::{parse_champ_select, parse_ranked, parse_region, parse_summoner},
     LcuState,
 };
 
@@ -307,7 +307,16 @@ impl Poller {
         self.last_profile = Some(Instant::now());
 
         if let Ok(Some(v)) = client.get("/lol-summoner/v1/current-summoner").await {
-            if let Some(s) = parse_summoner(&v) {
+            if let Some(mut s) = parse_summoner(&v) {
+                // The summoner has no server in it. Without an answer, what was known stays.
+                s.region = match client.get("/riotclient/region-locale").await {
+                    Ok(Some(r)) => parse_region(&r),
+                    _ => self
+                        .summoner
+                        .as_ref()
+                        .map(|o| o.region.clone())
+                        .unwrap_or_default(),
+                };
                 if self.summoner.as_ref() != Some(&s) {
                     self.summoner = Some(s.clone());
                     self.emit("lcu:summoner", Some(s.clone()));

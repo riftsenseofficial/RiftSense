@@ -5,7 +5,7 @@ import { useLcu } from '../../context/LcuContext';
 import { useDDragon } from '../../hooks/useDDragon';
 import { useLang } from '../../i18n';
 import {
-  answerQuestion, earlier, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names, type Packet, type Reply,
+  answerQuestion, askedIn, earlier, emptyRecord, lolFacts, mainRole, packet, tftFacts, type CoachRecord, type CoachStore, type Facts, type Intent, type LolFacts, type Message, type Names, type Packet, type Reply,
 } from '../../intelligence/coach';
 import { appStorage } from '../../intelligence/app/storage';
 import type { MatchSummary, PlayerIdentity } from '../../intelligence/core';
@@ -123,7 +123,7 @@ export function useCoach(game: 'lol' | 'tft') {
   async function ask(question: string, o: AskOptions): Promise<string | null> {
     const q = question.trim().slice(0, 600);
     if (!facts || !q || busy.current) return null;
-    const sp = o.spoken, say = sp?.lang ?? lang, mark = sp?.mic ? { spoken: true as const } : {};
+    const sp = o.spoken, say = sp?.lang ?? (o.intent ? lang : askedIn(q) ?? lang), other = say === lang ? {} : { lang: say }, mark = sp?.mic ? { spoken: true as const } : {};
     const line = { text: q, facts: [], lines: [], status: 'ok' as const, confidence: null, topic: null };
     busy.current = true; setAsking(true); setNote(null);
     try {
@@ -155,7 +155,7 @@ export function useCoach(game: 'lol' | 'tft') {
       }
       if (sp?.signal.aborted && !shown.length) return null;
       if (sp && answer.source === 'rules') reply.lines.forEach((l, i) => sp.onText(l[say], i >= aloud));
-      const c = await act((s) => s.say(id, { id: o.conversationId, game, playerId: facts.playerId, matchId: o.matchId, title: q.slice(0, 120) }, [{ ...line, by: 'player', source: 'player', ...mark }, { ...answer, ...mark }]));
+      const c = await act((s) => s.say(id, { id: o.conversationId, game, playerId: facts.playerId, matchId: o.matchId, title: q.slice(0, 120) }, [{ ...line, by: 'player', source: 'player', ...mark }, { ...answer, ...mark, ...other }]));
       return c.id;
     } catch (e) {
       console.warn('[coach]', e);

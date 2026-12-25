@@ -1,5 +1,5 @@
 /** Starts the real desktop app (RiftSense E2E, its own data folder) and the server, and connects to its window. */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -83,11 +83,27 @@ export async function startApp(lockfile: string | null): Promise<Running> {
   } catch (e) { stopTree(p); throw e; }
 }
 
-/** Closes the app the way "Quit" in the tray does; falls back to ending what was started. */
+/** What the tests need from Windows itself: win.ps1. */
+export const windows = (what: 'visible' | 'close' | 'quit' | 'pick', pid: number, ...args: string[]): string =>
+  execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts/e2e/win.ps1'), what, String(pid), ...args], { encoding: 'utf8' }).trim();
+
+/** Quit in the menu of the tray icon. Throws when the app does not end by itself. Returns how long that took. */
+export async function quitApp(a: Running): Promise<number> {
+  const ended = new Promise<number>((r) => a.process.once('exit', () => r(performance.now())));
+  windows('quit', a.process.pid!);
+  const from = performance.now(); // the command is in the queue of the app now
+  const end = await Promise.race([ended, sleep(15_000).then(() => null)]);
+  if (end === null) throw new Error('the app did not quit in 15 s');
+  await a.browser.close().catch(() => undefined);
+  await sleep(1000); // WebView2 lets go of its folder
+  return Math.max(0, end - from);
+}
+
+/** For cleaning up: ends what was started, also when it hangs. */
 export async function stopApp(a: Running | null): Promise<void> {
   if (!a) return;
   await a.browser.close().catch(() => undefined);
   stopTree(a.process);
   await until('app closed', () => a.process.exitCode !== null || a.process.signalCode !== null, 10_000).catch(() => undefined);
-  await sleep(500); // WebView2 lets go of its folder
+  await sleep(500);
 }

@@ -11,6 +11,8 @@ export interface Summoner {
   profileIconId: number;
   puuid: string;
   percentToNextLevel: number;
+  /** "EUNE", "EUW"...; missing or "" = the client did not say. */
+  region?: string;
 }
 
 export interface RankEntry {

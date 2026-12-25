@@ -32,6 +32,8 @@ pub struct Summoner {
     pub profile_icon_id: i32,
     pub puuid: String,
     pub percent_to_next_level: u32,
+    /// "EUNE", "EUW"... from /riotclient/region-locale; "" = the client did not say.
+    pub region: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

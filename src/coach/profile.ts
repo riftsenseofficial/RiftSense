@@ -106,9 +106,10 @@ export async function saveRiotId(riotId: string, platform: string | null): Promi
   const { data: auth } = await sb.auth.getSession();
   const user = auth.session?.user;
   if (!user) throw new ProfileError('signed_out', 'Not signed in');
-  // The automatic link from the League client does not know the server: it must not wipe the one that is saved.
-  const same = platform === null && (await getProfile(true)).riot_id?.toLowerCase() === riotId.toLowerCase();
-  const { error } = await sb.from('profiles').update(same ? { riot_id: riotId } : { riot_id: riotId, riot_platform: platform }).eq('id', user.id);
+  // A link that does not know the server must not wipe the saved one, unless it is another Riot account.
+  const old = platform === null ? (await getProfile(true)).riot_id?.toLowerCase() : null;
+  const keep = platform === null && (!old || old === riotId.toLowerCase());
+  const { error } = await sb.from('profiles').update(keep ? { riot_id: riotId } : { riot_id: riotId, riot_platform: platform }).eq('id', user.id);
   if (error) throw new ProfileError(error.code === 'PGRST205' ? 'table_missing' : 'failed', error.message);
   cache = null;
   return getProfile(true);

@@ -89,7 +89,7 @@ interface Props {
   onChangeRiot: () => void;
 }
 
-/** The latest saved TFT matches of the linked account (loaded in the Post-game Coach). */
+/** The saved TFT matches, newest first, of the linked account (loaded in the Post-game Coach). */
 function useTftRows(riotId: string | null): TftMatch[] {
   const [rows, setRows] = useState<TftMatch[]>([]);
   useEffect(() => {
@@ -99,7 +99,7 @@ function useTftRows(riotId: string | null): TftMatch[] {
     void import('../intelligence/app').then(async ({ data }) => {
       const mine = new Set((await data.players()).filter((p) => p.riotId?.toLowerCase() === riotId.toLowerCase()).map((p) => p.playerId));
       const all = (await data.matches(undefined, 'tft')).filter((m): m is TftMatch => m.stats.game === 'tft' && mine.has(m.playerId));
-      if (on) setRows(all.sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0)).slice(0, 4));
+      if (on) setRows(all.sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0)));
     }).catch((e) => console.warn('[tft dashboard]', e));
     return () => {
       on = false;
@@ -181,11 +181,15 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
     if (game === 'tft') {
       const t = ranked?.tft ?? null;
       const played = t ? t.wins + t.losses : null;
+      const set = tftRows[0]?.patch.tftSet;
+      const season = tftRows.filter((m) => m.game.queueId === 1100 && m.patch.tftSet === set && m.stats.placement !== null);
+      const top4 = season.length ? season.filter((m) => m.stats.placement! <= 4).length : null;
       const stats: Stat[] = [
         { label: 'Rank', value: t ? formatRank(t).split(' • ')[0] : clientOn ? 'Unranked' : '—', sub: t ? `${t.leaguePoints} LP` : 'Ranked TFT' },
-        { label: 'Top 4', value: t && played ? `${Math.round((t.wins / played) * 100)}%` : '—', sub: t ? `${t.wins} of ${played} games` : 'from the League client', color: t && played ? (t.wins / played >= 0.5 ? W : L) : N },
+        // The client counts only first places as wins, so the top four comes from the saved matches.
+        { label: 'Top 4', value: top4 !== null ? `${Math.round((top4 / season.length) * 100)}%` : '—', sub: top4 !== null ? `${top4} of ${season.length} saved ranked` : 'from saved ranked matches', color: top4 !== null ? (top4 / season.length >= 0.5 ? W : L) : N },
         { label: 'Games', value: played != null ? String(played) : '—', sub: 'this season, ranked' },
-        { label: 'Example comps', value: String(COMPS.length), sub: 'in the TFT Hub' },
+        { label: 'Wins', value: t ? String(t.wins) : '—', sub: 'first places, ranked' },
       ];
       const top: Top[] = [...COMPS]
         .sort((a, b) => a.tier.localeCompare(b.tier))
@@ -202,7 +206,7 @@ export default function GameDashboard({ game, link, onNavigate, onChangeRiot }: 
         }));
       return {
         stats, top,
-        rows: tftRows.map((m): Row => {
+        rows: tftRows.slice(0, 4).map((m): Row => {
           const p = m.stats.placement;
           return {
             key: m.identity.matchId,

@@ -46,7 +46,13 @@ pub fn parse_summoner(v: &Value) -> Option<Summoner> {
         profile_icon_id: i32_of(v, "profileIconId"),
         puuid: str_of(v, "puuid"),
         percent_to_next_level: u32_of(v, "percentCompleteForNextLevel"),
+        region: String::new(),
     })
+}
+
+/// GET /riotclient/region-locale
+pub fn parse_region(v: &Value) -> String {
+    str_of(v, "region").to_uppercase()
 }
 
 fn title_case(s: &str) -> String {

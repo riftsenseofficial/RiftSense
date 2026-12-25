@@ -5,7 +5,7 @@ import { DataStore, memoryStorage } from '../../src/intelligence/data/index.ts';
 import { knowledgeOf, normalizeMatch, teamOf, type LolMatchValues, type LolRecord } from '../../src/intelligence/lol/index.ts';
 import { rulesOf, type RoundEntry, type RoundLog } from '../../src/intelligence/tft/index.ts';
 import {
-  CoachStore, DEFAULT_SETTINGS, INTENTS, PATTERN_RULES, PERSONALITIES, answerQuestion, builds, checkPreference, drills, emptyRecord, feedback, intentOf, lolFacts, mainRole, measureOf, memoryLayers, monthlyReview, packet, patternIds, patterns, placeIn, plan,
+  CoachStore, DEFAULT_SETTINGS, INTENTS, PATTERN_RULES, PERSONALITIES, answerQuestion, askedIn, builds, checkPreference, drills, emptyRecord, feedback, intentOf, lolFacts, mainRole, measureOf, memoryLayers, monthlyReview, packet, patternIds, patterns, placeIn, plan,
   playerDna, progressOf, reachable, scrub, suggested, tftFacts, visibleUntil, voiced, type CoachRecord, type Facts, type Intent, type LolFacts, type Names, type Preference, type TftFacts,
 } from '../../src/intelligence/coach/index.ts';
 import { seekOf, type VisionReport } from '../../src/intelligence/vision/index.ts';
@@ -257,6 +257,8 @@ test('the five questions of the Windows check are understood in both languages',
     ['moment', 'Show me the relevant replay timestamp.', 'Pokaži mi taj trenutak na snimku.'],
   ];
   for (const [id, en, sr] of Q) { assert.equal(intentOf(en, false), id, en); assert.equal(intentOf(sr, false), id, sr); }
+  for (const [, en, sr] of [...Q, ...CASES]) { assert.equal(askedIn(en), 'en', en); assert.equal(askedIn(sr), 'sr', sr); assert.equal(askedIn(sr.replace(/[čćžšđ]/gi, (c) => ({ č: 'c', ć: 'c', ž: 'z', š: 's', đ: 'dj' })[c.toLowerCase()]!)), 'sr', sr); }
+  assert.equal(askedIn('Baron?'), null);
 });
 test('the previous match is one match, and a won one is not called a loss', () => {
   const lost = lol(many(12, () => ({ deaths_per_10: 2 }), (i) => ({ win: i % 2 === 1 }))), won = lol(many(12, () => ({ deaths_per_10: 2 }), (i) => ({ win: i % 2 === 0 })));

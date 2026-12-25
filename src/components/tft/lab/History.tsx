@@ -12,6 +12,7 @@ import { Bars, cell, ItemTag, pct, range, Stat, Table, UnitTag, useLab, useSaved
 const ERRORS: Record<string, Text> = {
   not_found: text('Riot has no TFT matches for this account.', 'Riot nema TFT mečeva za ovaj nalog.'), rate_limited: text('Too many requests. Try again in a minute.', 'Previše zahtjeva. Pokušaj ponovo za minut.'),
   no_key: text('The server cannot read TFT matches yet. You can still log or import matches below.', 'Server još ne može čitati TFT mečeve. Mečeve i dalje možeš upisati ili uvesti ispod.'), playing: text('Finish the match first.', 'Prvo završi meč.'),
+  riot_error: text('Riot is not answering right now. Your saved matches are still here.', 'Riot trenutno ne odgovara. Tvoji sačuvani mečevi su i dalje ovdje.'),
 };
 ERRORS.invalid_key = ERRORS.no_key!;
 const keyOf = (s: Scope): string => `${s.playerId}|${s.set}|${s.queueId}`;

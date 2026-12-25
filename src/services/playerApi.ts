@@ -9,7 +9,7 @@ import { isTauri } from '../lib/tauri';
  * commands (src-tauri/src/riot.rs, local key in .env.local). Both return the same JSON shape.
  *
  * Errors are thrown as the same short codes the Rust commands use: 'not_found', 'rate_limited',
- * 'no_key', 'invalid_key' or 'network: <text>'.
+ * 'no_key', 'invalid_key', 'riot_error' (Riot does not answer) or 'network: <text>'.
  */
 export async function riotCall<T>(apiPath: string, command: string, args: Record<string, unknown>): Promise<T> {
   let fallbackReason = 'network: Couldn’t reach the RiftSense server.';
@@ -20,13 +20,14 @@ export async function riotCall<T>(apiPath: string, command: string, args: Record
     const detail = typeof body?.detail === 'string' ? body.detail : '';
     if (res.status === 404 && detail === 'not_found') throw new RiotCodeError('not_found');
     if (res.status === 429) throw new RiotCodeError('rate_limited');
-    fallbackReason = detail === 'no_key' ? 'no_key' : `network: RiftSense server answered ${res.status}`;
+    fallbackReason = detail === 'no_key' || detail === 'riot_error' ? detail : `network: RiftSense server answered ${res.status}`;
   } catch (e) {
     if (e instanceof RiotCodeError) throw e.code;
     // fetch failed: server asleep / offline. Try the local path below.
   }
-  if (isTauri()) return invoke<T>(command, args);
-  throw fallbackReason;
+  if (!isTauri()) throw fallbackReason;
+  // Almost nobody has a local key: then the reason of the server is the one to tell.
+  return invoke<T>(command, args).catch((e: unknown) => { throw e === 'no_key' ? fallbackReason : e; });
 }
 
 class RiotCodeError extends Error {

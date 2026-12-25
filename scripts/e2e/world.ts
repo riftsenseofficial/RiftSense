@@ -108,7 +108,8 @@ export async function leagueClient(dir: string): Promise<Fake & { state: { phase
       return m ? send(res, 200, game[1] === 'games' ? m.match : m.timeline) : send(res, 404, {});
     }
     if (p === '/lol-gameflow/v1/gameflow-phase') return send(res, 200, state.phase);
-    if (p === '/lol-summoner/v1/current-summoner') return send(res, 200, { ...ME, summonerId: 1, accountId: 1, summonerLevel: 120, profileIconId: 29, percentCompleteForNextLevel: 40, platformId: 'EUN1' });
+    if (p === '/lol-summoner/v1/current-summoner') return send(res, 200, { ...ME, summonerId: 1, accountId: 1, summonerLevel: 120, profileIconId: 29, percentCompleteForNextLevel: 40 });
+    if (p === '/riotclient/region-locale') return send(res, 200, { locale: 'en_GB', region: 'EUW', webLanguage: 'en', webRegion: 'euw' });
     if (p === '/lol-ranked/v1/current-ranked-stats') {
       const q = (tier: string, division: string, leaguePoints: number, wins: number, losses: number) => ({ tier, division, leaguePoints, wins, losses });
       return send(res, 200, { queueMap: { RANKED_SOLO_5x5: q('GOLD', 'II', 45, 61, 58), RANKED_TFT: q('PLATINUM', 'IV', 12, 33, 30) } });
@@ -142,7 +143,7 @@ export async function riot(): Promise<Fake & { state: { down: boolean; update: s
     if (p === '/setup.exe') { res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(Buffer.from('not an installer')); return; }
     if (state.down) return send(res, 503, {});
     if (p.startsWith('/riot/account/v1/accounts/by-riot-id/')) return p.toLowerCase().endsWith(`/${ME.gameName}/${ME.tagLine}`.toLowerCase()) ? send(res, 200, ME) : send(res, 404, {});
-    if (p.startsWith('/riot/account/v1/region/')) return send(res, 200, { puuid: ME.puuid, region: 'eun1' });
+    if (p.startsWith('/riot/account/v1/region/')) return send(res, 200, { puuid: ME.puuid, region: 'euw1' });
     if (p.startsWith('/lol/summoner/v4/')) return send(res, 200, { puuid: ME.puuid, profileIconId: 29, summonerLevel: 120 });
     if (p.startsWith('/lol/league/v4/')) return send(res, 200, [{ queueType: 'RANKED_SOLO_5x5', tier: 'GOLD', rank: 'II', leaguePoints: 45, wins: 61, losses: 58 }]);
     if (p.startsWith('/tft/match/v1/matches/by-puuid/')) return send(res, 200, TFT_PLACES.map((_, i) => tftMatch(i).metadata.match_id));

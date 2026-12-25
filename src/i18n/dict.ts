@@ -131,7 +131,8 @@ export const PHRASES: [en: string, sr: string][] = [
   ['Games', 'Igre'],
   ['Example comps', 'Primjeri kompozicija'],
   ['Example', 'Primjer'],
-  ['in the TFT Hub', 'u TFT Hub-u'],
+  ['from saved ranked matches', 'iz sačuvanih ranked mečeva'],
+  ['first places, ranked', 'prva mjesta, ranked'],
   ['Ranked Solo/Duo', 'Ranked Solo/Duo'],
   ['Ranked TFT', 'Ranked TFT'],
   ['no matches yet', 'još nema mečeva'],
@@ -1707,6 +1708,7 @@ export const PATTERNS: [en: string, sr: string][] = [
   // v2.11.0 champion pool
   ['None of your champions in this role has {}+ games and a {}%+ win rate in the last {} days.', 'Nijedan tvoj šampion za ovu ulogu nema $1+ partija i $2%+ win rate u zadnjih $3 dana.'],
   ['{}% WR · {} games', '$1% WR · $2 partija'],
+  ['{} of {} saved ranked', '$1 od $2 sačuvanih ranked'],
   ['Pick {} — your {}% win rate over {} games ({}); {}.', 'Izaberi $1: tvoj win rate $2% u $3 partija ($4); $5.'],
   // v3.0 client design
   ['Choose {}', 'Izaberi $1'],

@@ -85,6 +85,15 @@ class Draft {
 const ORDER_ONLY = text('This is the order of events. A loss usually has more reasons than the data shows.', 'Ovo je redoslijed događaja. Poraz obično ima više razloga nego što podaci pokazuju.');
 const day = (at: number | null, lang: 'en' | 'sr') => (at === null ? '' : ` (${new Date(at).toLocaleDateString(lang === 'sr' ? 'sr-Latn' : 'en-GB', { day: 'numeric', month: 'numeric' })})`);
 
+const SERBIAN = /\b(zasto|sta|sto|koj[aieu]\w*|kako|kad[a]?|gdje|gde|sam|mi|moj\w*|moje|mec\w*|izgubi\w*|gubim|pokazi|napredujem|najvec\w*|gresk\w*|da li|je li|u|na)\b/g;
+const ENGLISH = /\b(why|what|which|how|when|where|who|did|do|does|am|is|are|my|me|i|the|match(es)?|games?|lose|lost|show|improving|mistakes?)\b/g;
+/** The language a question was typed in; null when its words do not tell. */
+export function askedIn(question: string): 'en' | 'sr' | null {
+  if (/[čćžšđ]/i.test(question)) return 'sr';
+  const p = plainWords(question), sr = p.match(SERBIAN)?.length ?? 0, en = p.match(ENGLISH)?.length ?? 0;
+  return sr === en ? null : sr > en ? 'sr' : 'en';
+}
+
 /** The answer a follow-up question is about: the newest one in the conversation that rests on facts. */
 export interface Earlier { topic: string | null; facts: FactRef[] }
 export const earlier = (c: Pick<Conversation, 'messages'> | null | undefined): Earlier | null => c?.messages.filter((m) => m.by === 'coach' && m.facts.length > 0 && m.topic !== 'evidence' && m.topic !== 'moment').slice(-1)[0] ?? null;
@@ -248,7 +257,9 @@ function evidence(f: Facts, o: { names: Names; earlier?: Earlier | null }, d: Dr
 function moment(f: Facts, o: { names: Names; matchId?: string | null; earlier?: Earlier | null }, d: Draft, done: Done): Reply {
   const at = (id: string, t: Text, tMs: number | null, round: string | null): Text => {
     const n = named(id, f, o.names) ?? text('Match', 'Meč'), w = tMs !== null ? clock(tMs) : round;
-    return d.fact(text(`${n.en}, ${w}: ${t.en}`, `${n.sr}, ${w}: ${t.sr}`), { matchId: id, tMs, round });
+    // The sentence of an answer can already start with its time.
+    const bare = (s: string) => (s.startsWith(`${w}: `) ? s.slice(`${w}: `.length) : s);
+    return d.fact(text(`${n.en}, ${w}: ${bare(t.en)}`, `${n.sr}, ${w}: ${bare(t.sr)}`), { matchId: id, tMs, round });
   };
   const e = o.earlier, lines = (e?.facts ?? []).filter((x) => x.matchId !== null && (x.tMs !== null || x.round !== null)).slice(0, 6).map((x) => at(x.matchId!, x.text, x.tMs, x.round));
   if (!lines.length && f.game === 'lol') {
