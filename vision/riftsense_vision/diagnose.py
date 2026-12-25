@@ -7,6 +7,7 @@ pictures are counted apart from real recordings, and never as accuracy.
 
 from __future__ import annotations
 
+import csv
 import os
 import shutil
 import subprocess
@@ -48,25 +49,18 @@ def same(a: str, b: str) -> bool:
 
 # ------------------------------------------------------------------ resources
 
-def peak_memory() -> Optional[int]:
-    """The most memory this process has used, in bytes."""
+def memory() -> Optional[int]:
+    """Memory of this process, in bytes, as the Task Manager counts it. Asked from Windows' own program: this module calls no system functions itself."""
     if sys.platform != "win32":
         import resource
         return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
-    import ctypes
-    from ctypes import wintypes
-
-    class Counters(ctypes.Structure):
-        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
-            (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
-                                           "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
-
-    c = Counters(cb=ctypes.sizeof(Counters))
-    me = ctypes.windll.kernel32.GetCurrentProcess
-    me.restype = wintypes.HANDLE
-    f = ctypes.windll.psapi.GetProcessMemoryInfo
-    f.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
-    return int(c.PeakWorkingSetSize) if f(me(), ctypes.byref(c), c.cb) else None
+    try:
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {os.getpid()}", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10, creationflags=0x08000000)
+        # "python.exe","1234","Console","1","123,456 K": the thousands sign depends on the language of Windows
+        kb = "".join(c for c in next(csv.reader(r.stdout.strip().splitlines()))[4] if c.isdigit())
+        return int(kb) * 1024
+    except (OSError, ValueError, IndexError, StopIteration, subprocess.SubprocessError):
+        return None
 
 
 def gpu() -> Optional[dict[str, Any]]:
@@ -97,7 +91,7 @@ class Meter:
         return {"steps_ms": self.steps, "total_ms": round(wall * 1000, 1),
                 # of the whole computer, like in the Task Manager
                 "cpu_percent": round(100 * cpu / wall / (os.cpu_count() or 1), 1) if wall > 0 else None,
-                "memory_peak_bytes": peak_memory(), "gpu": gpu()}
+                "memory_bytes": memory(), "gpu": gpu()}
 
 
 # --------------------------------------------------------------- one picture

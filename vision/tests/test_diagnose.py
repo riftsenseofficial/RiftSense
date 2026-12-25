@@ -12,8 +12,11 @@ from riftsense_vision.ocr import create
 
 
 def ask(command, **q):
-    r = subprocess.run([sys.executable, "-m", "riftsense_vision", command], input=json.dumps(q) + "\n", capture_output=True, text=True, encoding="utf-8", timeout=180)
-    last = json.loads(r.stdout.splitlines()[-1])
+    # stdin stays open until the answer: closing it means "stop"
+    with subprocess.Popen([sys.executable, "-m", "riftsense_vision", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8") as p:
+        p.stdin.write(json.dumps(q) + "\n")
+        p.stdin.flush()
+        last = next(m for m in map(json.loads, p.stdout) if m["type"] != "progress")
     assert last["type"] == "result", last
     return last["data"]
 
@@ -27,7 +30,7 @@ def test_one_picture_with_everything_seen_and_its_cost(tmp_path):
     a, b = video.load_image(r["original"]), video.load_image(r["annotated"])
     assert a.shape == b.shape and (a != b).any()
     u = r["usage"]
-    assert set(u["steps_ms"]) == {"picture", "text", "objects"} and u["total_ms"] > 0 and u["memory_peak_bytes"] > 50 << 20 and u["cpu_percent"] >= 0
+    assert set(u["steps_ms"]) == {"picture", "text", "objects"} and u["total_ms"] > 0 and u["memory_bytes"] > 50 << 20 and u["cpu_percent"] >= 0
     assert ask("diagnose", path=str(f), data_dir=str(tmp_path / "d"), game="lol", t=4, id="r", profile="r-lol")["saved_regions"]
 
 
@@ -42,7 +45,8 @@ def test_drawn_pictures_never_count_as_real_accuracy(tmp_path):
     d.add_label(p, "kda", "3 / 2 / 5", box["kda"], detected="3/2/5", single=True)   # answered again: the last one counts
     wrong = d.add_label(p, "cs", "113", box["cs"], detected="112", single=True)
     d.add_label(p, "gold", diagnose.NOT_SHOWN, box["gold"], detected="1265", single=True)
-    d.add_label(p, "level", "9", {"x": 0.45, "y": 0.45, "w": 0.02, "h": 0.02}, single=True)
+    d.add_label(p, "level", "9", None, detected="none", single=True)   # its place was not found
+    d.add_source(f, "lol", rights="own_recording")   # adding it again does not make it real
     assert d.m.labels[wrong].corrected_from == "112"
     e = diagnose.evaluate(d, create("rapidocr"))
     assert (e["real"]["confirmed"], e["real"]["share_right"]) == (0, None)

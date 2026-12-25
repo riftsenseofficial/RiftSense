@@ -122,11 +122,24 @@ step('a finished recording is imported through the Windows dialog and read', asy
   assert.equal(windows('pick', app!.process.pid!, file), 'picked');
   await see(/synthetic-lol\.mp4 \| 0:24/);
   await page.getByRole('button', { name: 'Analyse', exact: true }).click();
-  await see(/Analyse again/, 90_000);
+  await see(/Analyse again/, 240_000); // background priority: on battery it is several times slower
   // What recording.py drew.
   await see(/Game time \| 10:00 \| KDA \| 3\/1\/0 .*CS \| 80 \| Gold \| 900/);
   await see(/death, KDA 3\/2\/0/);
-}, 150_000);
+}, 300_000);
+
+step('diagnostics show what was seen in one picture, and a drawn video never counts as accuracy', async () => {
+  await page.getByRole('button', { name: 'Diagnostics', exact: true }).click();
+  await page.getByRole('button', { name: 'Check this picture' }).click();
+  await see(/Objects found/, 120_000);
+  await see(/One picture \| \d+ ms/);
+  await page.getByText('This is a drawn test video, not a real game').click();
+  await page.getByRole('button', { name: 'kda: Right' }).click();
+  await until('the confirmed value', async () => !(await page.getByRole('button', { name: 'kda: Right' }).count()));
+  await page.getByRole('button', { name: 'Compare with all confirmed values' }).click();
+  await see(/No value from a real recording is confirmed yet/, 60_000);
+  await see(/1 of 1 right/);
+}, 240_000);
 
 step('TFT: only the own ranked matches count, and the numbers can be recounted', async () => {
   await page.getByRole('radio', { name: 'Teamfight Tactics' }).click();
@@ -176,6 +189,7 @@ step('an update with a wrong signature is refused, and none starts by itself', a
   await see(/The update failed/);
   assert.equal(app!.process.exitCode, null);
   R.state.update = null;
+  await page.getByRole('alert').getByRole('button', { name: /Close|Zatvori/ }).click();
 });
 
 step('X hides the app, a second start brings the same one back', async () => {
@@ -196,6 +210,6 @@ step('signing out lasts after a restart', async () => {
 });
 
 step('nothing broke on the way', async () => {
-  assert.deepEqual(app!.errors.filter((e) => !/Failed to load resource/.test(e)), []);
+  assert.deepEqual(app!.errors.filter((e) => !/Failed to load resource|\[updater\] install failed The signature was created with a different key/.test(e)), []);
   assert.ok(L.log.filter((l) => l.startsWith('GET /lol-match-history/v1/games/')).length <= MATCHES * 4, 'matches are not asked again and again');
 });

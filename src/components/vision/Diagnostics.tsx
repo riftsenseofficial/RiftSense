@@ -38,7 +38,7 @@ export default function Diagnostics({ id, fileName, duration, game: own, busy, w
     [text('Interface found', 'Interfejs nađen'), `${d.calibration.status}, ${pct(d.calibration.confidence)}`],
     [text('One picture', 'Jedna slika'), `${Math.round(u.total_ms)} ms (${Object.entries(u.steps_ms).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')})`],
     [text('Processor', 'Procesor'), u.cpu_percent === null ? '–' : `${u.cpu_percent}%`],
-    [text('Memory, highest', 'Memorija, najviše'), mb(u.memory_peak_bytes)],
+    [text('Memory', 'Memorija'), mb(u.memory_bytes)],
     [text('Graphics card (whole computer)', 'Grafička (cijeli računar)'), u.gpu ? `${u.gpu.name}, ${u.gpu.percent}%, ${Math.round(u.gpu.memory_mb)} MB` : tx(text('no data', 'nema podataka'))],
   ] : [];
   return (

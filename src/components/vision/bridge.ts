@@ -27,7 +27,7 @@ const Diagnosis = z.object({
   t: z.number(), video: VideoInfo, saved_regions: z.boolean(), calibration: z.object({ status: z.string(), confidence: z.number() }), original: z.string(), annotated: z.string(),
   fields: z.array(z.object({ field: z.string(), raw: z.string().nullable(), value: z.string().nullable(), confidence: z.number(), status: z.string(), method: z.string(), region: Region.nullable(), checkable: z.boolean() })),
   objects: z.array(z.object({ kind: z.string(), name: z.string().nullable(), note: z.string().nullable(), confidence: z.number(), region: Region.nullable() })),
-  usage: z.object({ steps_ms: z.record(z.string(), z.number()), total_ms: z.number(), cpu_percent: z.number().nullable(), memory_peak_bytes: z.number().nullable(), gpu: z.object({ name: z.string(), percent: z.number(), memory_mb: z.number(), total_mb: z.number() }).nullable() }),
+  usage: z.object({ steps_ms: z.record(z.string(), z.number()), total_ms: z.number(), cpu_percent: z.number().nullable(), memory_bytes: z.number().nullable(), gpu: z.object({ name: z.string(), percent: z.number(), memory_mb: z.number(), total_mb: z.number() }).nullable() }),
 });
 export type Diagnosis = z.infer<typeof Diagnosis>;
 const Count = z.object({ right: z.number(), wrong: z.number(), missed: z.number(), invented: z.number(), confirmed: z.number(), share_right: z.number().nullable() });
