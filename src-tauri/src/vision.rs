@@ -36,6 +36,8 @@ const COMMANDS: &[(&str, bool)] = &[
     ("frame", false),
     ("thumbs", false),
     ("calibrate", true),
+    ("diagnose", true),
+    ("evaluate", true),
     ("analyze", true),
     ("clip", true),
     ("playable", true),
@@ -230,7 +232,7 @@ fn request(id: Option<&str>, path: Option<&Path>, data: &Path, command: &str, op
     if let (Some(id), Some(path)) = (id, path) {
         q.insert("id".into(), json!(id));
         q.insert("path".into(), json!(path.to_string_lossy()));
-        if matches!(command, "calibrate" | "analyze") {
+        if matches!(command, "calibrate" | "analyze" | "diagnose") {
             q.insert("profile".into(), json!(format!("{id}-{}", q.get("game").and_then(Value::as_str).unwrap_or("game"))));
         }
         if command == "clip" {
@@ -313,7 +315,7 @@ pub async fn vision_run(
     if command == "dataset" {
         dataset_paths(&app, &mut q)?;
     }
-    if matches!(command.as_str(), "calibrate" | "frame" | "thumbs") {
+    if matches!(command.as_str(), "calibrate" | "diagnose" | "frame" | "thumbs") {
         for d in ["previews", "thumbs"] {
             app.asset_protocol_scope().allow_directory(data.join(d), true).map_err(|e| e.to_string())?;
         }

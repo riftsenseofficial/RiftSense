@@ -115,6 +115,41 @@ def cmd_frame(q, progress):
     return {"image": save_image(_data(q) / "previews" / f"frame-{q.get('slot', 0)}.jpg", img, q.get("width", 1920)), "width": img.shape[1], "height": img.shape[0]}
 
 
+def cmd_diagnose(q, progress):
+    """One picture with everything that was seen in it, and what that cost."""
+    from . import analyze, calibration, classifier, diagnose
+    from .video import ensure_completed, frame_at, probe
+    ensure_completed(q["path"])
+    data, t = _data(q), float(q["t"])
+    info = probe(q["path"])
+    ocr = _ocr()
+    cal = calibration.load_profile(data / "profiles", q["profile"], (info.width, info.height)) if q.get("profile") else None
+    saved = cal is not None
+    if cal is None:
+        cal = analyze.find_interface(q["path"], info, analyze.Options(game=q["game"]), ocr, lambda p: progress("calibrating", p), _stop.is_set)
+        if q.get("profile") and cal.status == "ok":
+            calibration.save_profile(data / "profiles", q["profile"], cal)
+    progress("reading", 0.0)
+    # The first picture loads the models. Without this, that time would look like reading time.
+    import numpy as np
+    ocr.lines([np.zeros((48, 160, 3), np.uint8)])
+    meter = diagnose.Meter()
+    img = frame_at(q["path"], t)
+    if img is None:
+        raise VideoError("no_frame", "There is no picture at this moment.")
+    meter.step("picture")
+    model = classifier.Neighbours.load(data / "models" / "units.npz") if q["game"] == "tft" else None
+    r = diagnose.diagnose(img, t, q["game"], cal, ocr, data / "previews", meter, data / "icons", model if model and model.usable else None)
+    return {**r, "video": info.model_dump(mode="json"), "saved_regions": saved}
+
+
+def cmd_evaluate(q, progress):
+    from . import __version__, diagnose, hardware
+    from .dataset import Dataset
+    r = diagnose.evaluate(Dataset(_data(q) / "dataset"), _ocr(), lambda p: progress("comparing", p), _stop.is_set)
+    return {**r, "version": __version__, "hardware": hardware.detect(), "created": time.time()}
+
+
 def cmd_thumbs(q, progress):
     from .video import frame_at, save_image
     out = []
