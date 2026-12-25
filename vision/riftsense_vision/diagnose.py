@@ -174,7 +174,7 @@ def diagnose(frame: np.ndarray, t: float, game: str, cal: Calibration, ocr: OcrP
         "t": t, "size": [frame.shape[1], frame.shape[0]], "calibration": {"status": cal.status, "confidence": cal.confidence},
         "original": save_image(folder / "diagnose-original.jpg", frame, 1920), "annotated": save_image(folder / "diagnose-marked.jpg", annotate(frame, fields, things), 1920),
         "fields": [{"field": n, "raw": r.raw, "value": show(n, r.value), "confidence": r.confidence, "status": r.status.value if hasattr(r.status, "value") else str(r.status),
-                    "method": r.method, "region": r.region.model_dump() if r.region else None} for n, r in fields.items()],
+                    "method": r.method, "region": r.region.model_dump() if r.region else None, "checkable": _kind(game, n) is not None} for n, r in fields.items()],
         "objects": things, "usage": usage,
     }
 
@@ -193,7 +193,7 @@ def evaluate(d: Dataset, ocr: OcrProvider, tick: Callable[[float], None] = lambd
     work: dict[str, list] = {}
     for x in d.m.labels.values():
         f = d.m.frames.get(x.frame)
-        if x.author == "person" and x.box and f and _kind(d.m.sources[f.source].game, x.field):
+        if x.author == "person" and f and _kind(d.m.sources[f.source].game, x.field):
             work.setdefault(x.frame, []).append(x)
     rows = []
     for i, (frame, labels) in enumerate(sorted(work.items())):
@@ -202,9 +202,13 @@ def evaluate(d: Dataset, ocr: OcrProvider, tick: Callable[[float], None] = lambd
         f, src = d.m.frames[frame], d.m.sources[d.m.frames[frame].source]
         img = load_image(d.folder / f.image)
         for x in labels if img is not None else []:
-            a, b = round(x.box.x * f.width), round(x.box.y * f.height)
-            crop = img[max(0, b):b + round(x.box.h * f.height), max(0, a):a + round(x.box.w * f.width)]
-            r = FieldReader(ocr).read(x.field, _kind(src.game, x.field), crop, f.t)
+            if x.box:
+                a, b = round(x.box.x * f.width), round(x.box.y * f.height)
+                crop = img[max(0, b):b + round(x.box.h * f.height), max(0, a):a + round(x.box.w * f.width)]
+                r = FieldReader(ocr).read(x.field, _kind(src.game, x.field), crop, f.t)
+            else:
+                # its place was not found. Leaving it out would make the result look better than it is
+                r = Reading(field=x.field, t=f.t, method="place", status=Status.empty)
             got, want = show(x.field, r.value), None if same(x.value, NOT_SHOWN) else x.value
             verdict = ("right" if got is None else "invented") if want is None else "missed" if got is None else "right" if same(got, want) else "wrong"
             rows.append({"recording": src.id, "file_name": src.file_name, "game": src.game, "synthetic": src.synthetic, "t": f.t, "field": x.field,

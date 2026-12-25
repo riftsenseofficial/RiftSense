@@ -12,11 +12,13 @@ import { PLAYING } from '../tft/lab/TftLab';
 import { button, Field, input, primary, Toggle } from '../theory/parts';
 import { api, errorText, mmss, onProgress, vision, type GameKind, type Info, type Progress, type Status } from './bridge';
 import CalibrationEditor from './CalibrationEditor';
+import Diagnostics from './Diagnostics';
 import GameReview from './GameReview';
 
 const STAGES: Record<string, Text> = {
   calibrating: text('Looking for the interface', 'Tražim interfejs'), reading: text('Reading the recording', 'Čitam snimak'), checking: text('Checking the values', 'Provjeravam vrijednosti'),
   module: text('Downloading the module', 'Preuzimam modul'), verifying: text('Checking the signature', 'Provjeravam potpis'), unpacking: text('Unpacking', 'Raspakujem'),
+  comparing: text('Comparing with confirmed values', 'Poredim sa potvrđenim vrijednostima'),
   downloading: text('Downloading pictures', 'Preuzimam slike'), thumbnails: text('Making pictures', 'Pravim slike'),
 };
 const TITLE = text('Video review', 'Pregled snimka');
@@ -134,7 +136,7 @@ function Remove({ busy, label = text('Remove', 'Ukloni'), ask, onRemove }: { bus
 export type Wrap = <T>(f: () => Promise<T>) => Promise<T | null>;
 function RecordingView({ game, stored, windows, busy, wrap, refresh, say }: { game: GameKind; stored: StoredRecording; windows: Record<string, Window>; busy: boolean; wrap: Wrap; refresh: () => Promise<void>; say: (t: Text) => void }) {
   const tx = useText(), { recording: rec, games } = stored;
-  const [index, setIndex] = useState(games[0]?.index ?? 0), [report, setReport] = useState<VisionReport | null>(null), [step, setStep] = useState('1'), [tune, setTune] = useState(false), [n, setN] = useState(0);
+  const [index, setIndex] = useState(games[0]?.index ?? 0), [report, setReport] = useState<VisionReport | null>(null), [step, setStep] = useState('1'), [tune, setTune] = useState(false), [check, setCheck] = useState(false), [n, setN] = useState(0);
   const has = games.length > 0;
   useEffect(() => {
     if (!has) return;
@@ -157,11 +159,13 @@ function RecordingView({ game, stored, windows, busy, wrap, refresh, say }: { ga
           <button type="button" className={has ? button : primary} disabled={busy} onClick={() => void analyze()}>{tx(has ? text('Analyse again', 'Analiziraj ponovo') : text('Analyse', 'Analiziraj'))}</button>
           <Field label={text('Look at the picture', 'Gledaj sliku')}><select className={input} value={step} onChange={(e) => setStep(e.target.value)}><option value="1">{tx(text('every second', 'svake sekunde'))}</option><option value="2">{tx(text('every 2 seconds (faster)', 'svake 2 sekunde (brže)'))}</option><option value="0.5">{tx(text('twice a second (slower)', 'dvaput u sekundi (sporije)'))}</option></select></Field>
           <button type="button" className={button} aria-expanded={tune} onClick={() => setTune(!tune)}>{tx(text('Screen regions', 'Regije ekrana'))}</button>
+          <button type="button" className={button} aria-expanded={check} onClick={() => setCheck(!check)}>{tx(text('Diagnostics', 'Dijagnostika'))}</button>
           {games.length > 1 && <Field label={text('Game in the recording', 'Partija na snimku')}><select className={input} value={index} onChange={(e) => { setReport(null); setIndex(Number(e.target.value)); }}>{games.map((g) => <option key={g.index} value={g.index}>{g.index + 1} ({mmss(g.from)}–{mmss(g.to)})</option>)}</select></Field>}
         </div>
         {!has && <p className="mt-2 text-[12.5px] leading-snug text-ink-muted">{tx(text('It works in the background and stops by itself when a match starts.', 'Radi u pozadini i samo se zaustavlja kad počne meč.'))}</p>}
         {tune && <div className="mt-4 border-t border-line pt-4"><CalibrationEditor id={rec.id} game={game} t={middle} busy={busy} wrap={wrap} onSaved={() => say(text('Saved for this recording. Analyse it again to use the corrections.', 'Sačuvano za ovaj snimak. Pokreni analizu ponovo da se ispravke koriste.'))} /></div>}
       </Panel>
+      {check && <Panel title={text('Vision diagnostics', 'Dijagnostika čitanja slike')}><Diagnostics id={rec.id} fileName={rec.fileName} duration={rec.durationSec} game={game} busy={busy} wrap={wrap} /></Panel>}
       {report && report.game_index === index && <GameReview key={`${rec.id}-${index}-${n}`} stored={stored} report={report} windows={windows} busy={busy} wrap={wrap} refresh={refresh} say={say} />}
     </>
   );

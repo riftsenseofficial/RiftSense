@@ -104,6 +104,8 @@ class Dataset:
         with p.open("rb") as f:
             h.update(f.read(1 << 20))
         ident = h.hexdigest()[:16]
+        # once marked as drawn, a recording can never become "real" by adding it again
+        synthetic = synthetic or (ident in self.m.sources and self.m.sources[ident].synthetic)
         # the file name only: a folder path can hold the person's name
         self.m.sources[ident] = Source(id=ident, file_name=p.name, game=game, rights=rights, license=license, patch=patch, synthetic=synthetic, split=split)
         self.save()
