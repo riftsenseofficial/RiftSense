@@ -16,7 +16,10 @@ real payment settings, paid hosting and prices.
 | 6 | Paid Gemini key; prices with source in `/admin/costs`; `LLM_DAILY_TOKEN_LIMIT` above 0 | Owner | Without the limit there is no ceiling on the bill |
 | 7 | An app release with Phases 1 to 9, tested on a real Windows computer | Owner | The newest release (v3.0.1) is older than all of them |
 
-Then: changing between packages (a second subscription is created today, so a player could pay twice), alerts when the
+Changing the package no longer creates a second subscription (Phase 10, tested without Paddle). State on Windows:
+[CLOSED_BETA_READINESS.md](CLOSED_BETA_READINESS.md).
+
+Then: alerts when the
 server is down, the video module as a download, and the sample TFT compositions on the start page.
 
 ## Audit
