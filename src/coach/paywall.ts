@@ -63,6 +63,8 @@ export async function openPaywall(reason?: string): Promise<void> {
       resizable: true,
       decorations: false,
       transparent: false,
+      // Must equal the main window's arguments; only the end-to-end test build sets any (scripts/e2e/build.mjs).
+      ...(WEBVIEW_ARGS ? { additionalBrowserArgs: WEBVIEW_ARGS } : {}),
     });
     // Creation errors (missing permission, bad URL, ...) arrive as an event, not as an exception.
     void win.once('tauri://error', (e) => console.error('[paywall] window could not be created', e.payload));
@@ -71,6 +73,8 @@ export async function openPaywall(reason?: string): Promise<void> {
     console.error('[paywall] open failed', e);
   }
 }
+
+const WEBVIEW_ARGS = import.meta.env.VITE_WEBVIEW_ARGS as string | undefined;
 
 /**
  * Gate for a coach control: no login, no active package, or a package below `minTier` -> open the Paywall window;

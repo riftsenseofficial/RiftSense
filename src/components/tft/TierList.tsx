@@ -8,7 +8,7 @@ export default function TierList() {
   return (
     <div className="flex flex-col gap-3">
       {TIERS.map((t) => {
-        const comps = COMPS.filter((c) => c.tier === t).sort((a, b) => a.avgPlace - b.avgPlace);
+        const comps = COMPS.filter((c) => c.tier === t);
         if (!comps.length) return null;
         return (
           <div key={t} className="flex gap-4 rounded-xl border border-line bg-obsidian-card p-4">
@@ -23,7 +23,7 @@ export default function TierList() {
                       <p className="truncate text-[14px] font-bold text-ink">{c.name}</p>
                       <p className="text-[12px] text-ink-muted">{c.playstyle}</p>
                     </div>
-                    <p className="num text-right text-[12px] text-ink-body">{c.avgPlace.toFixed(2)} avg<br />{c.top4Rate.toFixed(1)}% top 4</p>
+                    <p className="num text-right text-[12px] text-ink-body">{`Lvl ${c.level}`}</p>
                   </div>
                 );
               })}

@@ -26,11 +26,6 @@ export interface TftComp {
   /** Level you aim to play this comp at. */
   level: number;
   units: CompUnit[];
-  avgPlace: number;
-  top4Rate: number;
-  winRate: number;
-  /** 0-100: how easily the comp adapts to different items / augments. */
-  flexScore: number;
   tips: string[];
 }
 

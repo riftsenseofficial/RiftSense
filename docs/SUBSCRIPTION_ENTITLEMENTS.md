@@ -80,6 +80,33 @@ the personal coach, a line that says why. Nothing stops working.
 
 `GET /api/v1/entitlements` shows the package, every feature, the limit, what is used and when it starts again.
 
+## One player, one subscription
+
+Before Phase 10 every package was bought with a new checkout, so a player who moved from Basic to Premium had two running
+subscriptions and paid for both. Now (`backend/app/services/billing.py`):
+
+1. **Changing the package changes the subscription that runs.** `POST /api/v1/billing/checkout` answers 409 `change_package`
+   when one runs. The app then asks `/billing/change/preview` (changes nothing), shows the amounts, and calls `/billing/change`
+   after the player confirms. Up: the difference is charged now, and nothing changes if the payment fails. Down: the
+   smaller package starts at once and the difference is taken off the next bill.
+2. **An open checkout is used again** for two hours, with the package chosen last. Two browser tabs are one purchase. A paid one
+   whose message is late answers `payment_processing`.
+3. **A second subscription that appears anyway** (an old payment link) is noticed by the webhook through the new table
+   `billing_subscriptions`. The better one gives the package; the other is cancelled at the end of its paid period, and this is
+   tried again every hour while Paddle does not answer. **Nothing is refunded automatically:** the server log says
+   "second subscription ... was cancelled; check if a refund is due".
+4. **Refunds.** A full refund or a chargeback ends the access of the refunded period. It does not cancel the subscription in
+   Paddle: do that there too, or it renews. Partial refunds change nothing.
+
+Needed in Paddle: the notification destination must also send `adjustment.created` and `adjustment.updated`, and the API key
+needs `subscription.read`, `subscription.write`, `transaction.read` and `transaction.write`.
+
+Not decided by the code and worth a look by the owner: charging an upgrade at once and crediting a downgrade
+(`_change_body`), and what is refunded for a second subscription.
+
+`backend/tests/test_subscription_lifecycle.py` plays the whole life of a subscription against a stand-in for the Paddle
+sandbox. It has **not** been run against the real sandbox.
+
 ## Known differences
 
 - `profiles.is_admin` opens everything in the app, but the server does not read it. An administrator needs the VIP

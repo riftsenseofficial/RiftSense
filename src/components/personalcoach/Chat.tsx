@@ -80,7 +80,7 @@ export default function Chat({ c, lang, onSpot, go }: Section) {
           {c.note && !busy && <p role="status" className="text-[13px] text-ink-muted">{tx(c.note)} {c.note.en.includes('package') && <button type="button" className="font-semibold text-brand-soft hover:text-ink" onClick={() => void openPaywall('coach')}>{tx(text('See packages', 'Pogledaj pakete'))}</button>}</p>}
           <div ref={end} />
         </div>
-        {!!now?.messages.length && !busy && <div className="mb-3 flex flex-wrap gap-2">{next.filter((i) => !now.messages.some((m) => m.topic === i)).slice(0, 4).map((i) => <Ask key={i} t={INTENTS[i]} onAsk={(t) => void send(t, i)} />)}</div>}
+        {!!now?.messages.length && !busy && <div className="mb-3 flex flex-wrap gap-2">{(now.messages[now.messages.length - 1]!.facts.length ? (['evidence', 'moment', ...next] as Intent[]) : next).filter((i) => !now.messages.some((m) => m.topic === i)).slice(0, 4).map((i) => <Ask key={i} t={INTENTS[i]} onAsk={(t) => void send(t, i)} />)}</div>}
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(q); }}>
           <input className={cx(input, 'min-w-0 flex-1')} value={q} maxLength={600} onChange={(e) => setQ(e.target.value)} aria-label={tx(text('Your question', 'Tvoje pitanje'))} placeholder={tx(text('Ask about your matches', 'Pitaj o svojim mečevima'))} />
           <button type="submit" className={primary} disabled={busy || !q.trim()}>{tx(text('Ask', 'Pitaj'))}</button>
@@ -92,15 +92,15 @@ export default function Chat({ c, lang, onSpot, go }: Section) {
 
   function answer(m: Message) {
     // Two matches can give the same sentence, so each line takes the next unused fact with its text.
-    const left = [...m.facts], next = (en: string) => { const i = left.findIndex((x) => x.text.en === en); return i < 0 ? null : left.splice(i, 1)[0]!; };
+    const say = m.lang ?? lang, left = [...m.facts], next = (en: string) => { const i = left.findIndex((x) => x.text.en === en); return i < 0 ? null : left.splice(i, 1)[0]!; };
     const rate = (r: 'helpful' | 'not_helpful') => void c.change((s) => s.rate(c.id, now!.id, m.id, m.feedback === r ? null : r));
     return (
       <article key={m.id} className="flex max-w-[82ch] flex-col gap-2 border-l-2 border-brand-accent pl-4">
         {m.source === 'written' && m.text.split('\n\n').map((p, i) => <p key={i} className="text-[14px] leading-relaxed text-ink">{p}</p>)}
-        {m.lines.map((l, i) => { const s = next(l.en), at = s && spotOf(s); return <p key={i} className="text-[14px] leading-relaxed text-ink">{l[lang]}{at && <> <Source spot={at} c={c} lang={lang} onOpen={onSpot} /></>}</p>; })}
+        {m.lines.map((l, i) => { const s = next(l.en), at = s && spotOf(s); return <p key={i} className="text-[14px] leading-relaxed text-ink">{l[say]}{at && <> <Source spot={at} c={c} lang={say} onOpen={onSpot} /></>}</p>; })}
         {m.source === 'written' && m.facts.length > 0 && (
           <details className="text-[13px] text-ink-muted" open><summary className="cursor-pointer font-semibold">{tx(text(`Based on ${m.facts.length} facts`, `Na osnovu činjenica: ${m.facts.length}`))}</summary>
-            <ul className="mt-1.5 flex flex-col gap-1">{m.facts.map((x) => { const at = spotOf(x); return <li key={x.id} className="leading-snug">{x.text[lang]} {at && <Source spot={at} c={c} lang={lang} onOpen={onSpot} />}</li>; })}</ul></details>
+            <ul className="mt-1.5 flex flex-col gap-1">{m.facts.map((x) => { const at = spotOf(x); return <li key={x.id} className="leading-snug">{x.text[say]} {at && <Source spot={at} c={c} lang={say} onOpen={onSpot} />}</li>; })}</ul></details>
         )}
         <div className="flex items-center gap-1 text-[12px] text-ink-muted">
           {m.confidence && m.confidence !== 'insufficient' && <span className="mr-2">{tx(LEVEL[m.confidence])}</span>}

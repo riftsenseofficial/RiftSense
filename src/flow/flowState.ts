@@ -150,7 +150,7 @@ export function useRiotLink(userId: string | null | undefined, game: GameId | nu
 export const RIOT_ID_RE = /^[^#]{3,16}#[A-Za-z0-9]{2,5}$/;
 export const normRiotId = (v: string) => v.trim().replace(/\s*#\s*/, '#');
 
-const REGION_PLATFORM: Partial<Record<Region, string>> = { EUNE: 'eun1', EUW: 'euw1', NA: 'na1', TR: 'tr1', KR: 'kr' };
+export const REGION_PLATFORM: Partial<Record<Region, string>> = { EUNE: 'eun1', EUW: 'euw1', NA: 'na1', TR: 'tr1', KR: 'kr' };
 
 /**
  * Link a Riot account to one game. Saved on this PC at once; for League of Legends and TFT (same

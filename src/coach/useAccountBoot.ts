@@ -5,6 +5,7 @@ import { useLcu } from '../context/LcuContext';
 import { recordLocalMatch } from '../lib/localDb';
 import { isTauri } from '../lib/tauri';
 import type { MatchEnded } from '../types/match';
+import { REGION_PLATFORM } from '../flow/flowState';
 import { ensureRegistered } from './api';
 import { getSession, onAuthChange } from './supabase';
 import { SERVER_PLATFORM, loadUserProfile, saveProfileRiotId, syncPendingProfile } from './userProfile';
@@ -56,6 +57,7 @@ export function useAccountBoot(openDashboard: () => void): void {
   }, []);
 
   // Riot ID from the League client -> the signed-in account (once per account + Riot ID).
+  const region = summoner?.region;
   const riotId = status === 'connected' && summoner?.gameName && summoner.tagLine ? `${summoner.gameName}#${summoner.tagLine}` : null;
   const lastRiotId = useRef<string | null>(null);
   if (riotId) lastRiotId.current = riotId;
@@ -71,7 +73,7 @@ export function useAccountBoot(openDashboard: () => void): void {
       linked.current = key;
       await saveProfileRiotId(riotId);
       const profile = await loadUserProfile(session.user).catch(() => null);
-      const platform = profile?.primary_server ? SERVER_PLATFORM[profile.primary_server] : null;
+      const platform = REGION_PLATFORM[region as keyof typeof REGION_PLATFORM] ?? (profile?.primary_server ? SERVER_PLATFORM[profile.primary_server] : null);
       await ensureRegistered(riotId, platform).catch(() => undefined);
     };
     void link();
@@ -80,5 +82,5 @@ export function useAccountBoot(openDashboard: () => void): void {
       alive = false;
       off();
     };
-  }, [riotId]);
+  }, [riotId, region]);
 }

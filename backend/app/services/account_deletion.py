@@ -20,16 +20,17 @@ from dataclasses import dataclass, field
 
 import httpx
 from redis.asyncio import Redis
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.models import SubscriptionTier, User
+from app.models import BillingSubscription, SubscriptionTier, User
+from app.services.billing import LIVE_STATUSES
 
 log = logging.getLogger("riftsense.account_deletion")
 
 REDIS_KEYS = ("sub:{u}", "flags:{u}", "founder:pro:{u}", "founder:tries:{u}", "founder:chal:{u}", "ingest:{u}",
-              "llm:player:{u}", "voice:rl:{u}", "coach:rl:{u}", "export:rl:{u}")
+              "llm:player:{u}", "billing:checkout:{u}", "voice:rl:{u}", "coach:rl:{u}", "export:rl:{u}")
 
 
 class ActiveSubscription(Exception):
@@ -74,6 +75,9 @@ async def delete_account(
     if user is not None and user.paddle_subscription_id and user.subscription_tier != SubscriptionTier.free:
         # Also while a failed payment is being retried (expired access): Paddle may still charge it.
         raise ActiveSubscription()
+    if await session.scalar(select(BillingSubscription.subscription_id).where(
+            BillingSubscription.user_id == user_id, BillingSubscription.status.in_(LIVE_STATUSES), ~BillingSubscription.ends).limit(1)):
+        raise ActiveSubscription()  # paused, or a second one that Paddle has not cancelled yet
 
     try:
         await memory.delete_all()

@@ -23,6 +23,18 @@ const Manifest = z.object({
   versions: z.record(z.string(), z.object({ name: z.string(), counts: z.record(z.string(), z.number()) })),
 });
 export type Manifest = z.infer<typeof Manifest>;
+const Diagnosis = z.object({
+  t: z.number(), video: VideoInfo, saved_regions: z.boolean(), calibration: z.object({ status: z.string(), confidence: z.number() }), original: z.string(), annotated: z.string(),
+  fields: z.array(z.object({ field: z.string(), raw: z.string().nullable(), value: z.string().nullable(), confidence: z.number(), status: z.string(), method: z.string(), region: Region.nullable(), checkable: z.boolean() })),
+  objects: z.array(z.object({ kind: z.string(), name: z.string().nullable(), note: z.string().nullable(), confidence: z.number(), region: Region.nullable() })),
+  usage: z.object({ steps_ms: z.record(z.string(), z.number()), total_ms: z.number(), cpu_percent: z.number().nullable(), memory_bytes: z.number().nullable(), gpu: z.object({ name: z.string(), percent: z.number(), memory_mb: z.number(), total_mb: z.number() }).nullable() }),
+});
+export type Diagnosis = z.infer<typeof Diagnosis>;
+const Count = z.object({ right: z.number(), wrong: z.number(), missed: z.number(), invented: z.number(), confirmed: z.number(), share_right: z.number().nullable() });
+const Tally = Count.extend({ recordings: z.number(), pictures: z.number(), fields: z.record(z.string(), Count) });
+export type Tally = z.infer<typeof Tally>;
+const Evaluation = z.looseObject({ version: z.string(), real: Tally, drawn: Tally });
+export type Evaluation = z.infer<typeof Evaluation>;
 const Score = z.object({ pictures: z.number(), answered: z.number(), precision: z.number().nullable() });
 
 const dataset = <T,>(schema: z.ZodType<T>, action: string, args: object = {}) => run(schema, 'dataset', null, { action, args });
@@ -43,14 +55,18 @@ export const api = {
   calibrate: (id: string, o: { game: GameKind; t?: number; hud_scale?: number; manual?: object }) => run(Preview, 'calibrate', id, o),
   analyze: (id: string, o: { game: GameKind; start?: number; end?: number; interval?: number }) => run(z.object({ reports: z.array(z.object({ game_index: z.number(), range: z.tuple([z.number(), z.number()]) })) }), 'analyze', id, o),
   frame: (id: string, t: number, slot: number) => run(z.object({ image: z.string() }), 'frame', id, { t, slot, width: 1600 }),
+  diagnose: (id: string, o: { game: GameKind; t: number }) => run(Diagnosis, 'diagnose', id, o),
+  evaluate: () => run(Evaluation, 'evaluate', null),
   clip: (id: string, start: number, end: number) => run(z.looseObject({}), 'clip', id, { start, end }),
   playable: (id: string) => run(z.unknown(), 'playable', id),
   assets: (version: string) => run(z.object({ pictures: z.number(), wanted: z.number() }), 'assets', null, { version }),
   data: {
     show: () => dataset(z.object({ manifest: Manifest, splits: z.record(z.string(), z.string()) }), 'show'),
-    source: (id: string, game: GameKind, rights: 'own_recording' | 'unknown') => dataset(value(z.string()), 'add_source', { recording: id, game, rights }),
+    source: (id: string, game: GameKind, rights: 'own_recording' | 'unknown', synthetic = false) => dataset(value(z.string()), 'add_source', { recording: id, game, rights, synthetic }),
     frame: (id: string, source: string, t: number) => dataset(value(z.array(z.string())), 'add_frames', { recording: id, source, times: [t] }),
     label: (frame: string, field: string, v: string, box: Region) => dataset(value(z.string()), 'add_label', { frame, field, value: v, box }),
+    /** What a person says the picture shows, next to what the module had read. One answer per field and picture. */
+    confirm: (frame: string, field: string, v: string, box: Region | null, detected: string) => dataset(value(z.string()), 'add_label', { frame, field, value: v, box, detected, single: true }),
     remove: (kind: 'label' | 'frame', ident: string) => dataset(z.unknown(), 'remove', { kind, ident }),
     publish: (name: string) => dataset(value(z.object({ counts: z.record(z.string(), z.number()) })), 'publish', { name }),
     train: (version: string) => dataset(z.object({ val: Score, test: Score, used_in_analysis: z.boolean() }), 'train_units', { version }),

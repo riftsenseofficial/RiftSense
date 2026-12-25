@@ -59,6 +59,8 @@ export const Message = z.strictObject({
   feedback: z.enum(['helpful', 'not_helpful']).nullable(),
   /** Said through the microphone, so it can be deleted on its own. The sound itself is never kept. */
   spoken: z.literal(true).optional(),
+  /** The language the question was asked in, when it is not the language of the app. */
+  lang: z.enum(['en', 'sr']).optional(),
 });
 export type Message = z.infer<typeof Message>;
 export const Conversation = z.strictObject({

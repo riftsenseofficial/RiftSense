@@ -193,6 +193,13 @@ export async function getPlans(): Promise<Plan[]> {
 export const checkout = (tier: Plan['tier']) =>
   request<{ checkout_url: string }>('/api/v1/billing/checkout', { method: 'POST', body: { tier } });
 
+/** Amounts in the smallest unit of the currency (cents), as Paddle sends them. */
+export interface Money { amount: string; currency: string }
+export interface PackageChange { direction: 'upgrade' | 'downgrade'; due_now: Money | null; next_bill: Money | null; then: Money | null; renews_at: string | null }
+/** Moving a running subscription to another package: what it costs, and doing it. Never makes a second subscription. */
+export const previewChange = (tier: Plan['tier']) => request<PackageChange>('/api/v1/billing/change/preview', { method: 'POST', body: { tier } });
+export const changePackage = (tier: Plan['tier']) => request<{ tier: Plan['tier'] }>('/api/v1/billing/change', { method: 'POST', body: { tier } });
+
 /**
  * Post-game review of one LCU game. Sends only the numeric game id: the backend builds the Match-V5 id
  * (e.g. EUN1_<gameId>) from the server saved on the user's account. `_platform` is kept for callers.

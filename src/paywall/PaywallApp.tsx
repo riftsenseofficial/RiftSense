@@ -6,7 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { Check, Eye, EyeOff, Loader2, Sparkles, X } from 'lucide-react';
 import { RsEmblem } from '../components/brand/RsEmblem';
 import type { User } from '@supabase/supabase-js';
-import { CoachApiError, checkout, getMe, getPlans, type CoachUser, type Plan } from '../coach/api';
+import { CoachApiError, changePackage, checkout, getMe, getPlans, previewChange, type CoachUser, type Money, type PackageChange, type Plan } from '../coach/api';
 import { PLATFORMS, coachConfigured } from '../coach/config';
 import { emitAccessChanged } from '../coach/paywall';
 import { clearProfileCache } from '../coach/profile';
@@ -42,6 +42,11 @@ function message(e: unknown): string {
     case 'riot_id_taken': return 'Ovaj Riot ID je već povezan sa drugim RiftSense nalogom.';
     case 'paddle_not_configured': return 'Plaćanje još nije podešeno na serveru.';
     case 'already_subscribed': return 'Već imaš aktivan ovaj ili viši paket, pa nema nove naplate. Ako uplata nije prošla, ažuriraj karticu preko linka iz Paddle e-maila.';
+    case 'payment_processing': return 'Uplata je primljena i obrađuje se. Sačekaj minut, pa klikni „Provjeri status“.';
+    case 'payment_due': return 'Posljednja uplata nije prošla. Prvo ažuriraj karticu preko linka iz Paddle e-maila, pa promijeni paket.';
+    case 'cancel_scheduled': return 'Paket je otkazan i važi do kraja plaćenog perioda. Poslije toga možeš izabrati novi.';
+    case 'renewal_in_progress': return 'Pretplata se upravo obnavlja. Pokušaj ponovo za sat vremena.';
+    case 'no_subscription': return 'Nema aktivne pretplate koja se može promijeniti.';
     case 'paddle_error': return 'Paddle trenutno ne odgovara, pokušaj ponovo.';
     case 'paddle_unreachable': return 'Nema veze sa Paddle-om, provjeri internet i pokušaj ponovo.';
     case 'paddle_no_checkout_url': return 'Paddle nije vratio link za plaćanje. U Paddle-u postavi Default payment link.';
@@ -507,12 +512,19 @@ function OnboardingStep({ user, onDone }: { user: User; onDone: () => void }) {
 
 // ------------------------------------------------------------------ step 3: packages + Paddle
 
+function money(m: Money | null): string {
+  if (!m) return '–';
+  const f = new Intl.NumberFormat(undefined, { style: 'currency', currency: m.currency });
+  return f.format(Number(m.amount) / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
 function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: CoachUser) => void }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState<string | null>(null);
+  const [change, setChange] = useState<{ tier: Plan['tier']; cost: PackageChange } | null>(null);
   const until = useRef(0);
 
   useEffect(() => {
@@ -553,12 +565,37 @@ function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: 
     setBusy(tier);
     setError(null);
     setChecked(null);
+    setChange(null);
     try {
-      const { checkout_url } = await checkout(tier);
+      let checkout_url: string;
+      try {
+        ({ checkout_url } = await checkout(tier));
+      } catch (e) {
+        if (!(e instanceof CoachApiError) || e.detail !== 'change_package') throw e;
+        // A subscription already runs: it is moved to the new package, after the player has seen the amounts.
+        setChange({ tier, cost: await previewChange(tier) });
+        return;
+      }
       if (isTauri()) await openUrl(checkout_url);
       else window.open(checkout_url, '_blank');
       until.current = Date.now() + 10 * 60_000;
       setWaiting(true);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmChange = async () => {
+    if (!change) return;
+    setBusy(change.tier);
+    setError(null);
+    try {
+      await changePackage(change.tier);
+      setChange(null);
+      clearProfileCache();
+      if (user) onActive({ ...user, subscription_tier: change.tier, has_active_subscription: true });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -583,6 +620,20 @@ function PlansStep({ user, onActive }: { user: CoachUser | null; onActive: (me: 
       {!plans && !error && <p className="flex items-center gap-2 text-[13px] text-ink-muted"><Loader2 size={15} className="animate-spin" /> Učitavanje paketa…</p>}
 
       {plans && <PlanPicker plans={plans} active={active} busy={busy} onBuy={(t) => void buy(t)} />}
+
+      {change && (
+        <div role="alertdialog" aria-label="Promjena paketa" className="panel flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13.5px]">
+          <p className="font-semibold text-ink"><span>Promjena paketa</span>{': '}<span data-no-i18n>{TIER_LABEL[change.tier]}</span></p>
+          <p className="text-ink-body"><span>{change.cost.direction === 'upgrade' ? 'Sada plaćaš' : 'Razlika se odbija od sljedećeg računa'}</span>
+            {change.cost.direction === 'upgrade' && <b className="ml-1.5 text-ink" data-no-i18n>{money(change.cost.due_now)}</b>}</p>
+          <p className="text-ink-body"><span>Sljedeći račun</span><b className="ml-1.5 text-ink" data-no-i18n>
+            {money(change.cost.next_bill)}{change.cost.renews_at && ` · ${new Date(change.cost.renews_at).toLocaleDateString()}`}</b></p>
+          <div className="ml-auto flex gap-2">
+            <button type="button" className={SECONDARY} disabled={busy !== null} onClick={() => setChange(null)}>Odustani</button>
+            <button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void confirmChange()}>Potvrdi promjenu</button>
+          </div>
+        </div>
+      )}
 
       {waiting && (
         <p className="flex items-center gap-2 rounded-lg border border-brand-accent/40 bg-brand-primary/10 px-3 py-2 text-[13px] text-brand-soft">

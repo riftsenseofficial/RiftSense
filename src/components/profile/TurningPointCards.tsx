@@ -19,6 +19,7 @@ interface Props {
 
 /** The 3 key turning points; clicking one highlights its marker on the chart below. */
 export default function TurningPointCards({ points, selectedId, onSelect, estimated }: Props) {
+  if (points.length === 0) return null;
   return (
     <section aria-label="Key turning points">
       <div className="mb-2 flex items-center gap-2">

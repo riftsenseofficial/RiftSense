@@ -104,6 +104,8 @@ class Dataset:
         with p.open("rb") as f:
             h.update(f.read(1 << 20))
         ident = h.hexdigest()[:16]
+        # once marked as drawn, a recording can never become "real" by adding it again
+        synthetic = synthetic or (ident in self.m.sources and self.m.sources[ident].synthetic)
         # the file name only: a folder path can hold the person's name
         self.m.sources[ident] = Source(id=ident, file_name=p.name, game=game, rights=rights, license=license, patch=patch, synthetic=synthetic, split=split)
         self.save()
@@ -126,11 +128,17 @@ class Dataset:
         self.save()
         return out
 
-    def add_label(self, frame: str, field: str, value: str, box: Optional[dict] = None, author: str = "person", confidence: float = 1.0) -> str:
+    def add_label(self, frame: str, field: str, value: str, box: Optional[dict] = None, author: str = "person", confidence: float = 1.0,
+                  detected: Optional[str] = None, single: bool = False) -> str:
+        """``detected``: what the module had read before the person answered. ``single``: one answer per field and picture."""
         if frame not in self.m.frames:
             raise ValueError("unknown picture")
+        if single:
+            for n in [n for n, x in self.m.labels.items() if x.frame == frame and x.field == field]:
+                del self.m.labels[n]
         ident = uuid.uuid4().hex[:12]
-        self.m.labels[ident] = Label(id=ident, frame=frame, field=field, value=value, box=Region(**box) if box else None, author=author, confidence=confidence)
+        self.m.labels[ident] = Label(id=ident, frame=frame, field=field, value=value, box=Region(**box) if box else None, author=author, confidence=confidence,
+                                     corrected_from=detected if detected is not None and detected != value else None)
         self.save()
         return ident
 

@@ -14,7 +14,7 @@ from app.auth import current_user_id, require_admin
 from app.cache import invalidate_subscription
 from app.deps import db_session, redis_client
 from app.founder import has_founder_pro
-from app.models import CoachProgress, FeatureUsage, MatchSummary, SubscriptionTier, User, VoiceAllowance, VoiceModelUsage
+from app.models import BillingSubscription, CoachProgress, FeatureUsage, MatchSummary, SubscriptionTier, User, VoiceAllowance, VoiceModelUsage
 from app.net import over_limit
 from app.riot import REGIONAL, RiotError
 from app.routers.riot_helpers import valid_platform
@@ -148,7 +148,7 @@ async def export_me(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too_many_requests", headers={"Retry-After": "3600"})
     user = await session.get(User, user_id)
     out: dict = {"made_at": datetime.now(UTC), "account": None if user is None else _row(user)}
-    for name, table in (("matches", MatchSummary), ("training_progress", CoachProgress), ("allowances", FeatureUsage),
+    for name, table in (("matches", MatchSummary), ("subscriptions", BillingSubscription), ("training_progress", CoachProgress), ("allowances", FeatureUsage),
                         ("voice_allowance", VoiceAllowance), ("voice_usage", VoiceModelUsage)):
         out[name] = [_row(r) for r in await session.scalars(select(table).where(table.user_id == user_id))]
     try:

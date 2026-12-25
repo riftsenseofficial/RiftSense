@@ -126,7 +126,13 @@ fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         return Ok(w);
     }
-    let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
+    let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()));
+    // Windows that share a WebView2 data folder must have the same browser arguments. Only the
+    // end-to-end test build sets any (scripts/e2e/build.mjs).
+    if let Some(args) = app.config().app.windows.first().and_then(|m| m.additional_browser_args.as_deref()) {
+        b = b.additional_browser_args(args);
+    }
+    let w = b
         .title("RiftSense Overlay")
         .decorations(false)
         .transparent(true)

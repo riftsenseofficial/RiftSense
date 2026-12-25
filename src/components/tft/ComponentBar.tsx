@@ -6,17 +6,13 @@ import { ComponentChip } from './tftUi';
 interface Props {
   selected: Component[];
   onChange: (next: Component[]) => void;
-  rank: string;
-  onRank: (r: string) => void;
   playstyle: string;
   onPlaystyle: (p: string) => void;
   playstyles: string[];
 }
 
-export const RANKS = ['All ranks', 'Emerald+', 'Diamond+', 'Master+'];
-
 /** "What can I build?": click a component to add it (max 10); the comps below re-rank instantly. */
-export default function ComponentBar({ selected, onChange, rank, onRank, playstyle, onPlaystyle, playstyles }: Props) {
+export default function ComponentBar({ selected, onChange, playstyle, onPlaystyle, playstyles }: Props) {
   const count = (id: Component) => selected.filter((c) => c === id).length;
   const add = (id: Component) => selected.length < 10 && onChange([...selected, id]);
   const remove = (id: Component) => {
@@ -31,9 +27,6 @@ export default function ComponentBar({ selected, onChange, rank, onRank, playsty
         <h2 className="font-display text-[15px] font-bold">What can I build?</h2>
         <span className="text-[13px] text-ink-muted">Click your item components. Comps are ranked by BiS items you can craft.</span>
         <div className="ml-auto flex items-center gap-2">
-          <select aria-label="Rank" className={sel} value={rank} onChange={(e) => onRank(e.target.value)} title="Sample data is not split by rank yet">
-            {RANKS.map((r) => <option key={r}>{r}</option>)}
-          </select>
           <select aria-label="Playstyle" className={sel} value={playstyle} onChange={(e) => onPlaystyle(e.target.value)}>
             {['All playstyles', ...playstyles].map((p) => <option key={p}>{p}</option>)}
           </select>
